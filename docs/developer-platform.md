@@ -72,6 +72,7 @@ The server serves `/platform` the same way as `/walk`.
 | `tests/world/platform-sandbox.test.mjs` | The sandbox matches the real handlers step for step |
 | `tests/world/platform-core.test.mjs` | Catalogue completeness. The prefilled bodies carry a first-time developer from new project to approved change. Snippets are shell-safe and keyless. The toy keeps the planner outcomes |
 | `tests/world/platform-browser-smoke.mjs` | Chromium against the real handlers. See below |
+| `tests/world/live-site-check.mjs` | After each website deploy, the live site: served files equal this commit byte for byte; the homepage; the sandbox client review and explorer; docs; the JavaScript quickstart run as copied; a phone layout; axe and console errors |
 
 What the browser test drives:
 - the live-key workflow, from the first request to an independent approval;
@@ -85,7 +86,9 @@ What the browser test drives:
 - no stored keys;
 - an axe WCAG A/AA scan on six pages.
 
-All three run in the World Projects CI workflow.
+The first three run in the World Projects CI workflow. The live check runs in `brainsnn-live-verify.yml` and reads
+public URLs only: every write happens in the in-tab sandbox. Run it by hand with
+`node tests/world/live-site-check.mjs` (set `LIVE_URL` for another host).
 
 ## Not yet
 
