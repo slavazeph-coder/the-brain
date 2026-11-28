@@ -50,14 +50,22 @@ const MIGRATIONS = [
     updated_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (tenant_id,id))`,
   `CREATE TABLE IF NOT EXISTS brainsnn_world_sources (
     tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
-    media_type TEXT NOT NULL, data_base64 TEXT NOT NULL, sha256 TEXT NOT NULL,
-    bytes INTEGER NOT NULL CHECK (bytes > 0), created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
+    media_type TEXT NOT NULL, data_base64 TEXT, sha256 TEXT NOT NULL,
+    bytes BIGINT NOT NULL CHECK (bytes > 0), created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
+    storage_kind TEXT NOT NULL DEFAULT 'inline', object_manifest JSONB,
     PRIMARY KEY (tenant_id,project_id,id), FOREIGN KEY (tenant_id,project_id) REFERENCES brainsnn_world_projects(tenant_id,id))`,
-  // Additive, repeatable upgrades preserve the earlier inline source contract.
-  `ALTER TABLE brainsnn_world_sources ALTER COLUMN data_base64 DROP NOT NULL`,
-  `ALTER TABLE brainsnn_world_sources ALTER COLUMN bytes TYPE BIGINT`,
-  `ALTER TABLE brainsnn_world_sources ADD COLUMN IF NOT EXISTS storage_kind TEXT NOT NULL DEFAULT 'inline'`,
-  `ALTER TABLE brainsnn_world_sources ADD COLUMN IF NOT EXISTS object_manifest JSONB`,
+  // Upgrade older inline storage. Avoid ALTER's exclusive lock when adopting an already current table.
+  `DO $migration$ BEGIN
+    IF (SELECT count(*) FROM pg_attribute
+        WHERE attrelid='brainsnn_world_sources'::regclass AND NOT attisdropped AND
+          ((attname='data_base64' AND NOT attnotnull) OR (attname='bytes' AND atttypid='bigint'::regtype)
+           OR attname IN ('storage_kind','object_manifest'))) <> 4 THEN
+      ALTER TABLE brainsnn_world_sources
+        ALTER COLUMN data_base64 DROP NOT NULL, ALTER COLUMN bytes TYPE BIGINT,
+        ADD COLUMN IF NOT EXISTS storage_kind TEXT NOT NULL DEFAULT 'inline',
+        ADD COLUMN IF NOT EXISTS object_manifest JSONB;
+    END IF;
+  END $migration$`,
   `CREATE TABLE IF NOT EXISTS brainsnn_world_source_uploads (
     tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
     media_type TEXT NOT NULL, bytes BIGINT NOT NULL CHECK (bytes > 0), sha256 TEXT NOT NULL,
@@ -72,7 +80,11 @@ const MIGRATIONS = [
     status TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (tenant_id,project_id,upload_id,part_number),
     FOREIGN KEY (tenant_id,project_id,upload_id) REFERENCES brainsnn_world_source_uploads(tenant_id,project_id,id))`,
-  `CREATE INDEX IF NOT EXISTS brainsnn_world_source_upload_cleanup ON brainsnn_world_source_uploads(status,expires_at)`,
+  `DO $migration$ BEGIN
+    IF to_regclass('brainsnn_world_source_upload_cleanup') IS NULL THEN
+      CREATE INDEX brainsnn_world_source_upload_cleanup ON brainsnn_world_source_uploads(status,expires_at);
+    END IF;
+  END $migration$`,
   `CREATE TABLE IF NOT EXISTS brainsnn_world_source_reads (
     tenant_id TEXT NOT NULL REFERENCES brainsnn_world_tenants(id), bucket BIGINT NOT NULL,
     bytes BIGINT NOT NULL CHECK (bytes > 0), PRIMARY KEY (tenant_id,bucket))`,
@@ -81,7 +93,11 @@ const MIGRATIONS = [
     kind TEXT NOT NULL CHECK (kind IN ('revision','evidence','change','trial')), payload JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (tenant_id,project_id,id),
     FOREIGN KEY (tenant_id,project_id) REFERENCES brainsnn_world_projects(tenant_id,id))`,
-  `CREATE INDEX IF NOT EXISTS brainsnn_world_records_kind ON brainsnn_world_records(tenant_id,project_id,kind)`,
+  `DO $migration$ BEGIN
+    IF to_regclass('brainsnn_world_records_kind') IS NULL THEN
+      CREATE INDEX brainsnn_world_records_kind ON brainsnn_world_records(tenant_id,project_id,kind);
+    END IF;
+  END $migration$`,
   `CREATE TABLE IF NOT EXISTS brainsnn_world_events (
     tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, id TEXT NOT NULL, payload JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (tenant_id,project_id,id),

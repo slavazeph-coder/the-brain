@@ -54,7 +54,7 @@ async function reviewEvidence(f,project,evidenceId,decision='confirmed'){
   assert.equal(r.status,200,JSON.stringify(r.data));return r.data;
 }
 
-test('project schema initialization rolls back and two service instances can retry together', async () => {
+async function withIsolatedSchema(run) {
   const schema = 'world_init_' + randomUUID().replaceAll('-', '');
   const adminPool = await createProjectTestPool();
   let scopedPool = adminPool;
@@ -69,41 +69,62 @@ test('project schema initialization rolls back and two service instances can ret
       await scopedPool.query(`SET search_path TO ${schema}`);
     }
     assert.equal((await scopedPool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-    const first = createWorldProjectService({ pool: scopedPool, env: {} });
-    const second = createWorldProjectService({ pool: scopedPool, env: {} });
-
-    // An incomplete pre-existing table makes the sources foreign key fail partway through initialization.
-    await scopedPool.query('CREATE TABLE brainsnn_world_projects (tenant_id TEXT, id TEXT)');
-    await assert.rejects(first.initialize(), { code: '42830' });
-    const lookup = await scopedPool.query("SELECT to_regclass('brainsnn_world_tenants')::text AS name");
-    assert.equal(lookup.rows[0].name, null, 'new tables from the failed migration were rolled back');
-    await scopedPool.query('DROP TABLE brainsnn_world_projects');
-
-    const starts = await Promise.allSettled([first.initialize(), second.initialize()]);
-    for (const start of starts) if (start.status === 'rejected') throw start.reason;
-    const tenant = await first.provisionTenant({ name: 'Concurrent startup fixture' });
-    // Earlier installations have tables and tenant data, but no migration receipt.
-    await scopedPool.query('DROP TABLE brainsnn_world_schema_migrations');
-    await createWorldProjectService({ pool: scopedPool, env: {} }).initialize();
-    const persisted = await scopedPool.query('SELECT name FROM brainsnn_world_tenants WHERE id=$1', [tenant.id]);
-    assert.equal(persisted.rows[0].name, tenant.name);
-    if (scopedPool !== adminPool) {
-      const reader = await scopedPool.connect();
-      try {
-        await reader.query('BEGIN READ ONLY');
-        await reader.query('SELECT 1 FROM brainsnn_world_sources LIMIT 1');
-        // Restarting an up-to-date service must not need exclusive access to a table in use.
-        await createWorldProjectService({ pool: scopedPool, env: {} }).initialize();
-      } finally {
-        try { await reader.query('ROLLBACK'); } finally { reader.release(); }
-      }
-    }
+    await run(scopedPool, scopedPool !== adminPool);
   } finally {
     if (scopedPool !== adminPool) await scopedPool.end();
     try { await adminPool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); }
     finally { await adminPool.end(); }
   }
-});
+}
+
+test('project schema initialization rolls back and two service instances can retry together', () => withIsolatedSchema(async pool => {
+  const first = createWorldProjectService({ pool, env: {} });
+  const second = createWorldProjectService({ pool, env: {} });
+  // An incomplete pre-existing table makes the sources foreign key fail partway through initialization.
+  await pool.query('CREATE TABLE brainsnn_world_projects (tenant_id TEXT, id TEXT)');
+  await assert.rejects(first.initialize(), { code: '42830' });
+  const lookup = await pool.query("SELECT to_regclass('brainsnn_world_tenants')::text AS name");
+  assert.equal(lookup.rows[0].name, null, 'new tables from the failed migration were rolled back');
+  await pool.query('DROP TABLE brainsnn_world_projects');
+  const starts = await Promise.allSettled([first.initialize(), second.initialize()]);
+  for (const start of starts) if (start.status === 'rejected') throw start.reason;
+  const tenant = await first.provisionTenant({ name: 'Concurrent startup fixture' });
+  const persisted = await pool.query('SELECT name FROM brainsnn_world_tenants WHERE id=$1', [tenant.id]);
+  assert.equal(persisted.rows[0].name, tenant.name);
+}));
+
+test('project schema upgrades older inline evidence and adopts current tables in use', () => withIsolatedSchema(async (pool, multipleConnections) => {
+  const f = await fixture({ pool });
+  const initialize = () => createWorldProjectService({ pool, env: {} }).initialize();
+  try {
+    const project = await createProject(f);
+    const saved = await source(f, project, 'Original field notes');
+    await pool.query('DROP TABLE brainsnn_world_schema_migrations');
+    await pool.query(`ALTER TABLE brainsnn_world_sources ALTER COLUMN data_base64 SET NOT NULL,
+      ALTER COLUMN bytes TYPE INTEGER, DROP COLUMN storage_kind, DROP COLUMN object_manifest`);
+    await initialize();
+    const read = await f.call(`/projects/${project.id}/sources/${saved.resource.id}`);
+    assert.equal(read.status, 200);
+    assert.equal(read.data.source.storage_kind, 'inline');
+    assert.equal(Buffer.from(read.data.data_base64, 'base64').toString(), 'Original field notes');
+
+    // The previous release already has the current columns and indexes, but has no migration receipt.
+    await pool.query('DROP TABLE brainsnn_world_schema_migrations');
+    if (multipleConnections) {
+      const active = await pool.connect();
+      try {
+        await active.query('BEGIN');
+        await active.query('SELECT 1 FROM brainsnn_world_sources LIMIT 1');
+        await active.query('LOCK TABLE brainsnn_world_records, brainsnn_world_source_uploads IN ROW EXCLUSIVE MODE');
+        // Adoption and ordinary restarts can proceed while the application reads sources and writes records.
+        await initialize();
+        await initialize();
+      } finally {
+        try { await active.query('ROLLBACK'); } finally { active.release(); }
+      }
+    } else { await initialize(); }
+  } finally { await f.close(); }
+}));
 
 test('project ledger: retained evidence, independent decisions and exact physical-trial revision survive the full workflow',async()=>{
   const f=await fixture();
