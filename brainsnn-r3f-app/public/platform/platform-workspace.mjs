@@ -219,6 +219,8 @@ export async function renderKeys(main) {
     return;
   }
   const secret = h('div', { 'aria-live': 'polite' });
+  const issueButton = h('button', { type: 'submit', class: 'pf-primary', text: 'Issue key' });
+  let pendingIssue = null;
   const form = h('form', { class: 'pf-card pf-key-form', 'aria-label': 'Issue a key' },
     h('h2', { text: 'Issue a key' }),
     h('div', { class: 'pf-fields' },
@@ -228,22 +230,41 @@ export async function renderKeys(main) {
           .map(([value, label]) => h('option', { value, text: label })))),
       h('label', {}, h('span', { class: 'pf-label', text: 'Expires after' }), h('select', { class: 'pf-input', name: 'days' },
         [['30', '30 days'], ['90', '90 days'], ['365', '1 year']].map(([value, label]) => h('option', { value, text: label }))))),
-    h('div', { class: 'pf-actions' }, h('button', { type: 'submit', class: 'pf-primary', text: 'Issue key' })));
+    h('div', { class: 'pf-actions' }, issueButton));
+  form.addEventListener('input', () => { issueButton.textContent = 'Issue key'; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (issueButton.disabled) return;
     const data = new FormData(form);
+    const actorName = data.get('actor_name').trim(), role = data.get('role'), days = Number(data.get('days'));
+    const inputs = JSON.stringify([actorName, role, days]);
+    issueButton.disabled = true;
     try {
-      const issued = await api().createKey({ actor_name: data.get('actor_name').toString().trim(), role: data.get('role').toString(),
-        expires_at: new Date(Date.now() + Number(data.get('days')) * 86400000 - 60000).toISOString() });
+      if (pendingIssue?.inputs !== inputs) {
+        const request = api().prepareMutation('createKey', [{ actor_name: actorName, role,
+          expires_at: new Date(Date.now() + days * 86400000 - 60000).toISOString() }]);
+        pendingIssue = { inputs, request };
+      }
+      const issued = await pendingIssue.request.run();
+      pendingIssue = null;
       form.reset();
-      add(clear(secret), h('div', { class: 'pf-secret', role: 'alert' },
-        h('strong', { text: `Key for ${issued.key.actor_name}. Copy it now: it is shown once and never stored here.` }),
-        h('code', { class: 'pf-mono', text: issued.token }),
-        h('div', { class: 'pf-actions' },
-          h('button', { type: 'button', class: 'pf-primary', onclick: () => copy(issued.token, 'Key copied'), text: 'Copy key' }),
-          h('button', { type: 'button', class: 'pf-secondary', onclick: () => { clear(secret); }, text: 'I saved it' }))));
+      issueButton.textContent = 'Issue key';
+      if (issued.token_available && issued.token) {
+        add(clear(secret), h('div', { class: 'pf-secret', role: 'alert' },
+          h('strong', { text: `Key for ${issued.key.actor_name}. Copy it now. The token is shown once.` }),
+          h('code', { class: 'pf-mono', text: issued.token }),
+          h('div', { class: 'pf-actions' },
+            h('button', { type: 'button', class: 'pf-primary', onclick: () => copy(issued.token, 'Key copied'), text: 'Copy key' }),
+            h('button', { type: 'button', class: 'pf-secondary', onclick: () => { clear(secret); }, text: 'I saved it' }))));
+      } else {
+        add(clear(secret), h('p', { class: 'pf-note', role: 'status',
+          text: `The key for ${issued.key.actor_name} was already issued. If you need a replacement token, revoke ${issued.key.id} in the list below and issue a new key.` }));
+      }
       await drawKeys(table);
-    } catch (error) { add(clear(secret), explain(error)); }
+    } catch (error) {
+      if (pendingIssue) issueButton.textContent = 'Retry key request';
+      add(clear(secret), explain(error));
+    } finally { issueButton.disabled = false; }
   });
   const table = h('div', { class: 'pf-card', 'aria-live': 'polite' });
   add(main, form, secret, table);

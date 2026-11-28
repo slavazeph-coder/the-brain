@@ -93,7 +93,7 @@ try {
   await explorerSend(page, 'createProject', 201);
   // A retry with the same Idempotency-Key is answered from the ledger, not done twice.
   await page.getByRole('button', { name: 'Send again with the same Idempotency-Key' }).click();
-  await page.getByText('Replayed: same key, same answer').waitFor();
+  await page.getByText('Request replayed', { exact: true }).waitFor();
   assert.equal((await sdk('editor').listProjects()).projects.length, 1, 'the replay created nothing');
   await explorerSend(page, 'addSource', 201);
   await explorerSend(page, 'createRevision', 201);
@@ -145,6 +145,28 @@ try {
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   assert.ok(!stored.includes(secret), 'an issued key is never stored');
   await page.getByRole('button', { name: 'I saved it' }).click();
+  // The service commits the issuance, but the page receives a truncated first response.
+  const keyAttempts = [];
+  const keyRoute = '**/api/world/v1/keys';
+  await page.route(keyRoute, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    keyAttempts.push({ id: route.request().headers()['idempotency-key'], replay: response.headers()['idempotency-replayed'] });
+    if (keyAttempts.length === 1) return route.fulfill({ status: 201, contentType: 'application/json', body: '{"key":' });
+    return route.fulfill({ response });
+  });
+  await page.getByPlaceholder('e.g. Dana at Acme Robotics').fill('Retry fixture');
+  const keyForm = page.getByRole('form', { name: 'Issue a key' });
+  await keyForm.evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
+  await page.getByRole('button', { name: 'Retry key request' }).click();
+  await page.getByText('The key for Retry fixture was already issued.', { exact: false }).waitFor();
+  await page.unroute(keyRoute);
+  assert.equal(keyAttempts.length, 2, 'one submission and one explicit retry');
+  assert.ok(keyAttempts[0].id);
+  assert.equal(keyAttempts[1].id, keyAttempts[0].id);
+  assert.equal(keyAttempts[1].replay, 'true');
+  assert.equal((await sdk('admin').listKeys()).keys.filter(k => k.actor_name === 'Retry fixture').length, 1);
+  assert.equal(await page.getByRole('button', { name: 'Copy key' }).count(), 0);
   const readerRow = page.getByRole('row', { name: /Fixture reader/ });
   await readerRow.getByRole('button', { name: 'Revoke' }).click();
   await readerRow.getByRole('button', { name: /Revoke Fixture reader/ }).click();

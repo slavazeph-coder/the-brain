@@ -5,6 +5,8 @@
 // Nothing leaves the page and nothing is saved: the sandbox lives in memory and resets on reload. Processing, large
 // uploads and exports are not simulated and answer 501 sandbox-not-simulated.
 
+import { sha256 as hashBytes } from '../world/projects-sha256.mjs';
+
 export const SANDBOX_TENANT = 'Sandbox workspace';
 const ROLE_SCOPES = {
   reader: ['project:read', 'processing:read'],
@@ -15,7 +17,7 @@ const ROLE_SCOPES = {
 const LIMITS = { projects: 100, sourcesPerProject: 128, sourceBytes: 524288, projectSourceBytes: 16777216,
   tenantSourceBytes: 134217728, recordsPerProject: 1000, eventsPerProject: 2000, keys: 100, requestsPerHour: 1200,
   requestBytes: 1048576, idempotencyKeys: 20000 };
-const ID = /^[a-z0-9_-]{1,80}$/;
+const ID = /^[a-z][a-z0-9_-]{7,63}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const IDEMPOTENCY = /^[A-Za-z0-9:_-]{16,128}$/;
 
@@ -32,7 +34,10 @@ function bytesToBase64(bytes) {
 }
 function hex(bytes) { return [...bytes].map(b => b.toString(16).padStart(2, '0')).join(''); }
 function randomHex(n) { const bytes = new Uint8Array(n); globalThis.crypto.getRandomValues(bytes); return hex(bytes); }
-async function sha256(bytes) { return hex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))); }
+async function sha256(bytes) {
+  const subtle = globalThis.crypto.subtle;
+  return hex(subtle ? new Uint8Array(await subtle.digest('SHA-256', bytes)) : hashBytes(bytes));
+}
 function base64ToBytes(value) {
   const binary = atob(value);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
@@ -52,8 +57,10 @@ function shape(value, allowed, required = []) {
   if (missing.length) bad(`Provide ${missing.join(', ')}.`);
 }
 function text(value, name, limit, optional = false) {
-  if (optional && (value === undefined || value === null || value === '')) return '';
-  if (typeof value !== 'string' || !value.trim() || value.length > limit) bad(`Provide a ${name} of 1–${limit} characters.`);
+  if (optional && value === undefined) return '';
+  if (typeof value !== 'string' || value.length > limit || (!optional && !value.trim()) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
+    bad(`Use valid ${name} text (maximum ${limit} characters).`);
+  }
   return value.trim();
 }
 function finite(value, name, low, high) {
@@ -63,15 +70,13 @@ function finite(value, name, low, high) {
 function selection(value, options, name) { if (!options.includes(value)) bad(`Choose a supported ${name}.`); return value; }
 function identifier(value, name = 'identifier') { if (typeof value !== 'string' || !ID.test(value)) bad(`Provide a valid ${name} ID.`); return value; }
 function ids(value, name, { minimum = 1 } = {}) {
-  if (!Array.isArray(value) || value.length < minimum || value.length > 64 || new Set(value).size !== value.length) bad(`Provide distinct ${name} IDs.`);
+  if (!Array.isArray(value) || value.length < minimum || value.length > 32 || new Set(value).size !== value.length) bad(`Use ${minimum}–32 distinct ${name} IDs.`);
   return value.map(v => identifier(v, name));
 }
-function optionalValue(value) {
+function optionalValue(value, name) {
   if (value === undefined || value === null) return null;
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.length <= 2000) return value;
-  if (typeof value === 'boolean') return value;
-  bad('Provide a finite number, short text or true/false.');
+  if (typeof value === 'number') return finite(value, name, -1e12, 1e12);
+  return text(value, name, 1000);
 }
 
 /**
@@ -83,7 +88,8 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
   const actors = new Map();
   const keys = new Map(); // token -> key record
   const projects = new Map();
-  const ledger = new Map(); // `${key_id}:${idempotency}` -> { fingerprint, status, body }
+  const ledger = new Map(); // `${actor_id}:${idempotency}` -> { fingerprint, status, projectId, receipt }
+  let mutations = Promise.resolve();
   const usage = { api_requests: 0, processing_jobs_started: 0, processing_upload_bytes: 0, processing_artifact_bytes: 0 };
   const time = () => new Date(now()).toISOString();
   const newId = prefix => `${prefix}_${randomHex(12)}`;
@@ -114,12 +120,14 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     principals[role] = provision(name, role).token;
   }
 
+  const keyIsActive = key => key && !key.revoked_at && Date.parse(key.expires_at) > now();
+
   function authenticate(headers) {
     const auth = headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     if (!token) throw new SandboxError(401, 'api-key-required', 'Connect with a named project API credential.');
     const key = keys.get(token);
-    if (!key || key.revoked_at || Date.parse(key.expires_at) <= now()) throw new SandboxError(401, 'invalid-api-key', 'This project credential is invalid, expired or revoked.');
+    if (!keyIsActive(key)) throw new SandboxError(401, 'invalid-api-key', 'This project credential is invalid, expired or revoked.');
     const actor = actors.get(key.actor_id);
     return { key, actor, scopes: key.scopes };
   }
@@ -191,7 +199,6 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     expected(body, p);
     let resource, eventType;
     if (action === 'sources' && !resourceId) {
-      scope(principal, 'project:write');
       shape(body, ['expected_version', 'name', 'media_type', 'content_text', 'data_base64', 'sha256'], ['expected_version', 'name', 'media_type']);
       const name = text(body.name, 'source name', 160);
       if (typeof body.media_type !== 'string' || !/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/i.test(body.media_type) || body.media_type.length > 100) bad('Use a valid source media type without parameters.');
@@ -213,7 +220,6 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
       p.sources.push({ ...resource, data_base64: bytesToBase64(bytes) });
       eventType = 'source.retained';
     } else if (action === 'revisions' && !resourceId) {
-      scope(principal, 'project:write');
       shape(body, ['expected_version', 'label', 'kind', 'source_ids', 'robot', 'task', 'parent_revision_id'], ['expected_version', 'label', 'kind', 'source_ids', 'robot', 'task']);
       const kind = selection(body.kind, ['as_is', 'proposed'], 'revision kind');
       const sourceIds = ids(body.source_ids, 'source'); requireSources(p, sourceIds);
@@ -231,7 +237,6 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
       if (kind === 'as_is') { p.current_as_is_revision_id = resource.id; staleChanges(p, 'The current as-is revision changed. Rebase and review a new change request.'); }
       eventType = 'revision.recorded';
     } else if (action === 'evidence' && !resourceId) {
-      scope(principal, 'project:write');
       shape(body, ['expected_version', 'revision_id', 'source_id', 'component_id', 'kind', 'claim', 'value', 'unit', 'locator', 'uncertainty', 'status'], ['expected_version', 'revision_id', 'source_id', 'kind', 'claim', 'locator']);
       const revisionId = identifier(body.revision_id, 'revision'), sourceId = identifier(body.source_id, 'source');
       record(p, revisionId, 'revision'); requireSources(p, [sourceId]);
@@ -248,23 +253,22 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
       resource = { id: newId('ev'), revision_id: revisionId, source_id: sourceId,
         component_id: body.component_id === undefined || body.component_id === null ? null : text(body.component_id, 'component ID', 160),
         kind: selection(body.kind, ['measured', 'observed', 'inferred'], 'evidence kind'), claim: text(body.claim, 'evidence claim', 2000),
-        value: optionalValue(body.value), unit: text(body.unit, 'unit', 80, true), locator, uncertainty: optionalValue(body.uncertainty),
+        value: optionalValue(body.value, 'evidence value'), unit: text(body.unit, 'unit', 80, true), locator, uncertainty: optionalValue(body.uncertainty, 'uncertainty'),
         status: 'unreviewed', reviews: [], physical_validated: false, ...by };
       if (typeof resource.uncertainty === 'number' && resource.uncertainty < 0) bad('Numeric uncertainty must be nonnegative.');
       if (resource.kind === 'measured' && (typeof resource.value !== 'number' || !resource.unit)) bad('Measured evidence requires a finite numeric value and its unit.');
       p.evidence.push(resource);
       eventType = 'evidence.recorded';
     } else if (action === 'evidence' && resourceId) {
-      scope(principal, 'review:decide');
       shape(body, ['expected_version', 'decision', 'reason'], ['expected_version', 'decision', 'reason']);
       resource = record(p, resourceId, 'evidence');
+      if (resource.reviews.length >= 32) throw new SandboxError(429, 'evidence-review-limit', 'This evidence item reached its review-history limit. Record a new evidence item with its source.');
       const decision = selection(body.decision, ['confirmed', 'rejected'], 'evidence review decision');
       resource.reviews.push({ id: newId('decision'), decision, reason: text(body.reason, 'review reason', 2000), actor_id: principal.actor.id, actor_name: principal.actor.name, at: time() });
       resource.status = decision;
       if (decision === 'rejected') staleChanges(p, 'Reviewed evidence was rejected. A new change review is required.', c => c.evidence_ids.includes(resource.id) || c.proposed_revision_id === resource.revision_id);
       eventType = 'evidence.reviewed';
     } else if (action === 'changes' && !resourceId) {
-      scope(principal, 'project:write');
       shape(body, ['expected_version', 'base_revision_id', 'proposed_revision_id', 'title', 'reason', 'evidence_ids'], ['expected_version', 'base_revision_id', 'proposed_revision_id', 'title', 'reason', 'evidence_ids']);
       const base = record(p, identifier(body.base_revision_id), 'revision');
       const proposal = record(p, identifier(body.proposed_revision_id), 'revision');
@@ -281,7 +285,6 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     } else if (action === 'changes' && resourceId) {
       shape(body, ['expected_version', 'decision', 'reason', 'trial_id'], ['expected_version', 'decision', 'reason']);
       const decision = selection(body.decision, ['approve', 'reject', 'implemented', 'verified'], 'change decision');
-      scope(principal, decision === 'implemented' ? 'project:write' : 'review:decide');
       resource = record(p, resourceId, 'change');
       if (resource.base_revision_id !== p.current_as_is_revision_id || resource.status === 'stale') throw new SandboxError(409, 'stale-change', 'The change no longer matches the current site baseline or evidence.');
       if (decision !== 'implemented' && resource.proposed_by === principal.actor.id) throw new SandboxError(403, 'independent-review-required', 'A different named principal must review this change.');
@@ -318,7 +321,6 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
       resource.status = { approve: 'approved', reject: 'rejected', implemented: 'implemented', verified: 'verified' }[decision];
       eventType = `change.${resource.status}`;
     } else if (action === 'trials' && !resourceId) {
-      scope(principal, 'project:write');
       shape(body, ['expected_version', 'revision_id', 'robot_model', 'task', 'kind', 'outcome', 'prediction', 'source_ids', 'measurement_evidence_ids', 'notes', 'occurred_at'],
         ['expected_version', 'revision_id', 'robot_model', 'task', 'kind', 'outcome', 'prediction', 'source_ids', 'notes', 'occurred_at']);
       const revisionId = identifier(body.revision_id, 'revision'); const revision = record(p, revisionId, 'revision');
@@ -327,11 +329,14 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
       const sourceIds = ids(body.source_ids, 'source'); requireSources(p, sourceIds);
       const measurementIds = ids(body.measurement_evidence_ids || [], 'measurement evidence', { minimum: 0 });
       for (const id of measurementIds) { const e = record(p, id, 'evidence'); if (e.revision_id !== revisionId || e.kind !== 'measured') bad('Trial measurement evidence must be measured and bound to the same revision.'); }
-      const occurred = typeof body.occurred_at === 'string' && Number.isFinite(Date.parse(body.occurred_at)) && Date.parse(body.occurred_at) <= now() + 300000
-        ? new Date(body.occurred_at).toISOString() : bad('Provide when the trial happened, not in the future.');
+      const occurred = body.occurred_at;
+      if (typeof occurred !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(occurred) ||
+          !Number.isFinite(Date.parse(occurred)) || Date.parse(occurred) > now() + 300000) {
+        bad('Use an ISO timestamp for when this trial occurred, no more than five minutes in the future.');
+      }
       resource = { id: newId('trial'), revision_id: revisionId, robot_model: robotModel, task: trialTask, kind: selection(body.kind, ['physical', 'simulation'], 'trial kind'),
         outcome: selection(body.outcome, ['pass', 'fail', 'inconclusive'], 'trial outcome'), prediction: selection(body.prediction, ['pass', 'fail', 'unknown'], 'prediction'),
-        source_ids: sourceIds, measurement_evidence_ids: measurementIds, notes: text(body.notes, 'trial notes', 4000), occurred_at: occurred,
+        source_ids: sourceIds, measurement_evidence_ids: measurementIds, notes: text(body.notes, 'trial notes', 4000), occurred_at: new Date(occurred).toISOString(),
         recorded_project_version: p.version + 1, origin: 'operator-reported', physical_validated: false, ...by };
       resource.prediction_agreed = resource.prediction === 'unknown' || resource.outcome === 'inconclusive' ? null : resource.prediction === resource.outcome;
       p.trials.push(resource);
@@ -364,37 +369,41 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     }
     const principal = authenticate(headers);
     usage.api_requests += 1;
-    if (method === 'POST') {
-      // One mutation at a time, ledger lookup to receipt, as the service does under its tenant lock: two overlapping
-      // sends of one prepared request then replay instead of both applying.
-      const run = mutations.then(() => idempotent(method, path, headers, principal, body));
-      mutations = run.catch(() => {});
-      return run;
-    }
-    return route(method, path, principal, body);
+    return route(method, path, principal, body, headers.get('idempotency-key'));
   }
 
-  let mutations = Promise.resolve();
-  async function idempotent(method, path, headers, principal, body) {
-    const key = headers.get('idempotency-key');
-    if (typeof key !== 'string' || !IDEMPOTENCY.test(key)) throw new SandboxError(400, 'idempotency-key-required', 'Send an Idempotency-Key of 16–128 letters, numbers, colons, underscores or hyphens.');
-    const fingerprint = canonical({ method, path, body });
-    const prior = ledger.get(`${principal.key.id}:${key}`);
-    if (prior) {
-      if (prior.fingerprint !== fingerprint) throw new SandboxError(409, 'idempotency-conflict', 'This Idempotency-Key was already used for another request.');
-      // Like the service: a project mutation replays its receipt against the project as it is now.
-      const current = prior.projectId && projects.get(prior.projectId);
-      const body = current ? { project: aggregate(current), ...(prior.result.body.resource ? { resource: prior.result.body.resource } : {}), applied_version: prior.appliedVersion }
-        : prior.result.body;
-      return { status: prior.result.status, body: clone(body), replay: true };
-    }
-    const result = await route(method, path, principal, body);
-    if (result.body.project) result.body.applied_version = result.body.project.version;
-    ledger.set(`${principal.key.id}:${key}`, { fingerprint, result: clone(result), projectId: result.body.project?.id, appliedVersion: result.body.applied_version });
-    return result;
+  function runIdempotent(principal, requestKey, path, body, apply) {
+    if (!requestKey || !IDEMPOTENCY.test(requestKey)) throw new SandboxError(400, 'idempotency-key-required', 'Send an Idempotency-Key of 16–128 letters, numbers, colons, underscores or hyphens.');
+    // Match the service's tenant lock: credential recheck, replay lookup, mutation and receipt run together.
+    const run = mutations.then(async () => {
+      const fingerprint = await sha256(new TextEncoder().encode(canonical({ method: 'POST', path, body })));
+      if (!keyIsActive(principal.key)) throw new SandboxError(401, 'invalid-api-key', 'This credential was revoked or expired before the action.');
+      const ledgerKey = `${principal.actor.id}:${requestKey}`;
+      const prior = ledger.get(ledgerKey);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new SandboxError(409, 'idempotency-conflict', 'This Idempotency-Key was already used for another request.');
+        const replay = prior.projectId ? { project: aggregate(project(prior.projectId)), ...prior.receipt } : prior.receipt;
+        return { status: prior.status, body: replay, replay: true };
+      }
+      if (ledger.size >= LIMITS.idempotencyKeys) throw new SandboxError(429, 'ledger-limit', 'This workspace reached its retained request ledger limit.');
+      const result = await apply();
+      const { project: appliedProject, resource, token, ...receiptBody } = result.body;
+      let receipt = receiptBody;
+      if (appliedProject) {
+        result.body.applied_version = appliedProject.version;
+        receipt = { applied_version: appliedProject.version, ...(resource ? { resource } : {}) };
+      } else if (token) {
+        receipt.token_available = false;
+      }
+      ledger.set(ledgerKey, { fingerprint, status: result.status, projectId: appliedProject?.id, receipt: clone(receipt) });
+      return result;
+    });
+    mutations = run.catch(() => {});
+    return run;
   }
 
-  async function route(method, path, principal, body) {
+  async function route(method, path, principal, body, requestKey) {
+    const mutate = apply => runIdempotent(principal, requestKey, path, body, apply);
     if (method === 'GET' && path === '/me') {
       return { status: 200, body: { tenant: { id: tenant.id, name: tenant.name }, actor: { id: principal.actor.id, name: principal.actor.name, role: principal.key.role },
         identity: 'sandbox-key', scopes: principal.scopes, key: { id: principal.key.id, expires_at: principal.key.expires_at } } };
@@ -406,49 +415,61 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     }
     if (method === 'POST' && path === '/projects') {
       scope(principal, 'project:write'); shape(body, ['title', 'description'], ['title']);
-      if (projects.size >= LIMITS.projects) throw new SandboxError(429, 'project-limit', 'This workspace reached its project limit.');
-      const at = time();
-      const p = { id: newId('proj'), title: text(body.title, 'project title', 160), description: text(body.description, 'description', 4000, true), version: 1,
-        current_as_is_revision_id: null, created_by: principal.actor.id, created_at: at, updated_at: at,
-        sources: [], revisions: [], evidence: [], changes: [], trials: [], events: [] };
-      p.events.push({ id: newId('event'), type: 'project.created', resource_id: p.id, actor_id: principal.actor.id, actor_name: principal.actor.name,
-        role: principal.key.role, at, project_version: 1 });
-      projects.set(p.id, p);
-      return { status: 201, body: { project: aggregate(p) } };
+      return mutate(() => {
+        if (projects.size >= LIMITS.projects) throw new SandboxError(429, 'project-limit', 'This workspace reached its project limit.');
+        const at = time();
+        const p = { id: newId('proj'), title: text(body.title, 'project title', 160), description: text(body.description, 'description', 4000, true), version: 1,
+          current_as_is_revision_id: null, created_by: principal.actor.id, created_at: at, updated_at: at,
+          sources: [], revisions: [], evidence: [], changes: [], trials: [], events: [] };
+        p.events.push({ id: newId('event'), type: 'project.created', resource_id: p.id, actor_id: principal.actor.id, actor_name: principal.actor.name,
+          role: principal.key.role, at, project_version: 1 });
+        projects.set(p.id, p);
+        return { status: 201, body: { project: aggregate(p) } };
+      });
     }
     if (path === '/keys') {
       scope(principal, 'keys:manage');
       if (method === 'GET') return { status: 200, body: { keys: [...keys.values()].map(k => clone(k)) } };
       if (method === 'POST') {
-        shape(body, ['actor_name', 'actor_id', 'role', 'scopes', 'expires_at'], ['actor_name', 'role']);
-        if (!Object.hasOwn(ROLE_SCOPES, body.role) || typeof body.actor_name !== 'string' || !body.actor_name.trim() || body.actor_name.length > 120) bad('Choose a named principal and a supported role.');
-        const issued = provision(body.actor_name.trim(), body.role, body.actor_id, body.scopes ?? ROLE_SCOPES[body.role], body.expires_at);
-        return { status: 201, body: { key: clone(issued.key), token: issued.token, token_available: true } };
+        return mutate(() => {
+          shape(body, ['actor_name', 'actor_id', 'role', 'scopes', 'expires_at'], ['actor_name', 'role']);
+          if (!Object.hasOwn(ROLE_SCOPES, body.role) || typeof body.actor_name !== 'string' || !body.actor_name.trim() || body.actor_name.length > 120) bad('Choose a named principal and a supported role.');
+          const issued = provision(body.actor_name.trim(), body.role, body.actor_id, body.scopes, body.expires_at);
+          return { status: 201, body: { key: clone(issued.key), token: issued.token, token_available: true } };
+        });
       }
     }
     const keyMatch = path.match(/^\/keys\/([a-z0-9_-]+)\/revoke$/);
     if (method === 'POST' && keyMatch) {
       scope(principal, 'keys:manage'); shape(body, []);
-      const entry = [...keys.values()].find(k => k.id === keyMatch[1]);
-      if (!entry) throw new SandboxError(404, 'not-found', 'The credential was not found.');
-      entry.revoked_at = entry.revoked_at || time();
-      return { status: 200, body: { key: { id: entry.id, actor_id: entry.actor_id, revoked_at: entry.revoked_at } } };
+      const keyId = identifier(keyMatch[1], 'key');
+      return mutate(() => {
+        const entry = [...keys.values()].find(k => k.id === keyId);
+        if (!entry) throw new SandboxError(404, 'not-found', 'The credential was not found.');
+        entry.revoked_at = entry.revoked_at || time();
+        return { status: 200, body: { key: { id: entry.id, actor_id: entry.actor_id, revoked_at: entry.revoked_at } } };
+      });
     }
     const projectMatch = path.match(/^\/projects\/([a-z0-9_-]+)(?:\/([a-z]+)(?:\/([a-z0-9_-]+)(?:\/(review|decisions|content))?)?)?$/);
     if (projectMatch) {
       const [, projectId, action, resourceId, verb] = projectMatch;
-      // Like the service: reading needs project:read; each mutation checks its own write or review scope.
-      if (method === 'GET') scope(principal, 'project:read');
-      const p = project(projectId);
-      if (method === 'GET' && !action) return { status: 200, body: { project: aggregate(p) } };
-      if (method === 'GET' && action === 'sources' && resourceId && !verb) {
-        const source = p.sources.find(s => s.id === resourceId);
-        if (!source) throw new SandboxError(404, 'not-found', 'This source was not found.');
-        const { data_base64, created_by_name, ...rest } = source;
-        return { status: 200, body: { source: rest, data_base64 } };
+      if (method === 'GET') {
+        scope(principal, 'project:read');
+        const p = project(projectId);
+        if (!action) return { status: 200, body: { project: aggregate(p) } };
+        if (action === 'sources' && resourceId && !verb) {
+          const source = p.sources.find(s => s.id === resourceId);
+          if (!source) throw new SandboxError(404, 'not-found', 'This source was not found.');
+          const { data_base64, created_by_name, ...rest } = source;
+          return { status: 200, body: { source: rest, data_base64 } };
+        }
       }
-      if (method === 'POST' && ((action === 'evidence' && verb === 'review') || (action === 'changes' && verb === 'decisions') || (!resourceId && !verb))) {
-        return mutateProject(principal, p, action, resourceId, body);
+      if (method === 'POST' && ['sources', 'revisions', 'evidence', 'changes', 'trials'].includes(action) &&
+          ((!resourceId && !verb) || (action === 'evidence' && verb === 'review') || (action === 'changes' && verb === 'decisions'))) {
+        // A replacement credential still needs the mutation's scope before it can replay a receipt.
+        const requiresWrite = !resourceId || (action === 'changes' && body.decision === 'implemented');
+        scope(principal, requiresWrite ? 'project:write' : 'review:decide');
+        return mutate(() => mutateProject(principal, project(projectId), action, resourceId, body));
       }
     }
     if (path.startsWith('/processing/') || /\/(export|source-uploads|content)/.test(path)) {

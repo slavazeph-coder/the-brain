@@ -88,6 +88,7 @@ async function detail(op) {
   for (const input of Object.values(paramInputs)) input.addEventListener('input', refreshCode);
 
   const send = async (reuseKey = false) => {
+    if (sendButton.disabled) return;
     if (!state.mode && !op.public) { toast('Connect first: start the sandbox or use your key.', 'warn'); return; }
     const path = currentPath();
     if (/\{[a-z_]+\}/.test(path)) { toast('Fill in the IDs in the path first.', 'warn'); return; }
@@ -116,7 +117,7 @@ async function detail(op) {
         h('span', { class: `pf-status ${result.ok ? 'is-ok' : 'is-bad'}`, text: String(result.status) }),
         h('span', { class: 'pf-mono pf-faint', text: `${result.ms} ms` }),
         result.requestId ? h('span', { class: 'pf-mono pf-faint', text: result.requestId }) : null,
-        result.replayed ? h('span', { class: 'pf-chip', text: 'Replayed: same key, same answer, nothing done twice' }) : null),
+        result.replayed ? h('span', { class: 'pf-chip', text: 'Request replayed' }) : null),
       result.ok ? null : explain({ ...(result.body?.error || {}), requestId: result.requestId }),
       jsonView(result.body),
       result.ok && lastKey ? h('p', { class: 'pf-fine' }, 'Networks fail. ',

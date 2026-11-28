@@ -77,14 +77,16 @@ async function workflow({ baseUrl, fetchImpl, tokens }) {
   project = measured.project;
   project = (await step('confirm measurement', () => reviewer.reviewEvidence(project.id, measured.resource.id, { expected_version: project.version, decision: 'confirmed', reason: 'Tape photo.' }))).project;
   const trialAt = Date.now() + 1000;
-  const physical = (outcome, at) => editor.createTrial(project.id, { expected_version: project.version, revision_id: proposed.resource.id, robot_model: 'Cart AMR',
+  const physical = (outcome, occurred_at) => editor.createTrial(project.id, { expected_version: project.version, revision_id: proposed.resource.id, robot_model: 'Cart AMR',
     task: 'Dock to aisle 4 around the crate.', kind: 'physical', outcome, prediction: 'pass', source_ids: [source.resource.id], measurement_evidence_ids: [measured.resource.id],
-    notes: 'Contract fixture.', occurred_at: new Date(at).toISOString() });
-  const passed = await step('physical pass', () => physical('pass', trialAt));
+    notes: 'Contract fixture.', occurred_at });
+  const passed = await step('physical pass', () => physical('pass', new Date(trialAt).toISOString()));
   project = passed.project;
-  project = (await step('later physical fail', () => physical('fail', trialAt + 1000))).project;
+  project = (await step('later physical fail', () => physical('fail', new Date(trialAt + 1000).toISOString()))).project;
   await step('earlier pass cannot verify', () => reviewer.decideChange(project.id, change.resource.id, { expected_version: project.version, decision: 'verified', reason: 'Passed once.', trial_id: passed.resource.id }));
-  await step('get project', () => reader.getProject(project.id));
+  await step('date-only trial refused', () => physical('pass', new Date(trialAt).toISOString().slice(0, 10)));
+  const readBack = await step('get project', () => reader.getProject(project.id));
+  assert.equal(readBack.project.version, project.version, 'an invalid trial does not advance the project');
   await step('get source', () => reader.getSource(project.id, source.resource.id));
   await step('reader cannot write', () => reader.createProject({ title: 'Nope' }));
   await step('empty title refused', () => editor.createProject({ title: '' }));
@@ -136,7 +138,7 @@ test('the sandbox answers the scripted workflow exactly like the real service', 
     assert.deepEqual(codes, {
       'stale version refused': 'stale-version', 'measured without value refused': 'invalid-input', 'editor cannot approve': 'forbidden',
       'approval waits for evidence': 'evidence-unreviewed', 'approve twice refused': 'invalid-transition', 'verification needs a trial id': 'invalid-input', 'earlier pass cannot verify': 'latest-physical-trial-required',
-      'reader cannot write': 'forbidden', 'empty title refused': 'invalid-input', 'unknown project': 'not-found', 'keys need admin': 'forbidden',
+      'date-only trial refused': 'invalid-input', 'reader cannot write': 'forbidden', 'empty title refused': 'invalid-input', 'unknown project': 'not-found', 'keys need admin': 'forbidden',
       'revoked key refused': 'invalid-api-key', 'no key': 'missing_api_key', 'key reuse refused': 'idempotency-conflict',
       'no idempotency key': 'idempotency-key-required', 'json required': 'json-required',
     });
@@ -287,6 +289,89 @@ async function checkConcurrentSources({ baseUrl, fetchImpl = fetch, tokens }) {
   assert.ok(final.sources.some(s => s.id === corrected.resource.id));
 }
 
+async function checkCredentialIssueReplay({ baseUrl, fetchImpl = fetch, tokens }) {
+  const requestKey = createIdempotencyKey();
+  const issue = async () => {
+    const response = await fetchImpl(`${baseUrl}/keys`, {
+      method: 'POST', body: JSON.stringify({ actor_name: 'Replay reader', role: 'reader' }),
+      headers: { Authorization: `Bearer ${tokens.admin}`, 'Content-Type': 'application/json', 'Idempotency-Key': requestKey },
+    });
+    return { status: response.status, body: await response.json(), replayed: response.headers.get('Idempotency-Replayed') };
+  };
+  const responses = await Promise.all([issue(), issue()]);
+  const first = responses.find(response => response.replayed === null);
+  const replay = responses.find(response => response.replayed === 'true');
+  assert.ok(first && replay, 'concurrent issuance produces one new credential and one replay');
+  assert.equal(first.status, 201);
+  assert.equal(first.replayed, null);
+  assert.equal(typeof first.body.token, 'string');
+  assert.equal(first.body.token_available, true);
+  assert.equal(replay.status, 201);
+  assert.equal(replay.replayed, 'true');
+  assert.deepEqual(replay.body.key, first.body.key);
+  assert.equal(Object.hasOwn(replay.body, 'token'), false, 'credential material is only returned on first issuance');
+  assert.equal(replay.body.token_available, false);
+}
+
+async function checkCredentialRotationReplay({ baseUrl, fetchImpl, tokens }) {
+  const client = apiKey => createProjectsClient({ apiKey, baseUrl, fetchImpl });
+  const admin = client(tokens.admin), editor = client(tokens.editor);
+  const details = { actor_name: 'Rotating editor', role: 'editor' };
+  const original = await admin.createKey(details);
+  const originalEditor = client(original.token);
+  const { project } = await originalEditor.createProject({ title: 'Credential rotation' });
+  const body = { expected_version: project.version, name: 'original.txt', media_type: 'text/plain', content_text: 'First source' };
+  const options = { idempotencyKey: createIdempotencyKey() };
+  const first = await originalEditor.addSource(project.id, body, options);
+
+  const replacement = { ...details, actor_id: original.key.actor_id };
+  const writer = client((await admin.createKey({ ...replacement, scopes: ['project:write'] })).token);
+  const reader = client((await admin.createKey({ ...replacement, scopes: ['project:read'] })).token);
+  await admin.revokeKey(original.key.id, {});
+
+  const followUp = await editor.addSource(project.id, {
+    ...body, expected_version: first.applied_version, name: 'follow-up.txt',
+  }, options);
+  const replay = await writer.addSource(project.id, body, options);
+  assert.deepEqual(replay.resource, first.resource);
+  assert.equal(replay.applied_version, first.applied_version);
+  assert.equal(replay.project.version, followUp.applied_version);
+  assert.equal(replay.project.sources.length, 2);
+  await assert.rejects(reader.addSource(project.id, body, options), { status: 403, code: 'forbidden' });
+}
+
+async function checkEvidenceReviewLimits({ baseUrl, fetchImpl, tokens }) {
+  const editor = createProjectsClient({ apiKey: tokens.editor, baseUrl, fetchImpl });
+  const reviewer = createProjectsClient({ apiKey: tokens.reviewer, baseUrl, fetchImpl });
+  const { project } = await editor.createProject({ title: 'Evidence review limits' });
+  const source = await editor.addSource(project.id, { expected_version: project.version, name: 'field.txt', media_type: 'text/plain', content_text: 'Measured clearance' });
+  const revision = { expected_version: source.applied_version, label: 'Survey', kind: 'as_is',
+    source_ids: [source.resource.id], robot: { model: 'Cart' }, task: { kind: 'route', goal: 'Dock' } };
+  const tooManyIds = Array.from({ length: 33 }, (_, i) => `src_fixture_${i}`);
+  const invalid = { status: 422, code: 'invalid-input' };
+  await assert.rejects(editor.createRevision(project.id, { ...revision, source_ids: tooManyIds }), invalid);
+  const baseline = await editor.createRevision(project.id, revision);
+  const evidence = { expected_version: baseline.applied_version, revision_id: baseline.resource.id,
+    source_id: source.resource.id, kind: 'observed', claim: 'Reported clearance', locator: { note: 'Field notes' } };
+  for (const value of [true, 1e12 + 1, 'a'.repeat(1001)]) {
+    await assert.rejects(editor.addEvidence(project.id, { ...evidence, value }), invalid);
+  }
+  const added = await editor.addEvidence(project.id, { ...evidence, value: '  tape  ' });
+  assert.equal(added.resource.value, 'tape');
+  let version = added.applied_version;
+  for (let i = 0; i < 32; i++) {
+    const review = await reviewer.reviewEvidence(project.id, added.resource.id, { expected_version: version, decision: 'confirmed', reason: 'Checked the field notes.' });
+    version = review.applied_version;
+  }
+  await assert.rejects(reviewer.reviewEvidence(project.id, added.resource.id, {
+    expected_version: version, decision: 'rejected', reason: 'Review beyond the allowed history.',
+  }), { status: 429, code: 'evidence-review-limit' });
+  const { project: after } = await reviewer.getProject(project.id);
+  assert.equal(after.version, version);
+  assert.equal(after.evidence[0].status, 'confirmed');
+  assert.equal(after.evidence[0].reviews.length, 32);
+}
+
 test('sandbox and production mutation contracts', async t => {
   const fixture = await startProjectPlatformFixture({ tenantId: `tenant_platform_later_${randomUUID().slice(0, 8)}` });
   try {
@@ -300,10 +385,38 @@ test('sandbox and production mutation contracts', async t => {
         await t.test(`${name}: latest physical ${outcome} withdraws verification`, () => checkTrialInvalidation(api, outcome));
       }
       await t.test(`${name}: concurrent source requests apply once and replay once`, () => checkConcurrentSources(api));
+      await t.test(`${name}: credential issuance returns its token only once`, () => checkCredentialIssueReplay(api));
+      await t.test(`${name}: rotation preserves actor receipts while narrowed scopes still apply`, () => checkCredentialRotationReplay(api));
+      await t.test(`${name}: evidence bounds and review history match the contract`, () => checkEvidenceReviewLimits(api));
     }
   } finally {
     await fixture.close();
   }
+});
+
+test('the sandbox rechecks credentials when a queued mutation begins', async () => {
+  const sandbox = createSandboxApi();
+  const client = apiKey => createProjectsClient({ apiKey, baseUrl: '/api/world/v1', fetchImpl: sandbox.fetch });
+  const admin = client(sandbox.principals.admin);
+  const issued = await admin.createKey({ actor_name: 'Queued writer', role: 'editor' });
+  const writer = client(issued.token);
+  const { project } = await writer.createProject({ title: 'Queued revocation' });
+  const payload = { expected_version: project.version, name: 'retained.txt', media_type: 'text/plain', content_text: 'Retained source' };
+  const options = { idempotencyKey: createIdempotencyKey() };
+  const retained = await writer.addSource(project.id, payload, options);
+  const revoke = admin.revokeKey(issued.key.id, {});
+  const replay = writer.addSource(project.id, payload, options);
+  const queued = writer.addSource(project.id, {
+    expected_version: retained.applied_version, name: 'queued.txt', media_type: 'text/plain', content_text: 'Queued source',
+  });
+  await Promise.all([
+    revoke,
+    assert.rejects(replay, { status: 401, code: 'invalid-api-key' }),
+    assert.rejects(queued, { status: 401, code: 'invalid-api-key' }),
+  ]);
+  const { project: after } = await admin.getProject(project.id);
+  assert.equal(after.version, retained.applied_version);
+  assert.deepEqual(after.sources.map(source => source.id), [retained.resource.id]);
 });
 
 /** An admin narrows a new key to some of its role's scopes, as the service allows; the sandbox must keep the narrowing. */
@@ -315,6 +428,7 @@ async function narrowedKey({ baseUrl, fetchImpl, tokens }) {
   const read = await attempt(() => narrow.listProjects());
   const write = await attempt(() => narrow.createProject({ title: 'Should be refused' }));
   const outsideRole = await attempt(() => admin.createKey({ actor_name: 'Reader with write', role: 'reader', scopes: ['project:write'] }));
+  const nullScopes = await attempt(() => admin.createKey({ actor_name: 'Null scopes', role: 'reader', scopes: null }));
   const tooLong = await attempt(() => admin.createKey({ actor_name: 'Long key', role: 'reader', expires_at: new Date(Date.now() + 400 * 86400000).toISOString() }));
   // Least privilege: a write-only editor key can add a source but not read the project back.
   const writer = createProjectsClient({ apiKey: (await admin.createKey({ actor_name: 'Write-only editor', role: 'editor', scopes: ['project:write'] })).token, baseUrl, fetchImpl });
@@ -324,7 +438,7 @@ async function narrowedKey({ baseUrl, fetchImpl, tokens }) {
   const unreadable = await attempt(() => writer.getProject(made.project.id));
   const soon = new Date(Date.now() + 7 * 86400000).toISOString();
   const week = await admin.createKey({ actor_name: 'Week key', role: 'reader', expires_at: soon });
-  return { scopes: issued.key.scopes, read: read.ok === true, write: write.code, outsideRole: outsideRole.code, tooLong: tooLong.code,
+  return { scopes: issued.key.scopes, read: read.ok === true, write: write.code, outsideRole: outsideRole.code, nullScopes: nullScopes.code, tooLong: tooLong.code,
     weekExpiry: week.key.expires_at === soon, writeOnlyAddsSource: sourced.ok === true && sourced.body.resource.name === 'w.json', writeOnlyRead: unreadable.code };
 }
 
@@ -335,7 +449,7 @@ test('a key narrowed to some of its role\'s scopes stays narrow, and key rules m
       tokens: Object.fromEntries(Object.entries(fixture.credentials).map(([role, value]) => [role, value.token])) });
     const sandbox = createSandboxApi();
     const simulated = await narrowedKey({ baseUrl: '/api/world/v1', fetchImpl: sandbox.fetch, tokens: sandbox.principals });
-    assert.deepEqual(real, { scopes: ['project:read'], read: true, write: 'forbidden', outsideRole: 'invalid-input', tooLong: 'invalid-input', weekExpiry: true,
+    assert.deepEqual(real, { scopes: ['project:read'], read: true, write: 'forbidden', outsideRole: 'invalid-input', nullScopes: 'invalid-input', tooLong: 'invalid-input', weekExpiry: true,
       writeOnlyAddsSource: true, writeOnlyRead: 'forbidden' });
     assert.deepEqual(simulated, real);
   } finally {

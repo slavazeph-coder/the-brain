@@ -121,3 +121,12 @@ footprints.
 - **Network:** Node's built-in `fetch` in this sandbox needs `NODE_USE_ENV_PROXY=1` to reach the internet.
 - **Codex cadence:** each push draws about two yellow findings, mostly sandbox parity. Rule used: fix safety bugs and
   red CI before merging; defer the rest to a follow-up PR.
+
+## Sandbox credential replay follow-up (Nov 28)
+
+- Scope checks run before replay. The sandbox checks credential activity again when the queued mutation starts.
+- Receipt identity follows the named actor across credential replacement. Project replays combine the current project with
+  the original applied version and resource. Key issuance replays return metadata without the token.
+- Keep the production-handler and sandbox contract tests together in `tests/world/platform-sandbox.test.mjs`.
+- The Keys form retains its prepared SDK request across a failed response. Its Chromium check truncates a
+  committed issuance response, retries the form and verifies one credential for that person.
