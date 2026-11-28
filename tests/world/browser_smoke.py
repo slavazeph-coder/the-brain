@@ -165,7 +165,7 @@ def check_front_door(page, base):
     assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/walk/','/world/','/platform/']
     for i in range(3):assert doors.nth(i).locator('.fd-door-limit').inner_text().strip(),'Each door states its limitation'
     nav=page.get_by_role('navigation',name='Main navigation',exact=True)
-    assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['World Builder','Creative Engine','API','Lab']
+    assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['Playground','Creative Engine','API','Lab']
     assert all(a.is_visible() for a in nav.locator(':scope > a').all()),'Every primary link stays visible on a phone'
     assert page.locator('header .world-nav-cta').get_attribute('href')=='/walk/'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
@@ -190,8 +190,8 @@ def check_routes(browser, base):
     page.set_viewport_size({'width':844,'height':390})
     assert page.evaluate('document.documentElement.scrollHeight <= innerHeight+1'),'Landscape must not add a second outer scrollbar'
     page.set_viewport_size({'width':390,'height':844})
-    # Site pages keep their own navigation; opening them leaves the current playground intact.
-    for query, path, selector in [('classic', '/?classic=1', '#lobby-title'), ('research lab', '/lab', 'h1')]:
+    # The classic lobby is a separate site page: it opens in a new tab and leaves the playground intact.
+    for query, path, selector in [('classic', '/?classic=1', '#lobby-title')]:
         frame.locator('#studio-search-open').click()
         frame.locator('#studio-search').fill(query)
         with ctx.expect_page() as opened:
@@ -202,6 +202,15 @@ def check_routes(browser, base):
         assert destination.locator('iframe[src="/world/index.html"]').count() == 0
         destination.close()
         frame.locator('#studio-search').press('Escape')
+    # Every other BrainSNN tool (here the lab) opens inside the playground's workbench, without its site header.
+    frame.locator('#studio-search-open').click()
+    frame.locator('#studio-search').fill('lab experiments')
+    frame.locator('#studio-panel [data-studio-target="/lab"]').click()
+    lab = frame.locator('#studio-workbench-frame').element_handle().content_frame()
+    lab.locator('h1').first.wait_for()
+    assert lab.url.endswith('/lab') and lab.evaluate("document.documentElement.dataset.embedded") == 'studio'
+    assert not lab.locator('.public-nav').first.is_visible()
+    frame.locator('#studio-workbench-close').click()
     frame.locator('#studio-search-open').click()
     frame.locator('#studio-search').fill('move blocks')
     frame.locator('#studio-panel [data-studio-target="/arena/index.html"]').click()

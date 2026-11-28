@@ -54,7 +54,8 @@ h1 :is(span, em, strong, b) { font-family: inherit !important; font-weight: inhe
 }
 
 /* One focus ring. Some surfaces removed outlines; keyboard users need to see where they are. */
-:focus-visible {
+/* Headings and panels that receive focus from code (tabindex="-1") keep the page's own treatment. */
+:focus-visible:not([tabindex="-1"]) {
   outline: 2px solid var(--b-focus) !important;
   outline-offset: 2px !important;
 }
@@ -96,3 +97,7 @@ input[type="file"]::file-selector-button:hover { background: color-mix(in srgb, 
   display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; font-size: 14px; line-height: 1;
 }
 :where(a.brand, a.bh-brand, a.pf-brand) { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+
+/* Inside the playground's workbench the playground bar is the navigation: each tool drops the site header,
+   footer and "back to BrainSNN" links that would otherwise repeat it, or load the homepage inside the frame. */
+html[data-embedded] :is(.public-nav, .world-footer, .bh-skip, .al-header, .al-footer, .sidebar-site-link, .app-mobile-brand) { display: none !important; }

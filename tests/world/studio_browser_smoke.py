@@ -305,7 +305,9 @@ def verify_browser(engine, url, output, axe_script):
         response = page.goto(url, wait_until='domcontentloaded')
         assert response and response.ok, url
         expect(page.locator('#objects option').first).to_be_attached()
-        expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_count(len(CHAPTERS))
+        # The six showcase chapters plus More tools, which holds every BrainSNN tool outside World Builder.
+        expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_count(len(CHAPTERS) + 1)
+        expect(page.locator('#studio-chapter-more')).to_be_visible()
         sizes = chapter_sizes(page)
         flow = verify_flow(page)
         draft = make_map_edit(page)

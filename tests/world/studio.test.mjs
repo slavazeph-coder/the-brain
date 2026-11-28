@@ -92,3 +92,36 @@ test('each chapter opens on two core tools, a dozen in all, and every core name 
   // Search ignores the split: every tool stays findable.
   assert.equal(searchFeatures(chapters, '').length, features.length);
 });
+
+test('the playground reaches every BrainSNN tool, and only registered ones load in its workbench', async () => {
+  const { moreTools, PLAYGROUND_PAGES, isPlaygroundRoute, findToolBySlug, slugify } = await import('../../brainsnn-r3f-app/public/world/playground-catalog.mjs');
+  assert.ok(moreTools.features.length >= 20, 'Walk, Arena, the platform, the Creative Engine and the lab are listed');
+  assert.ok(CHAPTER_ICONS[moreTools.id] && CHAPTER_SHORT[moreTools.id], 'More tools has a picture and a short name');
+  const slugs = moreTools.features.map(feature => feature.slug);
+  assert.equal(new Set(slugs).size, slugs.length, 'slugs are unique');
+  for (const feature of moreTools.features) {
+    assert.equal(isWorkbenchPage(feature.target), true, feature.target);
+    assert.equal(featurePlace(feature.target), 'workbench', feature.target);
+    assert.ok(feature.label && feature.detail && feature.access, feature.slug);
+  }
+  for (const target of ['/walk/', '/platform/', '/app', '/agent-lab', '/toys/defend-the-brain', '/lab/meshlets/']) assert.ok(PLAYGROUND_PAGES.has(target), target);
+  // Neither the playground nor the homepage nor other sites load inside the workbench.
+  for (const target of ['/', '/world/', '/world/index.html', 'https://example.com/app', '/app?next=https://example.com', '/arena/other.html']) {
+    assert.equal(isWorkbenchPage(target), false, target);
+  }
+  // Tools can move between their own views inside the workbench, never to the playground or the homepage.
+  for (const path of ['/app/improve', '/app/history', '/office', '/lab/powder', '/toys/draft-duel', '/walk/', '/platform/', '/arena/gym-pilot.html', '/scan']) assert.equal(isPlaygroundRoute(path), true, path);
+  for (const path of ['/', '/world/', '/world/index.html', '/api/world/v1/status', '/app/../server.ts']) assert.equal(isPlaygroundRoute(path), false, path);
+  // Deep links: World Builder's own activities by label, the rest by slug; anything else opens nothing.
+  const all = [...chapters, moreTools];
+  assert.equal(findToolBySlug(all, 'agent-lab').feature.target, '/agent-lab');
+  assert.equal(findToolBySlug(all, slugify('Review what changed in a building')).feature.target, '/world/asbuilt.html#asbuilt-example');
+  for (const bad of ['', 'nope', '../app', 'AGENT-LAB', 'a'.repeat(60)]) assert.equal(findToolBySlug(all, bad), null, bad);
+});
+
+test('the World Builder page loads the playground catalog and the offline shell keeps it', async () => {
+  const [app, shell] = await Promise.all([read('app.mjs'), read('sw.js')]);
+  assert.match(app, /from '\.\/playground-catalog\.mjs'/u);
+  assert.match(app, /chapters:playgroundChapters/u);
+  assert.ok(shell.includes("'./playground-catalog.mjs'"));
+});

@@ -315,7 +315,10 @@ html[data-contrast=more] #unified-workspace[data-flow] :is(.robot-setup,.workspa
 html[data-contrast=more] #unified-workspace[data-flow] .workspace-journey::before{color:#e3e6ee}
 
 /* Tablet: the bar keeps one row; the chapter strip scrolls. */
-@media(max-width:1600px){.studio-chapter-count{display:none}}
+/* Seven chapters (with More tools) keep one row on desktop: the bar is width-capped, so the names carry the
+   chapters and the icons and counts step aside (it overflowed at 1920px even with six). Phones scroll as before. */
+.studio-chapter-count{display:none}
+@media(min-width:761px){body.playground .studio-chapter-icon{display:none}body.playground .studio-chapter{gap:0}}
 @media(min-width:761px) and (max-width:1600px){.studio-home{max-width:210px}body.playground .studio-chapter{padding:0 10px}.mission-hud-words small [data-mission-level],.mission-hud-words small .mission-level-sep{display:none}}
 @media(max-width:1320px){.studio-home{max-width:200px}}
 @media(max-width:900px){body.playground .hero{align-items:flex-start;flex-direction:column;gap:8px}}
@@ -352,3 +355,4 @@ body.playground .studio-more-tools{display:flex;align-items:center;justify-conte
 body.playground .studio-more-tools:hover{border-style:solid;background:var(--studio-card)}
 body.playground .studio-more-tools:focus-visible{outline:2px solid #68eaff;outline-offset:2px}
 html[data-contrast=more] body.playground .studio-more-tools{border-color:#c3c8d6;border-style:solid}
+@media(min-width:761px) and (max-width:1320px){body.playground .studio-chapter{padding:0 8px;font-size:14px}}

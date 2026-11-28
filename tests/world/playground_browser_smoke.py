@@ -1,0 +1,99 @@
+"""The one playground: every BrainSNN tool opens in World Builder's workbench, beside the world, without the
+tool's own site header or footer. Deep links (/world/?open=<tool>) open a tool straight away.
+
+Run against the production build (the React routes need it): WORLD_SITE_URL (default http://127.0.0.1:4180),
+WORLD_BROWSERS, PLAYWRIGHT_CHROMIUM_PATH.
+"""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.environ.get('WORLD_SITE_URL', 'http://127.0.0.1:4180').rstrip('/')
+
+
+def open_playground(page, query=''):
+    page.goto(f'{BASE}/world/index.html?nosw=1{query}', wait_until='load')
+    page.locator('#studio-chapter-more').wait_for(state='attached')
+
+
+def ready(page, title):
+    expect(page.locator('#studio-workbench')).to_have_attribute('data-state', 'ready', timeout=30000)
+    expect(page.locator('#studio-workbench-title')).to_have_text(title)
+
+
+def any_visible(locator):
+    return any(locator.nth(i).is_visible() for i in range(locator.count()))
+
+
+def check(browser, viewport):
+    phone = viewport['width'] < 500
+    context = browser.new_context(viewport=viewport, service_workers='block', reduced_motion='reduce',
+                                  **({'is_mobile': True, 'has_touch': True} if phone else {}))
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    tool = page.frame_locator('#studio-workbench-frame')
+
+    # A deep link opens the tool straight away; inside the playground it drops its own site chrome.
+    open_playground(page, '&open=agent-lab')
+    ready(page, 'Agent Lab')
+    tool.locator('h1').first.wait_for()
+    assert not any_visible(tool.locator('.al-header')), 'Agent Lab header hidden in the playground'
+    expect(tool.locator('html')).to_have_attribute('data-embedded', 'studio')
+
+    # More tools lists everything outside World Builder; phones have no chapter row and search instead.
+    tools = page.locator('#studio-panel .studio-tool')
+    if phone:
+        page.locator('#studio-search-open').click()
+        page.locator('#studio-search').fill('draft before publishing')
+    else:
+        page.locator('#studio-chapter-more').click()
+        assert tools.count() >= 5, 'More tools opens on its core tools'
+        page.locator('#studio-more-tools').click()
+        assert tools.count() >= 20, 'and expands to every tool'
+    tools.filter(has_text='Check a draft before publishing').first.click()
+    ready(page, 'Check a draft before publishing')
+    tool.locator('textarea').first.wait_for(timeout=30000)
+    assert not any_visible(tool.locator('.public-nav')), 'no second site header inside the playground'
+    assert not any_visible(tool.locator('.sidebar-site-link')), 'no link that would load the homepage inside the frame'
+
+    # Find a tool searches the whole catalogue; Walk opens with its controls but without its site bar.
+    page.locator('#studio-search-open').click()
+    page.locator('#studio-search').fill('walk a space')
+    tools.filter(has_text='Walk a space with your phone').first.click()
+    ready(page, 'Walk a space with your phone')
+    tool.get_by_role('button', name='Start a walk').wait_for()
+
+    # The developer platform keeps its header: its sandbox, key and theme controls live there.
+    open_playground(page, '&open=developer-platform')
+    ready(page, 'Developer platform')
+    tool.get_by_role('button', name='Start in the sandbox').wait_for()
+
+    # Back to my world closes the tool and unloads it.
+    page.locator('#studio-workbench-close').click()
+    expect(page.locator('#studio-workbench')).to_be_hidden()
+    assert page.locator('#studio-workbench-frame').get_attribute('src') == 'about:blank'
+
+    # Unknown deep links open nothing.
+    open_playground(page, '&open=not-a-tool')
+    page.wait_for_timeout(500)
+    expect(page.locator('#studio-workbench')).to_be_hidden()
+
+    # No sideways page scroll; on desktop all seven chapters fit the bar's row.
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    if not phone:
+        row = page.evaluate("() => { const r = document.getElementById('studio-chapters'); return [r.clientWidth, r.scrollWidth]; }")
+        assert row[1] <= row[0] + 1, f'all seven chapters fit at {viewport["width"]}px: {row}'
+    assert not errors, errors
+    context.close()
+
+
+if __name__ == '__main__':
+    with sync_playwright() as playwright:
+        for name in os.environ.get('WORLD_BROWSERS', 'chromium').split(','):
+            executable = os.environ.get('PLAYWRIGHT_CHROMIUM_PATH')
+            browser = getattr(playwright, name).launch(headless=True, **({'executable_path': executable} if name == 'chromium' and executable else {}))
+            for viewport in ({'width': 1440, 'height': 1000}, {'width': 1280, 'height': 900}, {'width': 390, 'height': 844}):
+                check(browser, viewport)
+            browser.close()
+            print(f'{name}: the playground opens every BrainSNN tool in its workbench (desktop, laptop and phone)')

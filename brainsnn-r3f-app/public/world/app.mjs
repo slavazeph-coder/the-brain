@@ -8,6 +8,7 @@ import {SYSTEMS} from './catalog.mjs';
 import {mountShowcase} from './showcase.mjs';
 import {chapters as studioChapters} from './showcase-features.mjs';
 import {createWorkbench,isWorkbenchPage,mountStudioBar} from './studio.mjs';
+import {findToolBySlug,moreTools} from './playground-catalog.mjs';
 import {mountMissions} from './missions.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {fromDepth,parseVisualAsset,toPLY,toArenaCloud,STRIDE} from './visual-geometry.mjs';
@@ -1058,7 +1059,10 @@ const showcaseNavigator=mountShowcase({
   },
 });
 function studioStatus(message){const node=$('studio-status');node.textContent=message;node.hidden=!message;}
-const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
+// The bar's seventh chapter holds every BrainSNN tool outside World Builder's own pages (Walk, the platform,
+// the Creative Engine, the lab); they open in the same workbench.
+const playgroundChapters=[...studioChapters,moreTools];
+const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapters,
   onHome:()=>{studioStatus('');workbench.hide({restoreFocus:false});$('workspace').scrollIntoView({block:'start'});$('workspace').focus?.({preventScroll:true});},
   openFeature:async(feature,chapter,origin)=>{
     studioStatus('');
@@ -1067,6 +1071,12 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
     if(feature.target==='#showroom'){if(location.hash==='#showroom')window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash='showroom';return;}
     try{await showcaseNavigator.openInPlace(feature);}catch(error){studioStatus(error?.message||'That tool could not open. Try it again.');}
   }});
+// Deep link: /world/?open=<tool> opens the playground with that tool already in the workbench, so every page
+// on the site can send people into the one playground instead of a separate copy of the tool.
+{
+  const wanted=findToolBySlug(playgroundChapters,new URLSearchParams(location.search).get('open'));
+  if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
+}
 // Missions: stars for real simulated runs and actions. "Show me" uses controls the playground already has.
 // Pickers live in collapsed <details>; open every closed ancestor so Show me lands on a visible control.
 function missionFocus(control,block='center'){if(!control)return;for(let box=control.closest('details:not([open])');box;box=box.parentElement?.closest('details:not([open])'))box.open=true;control.scrollIntoView({block,behavior:'instant'});control.focus({preventScroll:true});}

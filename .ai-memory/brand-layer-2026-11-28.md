@@ -30,3 +30,24 @@
   `splat_lamp` fails locally on the base too (pixel compare).
 - **Not done:** the developer guide `/world/api.html` stays dark; it needs its own pass to match the light
   `/platform/`. Walk keeps its sunlight orange on purpose.
+
+## One playground for every tool (same day, "all tools usable in a playground rather than separately")
+
+- **What changed:** `/world/` is the product's front door; the nav item and the homepage door are now "Playground".
+  The studio bar gained a seventh chapter, More tools. It comes from `public/world/playground-catalog.mjs` and holds
+  25 tools outside World Builder: Walk, scan, the Arena pages, the platform, the Creative Engine, Office, Agent Lab,
+  Evidence, the lab and the toys. They all open in the existing workbench.
+- **Deep links:** `/world/?open=<slug>`.
+- **The six showcase chapters are untouched:** they drive the video tour, and their test pins six.
+- **Embedded mode:** the workbench sets `html[data-embedded]` (React pages set it before first paint with an inline
+  script in `index.html`). `brand.css` then hides `.public-nav`, `.world-footer`, `.al-header`, `.al-footer`,
+  `.sidebar-site-link` and `.app-mobile-brand`. The platform and the Arena keep their headers. A link to `/` closes
+  the workbench.
+- **Bar width:** seven chapters overflowed the width-capped bar, and six with icons already overflowed at 1920 px.
+  Chapter icons and counts are now hidden on desktop, so all seven fit from 1280 px up.
+- **Phones have no chapter row by design.** Find a tool is their way in; the catalogue is searchable there.
+- **Tests:** `playground_browser_smoke.py` runs in the World Builder CI step against the built server. Updated
+  expectations: `browser_smoke.py` (nav label "Playground"; `/lab` opens in the workbench, not a new tab) and
+  `studio_browser_smoke.py` (seven chapters). Rules are in `docs/playground.md`.
+- **Product tension, flagged to the owner:** the Creative Engine and toys are a different product line from
+  spatial/robot tools. They sit in their own groups so the playground does not read as a junk drawer.

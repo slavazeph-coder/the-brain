@@ -28,6 +28,9 @@ export function worldDocumentSource(search = '', hash = '') {
   for (const [key, values] of Object.entries(allowed)) {
     if (input.getAll(key).length === 1 && values.includes(input.get(key))) output.set(key, input.get(key));
   }
+  // ?open=<tool> names one playground tool to open in the workbench; the native document checks it against
+  // its catalog, so only the slug shape is enforced here.
+  if (input.getAll('open').length === 1 && /^[a-z0-9-]{2,48}$/.test(input.get('open'))) output.set('open', input.get('open'));
   const query = output.toString();
   return '/world/index.html' + (query ? '?' + query : '') + publicWorldFragment(hash);
 }

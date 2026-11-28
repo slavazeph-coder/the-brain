@@ -13,6 +13,8 @@ import { parseHandoffHash, WORKBENCH_CAPTURE_EVENT } from './capture-handoff.mjs
 const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 
 /** One literal picture per chapter. Each sits beside its visible name; none carries meaning alone. */
+import { MORE_TOOLS_ID, PLAYGROUND_PAGES, isPlaygroundRoute } from './playground-catalog.mjs';
+
 export const CHAPTER_ICONS = {
   robot: svg('<rect x="6" y="7" width="12" height="10" rx="3"/><path d="M12 7V4"/><circle cx="12" cy="3.2" r="1"/><circle cx="9.5" cy="11.5" r="1.1"/><circle cx="14.5" cy="11.5" r="1.1"/><path d="M8 20h8M9 17v3M15 17v3"/>'),
   capture: svg('<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/>'),
@@ -20,9 +22,10 @@ export const CHAPTER_ICONS = {
   building: svg('<path d="M4 20V9l6-4v15M10 20V5l10 4v11M3 20h18"/><path d="M13 11h4M13 14h4M13 17h4M6.5 12h1M6.5 15h1"/>'),
   motion: svg('<circle cx="14" cy="4.5" r="1.8"/><path d="m9 21 3-6 3 2v4M8 11l3-3h4l2 4 3 1M11 8l-1 5"/>'),
   share: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>'),
+  [MORE_TOOLS_ID]: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v5.5M14 16.75h5.5"/>'),
 };
 /** Short, plain names for the bar. Each chapter's panel heading carries its full title. */
-export const CHAPTER_SHORT = { robot: 'Robots', capture: 'Captures', scan: '3D scenes', building: 'Buildings', motion: 'Movement', share: 'Save & share' };
+export const CHAPTER_SHORT = { robot: 'Robots', capture: 'Captures', scan: '3D scenes', building: 'Buildings', motion: 'Movement', share: 'Save & share', [MORE_TOOLS_ID]: 'More tools' };
 
 const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>');
 const WINDOW_ICON = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>');
@@ -41,6 +44,8 @@ function isScannerPage(target) {
 }
 export function isWorkbenchPage(target) {
   if (isScannerPage(target)) return true;
+  // Every other BrainSNN tool the playground lists (Walk, the platform, the Creative Engine, the lab...).
+  if (PLAYGROUND_PAGES.has(String(target))) return true;
   return /^\/(?:world\/[a-z0-9-]+\.html|arena\/index\.html)(?:#[a-z0-9-]+)?$/u.test(String(target)) && !/^\/world\/index\.html/u.test(target);
 }
 
@@ -126,7 +131,10 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
     doc.documentElement.dataset.embedded = 'studio';
     // A World page's own site header repeats what the studio bar already offers. The Arena keeps its
     // header: it carries the Arena's own sections (Arcade, Pricing, Review, Evidence and more).
-    const header = doc.location.pathname.startsWith('/world/') || doc.location.pathname === '/scan' ? siteHeader(doc) : null;
+    // The platform's header carries its own controls (sandbox, key, theme), so it stays too.
+    const path = doc.location.pathname;
+    const keepsHeader = path === '/arena/' || path.startsWith('/arena/index') || path.startsWith('/platform/');
+    const header = keepsHeader ? null : siteHeader(doc);
     if (header) { header.hidden = true; header.dataset.studioHidden = 'site-header'; }
     if (!doc.getElementById('studio-embed-style')) {
       const style = doc.createElement('style');
@@ -135,7 +143,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
       doc.head.append(style);
     }
     const pageTitle = doc.title.replace(/\s*[|·]\s*BrainSNN.*$/u, '').replace(/^BrainSNN\s*[|·]\s*/u, '').trim();
-    if (pageTitle) frame.title = pageTitle + ' — inside World Builder';
+    if (pageTitle) frame.title = pageTitle + ' — in the BrainSNN playground';
     const standalone = new URL(doc.location.href);
     standalone.searchParams.delete('nosw');
     ownTab.href = standalone.pathname + standalone.search + standalone.hash;
@@ -163,8 +171,14 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
           else if (url.hash && url.hash !== '#workspace') location.hash = url.hash;
           return;
         }
-        if (!isWorkbenchPage(url.pathname) && !url.pathname.startsWith('/arena/')) { link.target = '_blank'; link.rel = 'noopener'; return; }
-        // Another World Builder tool page: stay in the workbench.
+        // A tool's "home" link comes back to the playground rather than loading the homepage inside it.
+        if (url.pathname === '/' && !url.search) {
+          event.preventDefault();
+          hide();
+          return;
+        }
+        if (!isWorkbenchPage(url.pathname) && !isPlaygroundRoute(url.pathname)) { link.target = '_blank'; link.rel = 'noopener'; return; }
+        // Another BrainSNN tool: stay in the workbench.
         link.target = '_self';
       });
     }
@@ -193,7 +207,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
     title.textContent = feature.label;
     detail.textContent = feature.detail;
     ownTab.href = feature.target;
-    frame.title = feature.label + ' — inside World Builder';
+    frame.title = feature.label + ' — in the BrainSNN playground';
     const next = new URL(feature.target, location.href);
     if (next.pathname !== '/scan' && new URLSearchParams(location.search).get('nosw') === '1') next.searchParams.set('nosw', '1');
     let same = false;
@@ -262,6 +276,9 @@ export function mountStudioBar({ root, chapters, openFeature, onHome = () => {} 
       access: link.target === '_blank' ? 'Separate page' : link.getAttribute('href').startsWith('#') ? 'Guide' : 'BrainSNN page',
     })),
   };
+  // Destinations the chapters already list are not repeated in search.
+  const listedTargets = new Set(chapters.flatMap(chapter => chapter.features.map(feature => feature.target)));
+  resources.features = resources.features.filter(feature => !listedTargets.has(feature.target));
   const searchableChapters = [...chapters, resources];
   const totalEntries = searchableChapters.reduce((sum, group) => sum + group.features.length, 0);
   let openId = null, query = '', custom = null;

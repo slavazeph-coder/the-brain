@@ -23,10 +23,10 @@ const DOORS = [
     id: 'world',
     href: '/world/',
     kicker: 'In the browser',
-    title: 'World Builder',
-    lead: 'Turn a walk video, photos or a scan into an editable 3D world. Move objects, try a robot route and export the scene.',
+    title: 'The playground',
+    lead: 'Every BrainSNN tool in one place. Turn a walk, photos or a scan into an editable 3D world, try a robot route, check a draft or call the API, without leaving the page.',
     limit: 'Scale stays unverified until you check a known length. Robot routes are planning previews, not physical execution.',
-    action: 'Open World Builder',
+    action: 'Open the playground',
     art: 'world',
   },
   {
