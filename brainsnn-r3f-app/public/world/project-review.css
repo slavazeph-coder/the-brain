@@ -167,3 +167,6 @@
 @media(max-width:430px){.pr-options{grid-template-columns:1fr}.pr-rates{grid-template-columns:1fr}.pr-rate-row:nth-child(2){border-top:1px solid var(--pr-line);padding-top:12px}.pr-agent span:last-child{font-size:10px}.pr-agent strong{font-size:12px}.pr-field-pair{gap:10px}.pr-preview-header{align-items:flex-start}.pr-preview-header span{max-width:130px;text-align:right}.pr-login-fields{flex-direction:column;align-items:stretch}}
 @media(prefers-reduced-motion:reduce){.pr-studio *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 @media print{.project-review-page .nav,.project-review-page footer,.pr-inputs,.pr-team,.pr-header-status,.pr-approval-actions,.pr-history{display:none!important}.pr-layout{display:block}.pr-studio{color:#162232;--pr-text:#162232;--pr-muted:#465367;--pr-panel:#fff;--pr-line:#cdd6e1}.pr-panel,.pr-option,.pr-preview{break-inside:avoid;background:#fff!important}.pr-options{display:grid;grid-template-columns:1fr 1fr}.pr-origin{color:#465367}}
+
+/* The review mounts after load; keep the footer below the first screen until it does (CLS 0.08 before). */
+.project-review-page-main{min-height:100vh}

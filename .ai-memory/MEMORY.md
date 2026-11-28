@@ -895,3 +895,8 @@ canon: /HACKATHON.md.
 - See [api-waitlist-2026-11-19.md](api-waitlist-2026-11-19.md) for the
   `/world/api.html` waitlist form, its PostgreSQL storage, rate limits,
   owner-only export and what it promises visitors.
+
+### Site-wide brand layer and visual pass — 2026-11-28
+
+- See [brand-layer-2026-11-28.md](brand-layer-2026-11-28.md): one shared `public/brand/brand.css` on every page,
+  service-worker cache bumps when it changes, and the bugs the audit found (phone crash on Defend the Brain, layout shifts).

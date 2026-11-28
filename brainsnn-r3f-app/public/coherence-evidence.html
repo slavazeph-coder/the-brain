@@ -19,9 +19,21 @@
     th { color: #68eaff; } tr:last-child td { border: 0; }
     .note { border: 1px solid #947cff44; border-radius: 20px; background: #10141b; padding: 20px; }
     .muted { color: #a5adba; } code { overflow-wrap: anywhere; }
+    .site { display: flex; align-items: center; gap: 18px; padding: 0 0 18px; margin-bottom: 28px; border-bottom: 1px solid #ffffff18; }
+    .site .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; color: #edf5ff; text-decoration: none; font-weight: 700; }
+    .site .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; font-size: 14px; }
+    .site nav { display: flex; gap: 18px; font-size: .9rem; } .site nav a { color: #b9c4d2; text-decoration: none; } .site nav a:hover { color: #fff; }
+    .table:focus-visible { outline-offset: 4px; }
+    footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #ffffff18; font-size: .9rem; }
   </style>
+<link rel="stylesheet" href="/brand/brand.css">
 </head>
 <body>
+  <header class="site">
+    <a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <nav aria-label="Research"><a href="/coherence">Video rescue pilot</a><a href="/lab">Lab</a></nav>
+  </header>
+  <main>
   <a href="/coherence">Back to the video rescue pilot</a>
   <p><span class="tag">Research evidence · October 13, 2026</span></p>
   <h1>Video research evidence</h1>
@@ -33,7 +45,7 @@
     Failed outputs are ineligible for paid rescue fulfillment.</div>
 
   <h2>Post-process quality and baselines</h2>
-  <div class="table"><table>
+  <div class="table" tabindex="0" role="region" aria-label="Results table (scrolls sideways)"><table>
     <thead><tr><th>Test</th><th>Baseline and result</th><th>Hardware, samples and weights</th></tr></thead>
     <tbody>
       <tr><td>Initial M0 synthetic gain drift</td><td>A 24-byte exposure EMA is competitive with the spectral engine.
@@ -79,6 +91,7 @@
     report the first collapse, and obtain blind native-resolution review before claiming better generated video.</p>
   <p class="muted">A customer result additionally needs an authorized independent clip, a useful accepted output and a recorded payment.
     Drafts, owned footage, analytics and AI-authored reviews do not establish demand or replace independent human research review.</p>
-  <p><a href="/">BrainSNN Playground</a> · <a href="/engine">Content comparison engine</a> · <a href="/coherence">Pilot evaluation request</a></p>
+  </main>
+  <footer><p><a href="/">BrainSNN Playground</a> · <a href="/engine">Content comparison engine</a> · <a href="/coherence">Pilot evaluation request</a></p></footer>
 </body>
 </html>

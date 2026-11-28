@@ -14,7 +14,7 @@
   color: var(--gg-text);
   background:
     radial-gradient(circle at 78% 5%, rgba(91, 94, 255, 0.16), transparent 28%),
-    radial-gradient(circle at 14% 22%, rgba(0, 245, 255, 0.08), transparent 25%),
+    radial-gradient(circle at 14% 22%, rgba(104, 234, 255, 0.08), transparent 25%),
     linear-gradient(180deg, #030308 0%, #070711 42%, #040408 100%);
   overflow: hidden;
 }
@@ -91,7 +91,7 @@
   margin-top: 4px;
   color: var(--gg-muted);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -105,7 +105,7 @@
   color: #d9c7ff;
   background: rgba(139, 92, 246, 0.11);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   font-style: normal;
   text-transform: uppercase;
 }
@@ -332,7 +332,7 @@
   gap: 12px;
   color: var(--gg-muted);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -404,7 +404,7 @@
   color: #d6fbff;
   background: rgba(3, 3, 8, 0.76);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -484,7 +484,7 @@
   color: #777d93;
   background: transparent;
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
@@ -557,7 +557,7 @@
   color: #c8fbff;
   background: rgba(125, 249, 255, 0.055);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -615,7 +615,7 @@
   background: rgba(3, 3, 9, 0.72);
   backdrop-filter: blur(10px);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.02em;
 }
 
@@ -659,7 +659,7 @@
 .gg-scoreboard span {
   color: var(--gg-muted);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -696,7 +696,7 @@
 .gg-control-intro span {
   color: var(--gg-pink);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -722,7 +722,7 @@
   border-radius: 999px;
   color: #aeb3c6;
   background: rgba(255, 255, 255, 0.025);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -811,7 +811,7 @@
 
 .gg-run-data span {
   color: #6f7488;
-  font-size: 0.58rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -819,7 +819,7 @@
   margin-top: 4px;
   overflow: hidden;
   color: #d7d9e3;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
 }
 
@@ -861,7 +861,7 @@
   border-radius: 10px;
   color: #d3d7e5;
   background: rgba(125, 249, 255, 0.045);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -886,7 +886,7 @@
   min-height: 38px;
   margin: 16px 0 0;
   color: #8f95aa;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
@@ -969,7 +969,7 @@
   border-radius: 999px;
   color: #dadce8;
   background: rgba(255, 255, 255, 0.025);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .gg-labs {
@@ -1072,7 +1072,7 @@
   margin: 0;
   color: var(--gg-cyan);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -1169,7 +1169,7 @@
   color: #d8dbe7;
   background: rgba(7, 7, 16, 0.88);
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -1326,7 +1326,7 @@
 
 .gg-footer-legal {
   font-family: var(--bsn-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -1492,7 +1492,7 @@
   }
 
   .gg-kicker {
-    font-size: 0.64rem;
+    font-size: 0.75rem;
   }
 
   .gg-hero-copy h1 {
@@ -1538,7 +1538,7 @@
   }
 
   .gg-equation {
-    font-size: 0.55rem;
+    font-size: 0.75rem;
   }
 
   .gg-scoreboard {
@@ -1740,7 +1740,7 @@
 }
 
 .gg-nav-toggle:hover { background: rgba(255, 255, 255, 0.09); }
-.gg-nav-toggle:focus-visible { outline: 2px solid var(--bsn-cyan, #00f5ff); outline-offset: 2px; }
+.gg-nav-toggle:focus-visible { outline: 2px solid var(--bsn-cyan, #68eaff); outline-offset: 2px; }
 
 .gg-mobile-menu {
   display: none;
@@ -1777,13 +1777,13 @@
 .gg-mobile-menu button:hover,
 .gg-mobile-menu a:hover { background: rgba(255, 255, 255, 0.07); color: white; }
 .gg-mobile-menu button:focus-visible,
-.gg-mobile-menu a:focus-visible { outline: 2px solid var(--bsn-cyan, #00f5ff); outline-offset: -2px; }
+.gg-mobile-menu a:focus-visible { outline: 2px solid var(--bsn-cyan, #68eaff); outline-offset: -2px; }
 
 .gg-mobile-menu-brain {
   margin-top: 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
   border-radius: 0 0 11px 11px !important;
-  color: var(--bsn-cyan, #00f5ff) !important;
+  color: var(--bsn-cyan, #68eaff) !important;
 }
 
 /* Shown exactly where .gg-nav-links is hidden, so the two can never both be

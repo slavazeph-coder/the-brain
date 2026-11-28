@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, BrainCircuit, Check, ChevronLeft, ChevronRight,
+  ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight,
   FilePenLine, FlaskConical, GitBranch, Layers3, Pause, Play, Radio, RefreshCw, ShieldCheck,
 } from 'lucide-react';
 import {
@@ -44,7 +44,7 @@ const CAPABILITIES = [
 
 function Brand() {
   return <a className="al-brand" href="/" aria-label="BrainSNN home">
-    <span className="al-brand-mark"><BrainCircuit size={24} strokeWidth={1.6} aria-hidden="true" /></span>
+    <span className="al-brand-mark bh-mark" aria-hidden="true">B</span>
     <span>Brain<span className="al-brand-light">SNN</span><small>THE EVIDENCE ENGINE</small></span>
   </a>;
 }

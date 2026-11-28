@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v57';
+const CACHE = 'world-shell-front-door-workbenches-v58';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './recorded-views.mjs', './recorded-views-ui.mjs', './sense-trial.html', './sense-trial-ui.mjs', './sense-trial.css', './sense-trial-worker.mjs', './sense-room.mjs', './sense-policy.mjs',
   './reviewed-map-run-ui.mjs', './reviewed-map-episode.mjs', './showroom-episode-policy.mjs', './assets/showroom-driver.mjs', './kitchen-pin-physics.mjs', './kitchen-pin-ui.mjs', './showroom-run-ui.mjs', './showroom-episode-physics.mjs', './showroom-episode-worker.mjs', './showroom-episode-usd.mjs', './showroom-walk.mjs', './showroom-walk-ui.mjs', './showroom-walk-appearance.mjs', './assets/showroom-depth.mjs', './showroom-entry.mjs', './showroom-page.mjs', './showroom-view.mjs', './showroom-model.mjs', './showroom-view.css', './showroom-host.css',
@@ -22,7 +22,8 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './project-review.mjs', './project-review-ui.mjs', './project-review.css', './review-page.mjs', './review.html',
   '../arena/site-renderer.js',
   './projects.html', './projects.css', './projects-ui.mjs', './projects-client.mjs', './projects-sha256.mjs', './projects-api.openapi.json',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', '../arena/site-core.js'];
+  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', '../arena/site-core.js',
+  '../brand/brand.css', '../brand/fonts/newsreader-latin-300-normal.woff2', '../brand/fonts/newsreader-latin-400-normal.woff2'];
 // The module graph imports one file outside /world/ (RoomPlan/Arena import); without it the shell cannot start offline.
 const TASK_RUNTIME = [
   '/arena/deformable/rope-physics.js', '/arena/deformable/vendor/mujoco.js', '/arena/deformable/vendor/mujoco.wasm', '/world/vendor/robot-task-zip.mjs', '/world/vendor/robot-task-3d.mjs',
