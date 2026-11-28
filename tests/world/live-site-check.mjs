@@ -161,7 +161,7 @@ await check('sandbox explorer: create, replay with the same key, keyless snippet
   await p.locator('.pf-status').waitFor();
   assert.equal((await p.locator('.pf-status').textContent()).trim(), '201');
   await p.getByRole('button', { name: 'Send again with the same Idempotency-Key' }).click();
-  await p.getByText('Replayed: same key, same answer').waitFor();
+  await p.getByText('Request replayed', { exact: true }).waitFor();
   const code = (await p.locator('pre').allInnerTexts()).join('\n');
   assert.ok(!/bsk_/.test(code), 'no key in snippets');
   const r = await axe(p, 'explorer');
