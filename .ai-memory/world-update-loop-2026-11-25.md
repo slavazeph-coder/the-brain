@@ -130,3 +130,5 @@ footprints.
 - Keep the production-handler and sandbox contract tests together in `tests/world/platform-sandbox.test.mjs`.
 - The Keys form retains its prepared SDK request across a failed response. Its Chromium check truncates a
   committed issuance response, retries the form and verifies one credential for that person.
+- Independent service instances collided in the PostgreSQL catalog during first startup. World Projects now
+  runs schema initialization in one transaction under a schema-specific advisory lock.

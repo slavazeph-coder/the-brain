@@ -100,6 +100,7 @@ const MIGRATIONS = [
     tenant_id TEXT NOT NULL REFERENCES brainsnn_world_tenants(id), month TEXT NOT NULL, metric TEXT NOT NULL,
     quantity BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (tenant_id,month,metric))`,
 ];
+const migrationId = digest(JSON.stringify(MIGRATIONS));
 
 export function createWorldProjectStore({ pool, now = Date.now }) {
   if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') throw new Error('A PostgreSQL pool is required.');
@@ -110,7 +111,17 @@ export function createWorldProjectStore({ pool, now = Date.now }) {
     catch (error) { try { await client.query('ROLLBACK'); } catch { /* preserve original failure */ } throw error; }
     finally { client.release(); }
   }
-  async function initialize() { for (const statement of MIGRATIONS) await pool.query(statement); }
+  async function initialize() {
+    await transaction(async client => {
+      // Concurrent CREATE TABLE IF NOT EXISTS can still collide in the PostgreSQL catalog.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('brainsnn.world-project-migrations'), hashtext(current_schema()::text))");
+      await client.query('CREATE TABLE IF NOT EXISTS brainsnn_world_schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+      const applied = await client.query('SELECT 1 FROM brainsnn_world_schema_migrations WHERE id=$1', [migrationId]);
+      if (applied.rows.length) return;
+      for (const statement of MIGRATIONS) await client.query(statement);
+      await client.query('INSERT INTO brainsnn_world_schema_migrations(id) VALUES($1)', [migrationId]);
+    });
+  }
   async function tenant(client, tenantId, lock = false) {
     const row = (await client.query(`SELECT * FROM brainsnn_world_tenants WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [tenantId])).rows[0];
     if (!row || row.disabled) throw new ProjectError(403, 'tenant-unavailable', 'This workspace is unavailable.');

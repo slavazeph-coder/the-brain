@@ -54,6 +54,57 @@ async function reviewEvidence(f,project,evidenceId,decision='confirmed'){
   assert.equal(r.status,200,JSON.stringify(r.data));return r.data;
 }
 
+test('project schema initialization rolls back and two service instances can retry together', async () => {
+  const schema = 'world_init_' + randomUUID().replaceAll('-', '');
+  const adminPool = await createProjectTestPool();
+  let scopedPool = adminPool;
+  try {
+    await adminPool.query(`CREATE SCHEMA ${schema}`);
+    if (process.env.WORLD_PROJECT_TEST_DATABASE_URL) {
+      const url = new URL(process.env.WORLD_PROJECT_TEST_DATABASE_URL);
+      url.searchParams.set('options', `-c search_path=${schema} -c lock_timeout=3000`);
+      scopedPool = await createProjectTestPool({ connectionString: url.toString() });
+    } else {
+      // The PGlite fixture uses one connection. PostgreSQL gets a pool of connections with this search path.
+      await scopedPool.query(`SET search_path TO ${schema}`);
+    }
+    assert.equal((await scopedPool.query('SELECT current_schema() AS name')).rows[0].name, schema);
+    const first = createWorldProjectService({ pool: scopedPool, env: {} });
+    const second = createWorldProjectService({ pool: scopedPool, env: {} });
+
+    // An incomplete pre-existing table makes the sources foreign key fail partway through initialization.
+    await scopedPool.query('CREATE TABLE brainsnn_world_projects (tenant_id TEXT, id TEXT)');
+    await assert.rejects(first.initialize(), { code: '42830' });
+    const lookup = await scopedPool.query("SELECT to_regclass('brainsnn_world_tenants')::text AS name");
+    assert.equal(lookup.rows[0].name, null, 'new tables from the failed migration were rolled back');
+    await scopedPool.query('DROP TABLE brainsnn_world_projects');
+
+    const starts = await Promise.allSettled([first.initialize(), second.initialize()]);
+    for (const start of starts) if (start.status === 'rejected') throw start.reason;
+    const tenant = await first.provisionTenant({ name: 'Concurrent startup fixture' });
+    // Earlier installations have tables and tenant data, but no migration receipt.
+    await scopedPool.query('DROP TABLE brainsnn_world_schema_migrations');
+    await createWorldProjectService({ pool: scopedPool, env: {} }).initialize();
+    const persisted = await scopedPool.query('SELECT name FROM brainsnn_world_tenants WHERE id=$1', [tenant.id]);
+    assert.equal(persisted.rows[0].name, tenant.name);
+    if (scopedPool !== adminPool) {
+      const reader = await scopedPool.connect();
+      try {
+        await reader.query('BEGIN READ ONLY');
+        await reader.query('SELECT 1 FROM brainsnn_world_sources LIMIT 1');
+        // Restarting an up-to-date service must not need exclusive access to a table in use.
+        await createWorldProjectService({ pool: scopedPool, env: {} }).initialize();
+      } finally {
+        try { await reader.query('ROLLBACK'); } finally { reader.release(); }
+      }
+    }
+  } finally {
+    if (scopedPool !== adminPool) await scopedPool.end();
+    try { await adminPool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); }
+    finally { await adminPool.end(); }
+  }
+});
+
 test('project ledger: retained evidence, independent decisions and exact physical-trial revision survive the full workflow',async()=>{
   const f=await fixture();
   try {
@@ -233,7 +284,8 @@ test('project ledger: exact sources and authenticated identity reopen after data
 
 test('project ledger: authentication admission stays bounded before PostgreSQL queueing',async()=>{
   const pending=[];
-  const pool={query:async sql=>sql.includes('SELECT k.id')?new Promise(resolve=>pending.push(resolve)):{rows:[]},connect:async()=>{throw new Error('Not used by the authentication admission test');}};
+  const query = async sql => sql.includes('SELECT k.id') ? new Promise(resolve => pending.push(resolve)) : { rows: [] };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
   const service=createWorldProjectService({pool,env:{},now:()=>stamp});await service.initialize();
   const req={headers:{authorization:'Bearer bsk_'+Buffer.alloc(32,7).toString('base64url')}};
   const calls=Array.from({length:32},()=>service.authenticate(req).catch(error=>error));
