@@ -26,7 +26,7 @@ It reuses the existing API, SDK and OpenAPI document. There is no new backend an
 - **Nothing is sent or saved.** Processing, large uploads and exports answer `501 sandbox-not-simulated`.
 - **Held to the real service.** `tests/world/platform-sandbox.test.mjs` runs one scripted workflow through the SDK
   against the production handlers (PGlite) and against the sandbox. Statuses, error codes and response shapes must
-  match at every step. That includes 16 refusals:
+  match at every step. The cases include:
   - an out-of-date version;
   - a reviewer approving before the evidence is confirmed;
   - the proposer approving their own change;
@@ -35,16 +35,21 @@ It reuses the existing API, SDK and OpenAPI document. There is no new backend an
   - a revoked key;
   - and the rest.
 
-  A second scripted run checks two later outcomes on both. A later physical trial that fails withdraws a
-  verification (the change goes stale). Two overlapping sends of one prepared request apply once: one source, one
-  version step. A third checks keys. A key narrowed to some of its role's scopes stays narrow. Scopes outside the
-  role, and expiry beyond 366 days, are refused.
+  A later failed or inconclusive physical trial marks the verification for that revision stale. Trial timestamps
+  include a timezone. The service and sandbox both limit a review history to 32 entries and an ID list to 32 items.
+
+  When two requests overlap, one applies the change and one replays its receipt. A replacement key for the same
+  actor can replay the original applied version and resource with the current project. The credential must still
+  be active and have the permission for that operation. An editor key with only `project:write` can add a source.
+  Reading the project requires `project:read`.
 
 ## Security
 
 The page follows the same rules as the projects workspace:
 - **Key in memory only.** A real key stays in page memory only: never in storage or a URL. The input clears on connect.
-- **Issued keys shown once.** An issued key is shown once and never stored.
+- **Issued keys shown once.** If an issuance response is lost, use **Retry key request** on the same form.
+  The retry reuses the original request. If the credential already exists, its receipt identifies the key.
+  Revoke that key in the list before issuing a replacement if you still need the token.
 - **API data is text.** Everything from the API is rendered as text nodes.
 - **What browser storage holds.** Only the theme choice.
 

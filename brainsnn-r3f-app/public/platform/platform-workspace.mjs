@@ -19,6 +19,14 @@ function viewHead(eyebrow, title, lead, ...extra) {
   return h('header', { class: 'pf-view-head' }, h('div', {}, h('p', { class: 'pf-eyebrow', text: eyebrow }), h('h1', { text: title }), lead ? h('p', { class: 'pf-muted', text: lead }) : null), ...extra);
 }
 const reasonOf = form => (new FormData(form).get('reason') || '').toString().trim();
+// Reasons being typed, by change and form, in page memory only. The view re-renders after every action (confirming
+// evidence reloads the project), and a half-typed reason must survive that. Cleared once the decision is recorded.
+const drafts = new Map();
+const reasonInput = (key, attrs) => {
+  const input = h('input', { ...attrs, value: drafts.get(key) || '' });
+  input.addEventListener('input', () => { if (input.value) drafts.set(key, input.value); else drafts.delete(key); });
+  return input;
+};
 
 // ---------------------------------------------------------------- projects
 
@@ -123,7 +131,7 @@ function changeCard(project, change) {
     if (can('project:write')) {
       const form = h('form', { class: 'pf-decide' },
         h('label', { class: 'pf-label', for: `pf-impl-${change.id}`, text: 'What was done on site' }),
-        h('input', { class: 'pf-input', id: `pf-impl-${change.id}`, name: 'reason', required: true, maxlength: '2000', placeholder: 'e.g. Route updated in the fleet manager' }),
+        reasonInput(`${change.id}:implemented`, { class: 'pf-input', id: `pf-impl-${change.id}`, name: 'reason', required: true, maxlength: '2000', placeholder: 'e.g. Route updated in the fleet manager' }),
         h('div', { class: 'pf-actions' }, h('button', { type: 'submit', class: 'pf-secondary', text: 'Mark done on site' })));
       form.addEventListener('submit', event => { event.preventDefault(); decide(project, change, 'implemented', reasonOf(form), form); });
       add(card, form);
@@ -150,7 +158,7 @@ function evidenceButtons(project, evidence) {
 function decisionForm(project, change, unconfirmed) {
   const form = h('form', { class: 'pf-decide' },
     h('label', { class: 'pf-label', for: `pf-reason-${change.id}`, text: 'Your reason (kept with the decision)' }),
-    h('input', { class: 'pf-input', id: `pf-reason-${change.id}`, name: 'reason', required: true, maxlength: '2000', placeholder: 'e.g. The crate is there; the new route is fine' }),
+    reasonInput(`${change.id}:decision`, { class: 'pf-input', id: `pf-reason-${change.id}`, name: 'reason', required: true, maxlength: '2000', placeholder: 'e.g. The crate is there; the new route is fine' }),
     unconfirmed ? h('p', { class: 'pf-note', text: `Confirm the ${unconfirmed === 1 ? 'evidence item' : `${unconfirmed} evidence items`} above before approving.` }) : null,
     h('div', { class: 'pf-actions' },
       h('button', { type: 'submit', class: 'pf-primary', name: 'decision', value: 'approve', disabled: unconfirmed > 0, text: 'Approve' }),
@@ -167,6 +175,7 @@ async function decide(project, change, decision, reason, form) {
   try {
     const fresh = (await api().getProject(project.id)).project;
     const { resource } = await api().decideChange(project.id, change.id, { expected_version: fresh.version, decision, reason });
+    drafts.delete(`${change.id}:${decision === 'implemented' ? 'implemented' : 'decision'}`);
     if (resource.status === 'approved') done('approve');
     toast(`${STATUS_WORDS[resource.status] || resource.status}: ${change.title}.`, 'ok');
     go(`#/projects/${project.id}`);
@@ -210,6 +219,8 @@ export async function renderKeys(main) {
     return;
   }
   const secret = h('div', { 'aria-live': 'polite' });
+  const issueButton = h('button', { type: 'submit', class: 'pf-primary', text: 'Issue key' });
+  let pendingIssue = null;
   const form = h('form', { class: 'pf-card pf-key-form', 'aria-label': 'Issue a key' },
     h('h2', { text: 'Issue a key' }),
     h('div', { class: 'pf-fields' },
@@ -219,22 +230,41 @@ export async function renderKeys(main) {
           .map(([value, label]) => h('option', { value, text: label })))),
       h('label', {}, h('span', { class: 'pf-label', text: 'Expires after' }), h('select', { class: 'pf-input', name: 'days' },
         [['30', '30 days'], ['90', '90 days'], ['365', '1 year']].map(([value, label]) => h('option', { value, text: label }))))),
-    h('div', { class: 'pf-actions' }, h('button', { type: 'submit', class: 'pf-primary', text: 'Issue key' })));
+    h('div', { class: 'pf-actions' }, issueButton));
+  form.addEventListener('input', () => { issueButton.textContent = 'Issue key'; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (issueButton.disabled) return;
     const data = new FormData(form);
+    const actorName = data.get('actor_name').trim(), role = data.get('role'), days = Number(data.get('days'));
+    const inputs = JSON.stringify([actorName, role, days]);
+    issueButton.disabled = true;
     try {
-      const issued = await api().createKey({ actor_name: data.get('actor_name').toString().trim(), role: data.get('role').toString(),
-        expires_at: new Date(Date.now() + Number(data.get('days')) * 86400000 - 60000).toISOString() });
+      if (pendingIssue?.inputs !== inputs) {
+        const request = api().prepareMutation('createKey', [{ actor_name: actorName, role,
+          expires_at: new Date(Date.now() + days * 86400000 - 60000).toISOString() }]);
+        pendingIssue = { inputs, request };
+      }
+      const issued = await pendingIssue.request.run();
+      pendingIssue = null;
       form.reset();
-      add(clear(secret), h('div', { class: 'pf-secret', role: 'alert' },
-        h('strong', { text: `Key for ${issued.key.actor_name}. Copy it now: it is shown once and never stored here.` }),
-        h('code', { class: 'pf-mono', text: issued.token }),
-        h('div', { class: 'pf-actions' },
-          h('button', { type: 'button', class: 'pf-primary', onclick: () => copy(issued.token, 'Key copied'), text: 'Copy key' }),
-          h('button', { type: 'button', class: 'pf-secondary', onclick: () => { clear(secret); }, text: 'I saved it' }))));
+      issueButton.textContent = 'Issue key';
+      if (issued.token_available && issued.token) {
+        add(clear(secret), h('div', { class: 'pf-secret', role: 'alert' },
+          h('strong', { text: `Key for ${issued.key.actor_name}. Copy it now. The token is shown once.` }),
+          h('code', { class: 'pf-mono', text: issued.token }),
+          h('div', { class: 'pf-actions' },
+            h('button', { type: 'button', class: 'pf-primary', onclick: () => copy(issued.token, 'Key copied'), text: 'Copy key' }),
+            h('button', { type: 'button', class: 'pf-secondary', onclick: () => { clear(secret); }, text: 'I saved it' }))));
+      } else {
+        add(clear(secret), h('p', { class: 'pf-note', role: 'status',
+          text: `The key for ${issued.key.actor_name} was already issued. If you need a replacement token, revoke ${issued.key.id} in the list below and issue a new key.` }));
+      }
       await drawKeys(table);
-    } catch (error) { add(clear(secret), explain(error)); }
+    } catch (error) {
+      if (pendingIssue) issueButton.textContent = 'Retry key request';
+      add(clear(secret), explain(error));
+    } finally { issueButton.disabled = false; }
   });
   const table = h('div', { class: 'pf-card', 'aria-live': 'polite' });
   add(main, form, secret, table);

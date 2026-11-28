@@ -54,6 +54,78 @@ async function reviewEvidence(f,project,evidenceId,decision='confirmed'){
   assert.equal(r.status,200,JSON.stringify(r.data));return r.data;
 }
 
+async function withIsolatedSchema(run) {
+  const schema = 'world_init_' + randomUUID().replaceAll('-', '');
+  const adminPool = await createProjectTestPool();
+  let scopedPool = adminPool;
+  try {
+    await adminPool.query(`CREATE SCHEMA ${schema}`);
+    if (process.env.WORLD_PROJECT_TEST_DATABASE_URL) {
+      const url = new URL(process.env.WORLD_PROJECT_TEST_DATABASE_URL);
+      url.searchParams.set('options', `-c search_path=${schema} -c lock_timeout=3000`);
+      scopedPool = await createProjectTestPool({ connectionString: url.toString() });
+    } else {
+      // The PGlite fixture uses one connection. PostgreSQL gets a pool of connections with this search path.
+      await scopedPool.query(`SET search_path TO ${schema}`);
+    }
+    assert.equal((await scopedPool.query('SELECT current_schema() AS name')).rows[0].name, schema);
+    await run(scopedPool, scopedPool !== adminPool);
+  } finally {
+    if (scopedPool !== adminPool) await scopedPool.end();
+    try { await adminPool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); }
+    finally { await adminPool.end(); }
+  }
+}
+
+test('project schema initialization rolls back and two service instances can retry together', () => withIsolatedSchema(async pool => {
+  const first = createWorldProjectService({ pool, env: {} });
+  const second = createWorldProjectService({ pool, env: {} });
+  // An incomplete pre-existing table makes the sources foreign key fail partway through initialization.
+  await pool.query('CREATE TABLE brainsnn_world_projects (tenant_id TEXT, id TEXT)');
+  await assert.rejects(first.initialize(), { code: '42830' });
+  const lookup = await pool.query("SELECT to_regclass('brainsnn_world_tenants')::text AS name");
+  assert.equal(lookup.rows[0].name, null, 'new tables from the failed migration were rolled back');
+  await pool.query('DROP TABLE brainsnn_world_projects');
+  const starts = await Promise.allSettled([first.initialize(), second.initialize()]);
+  for (const start of starts) if (start.status === 'rejected') throw start.reason;
+  const tenant = await first.provisionTenant({ name: 'Concurrent startup fixture' });
+  const persisted = await pool.query('SELECT name FROM brainsnn_world_tenants WHERE id=$1', [tenant.id]);
+  assert.equal(persisted.rows[0].name, tenant.name);
+}));
+
+test('project schema upgrades older inline evidence and adopts current tables in use', () => withIsolatedSchema(async (pool, multipleConnections) => {
+  const f = await fixture({ pool });
+  const initialize = () => createWorldProjectService({ pool, env: {} }).initialize();
+  try {
+    const project = await createProject(f);
+    const saved = await source(f, project, 'Original field notes');
+    await pool.query('DROP TABLE brainsnn_world_schema_migrations');
+    await pool.query(`ALTER TABLE brainsnn_world_sources ALTER COLUMN data_base64 SET NOT NULL,
+      ALTER COLUMN bytes TYPE INTEGER, DROP COLUMN storage_kind, DROP COLUMN object_manifest`);
+    await initialize();
+    const read = await f.call(`/projects/${project.id}/sources/${saved.resource.id}`);
+    assert.equal(read.status, 200);
+    assert.equal(read.data.source.storage_kind, 'inline');
+    assert.equal(Buffer.from(read.data.data_base64, 'base64').toString(), 'Original field notes');
+
+    // The previous release already has the current columns and indexes, but has no migration receipt.
+    await pool.query('DROP TABLE brainsnn_world_schema_migrations');
+    if (multipleConnections) {
+      const active = await pool.connect();
+      try {
+        await active.query('BEGIN');
+        await active.query('SELECT 1 FROM brainsnn_world_sources LIMIT 1');
+        await active.query('LOCK TABLE brainsnn_world_records, brainsnn_world_source_uploads IN ROW EXCLUSIVE MODE');
+        // Adoption and ordinary restarts can proceed while the application reads sources and writes records.
+        await initialize();
+        await initialize();
+      } finally {
+        try { await active.query('ROLLBACK'); } finally { active.release(); }
+      }
+    } else { await initialize(); }
+  } finally { await f.close(); }
+}));
+
 test('project ledger: retained evidence, independent decisions and exact physical-trial revision survive the full workflow',async()=>{
   const f=await fixture();
   try {
@@ -233,7 +305,8 @@ test('project ledger: exact sources and authenticated identity reopen after data
 
 test('project ledger: authentication admission stays bounded before PostgreSQL queueing',async()=>{
   const pending=[];
-  const pool={query:async sql=>sql.includes('SELECT k.id')?new Promise(resolve=>pending.push(resolve)):{rows:[]},connect:async()=>{throw new Error('Not used by the authentication admission test');}};
+  const query = async sql => sql.includes('SELECT k.id') ? new Promise(resolve => pending.push(resolve)) : { rows: [] };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
   const service=createWorldProjectService({pool,env:{},now:()=>stamp});await service.initialize();
   const req={headers:{authorization:'Bearer bsk_'+Buffer.alloc(32,7).toString('base64url')}};
   const calls=Array.from({length:32},()=>service.authenticate(req).catch(error=>error));
