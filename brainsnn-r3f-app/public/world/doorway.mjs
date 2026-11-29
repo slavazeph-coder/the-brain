@@ -4,8 +4,9 @@
  * only the small catalogue. app.mjs adopts the frame when it is ready (studio.mjs: frame.dataset.doorway), so the
  * tool never loads twice. Site links lead here, so this keeps every tool close to its standalone speed.
  *
- * It also boots the 3D workspace (app.mjs). A same-origin tool shares the page's main thread, so when a tool is
- * loading the workspace waits for it (at most 2.5 s) and then boots in the background; otherwise it boots at once.
+ * A same-origin tool shares the page's main thread, so while it loads, the 3D workspace (app.mjs, the next module
+ * script) waits for it, at most 2.5 s, through window.brainsnnDoorway. Without a deep link nothing waits: app.mjs boots
+ * before DOMContentLoaded, exactly as a plain module script.
  */
 import { chapters } from './showcase-features.mjs';
 import { findToolBySlug, workspaceChapters } from './playground-catalog.mjs';
@@ -32,19 +33,10 @@ if (target && target.startsWith('/') && !target.startsWith('//') && root && fram
   root.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
-function bootWorkspace() {
-  // A module script element behaves like the static tag it replaces: an error inside app.mjs is reported, and a load
-  // cut short because the visitor left the page is not (WebKit rejects an interrupted import() as a page error).
-  const script = document.createElement('script');
-  script.type = 'module';
-  script.src = new URL('./app.mjs', import.meta.url).href;
-  document.body.append(script);
-}
+// app.mjs, the next module script, waits for this before booting, so the tool gets the main thread first.
 if (frame?.dataset.doorway) {
-  let booted = false;
-  const boot = () => { if (!booted) { booted = true; bootWorkspace(); } };
-  frame.addEventListener('load', () => setTimeout(boot, 50), { once: true });
-  setTimeout(boot, 2500);
-} else {
-  bootWorkspace();
+  window.brainsnnDoorway = new Promise(resolve => {
+    frame.addEventListener('load', () => setTimeout(resolve, 50), { once: true });
+    setTimeout(resolve, 2500);
+  });
 }

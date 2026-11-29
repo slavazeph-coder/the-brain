@@ -78,11 +78,16 @@
   inside the workbench, modifier clicks, `target`, a query, an unknown hash and the same section.
   `tests/world/site-links.test.mjs` scans `src` and `public` for every `/world/?open|area=` and checks the table
   against the catalogue.
-- **Doorway:** `public/world/doorway.mjs` runs before the 3D app. For `?open=` with a same-origin page, it points the
-  workbench frame at the tool at once. `app.mjs` is imported only after the tool loads (capped at 2.5 s), and the
-  workbench adopts the frame through `frame.dataset.doorway`, so the tool loads exactly once (the playground smoke
-  counts frame navigations). Measured to the live Agent Lab app (`.al-hero`, not the SSR h1, which is crawler
-  content): 657 ms via the Workspace against 844 ms direct.
+- **Doorway:** `public/world/doorway.mjs` is the module script before `app.mjs`. For `?open=` with a same-origin
+  page, it points the workbench frame at the tool at once and sets `window.brainsnnDoorway`, a promise that resolves
+  on frame load + 50 ms or after 2.5 s. `app.mjs` top-level-awaits it, and only for deep links. Without a deep link
+  the world boots before DOMContentLoaded, as before. The workbench adopts the frame through
+  `frame.dataset.doorway`, so the tool loads exactly once (the playground smoke counts frame navigations). Measured
+  to the live Agent Lab app (`.al-hero`, not the SSR h1, which is crawler content): about 710 ms via the Workspace
+  against about 860 ms direct.
+- **Do not load app.mjs with import():** WebKit raises "Importing a module script failed." as a page error when a
+  navigation interrupts it (browser_smoke route checks). It also moves the boot after DOMContentLoaded, and smokes
+  that reload with `wait_until='domcontentloaded'` then race the boot (the studio smoke's mission stars).
 - **No Workspace inside the Workspace:** inside the workbench, a `/world/?open|area=` link switches tools in place
   (`studio.mjs` `onOpenLink`). React pages call `openSiteLink(href)`, which asks `window.parent.brainsnnWorkspace`.
 - **Frames allow camera, microphone, geolocation, clipboard and fullscreen** at both levels (the `WorldHome` iframe

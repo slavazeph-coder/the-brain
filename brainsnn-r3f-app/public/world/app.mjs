@@ -44,6 +44,9 @@ import {mountWorldLayerTools} from './world-layer-tools.mjs';
 import {mountRobotSetup} from './robot-setup.mjs';
 import {createRobotCapability,normalizeRobotCapability,profileEnvelope} from './robot-capability.mjs';
 import {mountCameraDock} from './playground-controls.mjs';
+// A deep link's tool loads first (doorway.mjs): the workspace boots once it has, at most 2.5 s later. Without one,
+// nothing is awaited and the workspace boots before DOMContentLoaded, as it always has.
+if(window.brainsnnDoorway)await window.brainsnnDoorway;
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const workspaceResults=createWorkspaceResults(),sourceIds=new WeakMap();
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;

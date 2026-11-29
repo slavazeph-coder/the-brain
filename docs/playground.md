@@ -20,17 +20,23 @@ Standalone URLs (`/app`, `/walk/`, `/platform/` and so on) keep working for book
 Routing every link through the Workspace must not make a tool slower than its own URL. The world (`app.mjs`, the 3D
 app) is the heavy part, so a deep link does not wait for it:
 
-1. `doorway.mjs` runs first and imports only the small catalogue. For `?open=<slug>` with a same-origin page, it
-   points the workbench frame at the tool at once and fills in its title.
-2. The 3D world boots after the tool's page has loaded (at most 2.5 s later), because a same-origin tool shares the
-   page's main thread.
+1. `doorway.mjs` is the module script before `app.mjs`, and it imports only the small catalogue. For `?open=<slug>`
+   with a same-origin page, it points the workbench frame at the tool at once and fills in its title.
+2. `app.mjs` then waits for the tool's page to load, at most 2.5 s, through a top-level `await` on
+   `window.brainsnnDoorway`, because a same-origin tool shares the page's main thread. Without a deep link nothing
+   waits, and the world boots before `DOMContentLoaded` as a plain module script does.
 3. When the world is ready, the workbench adopts the frame that is already loading (`frame.dataset.doorway` in
    `studio.mjs`), so the tool never loads twice.
 
 In-world activities (`tab:`, `layer:`, `section:` and so on) still wait for the world, which they need.
 
-Measured on the local production build, Agent Lab's live app (`.al-hero`) shows in 657 ms through
-`/world/?open=agent-lab` against 844 ms at `/agent-lab` directly. Before the doorway the Workspace route took 1,192 ms.
+Measured on the local production build, Agent Lab's live app (`.al-hero`) shows in about 710 ms through
+`/world/?open=agent-lab` against about 860 ms at `/agent-lab` directly. Before the doorway the Workspace route took
+1,192 ms.
+
+`app.mjs` stays a static module script on purpose. Loading it with `import()` broke two things in CI: WebKit reports
+an `import()` cut short by leaving the page as a page error, and the world no longer booted before `DOMContentLoaded`,
+which the browser smokes rely on.
 
 | Piece | File |
 | --- | --- |
