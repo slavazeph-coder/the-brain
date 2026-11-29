@@ -162,12 +162,13 @@ def check_front_door(page, base):
     page.locator('#fd-title').wait_for()
     assert page.locator('iframe').count()==0,'The homepage must not load World Builder'
     doors=page.get_by_role('list',name='Choose where to start').locator('a.fd-door')
-    assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/walk/','/world/','/platform/']
+    # Every door leads into the workspace and opens its tool there (docs/playground.md).
+    assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/world/?open=walk','/world/','/world/?open=developer-platform']
     for i in range(3):assert doors.nth(i).locator('.fd-door-limit').inner_text().strip(),'Each door states its limitation'
     nav=page.get_by_role('navigation',name='Main navigation',exact=True)
     assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['Workspace','Renovation','Robotics','Developers']
     assert all(a.is_visible() for a in nav.locator(':scope > a').all()),'Every primary link stays visible on a phone'
-    assert page.locator('header .world-nav-cta').get_attribute('href')=='/walk/'
+    assert page.locator('header .world-nav-cta').get_attribute('href')=='/world/?open=walk'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
     doors.nth(1).click();page.wait_for_url(base+'/world/')
     assert open_world(page,base+'/world/',require_response=True) is not page

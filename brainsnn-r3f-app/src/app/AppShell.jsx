@@ -6,7 +6,8 @@ import { BehaviourHome } from './BehaviourHome.jsx';
 import { LabIndex } from './LabIndex.jsx';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
-import { getNavItem, NAV_ITEMS } from './navigation.js';
+import { getNavItem, NAV_ITEMS, openSiteLink } from './navigation.js';
+import { routeSiteLinksIntoWorkspace } from './workspaceLinks.js';
 import { legacyRedirect } from './legacyRoutes.js';
 import { resolveRouteMeta } from '../lib/routeMeta.js';
 
@@ -88,7 +89,9 @@ export function AppShell() {
     }
     window.addEventListener('popstate', sync);
     window.addEventListener('keydown', shortcut);
-    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('keydown', shortcut); };
+    // A click on a link to another BrainSNN tool opens it in the Workspace (the href stays for new tabs and crawlers).
+    const unrouteLinks = routeSiteLinksIntoWorkspace();
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('keydown', shortcut); unrouteLinks(); };
   }, []);
   // Establish a fallback before page effects run. A resolved lazy page mounts
   // in the same commit as the shell, so a parent passive effect would otherwise
@@ -101,7 +104,7 @@ export function AppShell() {
     window.history.pushState({}, '', '/office?tab=passage'); setRoute('review');
     window.scrollTo(0, 0);
   }
-  function navigate(id) { window.location.assign(getNavItem(id).href); }
+  function navigate(id) { openSiteLink(getNavItem(id).href); }
   // The Creative Engine and Agent Lab bring their own chrome, palette and shortcuts.
   if (route === 'app') return <React.Suspense fallback={<div className="brain-app" role="status">Loading the Creative Engine…</div>}><AnalyzerApp /></React.Suspense>;
   if (route === 'agent-lab') return <React.Suspense fallback={<div className="bh-site" role="status">Loading Agent Lab…</div>}><AgentLabHome /></React.Suspense>;

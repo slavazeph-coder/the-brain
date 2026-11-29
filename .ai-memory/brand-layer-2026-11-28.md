@@ -66,3 +66,39 @@
   `?open=<slug>`.
 - **Spec:** `docs/product-structure.md`. Open owner decisions: spin the Creative Engine out, per-application pricing,
   a renovation line on the homepage.
+- **Shipped:** PR #343 merged Nov 29 (merge 7af22823).
+
+## Doorway, routed links, API guide (Nov 29, owner: "every site link routed into the playground", "fix the API")
+
+- **Every site link leads into the Workspace.** Nav, More, homepage doors, footer and the API guide's header use
+  `/world/?open=<slug>` or `?area=<area>` (`navigation.js`). Standalone URLs still work. New slug `site-pilot`
+  (`/world/api.html#site-pilot`), so 78 tools (application 18).
+- **In-page tool links** (about 50, such as Agent Lab → `/evidence`) keep real hrefs. A plain click goes through
+  `src/app/workspaceLinks.js` (`WORKSPACE_TOOL_LINKS`, installed in `AppShell`) to `/world/?open=<slug>`. Skipped:
+  inside the workbench, modifier clicks, `target`, a query, an unknown hash and the same section.
+  `tests/world/site-links.test.mjs` scans `src` and `public` for every `/world/?open|area=` and checks the table
+  against the catalogue.
+- **Doorway:** `public/world/doorway.mjs` is the module script before `app.mjs`. For `?open=` with a same-origin
+  page, it points the workbench frame at the tool at once and sets `window.brainsnnDoorway`, a promise that resolves
+  on frame load + 50 ms or after 2.5 s. `app.mjs` top-level-awaits it, and only for deep links. Without a deep link
+  the world boots before DOMContentLoaded, as before. The workbench adopts the frame through
+  `frame.dataset.doorway`, so the tool loads exactly once (the playground smoke counts frame navigations). Measured
+  to the live Agent Lab app (`.al-hero`, not the SSR h1, which is crawler content): about 710 ms via the Workspace
+  against about 860 ms direct.
+- **Do not load app.mjs with import():** WebKit raises "Importing a module script failed." as a page error when a
+  navigation interrupts it (browser_smoke route checks). It also moves the boot after DOMContentLoaded, and smokes
+  that reload with `wait_until='domcontentloaded'` then race the boot (the studio smoke's mission stars).
+- **No Workspace inside the Workspace:** inside the workbench, a `/world/?open|area=` link switches tools in place
+  (`studio.mjs` `onOpenLink`). React pages call `openSiteLink(href)`, which asks `window.parent.brainsnnWorkspace`.
+- **Frames allow camera, microphone, geolocation, clipboard and fullscreen** at both levels (the `WorldHome` iframe
+  and the workbench frame). Walk needs geolocation.
+- **API guide** (`/world/api.html`) no longer loads `world.css`. It has its own light sheet, `api-guide.css`, which
+  goes dark with the system setting. axe finds 0 violations in light, dark and phone. World SW is now v60 (main was v59).
+- **Sponsor live verification** (`sponsorship/tests/retirement-live.mjs`) failed on every deploy from #338 to #343.
+  It still expected `/` to frame the World Builder, the old nav labels and Labs at `/lab`. It now checks the three-door
+  homepage, `/world/` (the Workspace frame) and the classic lobby. It reads the expected nav from
+  `src/app/navigation.js` of the deployed commit, and `SPONSOR_LIVE_BASE` points it at a local build.
+- **`/play` "8.6 s"** is a headless artifact. Its heading is server-rendered (~450 ms), and the 3D canvas shows at
+  ~0.6 s (CPU 4x) or ~3.5 s (CPU 4x + 1.6 Mbps). It is followed by a ~3 s main-thread task that is almost all native
+  `(program)` time: SwiftShader software WebGL. Turning off `gl.debug.checkShaderErrors` did not change it, so it was
+  reverted. Measure on a real phone GPU before optimizing.

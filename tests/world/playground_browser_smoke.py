@@ -5,6 +5,7 @@ Run against the production build (the React routes need it): WORLD_SITE_URL (def
 WORLD_BROWSERS, PLAYWRIGHT_CHROMIUM_PATH.
 """
 import os
+import re
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -34,12 +35,37 @@ def check(browser, viewport):
     page.on('pageerror', lambda error: errors.append(str(error)))
     tool = page.frame_locator('#studio-workbench-frame')
 
-    # A deep link opens the tool straight away; inside the playground it drops its own site chrome.
+    # A deep link opens the tool straight away (doorway.mjs starts it before the 3D workspace boots, and the
+    # workspace adopts that load: the tool loads once); inside the playground it drops its own site chrome.
+    tool_loads = []
+    page.on('framenavigated', lambda frame: tool_loads.append(frame.url) if frame.parent_frame and '/agent-lab' in frame.url else None)
     open_playground(page, '&open=agent-lab')
     ready(page, 'Agent Lab')
     tool.locator('h1').first.wait_for()
     assert not any_visible(tool.locator('.al-header')), 'Agent Lab header hidden in the playground'
     expect(tool.locator('html')).to_have_attribute('data-embedded', 'studio')
+    page.wait_for_timeout(600)
+    assert len(tool_loads) == 1, f'the deep-linked tool loaded {len(tool_loads)} times: {tool_loads}'
+
+    # A site link inside a tool (the API guide's "Open the developer platform") opens that tool here, not a
+    # second workspace inside the frame.
+    open_playground(page, '&open=read-the-processing-api-guide')
+    ready(page, 'Read the processing API guide')
+    tool.get_by_role('link', name='Open the developer platform').click()
+    ready(page, 'Developer platform')
+    tool.get_by_role('button', name='Start in the sandbox').wait_for()
+    assert page.locator('#studio-workbench-frame').evaluate('f => f.contentWindow.location.pathname') == '/platform/'
+
+    # Outside the workspace, a link to another tool (Agent Lab's evidence link) opens that tool in the workspace
+    # (src/app/workspaceLinks.js). The link keeps its real href for new tabs and crawlers.
+    standalone = context.new_page()
+    standalone.on('pageerror', lambda error: errors.append(str(error)))
+    standalone.goto(f'{BASE}/agent-lab', wait_until='load')
+    # The server-rendered page (for crawlers) is replaced when the app mounts; use the live app's link.
+    standalone.locator('.al-hero').first.wait_for()
+    standalone.locator('a[href="/evidence"]:visible').first.click()
+    standalone.wait_for_url(re.compile(r'/world/\?open=held-out-evidence$'), timeout=15000)
+    standalone.close()
 
     # Labs holds the content engine, brain models and toys, apart from the commercial areas; phones have no
     # chapter row and search instead.

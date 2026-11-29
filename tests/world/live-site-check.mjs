@@ -100,8 +100,9 @@ await check('homepage: title, headline, doors, font, axe', async () => {
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   assert.equal(await p.title(), 'BrainSNN | Walk a space, build its world');
   assert.match(await p.locator('#fd-title').innerText(), /Map a space\. Build its world\./);
-  const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => new URL(a.href).pathname));
-  assert.deepEqual(doors, ['/walk/', '/world/', '/platform/']);
+  // Every door leads into the workspace, opening its tool there.
+  const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
+  assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);
   assert.ok(await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Newsreader') && f.status === 'loaded'); }), 'Newsreader loaded');
   const links = await p.locator('a[href^="/"]').evaluateAll(as => [...new Set(as.map(a => new URL(a.href).pathname))]);
   const broken = [];
@@ -115,7 +116,7 @@ await check('homepage: title, headline, doors, font, axe', async () => {
 await check('API guide links the platform and the pilot', async () => {
   const p = await desk.newPage(); watch(p, 'api.html');
   await p.goto(`${BASE}/world/api.html`, { waitUntil: 'networkidle' });
-  assert.ok(await p.locator('.platform-cta a[href*="/platform/"]').count(), 'platform call to action');
+  assert.ok(await p.locator('.platform-cta a[href*="developer-platform"]').count(), 'platform call to action');
   assert.ok(await p.locator('#site-pilot').count(), 'pilot section');
   await p.close();
   return 'ok';

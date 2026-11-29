@@ -24,11 +24,11 @@ work in one **Workspace**, organised by application.
 | Kind | What it is | Where it lives | Count |
 | --- | --- | --- | --- |
 | Core platform capability | Capture a real space, build and edit its 3D world, keep results and evidence | Capture, World, Save & share | 30 |
-| Commercial application | Work a buyer pays for, built on the platform | Renovation, Robotics | 17 |
+| Commercial application | Work a buyer pays for, built on the platform | Renovation, Robotics | 18 |
 | Developer tool | Build on the platform: API sandbox and explorer, client review, worker kits, exports | Developers | 7 |
 | Experimental research | Movement studies, the content engine, brain models, toys, previews | Labs (and two Robotics previews marked "Preview") | 23 |
 
-77 tools in all: World Builder's 53 activities and 24 BrainSNN tools outside it. Every one stays reachable in
+78 tools in all: World Builder's 53 activities and 25 BrainSNN tools outside it. Every one stays reachable in
 three ways:
 - from its area in the Workspace bar;
 - from Find a tool;
@@ -71,27 +71,35 @@ blurs both stories.
 
 ## Navigation
 
+**Every site link leads into the Workspace.** Each nav entry, homepage door and footer link opens its tool or area
+there. A plain click on a link inside a tool page that leads to another tool does too (`src/app/workspaceLinks.js`).
+The standalone URLs still work for bookmarks, new tabs, sharing and search.
+
 **Site header:**
 - Brand
 - Workspace → `/world/`
 - Renovation → `/world/?area=renovation`
 - Robotics → `/world/?area=robotics`
-- Developers → `/platform/`
+- Developers → `/world/?open=developer-platform`
 - More, which holds:
-  - Labs → `/lab`
-  - Creative Engine → `/app`
-  - Agent Lab
-  - Robot Arena
-  - Capture studio
-  - Robot test pricing
-  - Review
-  - Evidence
-- The call to action, **Walk a space**
+  - Labs → `/world/?area=labs`
+  - Creative Engine → `/world/?open=creative-engine`
+  - Agent Lab → `/world/?open=agent-lab`
+  - Robot Arena → `/world/?open=move-blocks-with-a-robot-arm`
+  - Capture studio → `/world/?open=photo-video-studio`
+  - Robot test pricing → `/world/?open=robot-test-pricing`
+  - Review → `/world/?open=review-office`
+  - Evidence → `/world/?open=held-out-evidence`
+- The call to action, **Walk a space** → `/world/?open=walk`
+
+**Inside the Workspace,** a site link from a tool's page (its nav, a door, a call to action) switches the workbench
+to that tool instead of loading the whole Workspace again inside the frame (`openSiteLink` in
+`src/app/navigation.js`, `window.brainsnnWorkspace.open` in `public/world/app.mjs`).
 
 **Homepage doors:**
-1. Walk a space
-2. The workspace: "One verified 3D model of your space, with renovation and robotics tools on top."
-3. Developers
+1. Walk a space → `/world/?open=walk`
+2. The workspace → `/world/`: "One verified 3D model of your space, with renovation and robotics tools on top."
+3. Developers → `/world/?open=developer-platform`
 
 The lead copy names both applications.
 
@@ -129,15 +137,18 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 | Areas, classification, composition, deep links | `public/world/playground-catalog.mjs` (`AREAS`, `siteTools`, `classifyTools`, `workspaceChapters`, `areaFromQuery`) |
 | Bar names and icons | `public/world/studio.mjs` (`CHAPTER_SHORT`, `CHAPTER_ICONS`), `studio.css` |
 | Wiring and `?area=` | `public/world/app.mjs`, `src/world/worldRoute.js` |
-| Site nav, homepage, 404, Labs page | `src/app/navigation.js`, `FrontDoor.jsx`, `AppShell.jsx`, `LabIndex.jsx` |
+| Site nav, homepage, footer, 404, Labs page, in-page tool links | `src/app/navigation.js` (routes, `openSiteLink`), `workspaceLinks.js`, `FrontDoor.jsx`, `PublicNav.jsx`, `AppShell.jsx`, `AnalyzerApp.jsx`, `LabIndex.jsx` |
+| Doorway: a deep link starts its tool before the 3D world | `public/world/doorway.mjs`, `studio.mjs` (`frame.dataset.doorway`) |
+| API guide in the developer platform's register | `public/world/api.html`, `api-guide.css` |
 | Names and release markers | `public/world/index.html`, `src/world/WorldHome.jsx`, `src/lib/routeMeta.js`, `.github/workflows/brainsnn-app-deploy.yml`, `brainsnn-live-verify.yml` |
 
 ## Acceptance checks
 
 | Check | What it covers |
 | --- | --- |
-| `tests/world/studio.test.mjs` | Area order and kinds; every tool in exactly one area (77); the content engine and toys only in Labs, never in an application area; slugs, deep links and area aliases |
+| `tests/world/studio.test.mjs` | Area order and kinds; every tool in exactly one area (78); the content engine and toys only in Labs, never in an application area; slugs, deep links and area aliases |
 | `tests/world/sandbox-route.test.mjs` | `?area=` and `?open=` forwarding and rejection |
+| `tests/world/site-links.test.mjs` | Every routed link in the site opens a real tool or area; the click router matches the catalogue |
 | `tests/world/playground_browser_smoke.py` | Built server, 1440/1280/390 px: the bar shows the seven areas in order on one row at 1440 px; Labs opens the Creative Engine without its site chrome; `?area=renovation` and `?area=robotics` open their tools (phones too); unknown areas and slugs open nothing |
 | `tests/world/studio_browser_smoke.py` | Each area opens on its core tools and expands to the rest |
 | `tests/world/browser_smoke.py` | The site nav reads Workspace, Renovation, Robotics, Developers |
@@ -153,7 +164,7 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 
 ## Classification of every tool
 
-### Commercial application (17)
+### Commercial application (18)
 
 | Tool | Workspace area | Opens | Access |
 | --- | --- | --- | --- |
@@ -172,6 +183,7 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 | Review what changed in a building | Renovation | `/world/asbuilt.html#asbuilt-example` | Has an example |
 | Review moving equipment | Renovation | `/world/twin.html#twin-example` | Has an example |
 | Prepare a project review | Renovation | `project:review` | Needs a model |
+| Request a site pilot | Robotics | `/world/api.html#site-pilot` | Pilot offer |
 | Plan a gym floor | Robotics | `/arena/gym-pilot.html` | Has an example |
 | Robot test pricing | Robotics | `/arena/index.html#campaigns` | On this device |
 
