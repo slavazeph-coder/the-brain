@@ -129,7 +129,7 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">Spatial intelligence for robots</p>
+          <p className="fd-eyebrow">Spatial intelligence for renovation and robotics</p>
           <h1 id="fd-title">Map a space. Build its world. <span>Test a robot in it.</span></h1>
           <p className="fd-lead">Start with a phone walk. BrainSNN turns it into a verified 3D world that renovation teams and robots work from, and your own code can call the same pipeline.</p>
           <div className="fd-actions">
