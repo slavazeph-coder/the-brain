@@ -37,6 +37,7 @@ def smoke(page, url, sources, output, offline=None):
         page.goto(url + '/world/?open=check-a-doorway-across-two-walks')
         viewer = page.frame_locator('iframe[src="/world/doorway-field.html"]')
         viewer.locator('#prepare:enabled').wait_for()
+        expect(page.locator('#studio-workbench')).to_have_attribute('data-state', 'ready')
         intake = page.frame(url=url + '/world/doorway-field.html')
     assert intake is not None and intake.evaluate('document.documentElement.scrollWidth === innerWidth')
     traffic = []
@@ -46,9 +47,9 @@ def smoke(page, url, sources, output, offline=None):
     def write(name, value):
         field(name).fill(value)
     def submit():
-        intake.locator('#prepare').click()
+        intake.locator('#prepare').tap()
     result, status = intake.locator('#result'), intake.locator('#status')
-    submit()
+    intake.locator('#prepare').press('Enter')
     expect(status).to_contain_text('Walk in')
     expect(result).to_be_hidden()
     assert field('forward').evaluate('input => input.validity.valueMissing')

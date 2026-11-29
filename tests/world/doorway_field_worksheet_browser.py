@@ -93,7 +93,7 @@ def main():
             executable = shutil.which('chromium')
         browser = p.chromium.launch(executable_path=executable, args=['--no-sandbox'])
         try:
-            page = browser.new_page(viewport={'width': 390, 'height': 844}, accept_downloads=True)
+            page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, accept_downloads=True)
             cases = args.cases
             if cases is None:
                 paths = videos(root)
