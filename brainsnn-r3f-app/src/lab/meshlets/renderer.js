@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BRAND_3D } from '../../lib/brand3d.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshletDrawingPipeline } from 'three/addons/pipelines/MeshletDrawingPipeline.js';
 import { frameSummary, inspectGlb, receipt } from './metrics.mjs';
@@ -171,8 +172,8 @@ async function start() {
     if(disposed || current!==generation) { await stop();return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(stage.clientWidth,stage.clientHeight);
     renderer.toneMapping=T.ACESFilmicToneMapping;
-    stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0x070c16);
-    scene.fog=new T.FogExp2(0x070c16,.006);
+    stage.append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(BRAND_3D.dark.background);
+    scene.fog=new T.FogExp2(BRAND_3D.dark.background,.006);
     scene.add(new T.HemisphereLight(0xb2d8ff,0x19112e,2));
     const light=new T.DirectionalLight(0x9ccfff,3);light.position.set(8,15,12);scene.add(light);
     const rim=new T.DirectionalLight(0x947cff,3);rim.position.set(-12,7,-12);scene.add(rim);
@@ -232,6 +233,15 @@ function animate(time) {
   } catch(error) {fail(error.message);}
 }
 $('start').addEventListener('click',start);
+// The stage's own start button runs the same start; the panel leaves as soon as anything is drawn (start or a local GLB).
+{
+  const panel=$('stage-start'),stage=$('stage');
+  const title=()=>{const n=Number($('count')?.value);if($('stage-start-title')&&Number.isFinite(n))$('stage-start-title').textContent=`${n.toLocaleString('en-CA')} procedural brains, ready to draw`;};
+  title();$('count')?.addEventListener('change',title);
+  $('stage-start-button')?.addEventListener('click',()=>{if(!$('start').disabled)$('start').click();});
+  const sync=()=>{if(panel)panel.hidden=Boolean(stage?.querySelector('canvas'));};
+  if(stage)new MutationObserver(sync).observe(stage,{childList:true,subtree:true});sync();
+}
 $('reset').addEventListener('click',resetCamera);
 $('lod').addEventListener('input',()=>{$('lod-value').value=$('lod').value;});
 for(const id of ['mode','count','quality','debug','occlusion'])$(id).addEventListener('change',changedSettings);

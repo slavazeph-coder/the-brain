@@ -101,3 +101,10 @@ input[type="file"]::file-selector-button:hover { background: color-mix(in srgb, 
 /* Inside the playground's workbench the playground bar is the navigation: each tool drops the site header,
    footer and "back to BrainSNN" links that would otherwise repeat it, or load the homepage inside the frame. */
 html[data-embedded] :is(.public-nav, .world-footer, .bh-skip, .al-header, .al-footer, .sidebar-site-link, .app-mobile-brand) { display: none !important; }
+
+/* 3D views: one "nothing drawn yet" panel inside any stage (src/lib/brand3d.js holds the 3D colours). */
+.b3d-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; pointer-events: none; background: radial-gradient(60% 55% at 50% 45%, rgba(104, 234, 255, .09), transparent 70%); }
+.b3d-empty[hidden] { display: none; }
+.b3d-empty p { margin: 0; max-width: 36ch; color: var(--b-dark-muted); font-size: .92rem; line-height: 1.5; }
+.b3d-empty .b3d-empty-title { color: var(--b-dark-ink); font-size: 1.15rem; font-weight: 600; }
+.b3d-empty button { pointer-events: auto; margin-top: 6px; min-height: 44px; padding: 0 22px; }

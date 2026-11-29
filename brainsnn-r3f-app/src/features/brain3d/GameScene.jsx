@@ -27,6 +27,7 @@ import {
 } from './brainRegions.js';
 import { ROUTES, activePackets, packetSegment } from '../gaugegap/brainGame3d.js';
 import { settingsForTier } from './quality.js';
+import { BRAND_3D } from '../../lib/brand3d.js';
 
 const ROUTE_COLORS = {
   threat: '#fb7185',
@@ -337,8 +338,8 @@ export default function GameScene({
       gl={{ antialias, alpha: true, powerPreference: 'high-performance' }}
     >
       <ambientLight intensity={0.95} />
-      <pointLight position={[4, 6, 4]} intensity={44} color="#22d3ee" />
-      <pointLight position={[-4, -3, 6]} intensity={18} color="#a855f7" />
+      <pointLight position={[4, 6, 4]} intensity={44} color={BRAND_3D.accent} />
+      <pointLight position={[-4, -3, 6]} intensity={18} color={BRAND_3D.violet} />
 
       <TickClock tickRef={tickRef} getTick={getTick} />
       {shakeRef ? <Shake activeRef={shakeRef} reducedMotion={reducedMotion} /> : null}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {BRAND_3D,hexNumber,styleRenderer,styleScene,addLightRig,brandGrid} from '../lib/brand3d.js';
 import {componentRestMatrix} from '../../public/world/operational-twin.mjs';
 import {renderFrame,rebasePoint,sourcePoint,rebaseRestMatrix,rebaseWorldTransform,checkedClip,insideClip} from '../../public/world/render-frame.mjs';
 
@@ -7,23 +8,24 @@ import {renderFrame,rebasePoint,sourcePoint,rebaseRestMatrix,rebaseWorldTransfor
 export function create(container,{parts,onSelect=()=>{},onView=()=>{},frame:sharedFrame=null,pointCloud=[]}){
   const {origin,span}=renderFrame(parts,pointCloud,sharedFrame);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x080e18);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.localClippingEnabled=true;
+  styleRenderer(renderer,THREE);renderer.localClippingEnabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Component proxy and source point view. Drag to orbit, scroll to zoom. Arrow keys orbit, 0 resets. Select parts in the list or the view.');container.append(canvas);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(40,1,.01,1000000),controls=new OrbitControls(camera,canvas);
   controls.enableDamping=false;const group=new THREE.Group();scene.add(group);
-  scene.add(new THREE.HemisphereLight(0xdcefff,0x25334e,2.6));const light=new THREE.DirectionalLight(0xffffff,3.2);light.position.set(5,12,8);scene.add(light);
-  const meshes=new Map(),rest=new Map(),ids=new Set(parts.map(p=>p.componentId)),materials=[],palette=[0x7688aa,0x8c82c4,0x72b4b2,0xb7a982,0x687dab,0xa38cab];
-  parts.forEach((p,i)=>{if(!p.centre||!p.size)return;const material=new THREE.MeshStandardMaterial({color:p.floor?0x263645:palette[i%palette.length],roughness:.6,metalness:.18});
+  // The shared BrainSNN look: brand ground and the shared light rig with soft shadows (src/lib/brand3d.js).
+  styleScene(scene,THREE,{span,fog:false});addLightRig(scene,THREE,{span,shadows:true});
+  const meshes=new Map(),rest=new Map(),ids=new Set(parts.map(p=>p.componentId)),materials=[],palette=BRAND_3D.parts.map(hexNumber);
+  parts.forEach((p,i)=>{if(!p.centre||!p.size)return;const material=new THREE.MeshStandardMaterial({color:p.floor?hexNumber(BRAND_3D.dark.ground):palette[i%palette.length],roughness:p.floor?.9:.55,metalness:.05});
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size),material);mesh.matrix.fromArray(rebaseRestMatrix(componentRestMatrix(p),origin));mesh.matrixAutoUpdate=false;mesh.matrixWorldNeedsUpdate=true;
-    mesh.userData={componentId:p.componentId,floor:p.floor};rest.set(p.componentId,mesh.matrix.clone());meshes.set(p.componentId,mesh);group.add(mesh);materials.push(material);
-    const edgeMaterial=new THREE.LineBasicMaterial({color:0xd3e8ff,transparent:true,opacity:.17});materials.push(edgeMaterial);
+    mesh.castShadow=!p.floor;mesh.receiveShadow=true;mesh.userData={componentId:p.componentId,floor:p.floor};rest.set(p.componentId,mesh.matrix.clone());meshes.set(p.componentId,mesh);group.add(mesh);materials.push(material);
+    const edgeMaterial=new THREE.LineBasicMaterial({color:hexNumber(BRAND_3D.dark.edge),transparent:true,opacity:.3});materials.push(edgeMaterial);
     const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),edgeMaterial);mesh.add(edges);
   });
   const wholeBounds=new THREE.Box3().setFromObject(group),centre=new THREE.Vector3();
   let dots=null;
   if(pointCloud.length){const positions=[],colors=[];for(const p of pointCloud){positions.push(...rebasePoint(p,origin));const c=new THREE.Color((p[3]??150)/255,(p[4]??220)/255,(p[5]??210)/255).convertSRGBToLinear();colors.push(c.r,c.g,c.b);}const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));const material=new THREE.PointsMaterial({size:span/400,vertexColors:true});materials.push(material);dots=new THREE.Points(geometry,material);scene.add(dots);}
   camera.near=Math.max(span/10000,.001);camera.far=span*100;camera.updateProjectionMatrix();
-  const grid=new THREE.GridHelper(span*2,20,0x233b4c,0x132838);grid.position.set(0,wholeBounds.isEmpty()?-origin[1]:wholeBounds.min.y-.02,0);scene.add(grid);
+  const grid=brandGrid(THREE,{size:span*2,divisions:20});grid.position.set(0,wholeBounds.isEmpty()?-origin[1]:wholeBounds.min.y-.02,0);scene.add(grid);
   let disposed=false,frame=0,down=null,applyingView=false,selected=null,isolate=false,localClip=null;
   let presentation={mode:'overlay',opacity:1,visibleIds:null,clip:null};
   function draw(){if(disposed||document.hidden)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(!disposed)renderer.render(scene,camera);});}

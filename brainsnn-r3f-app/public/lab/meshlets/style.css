@@ -4,3 +4,7 @@
 
 /* Links inside running text are underlined, so they do not rely on colour alone. */
 footer a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The in-stage start panel uses the shared .b3d-empty style from brand.css. */
+.viewport{position:relative}
+.viewport .b3d-empty{place-content:start center;padding-top:clamp(56px,16%,160px)}

@@ -382,7 +382,7 @@
     var w = sensor ? view.width : Math.max(1, Math.round(canvas.clientWidth ? canvas.clientWidth * pixelRatio : canvas.width || 800));
     var h = sensor ? view.height : Math.max(1, Math.round(canvas.clientHeight ? canvas.clientHeight * pixelRatio : canvas.height || 500));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h); gl.clearColor(0.0235, 0.0235, 0.0392, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.viewport(0, 0, w, h); gl.clearColor(0.0431, 0.0667, 0.0980, 1); // BRAND_3D.dark.background #0b1119 (src/lib/brand3d.js); tests/world/brand-3d.test.mjs checks it gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(r.program); gl.enableVertexAttribArray(r.pos); gl.enableVertexAttribArray(r.normal);
     var yaw = typeof view.yaw === 'number' ? view.yaw : -0.95;
     var pitch = clamp(typeof view.pitch === 'number' ? view.pitch : 0.62, 0.15, 1.4);

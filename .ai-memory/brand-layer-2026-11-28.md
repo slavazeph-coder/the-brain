@@ -102,3 +102,29 @@
   ~0.6 s (CPU 4x) or ~3.5 s (CPU 4x + 1.6 Mbps). It is followed by a ~3 s main-thread task that is almost all native
   `(program)` time: SwiftShader software WebGL. Turning off `gl.debug.checkShaderErrors` did not change it, so it was
   reverted. Measure on a real phone GPU before optimizing.
+
+## 3D views unified (Nov 29, owner: "unify and improve graphics and 3d lab")
+
+- **12 render paths:**
+  - 3 React Three Fiber scenes (Brain, Game, Poke);
+  - 6 bundled three.js renderers (twin, rope, Arena site, robot task, street, Rendering lab);
+  - 3 raw-WebGL viewers (visual/splat, Arena 3D, the lab runtime).
+- **Before:** 8 different backgrounds, exposure 1.08-1.35 or none, pixel-ratio caps 1.5/1.75/2, pause-when-hidden in
+  about half.
+- **Shared module:** `src/lib/brand3d.js`, plus a byte-identical copy at `public/brand/brand-3d.mjs` for module
+  pages. It is pure and takes the 3D library as an argument, so it passes the three.js import guard.
+- **Twin, facility and as-built:** these Renovation pages carry the biggest visual gain. They now use the shared rig
+  with soft shadows, brand parts, a visible ground slab and stronger edges.
+  - PMREM studio reflections were tried and removed: they cost about 8 s in SwiftShader (as-built 1.1 s → 8.7 s)
+    and washed out matte parts.
+  - Load time ended faster than before (twin 0.54 → 0.27 s).
+- **Robot cells keep their tuned rigs.** Making them share the twin's ground colour turned the rope floor light blue,
+  so there is a separate `floor` token (#0f1925) for robot cells.
+- **Empty stages:** `.b3d-empty` in `brand.css` drives the splat viewer's "Nothing loaded yet" (wired through
+  `loaded()` in `splat.mjs`) and the Rendering lab's in-stage start (which clicks `#start`; a MutationObserver hides
+  it once a canvas exists).
+- **Service workers:** World is at v61 (adds `../brand/brand-3d.mjs`), Walk at v6.
+- **Build outputs:**
+  - Tracked and committed: `public/arena/site-renderer.js`.
+  - Gitignored, so rebuild locally (`node scripts/build-deformable.mjs`, `build-twin-renderer.mjs`,
+    `build-meshlets.mjs`): the twin, rope, robot-task and Rendering lab runtime bundles.
