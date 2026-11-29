@@ -19,7 +19,6 @@
   .bh-nav.public-nav { gap: 12px; flex-wrap: wrap; }
   .bh-nav.public-nav nav { flex: 1; justify-content: flex-end; gap: 14px; }
   .bh-nav.public-nav nav a, .public-overflow { font-size: .75rem; }
-  .public-nav .bh-mark { display: none; }
   .lab-cards { grid-template-columns: 1fr; }
 }
 
@@ -29,19 +28,19 @@
 
 /* World Engine launch navigation: stay readable on phones and keep research
    destinations available from the overflow menu. */
-.bh-nav.public-nav .world-nav-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;min-height:42px;padding:10px 15px;border-radius:11px;background:linear-gradient(110deg,#c8faff,#68eaff);color:#071319;font-weight:800;font-size:.72rem;text-decoration:none;border:1px solid rgba(104,234,255,.4);flex-shrink:0}
+.bh-nav.public-nav .world-nav-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;min-height:42px;padding:10px 15px;border-radius:999px;background:linear-gradient(110deg,#c8faff,#68eaff);color:#071319;font-weight:800;font-size:.72rem;text-decoration:none;border:1px solid rgba(104,234,255,.4);flex-shrink:0}
 .bh-nav.public-nav .world-nav-cta:hover{background:#effdff}
 .bh-nav.public-nav .world-nav-cta[aria-current="page"]{box-shadow:0 0 0 2px rgba(104,234,255,.2)}
 .bh-nav.public-nav nav a{white-space:nowrap}
 .world-footer{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
 .world-footer>div{display:flex;flex-direction:column;gap:8px}
 .world-footer-brand{font-size:.96rem;color:#e4f5ff!important;font-weight:780}
-.world-footer>div span{font-size:.67rem;color:#8ba0b4}
+.world-footer>div span{font-size:.75rem;color:#8ba0b4}
 .world-footer nav{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
-.world-footer nav a{font-size:.72rem;color:#9eafc0!important}
+.world-footer nav a{font-size:.75rem;color:#9eafc0!important}
 .world-footer nav a:hover{color:#e5fdff!important}
 @media(max-width:1010px){.bh-nav.public-nav{gap:13px}.bh-nav.public-nav nav{gap:12px}.bh-nav.public-nav nav a{font-size:.68rem}.bh-nav.public-nav .world-nav-cta{gap:6px;padding:10px 11px}}
-@media(max-width:720px){.bh-nav.public-nav{flex-wrap:wrap}.bh-nav.public-nav nav{order:2;flex:1 1 100%;justify-content:space-between;gap:12px;border-top:1px solid rgba(255,255,255,.06);padding-top:10px}.bh-nav.public-nav .world-nav-cta{margin-left:auto}.bh-nav.public-nav nav a{font-size:.74rem}.world-footer{align-items:flex-start}}
+@media(max-width:720px){.bh-nav.public-nav{flex-wrap:wrap;row-gap:2px;min-height:0;padding:8px 0 2px}.bh-nav.public-nav nav{order:2;flex:1 1 100%;justify-content:space-between;gap:12px;border-top:1px solid rgba(255,255,255,.06);padding-top:2px}.bh-nav.public-nav .world-nav-cta{margin-left:auto}.bh-nav.public-nav nav a{font-size:.74rem}.world-footer{align-items:flex-start}}
 @media(max-width:430px){.bh-nav.public-nav .world-nav-cta{font-size:.66rem;padding:10px 9px}.bh-nav.public-nav .world-nav-cta svg:last-child{display:none}.world-footer nav{gap:12px 18px}}
 
 /* Tap targets: every header and footer link is at least 44px tall (WCAG 2.5.8 asks for 24px; 44 suits thumbs).
@@ -52,3 +51,11 @@
 .public-overflow > div a{min-height:44px;display:flex;align-items:center}
 .world-footer nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
 .world-footer-brand{display:inline-flex;align-items:center;min-height:44px}
+
+/* A <main> landmark around full-bleed pages without the 1200px column every other public page uses. */
+.bh-site main.bh-main-flush { width: auto; margin: 0; }
+.not-found h1 { max-width: 14ch; }
+.not-found > p { color: var(--bh-muted); }
+.not-found .bh-kicker { margin-bottom: 14px; }
+.not-found-home { margin-top: 28px; }
+.not-found-home a { text-decoration: underline; text-underline-offset: 3px; }

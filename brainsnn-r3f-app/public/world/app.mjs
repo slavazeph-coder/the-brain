@@ -8,6 +8,7 @@ import {SYSTEMS} from './catalog.mjs';
 import {mountShowcase} from './showcase.mjs';
 import {chapters as studioChapters} from './showcase-features.mjs';
 import {createWorkbench,isWorkbenchPage,mountStudioBar} from './studio.mjs';
+import {areaFromQuery,findToolBySlug,workspaceChapters} from './playground-catalog.mjs';
 import {mountMissions} from './missions.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {fromDepth,parseVisualAsset,toPLY,toArenaCloud,STRIDE} from './visual-geometry.mjs';
@@ -1058,7 +1059,10 @@ const showcaseNavigator=mountShowcase({
   },
 });
 function studioStatus(message){const node=$('studio-status');node.textContent=message;node.hidden=!message;}
-const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
+// The bar shows the workspace's areas (Renovation, Robotics, Capture, World, Save & share, Developers, Labs): World
+// Builder's activities re-grouped with every other BrainSNN tool, all opening in the same workbench.
+const playgroundChapters=workspaceChapters(studioChapters);
+const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapters,
   onHome:()=>{studioStatus('');workbench.hide({restoreFocus:false});$('workspace').scrollIntoView({block:'start'});$('workspace').focus?.({preventScroll:true});},
   openFeature:async(feature,chapter,origin)=>{
     studioStatus('');
@@ -1067,6 +1071,16 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
     if(feature.target==='#showroom'){if(location.hash==='#showroom')window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash='showroom';return;}
     try{await showcaseNavigator.openInPlace(feature);}catch(error){studioStatus(error?.message||'That tool could not open. Try it again.');}
   }});
+// Deep link: /world/?open=<tool> opens the playground with that tool already in the workbench, so every page
+// on the site can send people into the one playground instead of a separate copy of the tool.
+// /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
+{
+  const query=new URLSearchParams(location.search);
+  const wanted=findToolBySlug(playgroundChapters,query.get('open'));
+  const area=areaFromQuery(query.get('area'));
+  if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
+  else if(area)studioBar.openPanel(area,{focus:false});
+}
 // Missions: stars for real simulated runs and actions. "Show me" uses controls the playground already has.
 // Pickers live in collapsed <details>; open every closed ancestor so Show me lands on a visible control.
 function missionFocus(control,block='center'){if(!control)return;for(let box=control.closest('details:not([open])');box;box=box.parentElement?.closest('details:not([open])'))box.open=true;control.scrollIntoView({block,behavior:'instant'});control.focus({preventScroll:true});}

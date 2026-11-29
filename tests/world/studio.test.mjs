@@ -92,3 +92,56 @@ test('each chapter opens on two core tools, a dozen in all, and every core name 
   // Search ignores the split: every tool stays findable.
   assert.equal(searchFeatures(chapters, '').length, features.length);
 });
+
+test('the workspace groups every tool into platform, applications, developers and labs without losing any', async () => {
+  const { AREAS, siteTools, classifyTools, workspaceChapters, PLAYGROUND_PAGES, isPlaygroundRoute, findToolBySlug, slugify, areaFromQuery } = await import('../../brainsnn-r3f-app/public/world/playground-catalog.mjs');
+  // Buyer order: the two commercial applications first, then the platform, developers and labs.
+  assert.deepEqual(AREAS.map(area => area.short), ['Renovation', 'Robotics', 'Capture', 'World', 'Save & share', 'Developers', 'Labs']);
+  assert.deepEqual([...new Set(AREAS.map(area => area.kind))], ['application', 'platform', 'developer', 'research']);
+  const bar = workspaceChapters(chapters);
+  for (const area of bar) {
+    assert.ok(CHAPTER_ICONS[area.id] && CHAPTER_SHORT[area.id], area.id);
+    assert.ok(area.features.length >= 5, area.id);
+    const core = area.features.filter(feature => feature.core).length;
+    assert.ok(core >= 2 && core < area.features.length, `${area.id} opens on a few core tools: ${core}`);
+  }
+  // Nothing is lost: every World Builder activity and every site tool sits in exactly one area.
+  const listed = bar.flatMap(area => area.features.map(feature => feature.label));
+  assert.equal(listed.length, features.length + siteTools.length);
+  assert.equal(new Set(listed).size, listed.length, 'no tool is listed twice');
+  for (const feature of classifyTools(chapters)) assert.ok(['platform', 'application', 'developer', 'research'].includes(feature.kind), feature.label);
+  // The content engine and toys live in Labs, away from the renovation and robotics products.
+  const labs = bar.find(area => area.id === 'labs').features.map(feature => feature.target);
+  for (const target of ['/app', '/agent-lab', '/toys/defend-the-brain', '/play']) assert.ok(labs.includes(target), target);
+  for (const area of bar.filter(area => area.kind === 'application')) {
+    assert.ok(!area.features.some(feature => /^\/(?:app|office|agent-lab|toys\/|play$)/u.test(feature.target)), area.id);
+  }
+  const slugs = siteTools.map(feature => feature.slug);
+  assert.equal(new Set(slugs).size, slugs.length, 'slugs are unique');
+  for (const feature of siteTools) {
+    assert.equal(isWorkbenchPage(feature.target), true, feature.target);
+    assert.equal(featurePlace(feature.target), 'workbench', feature.target);
+  }
+  for (const target of ['/walk/', '/platform/', '/app', '/agent-lab', '/toys/defend-the-brain', '/lab/meshlets/']) assert.ok(PLAYGROUND_PAGES.has(target), target);
+  for (const target of ['/', '/world/', '/world/index.html', 'https://example.com/app', '/app?next=https://example.com', '/arena/other.html']) {
+    assert.equal(isWorkbenchPage(target), false, target);
+  }
+  for (const path of ['/app/improve', '/app/history', '/office', '/lab/powder', '/toys/draft-duel', '/walk/', '/platform/', '/arena/gym-pilot.html', '/scan']) assert.equal(isPlaygroundRoute(path), true, path);
+  for (const path of ['/', '/world/', '/world/index.html', '/api/world/v1/status', '/app/../server.ts']) assert.equal(isPlaygroundRoute(path), false, path);
+  // Deep links: tools by slug, areas by their public name.
+  assert.equal(findToolBySlug(bar, 'agent-lab').feature.target, '/agent-lab');
+  assert.equal(findToolBySlug(bar, slugify('Review what changed in a building')).feature.target, '/world/asbuilt.html#asbuilt-example');
+  for (const bad of ['', 'nope', '../app', 'AGENT-LAB', 'a'.repeat(60)]) assert.equal(findToolBySlug(bar, bad), null, bad);
+  assert.equal(areaFromQuery('renovation'), 'building');
+  assert.equal(areaFromQuery('robotics'), 'robot');
+  assert.equal(areaFromQuery('labs'), 'labs');
+  for (const bad of ['', 'admin', 'motion', 'more']) assert.equal(areaFromQuery(bad), null, bad);
+});
+
+test('the World Builder page loads the playground catalog and the offline shell keeps it', async () => {
+  const [app, shell] = await Promise.all([read('app.mjs'), read('sw.js')]);
+  assert.match(app, /from '\.\/playground-catalog\.mjs'/u);
+  assert.match(app, /chapters:playgroundChapters/u);
+  assert.match(app, /workspaceChapters\(studioChapters\)/u);
+  assert.ok(shell.includes("'./playground-catalog.mjs'"));
+});

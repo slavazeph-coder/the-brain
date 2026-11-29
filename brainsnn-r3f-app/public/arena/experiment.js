@@ -146,7 +146,7 @@
     const demo = state.mode === 'demo', d = describe();
     root.classList.toggle('experiment-playground', !demo && state.view === 'arena');
     if ($('demo-workspace')) $('demo-workspace').hidden = !demo;
-    root.innerHTML = '<div class="experiment-heading"><div><div class="experiment-kicker">ROBOT ARCADE</div><h2 id="experiment-heading" tabindex="-1">' + (demo ? 'Scripted demo' : d.world ? 'Build a world-model experiment.' : 'Your robot. <span>Your rules.</span>') + '</h2><p>' + (demo ? 'A separate, generic arm sandbox. Your catalog robot and model are not running here.' : 'Choose a robot and a model. Try a challenge, change the world, and replay the result.') + '</p></div>' + (demo ? '<button class="experiment-text-button" data-experiment-action="leave-demo">Back to the arcade</button>' : '') + '</div>';
+    root.innerHTML = '<div class="experiment-heading"><div><div class="experiment-kicker">ROBOT ARCADE</div><h2 id="experiment-heading" class="b-display" tabindex="-1">' + (demo ? 'Scripted demo' : d.world ? 'Build a world-model experiment.' : 'Your robot. <span>Your rules.</span>') + '</h2><p>' + (demo ? 'A separate, generic arm sandbox. Your catalog robot and model are not running here.' : 'Choose a robot and a model. Try a challenge, change the world, and replay the result.') + '</p></div>' + (demo ? '<button class="experiment-text-button" data-experiment-action="leave-demo">Back to the arcade</button>' : '') + '</div>';
     if (demo) {
       root.innerHTML += '<div class="experiment-demo-banner" role="status"><strong>Generic demo arm · scripted controller</strong><span>' + esc(state.note || 'Run a challenge below, or connect a compatible skill-agent endpoint explicitly.') + '</span></div>';
       syncProgressiveControls();

@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [One robot sees, another adapts](world-update-loop-2026-11-25.md) — Nov 25: XIO AI = platform, BrainSNN = engine, extend #321. Phone-as-robot-A walk → located → change found (seen-empty test) → proposed for review via #321 → per-robot reroute. Rendered-room proof; real room next. Shipped in #340 (Nov 28, bfde750a) with /platform/ and the calm homepage.
+→ [One robot sees, another adapts](world-update-loop-2026-11-25.md) — Nov 25: XIO AI = platform, BrainSNN = engine, extend #321. Phone-as-robot-A walk → located → change found (seen-empty test) → proposed for review via #321 → per-robot reroute. Rendered-room proof; real room next. Shipped in #340 (Nov 28, bfde750a) with /platform/ and the calm homepage; #342 (5ef21fe5) parity + DB startup lock; post-deploy browser check `tests/world/live-site-check.mjs`.
 
 → [Photo and video depth review](world-depth-workbench-2026-11-23.md) — native frame/pixel/point review, pinned MoGe worker baseline, source identity checks and disabled separately licensed Depth Pro 2 connector; coordinated robot/scan release approved.
 
@@ -895,3 +895,8 @@ canon: /HACKATHON.md.
 - See [api-waitlist-2026-11-19.md](api-waitlist-2026-11-19.md) for the
   `/world/api.html` waitlist form, its PostgreSQL storage, rate limits,
   owner-only export and what it promises visitors.
+
+### Site-wide brand layer and visual pass — 2026-11-28
+
+- See [brand-layer-2026-11-28.md](brand-layer-2026-11-28.md): one shared `public/brand/brand.css` on every page,
+  service-worker cache bumps when it changes, and the bugs the audit found (phone crash on Defend the Brain, layout shifts).

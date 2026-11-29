@@ -41,3 +41,19 @@ test('the root is the three-door homepage, and old World Builder links still ope
   assert.equal(appRoute('/', '?classic=1&sandbox=street'), 'shell');
   for (const path of ['/lab', '/office', '/scan', '/arena/tasks/x', '/worlds']) assert.equal(appRoute(path, ''), 'shell');
 });
+
+test('a deep link names one playground tool and nothing else passes through', async () => {
+  const { worldDocumentSource } = await import('../../brainsnn-r3f-app/src/world/worldRoute.js');
+  assert.equal(worldDocumentSource('?open=agent-lab'), '/world/index.html?open=agent-lab');
+  assert.equal(worldDocumentSource('?open=walk', '#workspace'), '/world/index.html?open=walk#workspace');
+  for (const bad of ['?open=../app', '?open=a&open=b', '?open=' + 'x'.repeat(60), '?open=Agent%20Lab', '?open=javascript:alert(1)']) {
+    assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
+  }
+});
+
+test('the site nav can open a workspace area, and only a known one', async () => {
+  const { worldDocumentSource } = await import('../../brainsnn-r3f-app/src/world/worldRoute.js');
+  assert.equal(worldDocumentSource('?area=renovation'), '/world/index.html?area=renovation');
+  assert.equal(worldDocumentSource('?area=robotics'), '/world/index.html?area=robotics');
+  for (const bad of ['?area=admin', '?area=renovation&area=robotics', '?area=Renovation']) assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
+});

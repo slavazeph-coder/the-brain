@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "brainsnn-r3f-app/public/world/**"
+      - "brainsnn-r3f-app/public/brand/**"
       - "brainsnn-r3f-app/public/arena/site-core.js"
       - "brainsnn-r3f-app/public/arena/site-renderer.js"
       - "brainsnn-r3f-app/src/arena/site-renderer.js"
@@ -249,6 +250,8 @@ jobs:
           python tests/world/browser_smoke.py
           # Every BrainSNN layer stays reachable: routes, the Creative Engine scan-to-approval flow and its APIs.
           python tests/world/layers_browser_smoke.py
+          # One playground: every BrainSNN tool opens in the workbench beside the world, deep links included.
+          python tests/world/playground_browser_smoke.py
           WORLD_URL=http://127.0.0.1:4180/world/index.html python tests/world/playground_help_browser_smoke.py
           # Robot-first setup: robot and world cards, Let it try, camera buttons, tap-to-choose, undo/redo, contrast, phone sizes.
           WORLD_URL=http://127.0.0.1:4180/world/index.html python tests/world/robot_setup_browser_smoke.py

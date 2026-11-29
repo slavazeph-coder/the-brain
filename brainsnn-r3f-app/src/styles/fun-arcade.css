@@ -44,19 +44,19 @@
 .gg-daily-card:hover { border-color: rgba(217,255,101,0.4); background: rgba(217,255,101,0.055); }
 .gg-daily-card.complete { border-color: rgba(110,255,120,0.24); }
 .gg-daily-card span { display: grid; min-width: 0; }
-.gg-daily-card small { color: var(--bsn-text-muted); font-family: var(--bsn-font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.gg-daily-card small { color: var(--bsn-text-muted); font-family: var(--bsn-font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .gg-daily-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gg-daily-card em { margin-left: auto; padding: 5px 8px; border-radius: 999px; color: #071008; background: #d9ff65; font-family: var(--bsn-font-mono); font-size: 0.64rem; font-style: normal; font-weight: 900; }
+.gg-daily-card em { margin-left: auto; padding: 5px 8px; border-radius: 999px; color: #071008; background: #d9ff65; font-family: var(--bsn-font-mono); font-size: 0.75rem; font-style: normal; font-weight: 900; }
 .gg-daily-card.complete em { background: #6eff78; }
 
 .gg-passport-stat { min-width: 108px; color: var(--bsn-cyan); }
 .gg-passport-stat span { display: grid; }
 .gg-passport-stat strong { color: #f4ffff; font-family: var(--bsn-font-mono); font-size: 1.15rem; }
-.gg-passport-stat small { color: var(--bsn-text-muted); font-size: 0.66rem; }
+.gg-passport-stat small { color: var(--bsn-text-muted); font-size: 0.75rem; }
 .gg-achievements { grid-column: 1 / -1; padding: 2px 5px 0; }
-.gg-achievements summary { width: fit-content; display: flex; align-items: center; gap: 7px; color: var(--bsn-text-muted); cursor: pointer; font-size: 0.74rem; }
+.gg-achievements summary { width: fit-content; display: flex; align-items: center; gap: 7px; color: var(--bsn-text-muted); cursor: pointer; font-size: 0.75rem; }
 .gg-achievements > div { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 10px; }
-.gg-achievements span { padding: 6px 9px; border: 1px solid rgba(255,255,255,0.07); border-radius: 999px; color: rgba(255,255,255,0.32); font-size: 0.68rem; }
+.gg-achievements span { padding: 6px 9px; border: 1px solid rgba(255,255,255,0.07); border-radius: 999px; color: rgba(255,255,255,0.32); font-size: 0.75rem; }
 .gg-achievements span.unlocked { border-color: rgba(217,255,101,0.25); color: #edffb3; background: rgba(217,255,101,0.05); }
 
 .gg-arcade-card-mint { --arcade-accent: #70ffd0; }
@@ -76,7 +76,7 @@
   border-radius: 50%;
   color: #041008;
   background: var(--arcade-accent);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 1000;
 }
 .gg-arcade-card.visited .gg-arcade-card-icon { margin-left: 18px; }
@@ -102,7 +102,7 @@
   border-radius: 10px;
   color: var(--bsn-text-secondary);
   background: rgba(255,255,255,0.025);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   cursor: pointer;
 }

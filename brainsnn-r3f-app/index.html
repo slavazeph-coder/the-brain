@@ -59,6 +59,10 @@
         "isAccessibleForFree": true
       }
     </script>
+      <link rel="stylesheet" href="/brand/brand.css" />
+    <!-- Inside the playground's workbench (a same-origin frame) the tool drops the site's own header and
+         footer before first paint; the playground bar is the navigation there. -->
+    <script>try{if(window.self!==window.top&&window.top.location.origin===location.origin)document.documentElement.dataset.embedded='studio'}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

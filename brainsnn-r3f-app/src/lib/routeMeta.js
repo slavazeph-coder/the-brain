@@ -49,9 +49,9 @@ const CLASSIC_HOME = {
 
 const WORLD = {
   positioning: 'world-builder-v1',
-  title: 'BrainSNN | World Builder',
-  description: 'Explore a practice room in the BrainSNN World Builder Playground. Move objects, try a robot route or bring your own photos and phone walkthrough.',
-  heading: 'World Builder Playground',
+  title: 'BrainSNN | Workspace',
+  description: 'Explore a practice room in the BrainSNN Workspace, built on World Builder: one verified model of a space for renovation and robotics. Move objects, try a robot route or bring your own photos and phone walkthrough.',
+  heading: 'BrainSNN Workspace',
   body: [
     'Open the practice room to move objects and try a robot. Find a tool brings together scans, drawings, robot activities and saved projects.',
     'Single-photo depth and generative previews do not establish metric scale or hidden geometry. Review independent measurements, obstacles and unknown areas before planning.',

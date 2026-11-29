@@ -1,7 +1,7 @@
 .waitlist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:start}
 .waitlist ul{margin:14px 0 0;padding-left:18px}
 .waitlist li{margin:6px 0}
-.waitlist-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px;border:1px solid #00f5ff33;border-radius:14px;background:linear-gradient(160deg,#0b1118,#0b0b12)}
+.waitlist-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:22px;border:1px solid #68eaff33;border-radius:14px;background:linear-gradient(160deg,#0b1118,#0b0b12)}
 .waitlist-form label{display:grid;gap:6px;font-size:13px;color:var(--text)}
 .waitlist-form .wide{grid-column:1/-1}
 .waitlist-form .hint{font-size:12px;color:var(--muted)}

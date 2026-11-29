@@ -29,7 +29,7 @@ ROUTES = {
     '/agent-lab': 'An evidence engine',
     '/office': 'Follow the signal',
     '/evidence': 'never seen',
-    '/lab': 'Lab',
+    '/lab': 'Research and experiments',
     '/lab/powder': 'Drop sand',
     '/play': 'Poke the brain',
     '/arcade': 'Arcade',

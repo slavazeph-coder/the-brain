@@ -25,7 +25,7 @@
 .fd-calm .world-footer { border-top-color: var(--fd-line); }
 .fd-calm .world-footer-brand { color: var(--fd-ink) !important; }
 .fd-calm .world-footer > div span { color: var(--fd-faint); }
-.fd-calm .world-footer nav a { color: #4f555b !important; font-family: var(--fd-mono); font-size: .72rem; }
+.fd-calm .world-footer nav a { color: #4f555b !important; font-family: var(--fd-mono); font-size: .75rem; }
 .fd-calm .world-footer nav a:hover { color: var(--fd-ink) !important; }
 @media (max-width: 720px) { .fd-calm .bh-nav.public-nav nav { border-top-color: var(--fd-line); } }
 

@@ -8,7 +8,7 @@ export function WorldHome() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'BrainSNN | World Builder';
+    document.title = 'BrainSNN | Workspace';
 
     function followAddress() {
       const { hash, search } = window.location;
