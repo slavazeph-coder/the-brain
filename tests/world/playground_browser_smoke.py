@@ -61,9 +61,9 @@ def check(browser, viewport):
     standalone = context.new_page()
     standalone.on('pageerror', lambda error: errors.append(str(error)))
     standalone.goto(f'{BASE}/agent-lab', wait_until='load')
-    evidence = standalone.locator('a[href="/evidence"]:visible').first
-    evidence.scroll_into_view_if_needed()
-    evidence.click()
+    # The server-rendered page (for crawlers) is replaced when the app mounts; use the live app's link.
+    standalone.locator('.al-hero').first.wait_for()
+    standalone.locator('a[href="/evidence"]:visible').first.click()
     standalone.wait_for_url(re.compile(r'/world/\?open=held-out-evidence$'), timeout=15000)
     standalone.close()
 
