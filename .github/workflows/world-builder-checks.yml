@@ -190,7 +190,7 @@ jobs:
         working-directory: brainsnn-r3f-app
         run: node scripts/build-deformable.mjs --engine-only
       - name: Registered survey and bounded depth worker contracts without model downloads
-        run: python -m pytest tests/world/test_bim_workbench_handoff.py tests/world/test_depth_sequence.py tests/world/test_depth_pro2_backend.py -q
+        run: python -m pytest tests/world/test_bim_workbench_handoff.py tests/world/test_depth_sequence.py tests/world/test_depth_reprojection.py tests/world/test_depth_pro2_backend.py -q
       - name: Robot capability physics, telemetry, arm checks and recorder lifecycle
         timeout-minutes: 5
         run: |

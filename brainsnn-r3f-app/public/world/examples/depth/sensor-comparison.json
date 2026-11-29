@@ -1,0 +1,89 @@
+{
+  "schema": "brainsnn.rgbd-sample-comparison.v1",
+  "sourceSha256": "669244dee38937eb17b270a013139c59fe45840e2bfb4e363cf50612bd9ce741",
+  "depthArtifactSha256": "ed5aa4e3ad9fae7b249077fe99656c95bfcef89b8e8345a63e0b8830945bef7f",
+  "capture": "rgbd_dataset_freiburg3_structure_texture_near",
+  "units": "m",
+  "frames": 6,
+  "validity": "Finite predicted camera-Z and nonzero registered Kinect depth. Each valid pixel counted once per frame. No depth scale, translation or focal-length fit to the sensor.",
+  "timeSync": "Nearest Kinect depth timestamp to each RGB exposure. The converted clip preserves relative RGB PTS to the nearest microsecond.",
+  "maxRgbDepthSkewMs": 0.02002716064453125,
+  "maxMocapBracketMs": 9.999990463256836,
+  "correspondence": "Same pixel centres after upstream resize and exact stride. Nearest source depth sample. No metric ground truth or camera poses are supplied to MoGe inference.",
+  "sensorValidPixels": 64430,
+  "predictionValidPixels": 73919,
+  "totalPixels": 74304,
+  "validPairs": 64182,
+  "meanAbsoluteMetres": 0.34636293632171017,
+  "medianAbsoluteMetres": 0.37673295000000007,
+  "meanSignedMetres": -0.3454968012994298,
+  "byFrame": [
+    {
+      "index": 0,
+      "timeSeconds": 0.0,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10735,
+      "predictionValidPixels": 12312,
+      "validPairs": 10681,
+      "meanAbsoluteMetres": 0.5349318269918547,
+      "medianAbsoluteMetres": 0.48361090000000007,
+      "meanSignedMetres": -0.5349318269918547
+    },
+    {
+      "index": 1,
+      "timeSeconds": 0.204055,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10741,
+      "predictionValidPixels": 12320,
+      "validPairs": 10698,
+      "meanAbsoluteMetres": 0.5316851344924285,
+      "medianAbsoluteMetres": 0.4751649500000001,
+      "meanSignedMetres": -0.5316371930080388
+    },
+    {
+      "index": 2,
+      "timeSeconds": 0.371878,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10733,
+      "predictionValidPixels": 12316,
+      "validPairs": 10685,
+      "meanAbsoluteMetres": 0.4786008665699578,
+      "medianAbsoluteMetres": 0.43053890000000006,
+      "meanSignedMetres": -0.4781883230042115
+    },
+    {
+      "index": 3,
+      "timeSeconds": 0.572005,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10771,
+      "predictionValidPixels": 12328,
+      "validPairs": 10727,
+      "meanAbsoluteMetres": 0.3031578791647245,
+      "medianAbsoluteMetres": 0.2470619999999999,
+      "meanSignedMetres": -0.2988546387433579
+    },
+    {
+      "index": 4,
+      "timeSeconds": 0.778957,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10744,
+      "predictionValidPixels": 12331,
+      "validPairs": 10708,
+      "meanAbsoluteMetres": 0.1536404964325738,
+      "medianAbsoluteMetres": 0.1214900000000001,
+      "meanSignedMetres": -0.1532393606462458
+    },
+    {
+      "index": 5,
+      "timeSeconds": 0.979084,
+      "totalPixels": 12384,
+      "sensorValidPixels": 10706,
+      "predictionValidPixels": 12312,
+      "validPairs": 10683,
+      "meanAbsoluteMetres": 0.07654070029018067,
+      "medianAbsoluteMetres": 0.052961999999999954,
+      "meanSignedMetres": -0.07652074802957971
+    }
+  ],
+  "scope": "One Kinect sequence and six nearby correlated frames. The registered sensor has noise, holes and edge errors. No dimension was checked against a tape or survey; no general phone performance or temporal-motion accuracy follows."
+}
