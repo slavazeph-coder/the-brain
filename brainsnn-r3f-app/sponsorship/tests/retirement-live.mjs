@@ -8,6 +8,16 @@ const out=path.resolve(process.env.SPONSOR_RETIREMENT_REPORT_DIR||'sponsorship/r
 await fs.mkdir(out,{recursive:true});
 const evidence={checkedAt:new Date().toISOString(),change:'Public robot page retired on BrainSNN; shared service retained',http:[],screenshots:[],productionApplications:0,charges:0,warnings:[]};
 const get=url=>fetch(url,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{'Cache-Control':'no-cache'}});
+
+async function assertNoRetiredSponsorLinks(document, name) {
+  const links = await document.locator('a[href]').evaluateAll(anchors =>
+    anchors.map(anchor => [anchor.getAttribute('href'), anchor.baseURI]));
+  const retired = links.map(([href, baseUri]) => URL.parse(href, baseUri)).filter(url =>
+    url && ['www.brainsnn.com', 'brainsnn.com'].includes(url.hostname) && /^\/sponsor(?:\/|$)/.test(url.pathname));
+  assert.deepEqual(retired, [], `${name} links to the retired BrainSNN sponsorship page`);
+  assert.equal(await document.getByRole('link', { name: 'Sponsor Robot 001', exact: true }).count(), 0, name);
+}
+
 let browser;
 try{
   let ready=false;
@@ -30,22 +40,32 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();
   await page.route('**/api/**',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());
   for(const width of [1440,390]){
-    // `/` is the World Builder flagship, which frames /world/index.html; neither document may link to the retired page.
-    await page.setViewportSize({width,height:1000});await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:90000});
-    const world=page.frameLocator('iframe[src="/world/index.html"]');await world.getByRole('heading',{level:1}).first().waitFor();await page.waitForTimeout(1000);
-    assert.equal(await page.locator('a[href*="/sponsor"]').count()+await world.locator('a[href*="/sponsor"]').count(),0);
-    assert.equal(await world.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
-    const worldName='brainsnn-world-home-'+width+'.png';await page.screenshot({path:path.join(out,worldName),timeout:90000});evidence.screenshots.push(worldName);
-    // The classic robot-testing lobby keeps the shared navigation and footer.
-    await page.goto(base+'/?classic=1',{waitUntil:'domcontentloaded',timeout:90000});await page.locator('.bh-nav').waitFor();
-    assert.equal(await page.locator('.bh-nav a[href^="/sponsor"],.bh-footer a[href^="/sponsor"]').count(),0);
-    assert.equal(await page.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
-    assert.deepEqual(await page.locator('.public-nav nav > a').evaluateAll(links=>links.map(link=>({label:link.textContent.trim(),href:link.getAttribute('href')}))),[
-      {label:'World Builder',href:'/'},{label:'Create a world',href:'/world/index.html#workspace'},{label:'Robot Arena',href:'/arena/'},{label:'Developers',href:'/world/api.html'},
-    ]);
-    assert.equal(await page.locator('.public-nav .public-overflow a[href="/lab"]').count(),1);
-    assert.equal(await page.locator('.bh-footer a[href="/lab"]').count(),1);
-    const name='brainsnn-home-'+width+'.png';await page.screenshot({path:path.join(out,name),timeout:90000});evidence.screenshots.push(name);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.locator('#fd-title').waitFor();
+    await assertNoRetiredSponsorLinks(page, `Homepage at ${width}px`);
+    const homeName = `brainsnn-home-${width}.png`;
+    await page.screenshot({ path: path.join(out, homeName), timeout: 90000 });
+    evidence.screenshots.push(homeName);
+
+    await page.getByRole('link', { name: /Open World Builder/ }).click();
+    await page.waitForURL(base + '/world/');
+    const world = page.frameLocator('iframe[title^="BrainSNN World Builder"]');
+    await world.getByRole('heading', { name: 'World Builder Playground', level: 1 }).waitFor();
+    await assertNoRetiredSponsorLinks(page, `World Builder shell at ${width}px`);
+    await assertNoRetiredSponsorLinks(world, `World Builder playground at ${width}px`);
+    const worldName = `brainsnn-world-${width}.png`;
+    await page.screenshot({ path: path.join(out, worldName), timeout: 90000 });
+    evidence.screenshots.push(worldName);
+
+    await page.goto(base + '/?classic=1', { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.locator('#lobby-title').waitFor();
+    await assertNoRetiredSponsorLinks(page, `Classic lobby at ${width}px`);
+    await page.getByRole('link', { name: 'Try the robot arcade' }).waitFor();
+    assert.equal(await page.locator('.bh-footer a[href="/lab"]').count(), 1);
+    const classicName = `brainsnn-classic-${width}.png`;
+    await page.screenshot({ path: path.join(out, classicName), timeout: 90000 });
+    evidence.screenshots.push(classicName);
   }
   await page.goto(base+'/sponsor/?placement=back#studio',{waitUntil:'domcontentloaded',timeout:90000});const landing=new URL(page.url());assert.equal(landing.origin,'https://www.xioai.ca');assert.equal(landing.pathname,'/robot-sponsorship/');assert.equal(landing.search,'?placement=back');assert.equal(landing.hash,'#studio');
   evidence.ok=true;

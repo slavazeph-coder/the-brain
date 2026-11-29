@@ -12,3 +12,5 @@ Native tests cover invalid links and privacy. Dedicated browser tests use only i
 Verified before this pass: canonical www.brainsnn.com/sponsor/ and application API responding; eight slots open; owner endpoint401; one replica with /data volume. Bare brainsnn.com/sponsor/ still404. Runtime SPONSOR_STRIPE_SECRET_KEY and SPONSOR_STRIPE_WEBHOOK_SECRET absent. SPONSOR_PAYMENTS_ENABLED remains disabled. No automatic confirmation email integration. The previously connected Stripe account had no active Tax registrations configured; confirm again with merchant/accountant before activation. Do not infer CRA registration from Stripe state.
 
 Production payment enablement requires secure runtime keys, signed webhook configuration, applicable tax review, real test-mode scenarios and agreed campaign scope. Do not disclose keys or silently enable charges. Apex redirect/DNS requires registrar access. No mailbox delivery was added by this pass.
+
+The BrainSNN retirement smoke follows the homepage's World Builder link to `/world/`, where the editor iframe lives. It also checks the classic lobby and the redirect to XIO. Both live sponsorship workflows use this shared smoke test.

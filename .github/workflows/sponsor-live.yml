@@ -33,7 +33,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install chromium --with-deps
-      - name: Verify HTTPS routes, actual robot rendering and application UI
+      - name: Verify sponsorship redirects, public navigation and shared service
         run: node sponsorship/tests/live.mjs
       - name: Upload public-site evidence
         if: always()
