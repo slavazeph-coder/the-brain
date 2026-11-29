@@ -49,7 +49,10 @@ def smoke(page, url, sources, output, offline=None):
         intake.locator('#prepare').click()
     result, status = intake.locator('#result'), intake.locator('#status')
     submit()
-    assert result.is_hidden() and intake.evaluate("document.activeElement.name") == 'forward'
+    expect(status).to_contain_text('Walk in')
+    expect(result).to_be_hidden()
+    assert field('forward').evaluate('input => input.validity.valueMissing')
+    assert intake.locator('#download').get_attribute('href') is None
     field('forward').set_input_files(sources[0])
     field('reverse').set_input_files(sources[0])
     field('independent').check()

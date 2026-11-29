@@ -50,6 +50,15 @@ function invalidate() {
   status.textContent = '';
   clearResult();
 }
+// Native validation runs before submit. Keep the first error visible in the
+// embedded mobile form even when the browser dismisses its validation bubble.
+form.addEventListener('invalid', event => {
+  const input = event.target;
+  if (input !== form.querySelector('input:invalid, select:invalid')) return;
+  const label = Array.from(input.labels?.[0]?.childNodes || [])
+    .find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+  status.textContent = [label?.textContent.trim(), input.validationMessage].filter(Boolean).join('. ');
+}, true);
 form.addEventListener('input', invalidate);
 form.addEventListener('change', invalidate);
 field('includeRobot').addEventListener('change', () => {
