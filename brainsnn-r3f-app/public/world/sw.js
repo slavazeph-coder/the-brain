@@ -62,7 +62,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method === 'GET' && url.origin === location.origin && url.pathname === '/world/') {
     e.respondWith(fetch(e.request).catch(() => caches.match('./index.html'))); return;
   }
-  if (e.request.method !== 'GET' || url.origin !== location.origin || !(url.pathname.startsWith('/world/') || SHARED.includes(url.pathname))) return;
+  // /brand/ holds the shared brand layer the World imports (brand.css, fonts, brand-3d.mjs): served from the cache offline too.
+  if (e.request.method !== 'GET' || url.origin !== location.origin || !(url.pathname.startsWith('/world/') || url.pathname.startsWith('/brand/') || SHARED.includes(url.pathname))) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put(e.request, r.clone())); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
 });
