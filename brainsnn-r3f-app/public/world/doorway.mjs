@@ -33,8 +33,12 @@ if (target && target.startsWith('/') && !target.startsWith('//') && root && fram
 }
 
 function bootWorkspace() {
-  // Surface a failed boot as a page error, as the static script tag did.
-  import('./app.mjs').catch(error => setTimeout(() => { throw error; }));
+  // A module script element behaves like the static tag it replaces: an error inside app.mjs is reported, and a load
+  // cut short because the visitor left the page is not (WebKit rejects an interrupted import() as a page error).
+  const script = document.createElement('script');
+  script.type = 'module';
+  script.src = new URL('./app.mjs', import.meta.url).href;
+  document.body.append(script);
 }
 if (frame?.dataset.doorway) {
   let booted = false;
