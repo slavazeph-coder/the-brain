@@ -66,3 +66,26 @@
   `?open=<slug>`.
 - **Spec:** `docs/product-structure.md`. Open owner decisions: spin the Creative Engine out, per-application pricing,
   a renovation line on the homepage.
+- **Shipped:** PR #343 merged Nov 29 (merge 7af22823).
+
+## Doorway, routed links, API guide (Nov 29, owner: "every site link routed into the playground", "fix the API")
+
+- **Every site link leads into the Workspace.** Nav, More, homepage doors, footer and the API guide's header use
+  `/world/?open=<slug>` or `?area=<area>` (`navigation.js`). Standalone URLs still work. New slug `site-pilot`
+  (`/world/api.html#site-pilot`), so 78 tools (application 18).
+- **In-page tool links** (about 50, such as Agent Lab → `/evidence`) keep real hrefs. A plain click goes through
+  `src/app/workspaceLinks.js` (`WORKSPACE_TOOL_LINKS`, installed in `AppShell`) to `/world/?open=<slug>`. Skipped:
+  inside the workbench, modifier clicks, `target`, a query, an unknown hash and the same section.
+  `tests/world/site-links.test.mjs` scans `src` and `public` for every `/world/?open|area=` and checks the table
+  against the catalogue.
+- **Doorway:** `public/world/doorway.mjs` runs before the 3D app. For `?open=` with a same-origin page, it points the
+  workbench frame at the tool at once. `app.mjs` is imported only after the tool loads (capped at 2.5 s), and the
+  workbench adopts the frame through `frame.dataset.doorway`, so the tool loads exactly once (the playground smoke
+  counts frame navigations). Measured to the live Agent Lab app (`.al-hero`, not the SSR h1, which is crawler
+  content): 657 ms via the Workspace against 844 ms direct.
+- **No Workspace inside the Workspace:** inside the workbench, a `/world/?open|area=` link switches tools in place
+  (`studio.mjs` `onOpenLink`). React pages call `openSiteLink(href)`, which asks `window.parent.brainsnnWorkspace`.
+- **Frames allow camera, microphone, geolocation, clipboard and fullscreen** at both levels (the `WorldHome` iframe
+  and the workbench frame). Walk needs geolocation.
+- **API guide** (`/world/api.html`) no longer loads `world.css`. It has its own light sheet, `api-guide.css`, which
+  goes dark with the system setting. axe finds 0 violations in light, dark and phone. World SW is now v60 (main was v59).

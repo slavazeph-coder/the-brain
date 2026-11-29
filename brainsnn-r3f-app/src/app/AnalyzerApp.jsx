@@ -13,7 +13,7 @@ import { PricingWorkspace } from '../features/pricing/PricingWorkspace.jsx';
 import { ResearchWorkspaceV2 } from '../features/research/ResearchWorkspaceV2.jsx';
 import { ShareDialog } from '../features/export/ShareDialog.jsx';
 import { ANALYZER_ITEMS, ANALYZER_MORE_ITEMS, analyzerItem, analyzerSection } from '../features/analyzer/analyzerNavigation.js';
-import { NAV_ITEMS, OVERFLOW_ITEMS } from './navigation.js';
+import { NAV_ITEMS, OVERFLOW_ITEMS, openSiteLink } from './navigation.js';
 import { AppHeader } from './AppHeader.jsx';
 import { DesktopSidebar } from './DesktopSidebar.jsx';
 import { MobileNavigation } from './MobileNavigation.jsx';
@@ -96,7 +96,7 @@ export function AnalyzerApp() {
   const navigate = useCallback((id) => {
     if (!SECTION_IDS.has(id)) {
       const destination = [...NAV_ITEMS, ...OVERFLOW_ITEMS].find((item) => item.id === id);
-      if (destination) window.location.assign(destination.href);
+      if (destination) openSiteLink(destination.href);
       return;
     }
     const path = analyzerItem(id).path;

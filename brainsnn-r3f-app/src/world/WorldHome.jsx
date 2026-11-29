@@ -37,5 +37,5 @@ export function WorldHome() {
     };
   }, []);
 
-  return <iframe ref={frame} title="BrainSNN World Builder: capture, edit, simulate and export in one sandbox" src={initialSource} allow="camera; clipboard-write" style={{ display: 'block', width: '100%', height: '100dvh', border: 0, background: '#06060a' }} />;
+  return <iframe ref={frame} title="BrainSNN World Builder: capture, edit, simulate and export in one sandbox" src={initialSource} allow="camera; microphone; geolocation; clipboard-write; fullscreen" style={{ display: 'block', width: '100%', height: '100dvh', border: 0, background: '#06060a' }} />;
 }

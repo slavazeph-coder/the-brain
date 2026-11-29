@@ -100,7 +100,7 @@ export function siteHeader(doc) {
  * Its own site header is hidden there (the studio bar already provides it), links back to the
  * playground close the workbench, and links that leave World Builder open in a new tab.
  */
-export function createWorkbench({ root, onClose = () => {}, onCapture = null }) {
+export function createWorkbench({ root, onClose = () => {}, onCapture = null, onOpenLink = null }) {
   const frame = root.querySelector('#studio-workbench-frame');
   const title = root.querySelector('#studio-workbench-title');
   const chapterLabel = root.querySelector('#studio-workbench-chapter');
@@ -166,6 +166,13 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
           hide();
           return;
         }
+        // Site links lead into the workspace (/world/?open=<tool>, ?area=<area>): open them here, never nested.
+        if ((url.pathname === '/world/' || url.pathname === '/world/index.html') && onOpenLink &&
+            (url.searchParams.has('open') || url.searchParams.has('area'))) {
+          event.preventDefault();
+          onOpenLink(url.searchParams);
+          return;
+        }
         if (url.pathname === '/world/' || url.pathname === '/world/index.html') {
           event.preventDefault();
           hide();
@@ -187,6 +194,11 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
   }
 
   frame.addEventListener('load', adopt);
+  function loadedPage() {
+    try { return frame.contentDocument?.readyState === 'complete' && frame.contentDocument.location.href !== 'about:blank'; } catch { return false; }
+  }
+  // A page doorway.mjs started before this module ran may have finished loading already.
+  if (frame.dataset.doorway && loadedPage()) adopt();
   frame.addEventListener(WORKBENCH_CAPTURE_EVENT, event => {
     const doc = frame.contentDocument;
     if (!onCapture || root.hidden || !isScannerPage(current) || !doc ||
@@ -217,7 +229,12 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null }) 
       const loaded = frame.contentWindow?.location;
       same = loaded?.pathname === next.pathname && loaded?.search === next.search;
     } catch { /* not loaded */ }
-    if (same) {
+    // doorway.mjs may already be loading this exact page from a deep link: keep that load, adopt it once ready.
+    const early = frame.dataset.doorway === next.pathname + next.search + next.hash;
+    delete frame.dataset.doorway;
+    if (early) {
+      if (loadedPage()) adopt();
+    } else if (same) {
       frame.contentWindow.location.hash = next.hash;
       adopt();
     } else {

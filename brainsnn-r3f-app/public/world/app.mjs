@@ -1022,6 +1022,7 @@ layerTools=mountWorldLayerTools({root:$('world-layer-tools'),
 // One studio: the bar reaches every tool, and separate tool pages open in the workbench beside the world.
 const workbench=createWorkbench({
   root:$('studio-workbench'),
+  onOpenLink:params=>openFromLink(params),
   onCapture:id => id ? receiveCaptureHandoff(id) : showWorkspaceTab('capture'),
 });
 // Links inside a running activity can visit another registered tool and return to the same control.
@@ -1073,6 +1074,20 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
   }});
 // Deep link: /world/?open=<tool> opens the playground with that tool already in the workbench, so every page
 // on the site can send people into the one playground instead of a separate copy of the tool.
+// A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
+// area here instead of loading a second workspace in the frame.
+function openFromLink(params){
+  const wanted=findToolBySlug(playgroundChapters,params.get('open'));
+  const area=areaFromQuery(params.get('area'));
+  if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
+  workbench.hide({restoreFocus:false});
+  if(area)studioBar.openPanel(area,{focus:true});
+  else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
+}
+// Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
+window.brainsnnWorkspace=Object.freeze({open(href){
+  try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
+}});
 // /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
 {
   const query=new URLSearchParams(location.search);
