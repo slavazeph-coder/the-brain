@@ -20,14 +20,17 @@ from playwright.sync_api import expect, sync_playwright
 
 from stereo_depth_browser_smoke import PUBLIC, QuietHandler, StaticServer
 
-CHAPTERS = ('robot', 'capture', 'scan', 'building', 'motion', 'share')
+# The workspace bar's areas (docs/product-structure.md): Renovation, Robotics, Capture, World, Save & share,
+# Developers, Labs. Ids stay those of the showcase chapters each area starts from.
+CHAPTERS = ('building', 'robot', 'capture', 'scan', 'share', 'developers', 'labs')
 WORKBENCH_SAMPLES = ('/world/autonomy.html#view', '/world/sense-trial.html', '/arena/index.html')
 
 
 def chapter_sizes(page):
-    """Each chapter's (core, total) tool counts, from the catalog the page itself loads."""
+    """Each bar area's (core, total) tool counts, composed exactly as the page composes them."""
     return page.evaluate("""async () => {
-      const {chapters} = await import('./showcase-features.mjs');
+      const [{chapters: showcase}, {workspaceChapters}] = await Promise.all([import('./showcase-features.mjs'), import('./playground-catalog.mjs')]);
+      const chapters = workspaceChapters(showcase);
       return Object.fromEntries(chapters.map(chapter => [chapter.id,
         [chapter.features.filter(feature => feature.core).length, chapter.features.length]]));
     }""")
@@ -305,9 +308,9 @@ def verify_browser(engine, url, output, axe_script):
         response = page.goto(url, wait_until='domcontentloaded')
         assert response and response.ok, url
         expect(page.locator('#objects option').first).to_be_attached()
-        # The six showcase chapters plus More tools, which holds every BrainSNN tool outside World Builder.
-        expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_count(len(CHAPTERS) + 1)
-        expect(page.locator('#studio-chapter-more')).to_be_visible()
+        expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_count(len(CHAPTERS))
+        expect(page.locator('#studio-chapter-building')).to_have_text(re.compile('Renovation'))
+        expect(page.locator('#studio-chapter-labs')).to_be_visible()
         sizes = chapter_sizes(page)
         flow = verify_flow(page)
         draft = make_map_edit(page)

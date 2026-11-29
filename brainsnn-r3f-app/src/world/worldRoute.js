@@ -22,6 +22,8 @@ export function worldDocumentSource(search = '', hash = '') {
     sandbox: ['map', 'capture', 'street'],
     scene: ['planning-map', 'green-gardens'],
     tool: ['edit', 'simulate', 'evidence', 'export'],
+    // Workspace areas the site nav links to (Renovation, Robotics...); see public/world/playground-catalog.mjs.
+    area: ['renovation', 'robotics', 'capture', 'world', 'share', 'developers', 'labs'],
     install: ['1'],
     nosw: ['1'],
   };

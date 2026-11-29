@@ -23,10 +23,10 @@ const DOORS = [
     id: 'world',
     href: '/world/',
     kicker: 'In the browser',
-    title: 'The playground',
-    lead: 'Every BrainSNN tool in one place. Turn a walk, photos or a scan into an editable 3D world, try a robot route, check a draft or call the API, without leaving the page.',
+    title: 'The workspace',
+    lead: 'One verified 3D model of your space, with renovation and robotics tools on top. Compare it with a building model, try a robot route, or open any BrainSNN tool beside it.',
     limit: 'Scale stays unverified until you check a known length. Robot routes are planning previews, not physical execution.',
-    action: 'Open the playground',
+    action: 'Open the workspace',
     art: 'world',
   },
   {
@@ -131,7 +131,7 @@ export function FrontDoor() {
         <section className="fd-hero" aria-labelledby="fd-title">
           <p className="fd-eyebrow">Spatial intelligence for robots</p>
           <h1 id="fd-title">Map a space. Build its world. <span>Test a robot in it.</span></h1>
-          <p className="fd-lead">Start with a phone walk, open it as a 3D world, or call the same pipeline from your own code.</p>
+          <p className="fd-lead">Start with a phone walk. BrainSNN turns it into a verified 3D world that renovation teams and robots work from, and your own code can call the same pipeline.</p>
           <div className="fd-actions">
             <a className="fd-pill fd-pill-primary" href="/world/api.html#site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
             <a className="fd-pill" href="/platform/" onClick={() => track('front_door_opened', { door: 'platform-hero' })}>Try the API</a>

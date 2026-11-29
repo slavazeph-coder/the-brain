@@ -32,7 +32,7 @@ function NotFound() {
     document.title = 'Page not found | BrainSNN';
     return () => robots.remove();
   }, []);
-  const doors = NAV_ITEMS.filter((item) => ['walk', 'world', 'developers', 'creative-engine'].includes(item.id));
+  const doors = NAV_ITEMS.filter((item) => ['walk', 'world', 'renovation', 'robotics', 'developers'].includes(item.id));
   return <div className="bh-site"><PublicNav /><main className="lab-index not-found">
     <p className="bh-kicker">404 · Not found</p>
     <h1>This page is not here.</h1>

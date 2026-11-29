@@ -50,3 +50,10 @@ test('a deep link names one playground tool and nothing else passes through', as
     assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
   }
 });
+
+test('the site nav can open a workspace area, and only a known one', async () => {
+  const { worldDocumentSource } = await import('../../brainsnn-r3f-app/src/world/worldRoute.js');
+  assert.equal(worldDocumentSource('?area=renovation'), '/world/index.html?area=renovation');
+  assert.equal(worldDocumentSource('?area=robotics'), '/world/index.html?area=robotics');
+  for (const bad of ['?area=admin', '?area=renovation&area=robotics', '?area=Renovation']) assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
+});

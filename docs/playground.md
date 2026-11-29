@@ -1,22 +1,26 @@
-# One playground for every BrainSNN tool
+# One workspace for every BrainSNN tool
 
-`/world/` is the playground. It is the product's front door: the nav item and the homepage door are named
-"Playground". Every BrainSNN tool opens there, beside the world:
-- **World Builder's own activities:** the six chapters, which are also the video tour.
-- **Everything else:** Walk, the photo studio, the Arena, the developer platform, the Creative Engine, Agent Lab,
-  the lab and the toys. These are in the bar's seventh chapter, **More tools**, and in **Find a tool**.
+`/world/` is the BrainSNN Workspace, the product's front door. Every BrainSNN tool opens there, beside the world.
+
+The bar groups tools into seven areas: Renovation, Robotics, Capture, World, Save & share, Developers and Labs. The
+structure and the classification of every tool are in `docs/product-structure.md`. World Builder's six showcase
+chapters (the video tour) are unchanged; the bar re-groups the same activities with the rest of BrainSNN.
 
 Standalone URLs (`/app`, `/walk/`, `/platform/` and so on) keep working for bookmarks, sharing and search.
 
 | Piece | File |
 | --- | --- |
-| Catalogue of tools outside World Builder: label, detail, access, target, `slug` | `public/world/playground-catalog.mjs` |
+| Areas, the classification of every tool, the catalogue of tools outside World Builder (with slugs) | `public/world/playground-catalog.mjs` |
 | Studio bar, Find a tool and the workbench that hosts a tool beside the world | `public/world/studio.mjs` |
 | Wiring, plus deep links | `public/world/app.mjs` |
 | `?open=<slug>` forwarded from `/world/` to the playground document | `src/world/worldRoute.js` |
 | Tool chrome hidden inside the workbench (`html[data-embedded]`) | `public/brand/brand.css`, and an inline script in `index.html` that marks React pages before first paint |
 
 ## Deep links
+
+`/world/?area=renovation` (or `robotics`, `capture`, `world`, `share`, `developers`, `labs`) opens that area's tools.
+The site nav's Renovation and Robotics links use this.
+
 
 `/world/?open=<slug>` opens the playground with that tool already in the workbench. Examples:
 - `/world/?open=agent-lab`
@@ -42,7 +46,8 @@ malformed slugs open nothing.
 
 ## Adding a tool
 
-1. Add an entry to `moreTools.features` in `playground-catalog.mjs`, with a unique `slug` and a same-origin target.
+1. Add an entry to `siteTools` in `playground-catalog.mjs`, with a unique `slug`, its `area` and a same-origin target.
+   Its kind follows from the area (see `docs/product-structure.md`).
 2. If the tool has its own site header, check that `siteHeader()` finds it (it is the first header that links
    home), or add its class to the `html[data-embedded]` rule in `brand.css`.
 3. Add `playground-catalog.mjs` changes to the offline shell. Bump `CACHE` in `public/world/sw.js` and the version

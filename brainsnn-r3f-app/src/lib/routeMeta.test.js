@@ -75,8 +75,8 @@ describe('per-route social previews', () => {
   it('publishes World Builder at /world with source limitations', () => {
     for (const path of ['/world', '/world/']) {
       const world = resolveRouteMeta(path);
-      expect(world.title).toBe('BrainSNN | World Builder');
-      expect(world.heading).toBe('World Builder Playground');
+      expect(world.title).toBe('BrainSNN | Workspace');
+      expect(world.heading).toBe('BrainSNN Workspace');
       expect(world.description).toContain('phone walkthrough');
       expect(world.body.join(' ')).toContain('do not establish metric scale');
       expect(world.body.join(' ')).toContain('not physical robot execution');
@@ -84,7 +84,7 @@ describe('per-route social previews', () => {
     }
     expect(resolveRouteMeta('/world/').canonicalPath).toBe('/world');
     expect(resolveRouteMeta('/', '?classic=1').canonicalPath).toBe('/?classic=1');
-    expect(resolveRouteMeta('/world', '?classic=1').title).toBe('BrainSNN | World Builder');
+    expect(resolveRouteMeta('/world', '?classic=1').title).toBe('BrainSNN | Workspace');
     expect(applyRouteMeta(HTML, '/world')).toContain('name="brainsnn-positioning" content="world-builder-v1"');
     expect(applyRouteMeta(HTML, '/')).toContain('name="brainsnn-positioning" content="walk-world-api-v1"');
     expect(applyRouteMeta(HTML, '/', '?classic=1')).toContain('name="brainsnn-positioning" content="robot-pricing-transparent-v1"');

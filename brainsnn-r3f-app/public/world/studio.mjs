@@ -13,7 +13,7 @@ import { parseHandoffHash, WORKBENCH_CAPTURE_EVENT } from './capture-handoff.mjs
 const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 
 /** One literal picture per chapter. Each sits beside its visible name; none carries meaning alone. */
-import { MORE_TOOLS_ID, PLAYGROUND_PAGES, isPlaygroundRoute } from './playground-catalog.mjs';
+import { AREAS, PLAYGROUND_PAGES, isPlaygroundRoute } from './playground-catalog.mjs';
 
 export const CHAPTER_ICONS = {
   robot: svg('<rect x="6" y="7" width="12" height="10" rx="3"/><path d="M12 7V4"/><circle cx="12" cy="3.2" r="1"/><circle cx="9.5" cy="11.5" r="1.1"/><circle cx="14.5" cy="11.5" r="1.1"/><path d="M8 20h8M9 17v3M15 17v3"/>'),
@@ -22,11 +22,12 @@ export const CHAPTER_ICONS = {
   building: svg('<path d="M4 20V9l6-4v15M10 20V5l10 4v11M3 20h18"/><path d="M13 11h4M13 14h4M13 17h4M6.5 12h1M6.5 15h1"/>'),
   motion: svg('<circle cx="14" cy="4.5" r="1.8"/><path d="m9 21 3-6 3 2v4M8 11l3-3h4l2 4 3 1M11 8l-1 5"/>'),
   share: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>'),
-  [MORE_TOOLS_ID]: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v5.5M14 16.75h5.5"/>'),
+  developers: svg('<path d="m8 8-5 4 5 4M16 8l5 4-5 4M13.5 5l-3 14"/>'),
+  labs: svg('<path d="M9 3h6M10 3v6.5L4.8 18.2A1.8 1.8 0 0 0 6.3 21h11.4a1.8 1.8 0 0 0 1.5-2.8L14 9.5V3"/><path d="M7.5 15h9"/>'),
 };
 /** Short, plain names for the bar. Each chapter's panel heading carries its full title. */
-// Short enough that seven fit one row on a 1440px screen in any system font (static pages load no web font).
-export const CHAPTER_SHORT = { robot: 'Robots', capture: 'Captures', scan: 'Scenes', building: 'Buildings', motion: 'Movement', share: 'Save & share', [MORE_TOOLS_ID]: 'More' };
+// The bar names each workspace area (docs/product-structure.md); Movement is a showcase chapter shown under Labs.
+export const CHAPTER_SHORT = { ...Object.fromEntries(AREAS.map(area => [area.id, area.short])), motion: 'Movement' };
 
 const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>');
 const WINDOW_ICON = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>');

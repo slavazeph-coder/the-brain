@@ -13,7 +13,7 @@ BASE = os.environ.get('WORLD_SITE_URL', 'http://127.0.0.1:4180').rstrip('/')
 
 def open_playground(page, query=''):
     page.goto(f'{BASE}/world/index.html?nosw=1{query}', wait_until='load')
-    page.locator('#studio-chapter-more').wait_for(state='attached')
+    page.locator('#studio-chapter-labs').wait_for(state='attached')
 
 
 def ready(page, title):
@@ -41,16 +41,19 @@ def check(browser, viewport):
     assert not any_visible(tool.locator('.al-header')), 'Agent Lab header hidden in the playground'
     expect(tool.locator('html')).to_have_attribute('data-embedded', 'studio')
 
-    # More tools lists everything outside World Builder; phones have no chapter row and search instead.
+    # Labs holds the content engine, brain models and toys, apart from the commercial areas; phones have no
+    # chapter row and search instead.
     tools = page.locator('#studio-panel .studio-tool')
     if phone:
         page.locator('#studio-search-open').click()
         page.locator('#studio-search').fill('draft before publishing')
     else:
-        page.locator('#studio-chapter-more').click()
-        assert tools.count() >= 5, 'More tools opens on its core tools'
+        expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_text(
+            ['Renovation', 'Robotics', 'Capture', 'World', 'Save & share', 'Developers', 'Labs'], use_inner_text=True)
+        page.locator('#studio-chapter-labs').click()
+        assert tools.count() >= 3, 'Labs opens on its core tools'
         page.locator('#studio-more-tools').click()
-        assert tools.count() >= 20, 'and expands to every tool'
+        assert tools.count() >= 15, 'and expands to every lab tool'
     tools.filter(has_text='Check a draft before publishing').first.click()
     ready(page, 'Check a draft before publishing')
     tool.locator('textarea').first.wait_for(timeout=30000)
@@ -73,6 +76,16 @@ def check(browser, viewport):
     page.locator('#studio-workbench-close').click()
     expect(page.locator('#studio-workbench')).to_be_hidden()
     assert page.locator('#studio-workbench-frame').get_attribute('src') == 'about:blank'
+
+    # The site nav's Renovation and Robotics links open their area's tools, phones included.
+    for area, chapter, tool_name in (('renovation', 'building', 'Compare a model with its source'), ('robotics', 'robot', 'Run a practice route')):
+        open_playground(page, f'&area={area}')
+        expect(page.locator('#studio-panel')).to_be_visible()
+        expect(page.locator(f'#studio-chapter-{chapter}')).to_have_attribute('aria-expanded', 'true')
+        expect(tools.filter(has_text=tool_name).first).to_be_visible()
+    open_playground(page, '&area=admin')
+    page.wait_for_timeout(300)
+    expect(page.locator('#studio-panel')).to_be_hidden()
 
     # Unknown deep links open nothing.
     open_playground(page, '&open=not-a-tool')

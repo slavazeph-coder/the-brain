@@ -51,3 +51,18 @@
   `studio_browser_smoke.py` (seven chapters). Rules are in `docs/playground.md`.
 - **Product tension, flagged to the owner:** the Creative Engine and toys are a different product line from
   spatial/robot tools. They sit in their own groups so the playground does not read as a junk drawer.
+
+## Product structure (Nov 29, owner: "one coherent business: renovation, spatial intelligence, robotics")
+
+- **Workspace, not Playground.** The nav reads Workspace · Renovation · Robotics · Developers, with Labs and the
+  Creative Engine under More. The page is "BrainSNN | Workspace"; the release markers in the deploy and live-verify
+  workflows say so too.
+- **Seven bar areas** from `AREAS` in `playground-catalog.mjs`: Renovation, Robotics, Capture, World, Save & share,
+  Developers, Labs. `workspaceChapters(showcase)` re-groups the 53 activities and 24 site tools. The six showcase
+  chapters (video tour) are unchanged.
+- **Every tool has a kind:** platform 30, application 17, developer 7, research 23. Tests prove nothing is lost or
+  doubled, and that the content engine and toys never appear in Renovation or Robotics.
+- **Deep links:** `/world/?area=renovation|robotics|…` (allow-listed in `worldRoute.js`, and works on phones) and
+  `?open=<slug>`.
+- **Spec:** `docs/product-structure.md`. Open owner decisions: spin the Creative Engine out, per-application pricing,
+  a renovation line on the homepage.

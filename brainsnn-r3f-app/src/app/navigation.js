@@ -1,13 +1,16 @@
 import { Bot, Brain, BrainCircuit, Camera, Code2, FileSearch, FlaskConical, Footprints, Microscope, Layers, Building2 } from 'lucide-react';
-// The four doors the site leads with. Walk is the call to action in the public nav.
+// The site leads with the workspace, its two commercial applications and the developer layer
+// (docs/product-structure.md). Walk is the call to action. Labs and the content engine stay one click away under More.
 export const NAV_ITEMS = [
   { id: 'walk', label: 'Walk', mobileLabel: 'Walk', href: '/walk/', icon: Footprints, cta: true, ctaLabel: 'Walk a space', description: 'Map a space with your phone: GPS track, tapped features, photos and video.' },
-  { id: 'world', label: 'Playground', mobileLabel: 'Playground', href: '/world/', icon: Building2, description: 'Every BrainSNN tool in one place, around an editable 3D world you can try a robot in.' },
-  { id: 'creative-engine', label: 'Creative Engine', mobileLabel: 'Engine', href: '/app', icon: Brain, description: 'Scan, improve and compare drafts for attention, trust and pressure signals.' },
-  { id: 'developers', label: 'API', mobileLabel: 'API', href: '/platform/', icon: Code2, description: 'Developer platform: sandbox, API explorer, client review, keys and usage.' },
-  { id: 'lab', label: 'Lab', mobileLabel: 'Lab', href: '/lab', icon: FlaskConical, description: 'Explore experiments and research tools.' },
+  { id: 'world', label: 'Workspace', mobileLabel: 'Workspace', href: '/world/', icon: Layers, description: 'One verified 3D model of your space, with every BrainSNN tool beside it.' },
+  { id: 'renovation', label: 'Renovation', mobileLabel: 'Renovation', href: '/world/?area=renovation', icon: Building2, description: 'Compare a building model with its scan, review what changed and prepare the project review.' },
+  { id: 'robotics', label: 'Robotics', mobileLabel: 'Robotics', href: '/world/?area=robotics', icon: Bot, description: 'Plan routes, test robots in your space and price a test campaign.' },
+  { id: 'developers', label: 'Developers', mobileLabel: 'Developers', href: '/platform/', icon: Code2, description: 'Developer platform: sandbox, API explorer, client review, keys and usage.' },
 ];
 export const OVERFLOW_ITEMS = [
+  { id: 'lab', label: 'Labs', mobileLabel: 'Labs', href: '/lab', icon: FlaskConical, description: 'Research and experiments, separate from the renovation and robotics products.' },
+  { id: 'creative-engine', label: 'Creative Engine', mobileLabel: 'Engine', href: '/app', icon: Brain, description: 'Labs: scan, improve and compare drafts for attention, trust and pressure signals.' },
   { id: 'agent-lab', label: 'Agent Lab', href: '/agent-lab', icon: BrainCircuit, description: 'How BrainSNN analyzes, improves and tests agent work, with recorded evidence.' },
   { id: 'arena', label: 'Robot Arena', mobileLabel: 'Arena', href: '/arena/', icon: Bot, description: 'Explore robot challenges and site planning previews.' },
   { id: 'scan', label: 'Capture studio', mobileLabel: 'Scan', href: '/scan', icon: Camera, description: 'Preview your phone video or photos and prepare for reconstruction.' },
