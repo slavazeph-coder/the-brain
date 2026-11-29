@@ -356,3 +356,5 @@ body.playground .studio-more-tools:hover{border-style:solid;background:var(--stu
 body.playground .studio-more-tools:focus-visible{outline:2px solid #68eaff;outline-offset:2px}
 html[data-contrast=more] body.playground .studio-more-tools{border-color:#c3c8d6;border-style:solid}
 @media(min-width:761px) and (max-width:1320px){body.playground .studio-chapter{padding:0 8px;font-size:14px}}
+@media(min-width:761px) and (max-width:1600px){body.playground .studio-home{max-width:190px}}
+.studio-group{padding:3px 9px;border-radius:999px;font:600 13px/1.4 var(--font);color:#d7ccff;background:#947cff1f;border:1px solid #947cff40}

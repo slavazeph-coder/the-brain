@@ -25,7 +25,8 @@ export const CHAPTER_ICONS = {
   [MORE_TOOLS_ID]: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v5.5M14 16.75h5.5"/>'),
 };
 /** Short, plain names for the bar. Each chapter's panel heading carries its full title. */
-export const CHAPTER_SHORT = { robot: 'Robots', capture: 'Captures', scan: '3D scenes', building: 'Buildings', motion: 'Movement', share: 'Save & share', [MORE_TOOLS_ID]: 'More tools' };
+// Short enough that seven fit one row on a 1440px screen in any system font (static pages load no web font).
+export const CHAPTER_SHORT = { robot: 'Robots', capture: 'Captures', scan: 'Scenes', building: 'Buildings', motion: 'Movement', share: 'Save & share', [MORE_TOOLS_ID]: 'More' };
 
 const SEARCH_ICON = svg('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>');
 const WINDOW_ICON = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>');
@@ -336,6 +337,13 @@ export function mountStudioBar({ root, chapters, openFeature, onHome = () => {} 
     access.className = 'studio-access';
     access.dataset.tone = accessTone(feature.access);
     access.textContent = feature.access;
+    // Tools from the rest of BrainSNN say which family they belong to, so a long list scans at a glance.
+    if (feature.group) {
+      const group = document.createElement('small');
+      group.className = 'studio-group';
+      group.textContent = feature.group;
+      foot.append(group);
+    }
     const where = document.createElement('small');
     where.className = 'studio-where';
     where.textContent = nativeLink && button.target === '_blank' ? 'Opens in a new tab' : PLACE_WORDS[place];
