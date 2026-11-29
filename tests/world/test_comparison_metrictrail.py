@@ -104,7 +104,7 @@ def test_pose_gaps_use_original_variable_rate_pts_and_count_unobserved_time():
 def screen_rows():
     rows = {}
     for name, error in [('colmap', .08), ('vggt', .04), ('metrictrail', .03)]:
-        rows[name] = {'status': 'completed', 'captureConsistency': {'status': 'consistent' if name == 'colmap' else 'not-checked'},
+        rows[name] = {'status': 'completed', 'captureConsistency': {'status': 'consistent'},
                       'poseCoverage': {'fraction': .95, 'longestPoseGapSeconds': 1.},
                       'measurementReport': {'summary': {'requestedHeldOutCount': 3, 'allRequestedHeldOutAvailable': True,
                           'heldOutWithinToleranceCount': 3, 'heldOutMedianAbsoluteErrorMeters': error}}}
@@ -118,6 +118,8 @@ def test_screen_uses_better_baseline_and_keeps_failed_or_unavailable_evidence():
     assert arm.comparison_screen(rows, False)['status'] == 'unavailable'
     for engine, path, value, expected in (
         ('colmap', ('captureConsistency', 'status'), 'folded', 'unavailable'),
+        ('vggt', ('captureConsistency', 'status'), 'not-checked', 'unavailable'),
+        ('metrictrail', ('captureConsistency', 'status'), 'folded', 'unavailable'),
         ('colmap', ('captureConsistency', 'status'), 'unconfirmed', 'unavailable'),
         ('vggt', ('status',), 'failed', 'unavailable'),
         ('metrictrail', ('measurementReport', 'summary', 'allRequestedHeldOutAvailable'), False, 'unavailable'),

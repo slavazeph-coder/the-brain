@@ -27,12 +27,13 @@ import warnings
 
 try:
     from .geometry import write_point_cloud
-    from . import densify, metric_scale, native_capture
+    from . import densify, metric_scale, native_capture, raster_orientation
 except ImportError:
     from geometry import write_point_cloud
     import densify
     import metric_scale
     import native_capture
+    import raster_orientation
 
 PYCOLMAP_VERSION = '4.2.1'
 MAX_IMAGES = 60
@@ -278,7 +279,7 @@ def extract_video(source: Path, images: Path, *, max_images: int | None = None):
         raise RuntimeError('Install FFmpeg and FFprobe before enabling video reconstruction.')
     options = ['-protocol_whitelist', 'file,pipe', *video_input_options(source)]
     probe = subprocess.run([ffprobe, '-v', 'error', *options, '-show_entries',
-                            'format=duration:stream=codec_type,width,height', '-of', 'json', str(source)],
+                            'format=duration:stream=codec_type,width,height:stream_side_data=side_data_type,displaymatrix', '-of', 'json', str(source)],
                            check=True, capture_output=True, timeout=15)
     if len(probe.stdout) > 65536:
         raise ValueError('Video metadata exceeded its size budget.')
@@ -288,6 +289,7 @@ def extract_video(source: Path, images: Path, *, max_images: int | None = None):
     if (not math.isfinite(duration) or not 2 <= duration <= MAX_VIDEO_SECONDS or not streams
             or any(not 1 <= stream.get('width', 0) * stream.get('height', 0) <= MAX_PIXELS for stream in streams)):
         raise ValueError('Use a video of 2 seconds to 5 minutes, at most 24 megapixels per frame.')
+    orientation = raster_orientation.stream_orientation(streams[0])
     width, height = streams[0]['width'], streams[0]['height']
     if min(width, height) < MIN_IMAGE_SIDE:
         raise ValueError(f'Video frames are {width} x {height} pixels. Use the original video with at least '
@@ -298,11 +300,11 @@ def extract_video(source: Path, images: Path, *, max_images: int | None = None):
     fps = min(3, budget / duration)
     # Every frame is decoded to sample a few: about 3 s per minute of 1080p on 2 threads, 4 times that for 4K.
     # Bound the fit by the decoded raster as well as the cap: a smaller upload must not be enlarged.
-    # iw/ih reflect FFmpeg autorotation, unlike the stored dimensions from the container probe.
+    # Orient once from the track matrix before sampling and scaling.
     scale = f"scale='min(iw,{MAX_IMAGE_EDGE})':'min(ih,{MAX_IMAGE_EDGE})':force_original_aspect_ratio=decrease"
     subprocess.run([ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error', '-threads', str(THREADS),
-                    *options, '-i', str(source), '-map', '0:v:0', '-an', '-sn', '-dn',
-                    '-vf', f'fps={fps:.8f},{scale}',
+                    *options, '-noautorotate', '-i', str(source), '-map', '0:v:0', '-an', '-sn', '-dn',
+                    '-vf', f'{raster_orientation.FFMPEG[orientation]},fps={fps:.8f},{scale}',
                     '-frames:v', str(budget), '-q:v', '3', str(raw / 'frame_%04d.jpg')],
                    check=True, timeout=max(90, 3 * duration))
     accepted, discarded, duplicates = 0, 0, 0
@@ -322,7 +324,9 @@ def extract_video(source: Path, images: Path, *, max_images: int | None = None):
             previous = fingerprint
             associations.append({'image': target.name, 'sourceIndex': 0, 'sourceSha256': source_sha256,
                                  'sourceWidth': streams[0]['width'], 'sourceHeight': streams[0]['height'],
-                                 'exifOrientation': None, 'sourceToFramePixelCenter': None, 'timestamp': None,
+                                 'exifOrientation': None, 'displayOrientation': orientation,
+                                 'sourceToFramePixelCenter': photo_pixel_transform(width, height, orientation, preparation['width'], preparation['height']),
+                                 'timestamp': None,
                                  'resampledOutputIndex': sampled_index, 'extractedFrame': frame.name,
                                  'preparation': preparation})
             accepted += 1
@@ -334,7 +338,7 @@ def extract_video(source: Path, images: Path, *, max_images: int | None = None):
     return {'duration_seconds': duration, 'sample_fps': fps, 'frame_budget': budget, 'discarded_frames': discarded,
             'near_duplicate_frames': duplicates, 'frames': associations,
             'timestamp_evidence': 'Original PTS/time base unavailable: FFmpeg fps resampling and duplicate filtering are not an original-frame timestamp ledger. resampledOutputIndex is not a source PTS.',
-            'pixel_geometry_evidence': 'Video source-to-prepared transform unavailable: FFmpeg autorotation and pre-extraction scaling were not recorded. The extracted-raster-to-prepared transform and prepared image hash are retained.'}
+            'pixel_geometry_evidence': 'Stored video pixel centres mapped by the stream display matrix and upright raster resize. Original-frame timestamps remain unavailable.'}
 
 
 def camera_frame_records(model, images, associations, sources, job_root):

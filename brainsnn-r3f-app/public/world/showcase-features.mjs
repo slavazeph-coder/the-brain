@@ -116,6 +116,12 @@ export const chapters = [
         focus: '[data-depth-source]',
       },
       {
+        label: 'Check a doorway across two walks',
+        detail: 'Record a scale span and three tape or laser readings, then compare the reconstructed doorway from each walkthrough.',
+        access: 'Needs two videos',
+        target: '/world/doorway-field.html',
+      },
+      {
         label: 'Explore the showroom',
         detail: 'Walk between pictures, move a cart and record a robot trying the route.',
         access: 'Has an example',
