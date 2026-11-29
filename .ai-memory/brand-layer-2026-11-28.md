@@ -94,3 +94,11 @@
   and the workbench frame). Walk needs geolocation.
 - **API guide** (`/world/api.html`) no longer loads `world.css`. It has its own light sheet, `api-guide.css`, which
   goes dark with the system setting. axe finds 0 violations in light, dark and phone. World SW is now v60 (main was v59).
+- **Sponsor live verification** (`sponsorship/tests/retirement-live.mjs`) failed on every deploy from #338 to #343.
+  It still expected `/` to frame the World Builder, the old nav labels and Labs at `/lab`. It now checks the three-door
+  homepage, `/world/` (the Workspace frame) and the classic lobby. It reads the expected nav from
+  `src/app/navigation.js` of the deployed commit, and `SPONSOR_LIVE_BASE` points it at a local build.
+- **`/play` "8.6 s"** is a headless artifact. Its heading is server-rendered (~450 ms), and the 3D canvas shows at
+  ~0.6 s (CPU 4x) or ~3.5 s (CPU 4x + 1.6 Mbps). It is followed by a ~3 s main-thread task that is almost all native
+  `(program)` time: SwiftShader software WebGL. Turning off `gl.debug.checkShaderErrors` did not change it, so it was
+  reverted. Measure on a real phone GPU before optimizing.

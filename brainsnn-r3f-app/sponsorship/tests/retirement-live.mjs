@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
-const base='https://www.brainsnn.com';
+const base=(process.env.SPONSOR_LIVE_BASE||'https://www.brainsnn.com').replace(/\/$/,'');
 const xio='https://www.xioai.ca/robot-sponsorship/';
 const out=path.resolve(process.env.SPONSOR_RETIREMENT_REPORT_DIR||'sponsorship/reports/live');
 await fs.mkdir(out,{recursive:true});
@@ -29,22 +29,29 @@ try{
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
   const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();
   await page.route('**/api/**',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());
+  // The site's own navigation is the expectation, so this check follows the deployed commit instead of a copy.
+  const {NAV_ITEMS,OVERFLOW_ITEMS}=await import('../../src/app/navigation.js');
+  const navLinks=NAV_ITEMS.filter(item=>!item.cta).map(item=>({label:item.label,href:item.href}));
+  const labs=OVERFLOW_ITEMS.find(item=>item.id==='lab').href;
   for(const width of [1440,390]){
-    // `/` is the World Builder flagship, which frames /world/index.html; neither document may link to the retired page.
+    // `/` is the three-door homepage and `/world/` frames the Workspace (/world/index.html); none may link to the retired page.
     await page.setViewportSize({width,height:1000});await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:90000});
-    const world=page.frameLocator('iframe[src="/world/index.html"]');await world.getByRole('heading',{level:1}).first().waitFor();await page.waitForTimeout(1000);
+    await page.getByRole('heading',{level:1}).first().waitFor();
+    assert.equal(await page.locator('a[href*="/sponsor"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
+    const homeName='brainsnn-front-door-'+width+'.png';await page.screenshot({path:path.join(out,homeName),timeout:90000});evidence.screenshots.push(homeName);
+    await page.goto(base+'/world/',{waitUntil:'domcontentloaded',timeout:90000});
+    const world=page.frameLocator('iframe[src^="/world/index.html"]');await world.getByRole('heading',{level:1}).first().waitFor();await page.waitForTimeout(1000);
     assert.equal(await page.locator('a[href*="/sponsor"]').count()+await world.locator('a[href*="/sponsor"]').count(),0);
     assert.equal(await world.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
     const worldName='brainsnn-world-home-'+width+'.png';await page.screenshot({path:path.join(out,worldName),timeout:90000});evidence.screenshots.push(worldName);
     // The classic robot-testing lobby keeps the shared navigation and footer.
     await page.goto(base+'/?classic=1',{waitUntil:'domcontentloaded',timeout:90000});await page.locator('.bh-nav').waitFor();
-    assert.equal(await page.locator('.bh-nav a[href^="/sponsor"],.bh-footer a[href^="/sponsor"]').count(),0);
+    assert.equal(await page.locator('.bh-nav a[href^="/sponsor"],.bh-footer a[href^="/sponsor"],.public-nav a[href^="/sponsor"],footer a[href^="/sponsor"]').count(),0);
     assert.equal(await page.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
-    assert.deepEqual(await page.locator('.public-nav nav > a').evaluateAll(links=>links.map(link=>({label:link.textContent.trim(),href:link.getAttribute('href')}))),[
-      {label:'World Builder',href:'/'},{label:'Create a world',href:'/world/index.html#workspace'},{label:'Robot Arena',href:'/arena/'},{label:'Developers',href:'/world/api.html'},
-    ]);
-    assert.equal(await page.locator('.public-nav .public-overflow a[href="/lab"]').count(),1);
-    assert.equal(await page.locator('.bh-footer a[href="/lab"]').count(),1);
+    assert.deepEqual(await page.locator('.public-nav nav > a').evaluateAll(links=>links.map(link=>({label:link.textContent.trim(),href:link.getAttribute('href')}))),navLinks);
+    assert.equal(await page.locator(`.public-nav .public-overflow a[href="${labs}"]`).count(),1);
+    assert.ok(await page.locator(`footer a[href="${labs}"]`).count()>=1,'Labs stays reachable from the footer');
     const name='brainsnn-home-'+width+'.png';await page.screenshot({path:path.join(out,name),timeout:90000});evidence.screenshots.push(name);
   }
   await page.goto(base+'/sponsor/?placement=back#studio',{waitUntil:'domcontentloaded',timeout:90000});const landing=new URL(page.url());assert.equal(landing.origin,'https://www.xioai.ca');assert.equal(landing.pathname,'/robot-sponsorship/');assert.equal(landing.search,'?placement=back');assert.equal(landing.hash,'#studio');
