@@ -73,9 +73,10 @@ practice room; the robot is the cleaning robot (0.58 × 0.68 m, 0.3 m/s).
   - the follower finishes the route within 0.2 m and about the planned time on an ideal base;
   - the Workspace button and the offline cache entry.
 - `tests/world/test_genesis_export.py` runs the export in Genesis World itself: the planned route runs clear, and the
-  route through a cabinet is caught. It skips where Genesis is not installed, which includes CI today. With the
-  CPU-only PyTorch build the whole Genesis environment is about 3 GB and both tests take about 75 s, so CI could run
-  them; that step is not added yet.
+  route through a cabinet is caught. It skips where Genesis is not installed. The
+  World Genesis physics test workflow (`.github/workflows/world-genesis-export.yml`) installs it on the CPU-only
+  PyTorch build (about 3 GB in all, the two runs take about 75 s) and sets `BRAINSNN_GENESIS_REQUIRED=1`, so there a
+  missing Genesis fails instead of skipping. It runs when the exporter, the planner or these tests change.
 - `tests/world/browser_smoke.py` downloads the file from the Workspace and checks it.
 
 ## What it is not
