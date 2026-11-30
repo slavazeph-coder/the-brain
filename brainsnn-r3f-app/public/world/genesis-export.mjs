@@ -63,7 +63,8 @@ along BrainSNN's route with real contacts. Then it prints a report: did the robo
 the route, and what did it touch.
 
 Run it:
-    pip install torch            # first; pick the right command for your machine at pytorch.org/get-started
+    pip install torch            # first; with no NVIDIA GPU, the CPU build is far smaller:
+                                 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
     pip install genesis-world    # Genesis World 1.5 or later, Python 3.12 to 3.14
     python THIS_FILE.py                     # uses the GPU if there is one, otherwise the CPU
     python THIS_FILE.py --video run.mp4     # also films it; on a headless Linux server set PYOPENGL_PLATFORM=egl

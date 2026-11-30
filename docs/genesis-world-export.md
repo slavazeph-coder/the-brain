@@ -21,7 +21,8 @@ The file runs on the customer's own machine. Nothing runs on BrainSNN's servers,
 exporter only when someone asks for it.
 
 ```
-pip install torch            # first; pick the right command for your machine at pytorch.org/get-started
+pip install torch            # first; with no NVIDIA GPU, the CPU build is far smaller:
+                             #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install genesis-world    # Genesis World 1.5 or later, Python 3.12 to 3.14
 python brainsnn-<room>-genesis.py                   # GPU if there is one, otherwise the CPU
 python brainsnn-<room>-genesis.py --video run.mp4   # also films it (headless Linux: PYOPENGL_PLATFORM=egl)
@@ -50,7 +51,9 @@ in Genesis World and compares it with the MuJoCo recording.
 
 ## Verified here
 
-Genesis World 1.5.0 on the CPU of a container with no GPU (PyTorch 2.15, Mesa EGL for rendering). The room is the
+Genesis World 1.5.0 on the CPU of a container with no GPU (Mesa EGL for rendering). First run with PyTorch 2.15 from
+PyPI (CUDA build, 7.4 GB installed); both Genesis tests re-run and pass with the CPU-only build (2.15.0+cpu, 3.0 GB
+for the whole environment, 74 s for the two tests). The room is the
 practice room; the robot is the cleaning robot (0.58 × 0.68 m, 0.3 m/s).
 
 | Run | Result |
@@ -70,8 +73,9 @@ practice room; the robot is the cleaning robot (0.58 × 0.68 m, 0.3 m/s).
   - the follower finishes the route within 0.2 m and about the planned time on an ideal base;
   - the Workspace button and the offline cache entry.
 - `tests/world/test_genesis_export.py` runs the export in Genesis World itself: the planned route runs clear, and the
-  route through a cabinet is caught. It skips where Genesis is not installed, which includes CI (PyTorch alone is
-  about 5 GB with its CUDA libraries).
+  route through a cabinet is caught. It skips where Genesis is not installed, which includes CI today. With the
+  CPU-only PyTorch build the whole Genesis environment is about 3 GB and both tests take about 75 s, so CI could run
+  them; that step is not added yet.
 - `tests/world/browser_smoke.py` downloads the file from the Workspace and checks it.
 
 ## What it is not
