@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  evaluateCameraZone, parseCameraEvidence, registerCameraZone, validateCameraZone,
+  cameraBoxAnchor, evaluateCameraZone, parseCameraEvidence, registerCameraZone, validateCameraZone,
   MAX_CAMERA_EVIDENCE_BYTES, WALDO_CLASSES,
 } from '../../brainsnn-r3f-app/public/world/site-camera-zones.mjs';
 
@@ -74,6 +74,41 @@ test('an empty frame, poor score or detection outside a concave polygon stays un
   assert.equal(evaluateCameraZone(b,'f1',zoneFor(b)).status,'unknown');
   assert.throws(() => evaluateCameraZone(b,'missing',zoneFor(b)),/Frame/);
   assert.throws(() => zoneFor(structuredClone(b)),/verify/);
+});
+
+test('explicit box-center registration excludes boxes entirely centered above the bay and includes center points on edges', async () => {
+  const above = detection([.14, 0, .24, .12]);
+  const below = detection([.18, .42, .3, .94]);
+  const atCorner = detection([.75, .72, .85, .88]);
+  const b = await parse(observations([above, below, atCorner]));
+  const options = {zoneName:'A', polygon:square};
+  const legacy = registerCameraZone(b, 'f1', options);
+  assert.equal(legacy.schema,'brainsnn.site-camera-zone.v1');
+  assert(!Object.hasOwn(legacy,'anchor'));
+  assert.equal(JSON.stringify(legacy), JSON.stringify(registerCameraZone(b,'f1',{...options, anchor:'bottom-center'})));
+  assert.deepEqual(evaluateCameraZone(b,'f1',legacy).matches, [above]);
+  const center = registerCameraZone(b,'f1',{...options,anchor:'box-center'});
+  assert.equal(center.schema,'brainsnn.site-camera-zone.v2');
+  assert.equal(center.anchor,'box-center');
+  assert.deepEqual(cameraBoxAnchor(atCorner.box,center.anchor),[.8,.8]);
+  assert.deepEqual(evaluateCameraZone(b,'f1',JSON.parse(JSON.stringify(center))).matches, [below,atCorner]);
+});
+
+test('registration rejects unknown anchors, ambiguous versions and scoring-time substitutions', async () => {
+  const b = await parse(observations());
+  const settings = {zoneName:'A',polygon:square};
+  const legacy = registerCameraZone(b,'f1',settings);
+  const center = registerCameraZone(b,'f1',{...settings,anchor:'box-center'});
+  const {anchor, ...missingAnchor} = center;
+  for (const bad of [{...legacy,anchor:'box-center'}, {...legacy,anchor:'bottom-center'}, missingAnchor,
+    {...center,anchor:'bottom-center'}, {...center,anchor:'top-left'}, {...legacy,schema:'brainsnn.site-camera-zone.v3'}]) {
+    assert.throws(() => validateCameraZone(bad,b), /zone|anchor/i);
+  }
+  for (const invalid of [null, false, 'bottom', 'top-left']) {
+    assert.throws(() => registerCameraZone(b,'f1',{...settings, anchor:invalid}), /anchor/);
+  }
+  assert.throws(() => evaluateCameraZone(b,'f1',legacy,{anchor:'box-center'}), /threshold/);
+  assert.throws(() => evaluateCameraZone(b,'f1',center,{anchor:'bottom-center'}), /threshold/);
 });
 
 test('zone registration can move across visits on the same fixed view, never between camera setups or provenance kinds', async () => {

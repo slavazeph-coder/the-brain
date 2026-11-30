@@ -28,5 +28,5 @@ Owner: "Bring it all together better as one product and all look the same ... ea
 playground." Audit: `docs/one-product-audit.md` (18 surfaces measured). Shipped: one dark register everywhere (home,
 platform default dark with light toggle, API guide/trust/status), static header = React header spacing, brand cyan pill
 for Agent Lab and Walk (Walk orange exception retired: cyan contrasts better), "Workspace" not "playground" in visible
-UI, "How it works", three steps under the Workspace title. World SW v66 (#350 took v65), Walk SW v7. Next: one global app bar, Workspace
+UI, "How it works", three steps under the Workspace title. World SW v67 (#350 took v65, #352 v66), Walk SW v7. Next: one global app bar, Workspace
 front density, owner decisions (Labs, homepage headline).

@@ -9,6 +9,7 @@ export const WALDO_CLASSES = Object.freeze([
 
 const maxJpegBytes = 256 * 1024;
 const zoneSchema = 'brainsnn.site-camera-zone.v1';
+const centerZoneSchema = 'brainsnn.site-camera-zone.v2';
 const modelId = 'MirilAI/WALDO41-YOLOv26';
 const revision = '75add1ffe4cdb55e7519eccb5c58cf6e1ae44bb3';
 const modelSha = '03026e4b13f90cc2bac6d6d6ff422f921c67d78b6bb67ae00c32723d97de7aaf';
@@ -222,10 +223,19 @@ function containsPoint(points, p) {
   return inside;
 }
 
-export function registerCameraZone(bundle, frameId, {zoneName, polygon, classes = ['Truck'], threshold = 0.5}) {
+/** Place a marker on a normalized detector box using the same image coordinates as zone membership. */
+export function cameraBoxAnchor([xMin, yMin, xMax, yMax], anchor = 'bottom-center') {
+  requireValue(anchor === 'bottom-center' || anchor === 'box-center', 'Choose a supported box anchor.');
+  return [(xMin + xMax) / 2, anchor === 'box-center' ? (yMin + yMax) / 2 : yMax];
+}
+
+export function registerCameraZone(bundle, frameId, {zoneName, polygon, classes = ['Truck'], threshold = 0.5, anchor = 'bottom-center'}) {
   const frame = getFrame(bundle, frameId);
+  requireValue(anchor === 'bottom-center' || anchor === 'box-center', 'Choose a supported box anchor.');
+  // Preserve existing bookmarks, calibration checksums and review receipts for the default placement.
+  const version = anchor === 'bottom-center' ? {schema:zoneSchema} : {schema:centerZoneSchema, anchor};
   return validateCameraZone({
-    schema: zoneSchema, zoneName, cameraId: bundle.cameraId, viewId: bundle.viewId,
+    ...version, zoneName, cameraId: bundle.cameraId, viewId: bundle.viewId,
     width: frame.image.width, height: frame.image.height, referenceFrameSha256: frame.image.sha256,
     referenceSourceKind: bundle.source.kind === 'authored' ? 'authored' : 'capture',
     referenceSourceSha256: bundle.source.sha256, referenceOffsetMs: frame.offsetMs, polygon, classes, threshold,
@@ -235,9 +245,12 @@ export function registerCameraZone(bundle, frameId, {zoneName, polygon, classes 
 export function validateCameraZone(value, bundle) {
   requireValue(bundles.has(bundle), 'Open and verify the camera observation bundle first.');
   if (zoneContexts.get(value)?.has(bundle)) return value;
-  exactFields(value, ['schema', 'zoneName', 'cameraId', 'viewId', 'width', 'height', 'referenceFrameSha256',
-    'referenceSourceKind', 'referenceSourceSha256', 'referenceOffsetMs', 'polygon', 'classes', 'threshold'], 'zone');
-  requireValue(value.schema === zoneSchema && textField(value.zoneName) && value.zoneName.trim() === value.zoneName,
+  const centerZone = value?.schema === centerZoneSchema;
+  const fields = ['schema', 'zoneName', 'cameraId', 'viewId', 'width', 'height', 'referenceFrameSha256',
+    'referenceSourceKind', 'referenceSourceSha256', 'referenceOffsetMs', 'polygon', 'classes', 'threshold'];
+  exactFields(value, centerZone ? [...fields, 'anchor'] : fields, 'zone');
+  requireValue(centerZone ? value.anchor === 'box-center' : value.schema === zoneSchema, 'Invalid zone schema or anchor.');
+  requireValue(textField(value.zoneName) && value.zoneName.trim() === value.zoneName,
     'Invalid zone name or schema.');
   requireValue(value.cameraId === bundle.cameraId && value.viewId === bundle.viewId, 'Zone camera or fixed view differs.');
   const image = bundle.frames[0].image;
@@ -264,13 +277,16 @@ export function validateCameraZone(value, bundle) {
   return zone;
 }
 
-export function evaluateCameraZone(bundle, frameId, value, {threshold} = {}) {
+export function evaluateCameraZone(bundle, frameId, value, options = {}) {
   const frame = getFrame(bundle, frameId);
   const zone = validateCameraZone(value, bundle);
+  requireValue(options && typeof options === 'object' && !Array.isArray(options) &&
+    Object.keys(options).every(key => key === 'threshold'), 'Only the threshold can be varied during evaluation.');
+  const {threshold} = options;
   const cutoff = threshold === undefined ? zone.threshold : threshold;
   requireValue(fraction(cutoff) && cutoff >= bundle.model.minScore, 'Threshold is outside the detector extraction range.');
   const matches = frame.detections.filter(({label, score, box}) => zone.classes.includes(label) && score >= cutoff &&
-    containsPoint(zone.polygon, [(box[0] + box[2]) / 2, box[3]]));
+    containsPoint(zone.polygon, cameraBoxAnchor(box, zone.anchor)));
   return Object.freeze({
     status: matches.length ? 'occupied-candidate' : 'unknown', matches: Object.freeze(matches),
     frameId: frame.id, capturedAt: frame.capturedAtUtc, zoneName: zone.zoneName,

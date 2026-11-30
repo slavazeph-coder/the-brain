@@ -32,4 +32,4 @@ the changed ones also at 390 px. Before/after screenshots are in the session tha
 - `node --test tests/world/*.test.mjs`, `npm test` and lint.
 - axe WCAG 2.1 AA: 0 violations on the homepage, Workspace, developer platform, API guide, trust, status, Walk and Agent
   Lab at 1440 and 390 px, with no horizontal overflow and no console warnings.
-- Browser smokes: playground, studio, layers, Walk, showcase, World shell (offline reload on cache v66) and platform.
+- Browser smokes: playground, studio, layers, Walk, showcase, World shell (offline reload on cache v67) and platform.
