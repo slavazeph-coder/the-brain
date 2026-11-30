@@ -135,6 +135,7 @@ def assemble(path, camera_id, view_id, visit_id, start, model_path, provider, mi
         sha = hashlib.file_digest(handle, "sha256").hexdigest()
         handle.seek(0)
         report = {"schema": SCHEMA, "cameraId": camera_id, "viewId": view_id, "visitId": visit_id,
+                  "sampling": {"intervalSeconds": interval_s, "maxFrames": limit},
                   "source": {"kind": kind, "name": name, "sha256": sha,
                              "captureStartUtc": utc_text(started)}, "model": model, "frames": []}
         byte_count = len(json_bytes(report))

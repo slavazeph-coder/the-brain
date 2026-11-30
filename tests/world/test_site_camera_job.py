@@ -101,6 +101,7 @@ def test_real_model_http_job_preserves_input_identity_and_evidence(tmp_path, kin
         assert bundle['source'] == {'kind': kind, 'name': expected_name,
                                     'sha256': sha256(media_bytes).hexdigest(), 'captureStartUtc': REQUEST['captureStartUtc']}
         assert bundle['model']['provider'] == 'CPUExecutionProvider'
+        assert bundle['sampling'] == {'intervalSeconds': .5, 'maxFrames': REQUEST['maxFrames']}
         assert [frame['offsetMs'] for frame in bundle['frames']] == offsets
         assert bundle['frames'][0]['capturedAtUtc'] == REQUEST['captureStartUtc']
         for frame in bundle['frames']:

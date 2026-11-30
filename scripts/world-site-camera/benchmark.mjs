@@ -103,6 +103,7 @@ function visitIdentity(bundle, evidenceSha256, labels) {
     visitId: bundle.visitId, sourceSha256: bundle.source.sha256, evidenceSha256,
     labelsSha256: fingerprint(labels), reviewer: labels.reviewer.trim(), captureKind: labels.captureKind,
     captureStartUtc: bundle.source.captureStartUtc, lastFrameUtc: bundle.frames.at(-1).capturedAtUtc,
+    sampling: { intervalSeconds: bundle.sampling.intervalSeconds, maxFrames: bundle.sampling.maxFrames },
   };
 }
 
@@ -151,6 +152,8 @@ export function score(frozen, bundle, evidenceSha256, labels) {
   requireData(Date.parse(bundle.source.captureStartUtc) > Date.parse(calibration.lastFrameUtc),
     'Holdout capture must start after the last calibration frame.');
   requireData(setup.modelSha256 === modelIdentity(bundle), 'Detector, provider or extraction settings changed between visits.');
+  requireData(calibration.sampling.intervalSeconds === bundle.sampling.intervalSeconds,
+    'Nominal sampling interval changed between visits. Use the frozen calibration interval.');
   const zone = validateCameraZone(setup.zone, bundle);
   const prior = new Set(calibration.frameHashes);
   requireData(!bundle.frames.some(f => prior.has(f.image.sha256)), 'Holdout reuses a calibration JPEG frame.');
@@ -168,7 +171,8 @@ export function score(frozen, bundle, evidenceSha256, labels) {
     limitations, criteria: TARGET, cameraId: zone.cameraId, viewId: zone.viewId, zoneName: zone.zoneName,
     zoneSha256: fingerprint(zone), model: setup.model, threshold: setup.threshold, calibrationSha256: frozen.sha256,
     calibration: { visitId: calibration.visitId, reviewer: calibration.reviewer, sourceSha256: calibration.sourceSha256,
-      evidenceSha256: calibration.evidenceSha256, labelsSha256: calibration.labelsSha256, selected: calibration.selected },
+      evidenceSha256: calibration.evidenceSha256, labelsSha256: calibration.labelsSha256, sampling: calibration.sampling,
+      selected: calibration.selected },
     heldOut: { ...visitIdentity(bundle, evidenceSha256, labels), ...measured } };
 }
 

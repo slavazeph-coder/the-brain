@@ -31,6 +31,7 @@ export function verifyReturnedCapture(report, request, sourceHash, kind) {
       report.source.sha256 !== sourceHash || report.cameraId !== request.cameraId ||
       report.viewId !== request.viewId || report.visitId !== request.visitId ||
       report.source.captureStartUtc !== request.captureStartUtc ||
+      report.sampling?.intervalSeconds !== request.intervalSeconds || report.sampling?.maxFrames !== request.maxFrames ||
       report.model?.id !== 'MirilAI/WALDO41-YOLOv26' || !Array.isArray(report.frames) ||
       !report.frames.length || report.frames.length > request.maxFrames) {
     throw Error('The worker result does not match this recording, camera view, visit or detector request.');

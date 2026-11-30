@@ -20,6 +20,7 @@ function detection(box, score = .8, label = 'Truck') {
 function observations(detections = []) {
   return {
     schema: 'brainsnn.site-camera-observations.v1', cameraId: 'yard', viewId: 'fixed-east', visitId: 'one',
+    sampling: {intervalSeconds: 1, maxFrames: 128},
     source: {kind: 'authored', name: 'test pattern', sha256: sha('fixture one'), captureStartUtc: start},
     model: {id: 'authored-fixture', minScore: 0},
     frames: [{
@@ -108,6 +109,22 @@ test('normalized polygons reject backtracking edges, crossings, repeated vertice
   assert.ok(Object.isFrozen(zone.polygon[0]));
   for (const classes of [[],['truck'],['Truck','Truck']]) {
     assert.throws(() => registerCameraZone(b,'f1',{zoneName:'bay',polygon,classes}));
+  }
+});
+
+test('preserves actual variable-rate offsets and validates the sampling request and frame cap', async () => {
+  const report = realShape();
+  report.frames = [0, 1990, 2011].map((offsetMs, i) => ({
+    ...report.frames[0], id: 'frame-' + i, offsetMs, capturedAtUtc: new Date(Date.parse(start) + offsetMs).toISOString(),
+  }));
+  const parsed = await parse(report);
+  assert.deepEqual(parsed.frames.map(f => f.offsetMs), [0, 1990, 2011]);
+  assert.deepEqual(parsed.sampling, {intervalSeconds: 1, maxFrames: 128});
+  assert.ok(Object.isFrozen(parsed.sampling));
+  for (const sampling of [null, undefined, {}, {intervalSeconds:0, maxFrames:3}, {intervalSeconds:'1', maxFrames:3},
+    {intervalSeconds:1, maxFrames:2}, {intervalSeconds:1, maxFrames:129}, {intervalSeconds:1, maxFrames:2.5},
+    {intervalSeconds:4, maxFrames:3}]) {
+    await assert.rejects(parse({...report, sampling}));
   }
 });
 

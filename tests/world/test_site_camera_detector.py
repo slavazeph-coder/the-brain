@@ -70,6 +70,7 @@ def test_real_upload_display_name_timezone_receipt_and_no_overwrite(tmp_path, mo
                                 "captureStartUtc": "2026-11-27T15:05:21.003Z",
                                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     assert report["model"]["revision"] == model.REVISION
+    assert report["sampling"] == {"intervalSeconds": 2, "maxFrames": 5}
     [frame] = report["frames"]
     assert frame["capturedAtUtc"] == report["source"]["captureStartUtc"]
     assert frame["id"] == "frame-0001" and frame["offsetMs"] == 0
@@ -120,7 +121,8 @@ def test_file_size_limit_never_silently_writes_a_partial_report(tmp_path, monkey
         capture.assemble(path, "c", "v", "one", "2026-11-20T00:00:00Z", None, "cpu", .25, 2, 1)
 
 
-def test_video_uses_presentation_timestamps_instead_of_assumed_frame_rate(tmp_path, monkeypatch):
+@pytest.mark.parametrize("limit,offsets", [(1, [0]), (2, [0, 600]), (4, [0, 600, 1113])])
+def test_video_uses_presentation_timestamps_instead_of_assumed_frame_rate(tmp_path, monkeypatch, limit, offsets):
     np, _ = dependencies()
     av = pytest.importorskip("av")
     source = tmp_path / "visit.mkv"
@@ -138,9 +140,11 @@ def test_video_uses_presentation_timestamps_instead_of_assumed_frame_rate(tmp_pa
         for packet in stream.encode():
             container.mux(packet)
     monkeypatch.setattr(capture, "session_for", lambda *args: Boxes())
-    report = capture.assemble(source, "cam", "bay", "day", "2026-11-29T23:59:59Z", None, "cpu", .25, .5, 3)
-    assert [f["offsetMs"] for f in report["frames"]] == [0, 600, 1113]
-    assert report["frames"][-1]["capturedAtUtc"] == "2026-11-30T00:00:00.113Z"
+    report = capture.assemble(source, "cam", "bay", "day", "2026-11-29T23:59:59Z", None, "cpu", .25, .5, limit)
+    assert report["sampling"] == {"intervalSeconds": .5, "maxFrames": limit}
+    assert [f["offsetMs"] for f in report["frames"]] == offsets
+    if 1113 in offsets:
+        assert report["frames"][-1]["capturedAtUtc"] == "2026-11-30T00:00:00.113Z"
 
 
 @pytest.mark.skipif(not os.getenv("WORLD_SITE_CAMERA_MODEL"), reason="Pinned local WALDO 4.1-S model is required.")

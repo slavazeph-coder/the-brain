@@ -18,11 +18,12 @@ test('a private download must match the submitted source, clock, visit, view and
   const hash = 'a'.repeat(64);
   const report = {schema:'brainsnn.site-camera-observations.v1',cameraId:'north',viewId:'gate-1',visitId:'first',
     source:{sha256:hash,kind:'video',captureStartUtc:request.captureStartUtc},
-    model:{id:'MirilAI/WALDO41-YOLOv26'},frames:[{}]};
+    sampling:{intervalSeconds:2,maxFrames:50},model:{id:'MirilAI/WALDO41-YOLOv26'},frames:[{}]};
   assert.doesNotThrow(() => verifyReturnedCapture(report,request,hash,'video'));
   for (const change of [{source:{...report.source,sha256:'b'.repeat(64)}},{source:{...report.source,kind:'image'}},
     {source:{...report.source,captureStartUtc:'2026-12-02T09:10:11.000Z'}},{visitId:'another'},
-    {viewId:'other'},{model:{id:'authored-fixture'}},{frames:[]},{frames:new Array(51).fill({})}]) {
+    {viewId:'other'},{sampling:{intervalSeconds:1,maxFrames:50}},{sampling:{intervalSeconds:2,maxFrames:3}},
+    {sampling:undefined},{model:{id:'authored-fixture'}},{frames:[]},{frames:new Array(51).fill({})}]) {
     assert.throws(() => verifyReturnedCapture({...report,...change}, request,hash,'video'));
   }
 });

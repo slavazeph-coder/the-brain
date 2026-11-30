@@ -132,24 +132,33 @@ export async function parseCameraEvidence(text) {
   requireValue(typeof text === 'string' && text.length <= MAX_CAMERA_EVIDENCE_BYTES &&
     new TextEncoder().encode(text).byteLength <= MAX_CAMERA_EVIDENCE_BYTES, 'Camera observations limit is 24 MiB.');
   const bundle = JSON.parse(text);
-  exactFields(bundle, ['schema', 'cameraId', 'viewId', 'visitId', 'source', 'model', 'frames'], 'observations');
+  exactFields(bundle, ['schema', 'cameraId', 'viewId', 'visitId', 'source', 'model', 'sampling', 'frames'], 'observations');
   requireValue(bundle.schema === 'brainsnn.site-camera-observations.v1' &&
     [bundle.cameraId, bundle.viewId, bundle.visitId].every(validId), 'Invalid observation schema, camera, view or visit ID.');
-  const {source, model, frames} = bundle;
+  const {source, model, sampling, frames} = bundle;
   exactFields(source, ['kind', 'name', 'sha256', 'captureStartUtc'], 'capture source');
   requireValue(['image', 'video', 'authored'].includes(source.kind) && textField(source.name) && validSha(source.sha256),
     'Invalid capture source.');
   const start = utcMillis(source.captureStartUtc);
   validateModel(model, source.kind === 'authored');
-  requireValue(Array.isArray(frames) && frames.length >= 1 && frames.length <= 128, 'Use 1 to 128 evidence frames.');
+  exactFields(sampling, ['intervalSeconds', 'maxFrames'], 'sampling policy');
+  requireValue(Number.isFinite(sampling.intervalSeconds) && sampling.intervalSeconds >= 0.001 &&
+    Number.isInteger(sampling.maxFrames) && sampling.maxFrames >= 1 && sampling.maxFrames <= 128,
+  'Use a finite sampling interval of at least 0.001 seconds and a cap of 1 to 128 frames.');
+  requireValue(Array.isArray(frames) && frames.length >= 1 && frames.length <= sampling.maxFrames,
+    'Frame count exceeds the requested sampling cap or the visit is empty.');
   const ids = new Set();
   let previousOffset = -1;
-  for (const frame of frames) {
+  for (const [index, frame] of frames.entries()) {
     exactFields(frame, ['id', 'offsetMs', 'capturedAtUtc', 'image', 'detections'], 'frame');
     requireValue(validId(frame.id) && !ids.has(frame.id), 'Frame IDs must be valid and unique.');
     ids.add(frame.id);
     requireValue(Number.isSafeInteger(frame.offsetMs) && frame.offsetMs > previousOffset &&
       utcMillis(frame.capturedAtUtc) === start + frame.offsetMs, 'Capture times and frame offsets must agree and increase.');
+    // VFR can yield frames on opposite sides of a sample boundary just milliseconds apart.
+    // The nth sample still cannot precede its nth boundary (allow clock quantization to ms).
+    requireValue(index === 0 || frame.offsetMs + 1 >= index * sampling.intervalSeconds * 1000,
+      'More samples than the requested interval allows at this capture time.');
     previousOffset = frame.offsetMs;
     validateImage(frame.image);
     requireValue(frame.image.width === frames[0].image.width && frame.image.height === frames[0].image.height,

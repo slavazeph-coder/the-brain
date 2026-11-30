@@ -133,6 +133,7 @@ def smoke(page, origin, web_root, directory, phone, screenshot=None):
     action('dismiss').click()
     dismissed = download(page, action('receipt'), directory / 'dismissed.json')
     assert dismissed['decision'] == 'dismissed'
+    assert dismissed['sampling'] == evidence['sampling']
     cannot_use('draft-hold')
     unaffected()
     frame.select_option('1')
@@ -143,6 +144,7 @@ def smoke(page, origin, web_root, directory, phone, screenshot=None):
     receipt = download(page, action('receipt'), directory / 'receipt.json')
     assert receipt['schema'] == 'brainsnn.site-camera-review.v1'
     assert receipt['decision'] == 'confirmed' and receipt['activityId'] == 'delivery'
+    assert receipt['sampling'] == evidence['sampling']
     assert receipt['source']['kind'] == 'authored' and receipt['reviewer'] == 'Site review test'
     assert receipt['frame']['image']['sha256'] == source['sha256']
     action('draft-hold').click()
@@ -209,6 +211,7 @@ def check_model_bundle(page, origin, path, directory):
     camera.locator('[data-sc-action="accept"]').click()
     receipt = download(page, camera.locator('[data-sc-action="receipt"]'), directory / 'model-receipt.json')
     assert receipt['source'] == evidence['source'] and receipt['model'] == evidence['model']
+    assert receipt['sampling'] == evidence['sampling']
     assert receipt['frame']['image']['sha256'] == first['image']['sha256']
     camera.locator('[data-sc-action="draft-report"]').click()
     expect(schedule.locator('[data-ws-field="kind"]')).to_have_value('observe')

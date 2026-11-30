@@ -22,13 +22,15 @@ const model = {
 
 async function visit(start, count, day, options = {}) {
   const startUtc = '2026-11-' + day + 'T10:00:00.000Z';
+  const intervalSeconds = options.intervalSeconds ?? 1;
   const frames = Array.from({ length: count }, (_, i) => {
     const value = start + i;
     assert.ok(value >= 0 && value < 126);
     const tail = value < 63 ? [0xfc, 3 + value * 4, 0xaf] : [0xfd, 4 + (value - 63) * 4, 0xaf];
     const bytes = Buffer.concat([jpeg, Buffer.from([...tail, 0xff, 0xd9])]);
     return {
-      id: 'frame-' + i, offsetMs: 1000 * i, capturedAtUtc: new Date(Date.parse(startUtc) + 1000 * i).toISOString(),
+      id: 'frame-' + i, offsetMs: 1000 * intervalSeconds * i,
+      capturedAtUtc: new Date(Date.parse(startUtc) + 1000 * intervalSeconds * i).toISOString(),
       image: { width: 8, height: 8, mime: 'image/jpeg', sha256: digest(bytes), base64: bytes.toString('base64') },
       detections: [{ label: 'Truck', classId: 7, score: options.truckScore?.(i) ?? (i % 2 ? .51 : .86), box: [.2, .2, .8, .8] }],
     };
@@ -36,6 +38,7 @@ async function visit(start, count, day, options = {}) {
   const source = { name: 'clip.mp4', sha256: digest('clip' + day), captureStartUtc: startUtc,
     kind: options.authored ? 'authored' : 'video', ...options.source };
   const data = { schema: 'brainsnn.site-camera-observations.v1', cameraId: 'bay-camera', viewId: 'fixed-a', visitId: 'visit-' + day, frames, source,
+    sampling: { intervalSeconds, maxFrames: count },
     model: options.authored ? { id: 'authored-fixture', minScore: 0 } : { ...model, ...options.model } };
   const raw = JSON.stringify(data);
   return { bundle: await parseCameraEvidence(raw), hash: digest(raw), raw };
@@ -70,6 +73,9 @@ test('separate, reproducible calibration selects threshold without the holdout a
   assert.equal(result.heldOut.frames[0].status, 'unknown');
   assert.equal(result.heldOut.unflaggedEmpty, 19);
   assert.equal(result.threshold, frozen.threshold);
+  assert.deepEqual(frozen.calibration.sampling, { intervalSeconds: 1, maxFrames: 60 });
+  assert.deepEqual(result.calibration.sampling, { intervalSeconds: 1, maxFrames: 60 });
+  assert.deepEqual(result.heldOut.sampling, { intervalSeconds: 1, maxFrames: 40 });
   const missed = await visit(60, 40, 22, { truckScore: () => .1 });
   assert.equal(score(frozen, missed.bundle, missed.hash, labels(missed, zone)).decision, 'missed-target');
 });
@@ -83,6 +89,7 @@ test('refuses changed weights/settings, reused visits, timestamps, calibration f
     [await visit(4,4,19), /after the last/],
     [await visit(2,4,21), /reuses a calibration JPEG/],
     [await visit(4,4,21,{ model:{minScore:.3} }), /settings changed/],
+    [await visit(4,4,21,{ intervalSeconds: 5 }), /sampling interval changed/],
   ];
   for (const [candidate, message] of cases) {
     assert.throws(() => score(frozen, candidate.bundle, candidate.hash, labels(candidate, zone)), message);

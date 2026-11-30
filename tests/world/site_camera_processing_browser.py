@@ -53,6 +53,7 @@ def check(page, site, passcode, photo, out):
     assert report['source']['sha256'] == sha256(photo.read_bytes()).hexdigest()
     assert report['source']['kind'] == 'image' and report['source']['name'] == photo.name
     assert report['model']['provider'] == 'CPUExecutionProvider' and len(report['frames']) == 1
+    assert report['sampling'] == {'intervalSeconds':2, 'maxFrames':50}
     frame = report['frames'][0]
     expect(panel.locator('[data-sc-image]')).to_have_attribute('data-sha', frame['image']['sha256'])
     print(f"PASS raw owner upload, real WALDO inference, matching recording, displayed JPEG and downloaded "

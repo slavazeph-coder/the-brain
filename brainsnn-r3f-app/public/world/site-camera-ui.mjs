@@ -139,7 +139,9 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
       image.dataset.sha = current.image.sha256;
     }
     node('source').textContent = `${authored ? 'Authored example' : 'Camera observation'} · ${bundle.cameraId} / ${bundle.viewId} · ${bundle.visitId}`;
-    node('caption').textContent = `${current.capturedAtUtc} · ${bundle.source.name} · ${current.detections.length} detection(s)`;
+    const sampling = bundle.source.kind === 'video'
+      ? ` · Requested sample interval ${bundle.sampling.intervalSeconds} s, up to ${bundle.sampling.maxFrames} frames` : '';
+    node('caption').textContent = `${current.capturedAtUtc} · ${bundle.source.name} · ${current.detections.length} detection(s)${sampling}`;
     node('editor').hidden = !draftPoints;
     node('frame').disabled = Boolean(draftPoints);
     control('draw').disabled = Boolean(draftPoints);
@@ -302,7 +304,8 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
     const checkedFrame = frame();
     const data = {schema:'brainsnn.site-camera-review.v1', decision, reviewer, reviewedAtUtc:new Date().toISOString(),
       activityId:activity.id, activityName:activity.name, sceneBinding:baseline.binding,
-      cameraId:bundle.cameraId, viewId:bundle.viewId, visitId:bundle.visitId, source:bundle.source, model:bundle.model,
+      cameraId:bundle.cameraId, viewId:bundle.viewId, visitId:bundle.visitId, source:bundle.source,
+      sampling:bundle.sampling, model:bundle.model,
       frame:checkedFrame, zone, candidate:{status:result.status,matches:result.matches}};
     data.scheduleSha256 = await sha256(JSON.stringify(baseline));
     const receiptSha256 = await sha256(JSON.stringify(data));

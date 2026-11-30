@@ -109,6 +109,7 @@ def files():
         "viewId": VIEW_ID, "visitId": "authored-delivery-visit",
         "source": {"kind": "authored", "name": script.name, "sha256": sha256(script.read_bytes()).hexdigest(),
                    "captureStartUtc": utc(START)},
+        "sampling": {"intervalSeconds": 60, "maxFrames": 3},
         "model": {"id": "authored-fixture", "minScore": 0}, "frames": frames,
     }
     zone = {
