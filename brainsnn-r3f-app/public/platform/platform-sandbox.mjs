@@ -12,7 +12,7 @@ const ROLE_SCOPES = {
   reader: ['project:read', 'processing:read'],
   editor: ['project:read', 'project:write', 'processing:read', 'processing:write'],
   reviewer: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write'],
-  admin: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write', 'keys:manage'],
+  admin: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write', 'keys:manage', 'audit:read', 'project:delete'],
 };
 const LIMITS = { projects: 100, sourcesPerProject: 128, sourceBytes: 524288, projectSourceBytes: 16777216,
   tenantSourceBytes: 134217728, recordsPerProject: 1000, eventsPerProject: 2000, keys: 100, requestsPerHour: 1200,
@@ -89,6 +89,7 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
   const keys = new Map(); // token -> key record
   const projects = new Map();
   const ledger = new Map(); // `${actor_id}:${idempotency}` -> { fingerprint, status, projectId, receipt }
+  const securityEvents = []; // credential and deletion events, like brainsnn_world_security_events
   let mutations = Promise.resolve();
   const usage = { api_requests: 0, processing_jobs_started: 0, processing_upload_bytes: 0, processing_artifact_bytes: 0 };
   const time = () => new Date(now()).toISOString();
@@ -96,7 +97,10 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
 
   // The service's provisioning rules (worldProjectStore.provisionKey): a key may be narrowed to some of its role's
   // scopes, expires within 366 days, and an existing principal must match exactly.
-  function provision(actorName, role, actorId, scopes = ROLE_SCOPES[role], expiresAt) {
+  function securityEvent(actorId, type, detail) {
+    securityEvents.push({ id: newId('audit'), type, actor_id: actorId, at: time(), ...detail });
+  }
+  function provision(actorName, role, actorId, scopes = ROLE_SCOPES[role], expiresAt, creator = null) {
     if (!Array.isArray(scopes) || !scopes.length || new Set(scopes).size !== scopes.length || scopes.some(s => !ROLE_SCOPES[role].includes(s))) {
       bad('Scopes must be distinct permissions available to the assigned role.');
     }
@@ -113,6 +117,7 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     const key = { id: newId('key'), actor_id: actor.id, actor_name: actor.name, role, scopes: [...scopes],
       expires_at: expiry.toISOString(), revoked_at: null, created_at: time() };
     keys.set(token, key);
+    securityEvent(creator?.id || actor.id, 'key.created', { key_id: key.id, principal_id: actor.id, role });
     return { key, token, token_available: true };
   }
   const principals = {};
@@ -402,6 +407,36 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
     return run;
   }
 
+  const AUDIT_PAGE = 100;
+  // As in worldProjectGovernance.js: a credential event's `role` is the issued key's, not the actor's.
+  const PROJECT_ENVELOPE = new Set(['id', 'type', 'actor_id', 'actor_name', 'role', 'at', 'resource_id']);
+  const SECURITY_ENVELOPE = new Set(['id', 'type', 'actor_id', 'at']);
+  const encodeCursor = (at, id) => btoa(`${at}|${id}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function decodeCursor(value) {
+    let at, id, extra;
+    try { [at, id, extra] = atob(value.replace(/-/g, '+').replace(/_/g, '/')).split('|'); } catch { /* reported below */ }
+    if (!/^[A-Za-z0-9_-]{8,200}$/.test(value) || extra !== undefined || !id || !/^[a-z]+_[a-z0-9_-]+$/.test(id) || !Number.isFinite(Date.parse(at))) bad('This audit page cursor is not valid.', 'invalid-cursor');
+    return { at: new Date(at).toISOString(), id };
+  }
+  function auditPage(cursor) {
+    const after = cursor ? decodeCursor(cursor) : null;
+    const entry = (payload, category, projectId) => {
+      const actor = actors.get(payload.actor_id);
+      const project = category === 'project';
+      const envelope = project ? PROJECT_ENVELOPE : SECURITY_ENVELOPE;
+      const detail = Object.fromEntries(Object.entries(payload).filter(([key]) => !envelope.has(key)));
+      return { id: payload.id, at: payload.at, category, type: payload.type,
+        actor: { id: payload.actor_id ?? null, name: (project ? payload.actor_name : null) ?? actor?.name ?? null, role: (project ? payload.role : null) ?? actor?.role ?? null },
+        project_id: projectId ?? detail.project_id ?? null, resource_id: (project ? payload.resource_id : null) ?? null, detail };
+    };
+    const all = [...securityEvents.map(e => entry(e, 'security', null)), ...[...projects.values()].flatMap(p => p.events.map(e => entry(e, 'project', p.id)))]
+      .sort((a, b) => b.at.localeCompare(a.at) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
+      .filter(e => !after || e.at < after.at || (e.at === after.at && e.id < after.id));
+    const entries = all.slice(0, AUDIT_PAGE).map(clone);
+    const last = entries[entries.length - 1];
+    return { entries, next: all.length > AUDIT_PAGE ? encodeCursor(last.at, last.id) : null, page_size: AUDIT_PAGE };
+  }
+
   async function route(method, path, principal, body, requestKey) {
     const mutate = apply => runIdempotent(principal, requestKey, path, body, apply);
     if (method === 'GET' && path === '/me') {
@@ -434,7 +469,7 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
         return mutate(() => {
           shape(body, ['actor_name', 'actor_id', 'role', 'scopes', 'expires_at'], ['actor_name', 'role']);
           if (!Object.hasOwn(ROLE_SCOPES, body.role) || typeof body.actor_name !== 'string' || !body.actor_name.trim() || body.actor_name.length > 120) bad('Choose a named principal and a supported role.');
-          const issued = provision(body.actor_name.trim(), body.role, body.actor_id, body.scopes, body.expires_at);
+          const issued = provision(body.actor_name.trim(), body.role, body.actor_id, body.scopes, body.expires_at, principal.actor);
           return { status: 201, body: { key: clone(issued.key), token: issued.token, token_available: true } };
         });
       }
@@ -447,7 +482,33 @@ export function createSandboxApi({ now = () => Date.now(), tenantName = SANDBOX_
         const entry = [...keys.values()].find(k => k.id === keyId);
         if (!entry) throw new SandboxError(404, 'not-found', 'The credential was not found.');
         entry.revoked_at = entry.revoked_at || time();
+        securityEvent(principal.actor.id, 'key.revoked', { key_id: keyId });
         return { status: 200, body: { key: { id: entry.id, actor_id: entry.actor_id, revoked_at: entry.revoked_at } } };
+      });
+    }
+    // Audit log and deletion: src/server/worldProjectGovernance.js.
+    if (path === '/audit' || path.startsWith('/audit/')) {
+      if (method !== 'GET') throw new SandboxError(405, 'method-not-allowed', 'The audit log is read-only.');
+      if (!principal.scopes.includes('audit:read') && !principal.scopes.includes('keys:manage')) throw new SandboxError(403, 'forbidden', 'This credential requires audit:read.');
+      if (path === '/audit') return { status: 200, body: auditPage(null) };
+      const page = path.match(/^\/audit\/pages\/([^/]+)$/);
+      if (!page) throw new SandboxError(404, 'not-found', 'This audit endpoint was not found.');
+      return { status: 200, body: auditPage(page[1]) };
+    }
+    const deletion = method === 'POST' && path.match(/^\/projects\/([a-z0-9_-]+)\/delete$/);
+    if (deletion) {
+      scope(principal, 'project:delete');
+      const projectId = identifier(deletion[1], 'project');
+      shape(body, ['confirm_title'], ['confirm_title']);
+      const confirmation = text(body.confirm_title, 'confirmation title', 160);
+      return mutate(() => {
+        const p = project(projectId);
+        if (confirmation !== p.title) throw new SandboxError(422, 'confirmation-mismatch', 'Type the project title exactly to delete it.');
+        const deleted = { project_id: p.id, title: p.title, sources: p.sources.length,
+          records: p.revisions.length + p.evidence.length + p.changes.length + p.trials.length, events: p.events.length, stored_objects: 0, deleted_at: time() };
+        projects.delete(p.id);
+        securityEvent(principal.actor.id, 'project.deleted', deleted);
+        return { status: 200, body: { deleted } };
       });
     }
     const projectMatch = path.match(/^\/projects\/([a-z0-9_-]+)(?:\/([a-z]+)(?:\/([a-z0-9_-]+)(?:\/(review|decisions|content))?)?)?$/);

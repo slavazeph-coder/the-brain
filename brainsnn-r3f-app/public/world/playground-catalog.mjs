@@ -21,6 +21,9 @@ export const siteTools = [
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),
+  // Organization: access, the audit log and deletion (platform/platform-organization.mjs), and the trust page.
+  tool('team-and-audit', 'share', 'Team, access and audit log', 'See who can reach your workspace and what changed, download the log, or delete a project.', '/platform/#/team', 'No key needed'),
+  tool('security-and-trust', 'share', 'Security and trust', 'How captures and projects are stored, protected, audited, exported and deleted, and what is not certified yet.', '/trust/', 'Public page'),
   tool('developer-platform', 'developers', 'Developer platform', 'A sandbox for the World Projects API: send real requests, copy the code, nothing saved.', '/platform/', 'No key needed', { core: true }),
   tool('api-explorer', 'developers', 'API explorer', 'Every endpoint with its request, response and the same call in curl, JavaScript and Python.', '/platform/#/explorer', 'No key needed', { core: true }),
   tool('client-review', 'developers', 'Client review', 'See a site the way a client does: what is ready, what waits on them, and approve with a reason.', '/platform/#/projects', 'No key needed'),

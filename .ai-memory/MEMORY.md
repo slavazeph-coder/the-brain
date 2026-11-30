@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Enterprise readiness](enterprise-readiness-2026-11-30.md) — Nov 30: security headers + security.txt, audit log and project deletion (API, sandbox, console), Team view, `/trust/` page, all inside the Workspace. Owner-only blockers ranked in `docs/enterprise-readiness.md`; backups first.
+
 → [Work schedules in World Builder](../docs/world-work-schedule.md) — source-bound planner CSV, simulated holds and reviewed field records, plus typed IFC baseline export. The doorway trial is authored.
 
 → [One robot sees, another adapts](world-update-loop-2026-11-25.md) — Nov 25: XIO AI = platform, BrainSNN = engine, extend #321. Phone-as-robot-A walk → located → change found (seen-empty test) → proposed for review via #321 → per-robot reroute. Rendered-room proof; real room next. Shipped in #340 (Nov 28, bfde750a) with /platform/ and the calm homepage; #342 (5ef21fe5) parity + DB startup lock; post-deploy browser check `tests/world/live-site-check.mjs`.

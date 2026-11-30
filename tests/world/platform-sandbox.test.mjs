@@ -98,6 +98,21 @@ async function workflow({ baseUrl, fetchImpl, tokens }) {
   await step('revoke key', () => admin.revokeKey(issued.key.id, {}));
   await step('revoked key refused', () => createProjectsClient({ apiKey: issued.token, baseUrl, fetchImpl }).me());
   await step('no key', () => createProjectsClient({ apiKey: '', baseUrl, fetchImpl }).listProjects());
+  // Audit log and deletion (src/server/worldProjectGovernance.js). Entries written in the same millisecond may come in
+  // either order, so steps pick entries by type; the event types themselves are compared after the workflow.
+  const auditView = page => ({ types: [...new Set(page.entries.map(e => e.type))].sort(), revoked: page.entries.find(e => e.type === 'key.revoked'),
+    created: page.entries.find(e => e.type === 'project.created'), next: page.next, page_size: page.page_size });
+  await step('audit needs admin', () => editor.audit());
+  await step('audit', async () => auditView(await admin.audit()));
+  await step('bad audit cursor', () => admin.audit('AAAAAAAAAAAA'));
+  await step('editor cannot delete', () => editor.deleteProject(project.id, { confirm_title: 'Warehouse aisle 4' }, { idempotencyKey: createIdempotencyKey() }));
+  await step('delete needs the exact title', () => admin.deleteProject(project.id, { confirm_title: 'warehouse aisle 4' }, { idempotencyKey: createIdempotencyKey() }));
+  await step('delete project', () => admin.deleteProject(project.id, { confirm_title: 'Warehouse aisle 4' }, { idempotencyKey: createIdempotencyKey() }));
+  await step('deleted project is gone', () => reader.getProject(project.id));
+  await step('audit keeps the deletion', async () => {
+    const page = await admin.audit();
+    return { deleted: page.entries.find(e => e.type === 'project.deleted'), project_events_left: page.entries.filter(e => e.project_id === project.id && e.category === 'project').length };
+  });
   // Idempotency, below the SDK: a replay answers the same; another body under the same key is refused; none at all is refused.
   const key = `contract-${randomUUID()}`;
   const post = body => raw('editor', '/projects', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key } });
@@ -133,6 +148,18 @@ test('the sandbox answers the scripted workflow exactly like the real service', 
         assert.deepEqual({ missing, extra }, { missing: [], extra: [] }, `${expected.name}: response shape`);
       }
     }
+    // The audit log records the same kinds of events in both, and a deletion removes the project's history but not
+    // the record that it was deleted.
+    const pick = (steps, name) => steps.find(s => s.name === name).body;
+    assert.deepEqual(pick(simulated, 'audit').types, pick(real, 'audit').types);
+    assert.ok(pick(real, 'audit').types.includes('key.revoked') && pick(real, 'audit').types.includes('project.created'));
+    for (const steps of [real, simulated]) {
+      const after = pick(steps, 'audit keeps the deletion');
+      assert.equal(after.project_events_left, 0);
+      assert.equal(after.deleted.detail.title, 'Warehouse aisle 4');
+      assert.ok(after.deleted.detail.records >= 6 && after.deleted.detail.events >= 10, JSON.stringify(after.deleted.detail));
+    }
+    assert.deepEqual(pick(simulated, 'audit keeps the deletion').deleted.detail.records, pick(real, 'audit keeps the deletion').deleted.detail.records);
     // The scripted refusals really are refusals.
     const codes = Object.fromEntries(real.filter(s => s.code).map(s => [s.name, s.code]));
     assert.deepEqual(codes, {
@@ -140,6 +167,8 @@ test('the sandbox answers the scripted workflow exactly like the real service', 
       'approval waits for evidence': 'evidence-unreviewed', 'approve twice refused': 'invalid-transition', 'verification needs a trial id': 'invalid-input', 'earlier pass cannot verify': 'latest-physical-trial-required',
       'date-only trial refused': 'invalid-input', 'reader cannot write': 'forbidden', 'empty title refused': 'invalid-input', 'unknown project': 'not-found', 'keys need admin': 'forbidden',
       'revoked key refused': 'invalid-api-key', 'no key': 'missing_api_key', 'key reuse refused': 'idempotency-conflict',
+      'audit needs admin': 'forbidden', 'bad audit cursor': 'invalid-cursor', 'editor cannot delete': 'forbidden',
+      'delete needs the exact title': 'confirmation-mismatch', 'deleted project is gone': 'not-found',
       'no idempotency key': 'idempotency-key-required', 'json required': 'json-required',
     });
   } finally {

@@ -56,7 +56,8 @@ evaluation, on-site visits.
 > **After the pilot:** _[N]_ sites at _[USD per site]_, or _[monthly]_ for _[scope]_. Decision date: _[date]_.
 >
 > **Data:** capture files are stored in BrainSNN's object storage under the customer's project, used only to produce the
-> deliverables, and deleted on written request within _[7]_ days (manual procedure; the API has no delete endpoint yet).
+> deliverables, and deleted on written request within _[7]_ days. The customer's admin can also delete a project
+> themselves (Workspace → Team, access and audit log); files on the processing worker are deleted on request.
 > Processing runs on a shared worker without per-customer process isolation; no other customer can read the project.
 >
 > **Limits:** everything in "What it is not" above. No claims of survey-grade, millimetre, native Revit, LOD 300 or
