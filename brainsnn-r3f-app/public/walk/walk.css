@@ -2,7 +2,7 @@
    big targets (56px+ while walking), no text smaller than 13px. */
 :root {
   --bg: #06060a; --panel: #12131d; --panel-2: #1b1d2b; --line: #2a2d40;
-  --text: #f4f5fb; --muted: #a9acc6; --accent: #ffa31a; --accent-ink: #1a1000;
+  --text: #f4f5fb; --muted: #a9acc6; --accent: #68eaff; --accent-ink: #04141a; /* brand.css --b-dark-accent */
   --good: #3ddc84; --fair: #ffd84d; --poor: #ff5d6c; --link: #8fc8ff;
   --radius: 18px; --gutter: max(16px, env(safe-area-inset-left));
   color-scheme: dark;
@@ -95,7 +95,7 @@ body[data-screen="capture"] main { max-width: 720px; padding-top: env(safe-area-
 @media (max-width: 380px) { .map-hint { display: none; } }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-family: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
-.chip[aria-pressed="true"] { background: rgba(255, 163, 26, 0.16); border-color: var(--accent); color: var(--text); }
+.chip[aria-pressed="true"] { background: rgba(104, 234, 255, 0.16); border-color: var(--accent); color: var(--text); }
 .measure-out { min-height: 1.45em; margin: 6px 0; font-weight: 600; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }

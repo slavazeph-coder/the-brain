@@ -105,7 +105,7 @@ export const chapters = [
   {
     id: 'capture',
     label: 'Add a capture',
-    title: 'Bring a place into the playground',
+    title: 'Bring a place into the Workspace',
     description: 'Start with a picture, a slow walkthrough or a file you already have.',
     features: [
       {

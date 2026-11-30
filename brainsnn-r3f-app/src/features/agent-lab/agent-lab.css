@@ -6,7 +6,7 @@
   --al-text: #edf2f0;
   --al-muted: #a2b3bb;
   --al-dim: #8c9fa9;
-  --al-accent: #a4ede5;
+  --al-accent: #68eaff; /* brand.css --b-dark-accent: one accent across BrainSNN */
   min-height: 100vh;
   background: var(--al-bg);
   color: var(--al-text);
@@ -47,8 +47,8 @@
 .al-hero-description { max-width: 440px; margin-top: 25px !important; color: #b2c0c6; font-size: 16px; line-height: 1.7; }
 .al-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 32px; }
 .al-button { display: inline-flex; justify-content: center; align-items: center; gap: 15px; min-height: 43px; padding: 11px 18px; border: 1px solid transparent; border-radius: 4px; font-size: 12px; font-weight: 500; transition: background .15s, border-color .15s; }
-.al-button-primary { color: #092126 !important; background: var(--al-accent); border-color: var(--al-accent); }
-.al-button-primary:hover { background: #c2f9f1; }
+.al-button-primary { color: #04141a !important; background: var(--al-accent); border-color: var(--al-accent); border-radius: 999px; }
+.al-button-primary:hover { background: #9af1ff; }
 .al-button-quiet { padding-inline: 13px; color: #c5d5da !important; }
 .al-button-quiet:hover { border-color: var(--al-border); background: #122028; }
 .al-hero-principle { display: flex; gap: 19px; margin-top: 40px; padding-top: 21px; border-top: 1px solid #263339; max-width: 397px; }

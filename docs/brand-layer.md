@@ -25,11 +25,24 @@ Tokens are available to any page as `--b-*` (light and dark sets).
   `:where()` (zero specificity) unless they must win.
 - **A new static page** links `<link rel="stylesheet" href="/brand/brand.css">` as the last element in `<head>`.
 
+## One register (since 30 November 2026)
+
+Every page uses the calm dark set (`--b-dark-*`): the homepage, the Workspace and its tools, Walk, Labs, the developer
+platform, the API guide, the trust page and the status page. Light pages beside dark ones read as separate products,
+and the Workspace and its 3D scenes are tuned for dark (see "3D views"). The developer platform keeps a light theme
+behind its theme button for people who choose it; nothing else switches.
+
+| Element | Rule |
+| --- | --- |
+| Page action (start, open, analyze, issue) | Cyan `#68eaff` pill (`border-radius: 999px`), text `#04141a` |
+| Tool control (inside a workbench, toolbar or form) | Rounded rectangle (8-12px), dark surface, cyan only when it is the primary step |
+| Site header | Brand mark, Workspace · Renovation · Robotics · Developers · More, and the Walk a space action; 78px tall on every page that shows it. App pages (Walk, the developer platform, Arena, Agent Lab) keep their own bar with the same mark and a way back to the Workspace |
+| Name | "Workspace" for the place customers work. "Playground" survives only in recorded video and the Labs toy "Sapient Playground" |
+
 ## Deliberate exceptions
 
-- **Walk keeps its orange primary action.** It is built for one hand, gloves and sunlight (see `public/walk/walk.css`).
-- **The developer guide (`/world/api.html`) stays dark for now.** Its stylesheet hard-codes dark-only colours, so
-  moving it to the light register beside `/platform/` needs its own pass.
+- **Walk used to keep an orange primary action** for sunlight. It now uses the brand cyan: cyan with dark text
+  contrasts about 13:1, against about 10:1 for the orange, so the sunlight argument favours cyan.
 
 ## 3D views
 

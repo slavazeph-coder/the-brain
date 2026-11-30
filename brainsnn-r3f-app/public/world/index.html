@@ -4,11 +4,11 @@
 <body class="playground">
 <a class="skip" href="#workspace">Skip to workspace</a>
 <header class="nav playground-header">
-  <a class="brand" href="#workspace" aria-label="BrainSNN playground"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+  <a class="brand" href="#workspace" aria-label="BrainSNN Workspace"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
   <div class="reading-tools" role="group" aria-label="Reading and help">
     <button type="button" id="playground-text-size" aria-label="Larger text size" aria-pressed="false"><span class="reading-label">Larger text</span><span class="reading-short" aria-hidden="true">Text size</span></button>
     <button type="button" id="playground-contrast" aria-label="More contrast" aria-pressed="false"><span class="reading-label">More contrast</span><span class="reading-short" aria-hidden="true">Contrast</span></button>
-    <button type="button" id="playground-help-open" aria-label="Help with the playground" aria-haspopup="dialog"><span class="reading-label">How to play</span><span class="reading-short" aria-hidden="true">Help</span></button>
+    <button type="button" id="playground-help-open" aria-label="Help with the Workspace" aria-haspopup="dialog"><span class="reading-label">How it works</span><span class="reading-short" aria-hidden="true">Help</span></button>
   </div>
 </header>
 <main>
@@ -16,6 +16,7 @@
   <div class="playground-heading">
     <h1>BrainSNN <em>Workspace</em></h1>
     <p class="intro">One verified model of a space for renovation and robotics. Pick a room, move things and try a robot.</p>
+    <ol class="workspace-steps" aria-label="How the Workspace works"><li><strong>Capture</strong> a space with your phone, photos or video.</li><li><strong>Check</strong> its 3D model and fix what is wrong.</li><li><strong>Use it</strong> for renovation reviews or robot routes, or through the API.</li></ol>
   </div>
   <div class="playground-shortcuts">
     <button type="button" class="ghost" id="hero-capture">Add photos or video</button>
@@ -45,7 +46,7 @@
 
 <section id="showroom" class="showroom-host" aria-label="Explore the showroom" tabindex="-1" hidden>
   <div class="showroom-sources">
-    <a href="#robot-setup" data-close-showroom>Back to playground</a>
+    <a href="#robot-setup" data-close-showroom>Back to the Workspace</a>
     <a href="./sense-trial.html" data-workbench-link>Try the five-sense cart trial</a>
     <label>Open a room file <input type="file" data-room-file accept=".json,application/json"></label>
     <button type="button" data-demo-room hidden>Use the practice room</button>
@@ -89,14 +90,14 @@
 <details class="playground-examples playground-film">
   <summary>Watch the walkthrough and try its activities</summary>
 <section class="world-showcase" id="showcase" aria-labelledby="showcase-title">
-  <div class="showcase-heading"><h2 id="showcase-title">World Builder in action</h2><p>See room editing, building drawings and robot routes in the playground. Then choose a tool to explore.</p></div>
+  <div class="showcase-heading"><h2 id="showcase-title">World Builder in action</h2><p>See room editing, building drawings and robot routes in the Workspace. Then choose a tool to explore.</p></div>
   <div class="showcase-body">
     <figure class="showcase-film">
-      <video id="showcase-video" controls playsinline preload="none" width="1080" height="1350" poster="./media/showcase-poster.jpg" aria-label="World Builder playground walkthrough">
+      <video id="showcase-video" controls playsinline preload="none" width="1080" height="1350" poster="./media/showcase-poster.jpg" aria-label="BrainSNN Workspace walkthrough">
         <source src="./media/world-builder-showcase.mp4" type="video/mp4">
         <track kind="captions" srclang="en" label="English" src="./media/showcase-captions.vtt">
       </video>
-      <figcaption><button type="button" id="showcase-related" hidden aria-label="Open the tool shown in the video">Try this part in the playground</button><p role="status" data-film-status hidden>The video could not load. You can read the walkthrough or try a feature.</p>
+      <figcaption><button type="button" id="showcase-related" hidden aria-label="Open the tool shown in the video">Try this part in the Workspace</button><p role="status" data-film-status hidden>The video could not load. You can read the walkthrough or try a feature.</p>
         <details id="showcase-transcript"><summary>Read the walkthrough</summary><ol data-showcase-script>
           <li><button type="button" data-showcase-seek="0" data-film-cue="1" aria-label="Play from 0:00. Build a space. Let a robot try it.">0:00</button> <strong>Build a space. Let a robot try it.</strong> One playground for spaces, scans, and robot practice. <small>Playground Overview</small></li>
           <li><button type="button" data-showcase-seek="4" data-film-cue="2" aria-label="Play from 0:04. Make the room yours.">0:04</button> <strong>Make the room yours.</strong> Pick a space and change its layout. <small>Editable Practice Room</small></li>
@@ -149,8 +150,8 @@
     <p>Links marked ↗ open in a new tab so you can return to your world.</p>
     <nav class="playground-resource-links" aria-label="BrainSNN resources">
       <a href="#what-to-create" data-library-resource><strong>Photo and video guide</strong><span>Choose a starting point for your own space.</span></a>
-      <a href="#showcase" data-library-resource><strong>Playground video tour</strong><span>Watch a walkthrough and try the tools it shows.</span></a>
-      <a href="/scan" data-library-resource><strong>Photo and video studio</strong><span>Prepare captures to bring into a playground session.</span></a>
+      <a href="#showcase" data-library-resource><strong>Workspace video tour</strong><span>Watch a walkthrough and try the tools it shows.</span></a>
+      <a href="/scan" data-library-resource><strong>Photo and video studio</strong><span>Prepare captures to bring into the Workspace.</span></a>
       <a href="/world/review.html" data-library-resource><strong>Project Review</strong><span>Review scopes, quotes and estimates for a project.</span></a>
       <a href="/world/qualification.html" data-library-resource><strong>Reconstruction and route checks</strong><span>Review worker results for phone captures, IFC openings and robot routes.</span></a>
       <a href="/arena/index.html#campaigns" data-library-resource><strong>Robot test pricing</strong><span>See Robot Arena campaigns and paid tests.</span></a>

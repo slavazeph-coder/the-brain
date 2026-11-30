@@ -359,10 +359,11 @@ function boot() {
   });
   for (const b of document.querySelectorAll('#pf-role button')) b.addEventListener('click', () => actAs(b.dataset.role));
   const theme = document.getElementById('pf-theme');
-  const applyTheme = value => { if (value) document.documentElement.dataset.theme = value; else delete document.documentElement.dataset.theme; };
+  // One BrainSNN register: dark, like the Workspace. The theme button stores a choice of light.
+  const applyTheme = value => { document.documentElement.dataset.theme = value === 'light' ? 'light' : 'dark'; };
   try { applyTheme(localStorage.getItem('brainsnn-platform-theme')); } catch { /* storage may be unavailable */ }
   theme.addEventListener('click', () => {
-    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    const dark = document.documentElement.dataset.theme !== 'light';
     const next = dark ? 'light' : 'dark';
     applyTheme(next);
     try { localStorage.setItem('brainsnn-platform-theme', next); } catch { /* fine */ }

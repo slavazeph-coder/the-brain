@@ -22,3 +22,11 @@ bluetooth dropped from Permissions-Policy (Chrome warns on unknown features). Ba
 
 Owner-only, ranked: Postgres + bucket backups (no schedule seen since Nov 24), human sign-in/SSO (Workspace has no
 accounts), privacy policy/terms/DPA, encryption-at-rest confirmation, dedicated worker, SOC 2, status page/SLA.
+
+## One product pass (same day, after #351)
+Owner: "Bring it all together better as one product and all look the same ... easier to understand and use the
+playground." Audit: `docs/one-product-audit.md` (18 surfaces measured). Shipped: one dark register everywhere (home,
+platform default dark with light toggle, API guide/trust/status), static header = React header spacing, brand cyan pill
+for Agent Lab and Walk (Walk orange exception retired: cyan contrasts better), "Workspace" not "playground" in visible
+UI, "How it works", three steps under the Workspace title. World SW v65, Walk SW v7. Next: one global app bar, Workspace
+front density, owner decisions (Labs, homepage headline).
