@@ -51,7 +51,7 @@
 </section>
 <section>
   <h2>Save the predeclared worksheet</h2>
-  <p class="small">Download validates the worksheet first: exactly one calibration span, at least one withheld span, distinct endpoint pairs, complete reading metadata, and two or more observations per used landmark. The promotion comparison additionally requires at least seven valid withheld spans. Keep unsuccessful landmarks and captures in the evaluation record.</p>
+  <p class="small" id="worksheetRules">Download validates the worksheet first: exactly one calibration span, at least one withheld span, distinct endpoint pairs, complete reading metadata, and two or more observations per used landmark. The promotion comparison additionally requires at least seven valid withheld spans. Keep unsuccessful landmarks and captures in the evaluation record.</p>
   <div class="footer"><button id="validate" type="button">Validate worksheet</button><button id="download" class="primary" type="button">Download annotations.json</button></div>
   <label class="file-label">Resume from a previously downloaded worksheet<input id="importFile" type="file" accept="application/json,.json"></label>
   <p class="small hint">Import replaces this browser's current worksheet only after the file passes validation and matches this capture SHA-256. Download changes before leaving the page. Nothing is automatically saved.</p>
@@ -62,7 +62,7 @@ const $ = id => document.getElementById(id);
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const shaPattern = /^[a-f0-9]{64}$/;
 let capture = null, currentIndex = 0, selected = '', landmarks = [], spans = [], loadedImage = null;
-let imageGeneration = 0;
+let imageGeneration = 0, fieldReadings = null;
 const canvas = $('frameCanvas'), ctx = canvas.getContext('2d');
 function status(message, error=false) { $('status').textContent=message; $('status').classList.toggle('error',error); }
 function fail(message) { throw new Error(message); }
@@ -88,11 +88,38 @@ function draw() {
 async function loadFrame(index) {
   currentIndex=Math.max(0,Math.min(capture.frames.length-1,index));$('frameSelect').value=String(currentIndex);$('previous').disabled=currentIndex===0;$('next').disabled=currentIndex===capture.frames.length-1;
   const frame=capture.frames[currentIndex], generation=++imageGeneration;loadedImage=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('frameInfo').textContent='Verifying '+frame.image+'…';renderObservations();
-  let url=null;
+  let url;
   try {
-    const response=await fetch('./frames/'+encodeURIComponent(frame.image),{cache:'no-store'});if(!response.ok)fail('Cannot load '+frame.image+'.');const bytes=await response.arrayBuffer();if(bytes.byteLength!==frame.bytes)fail('Raster byte count does not match the capture receipt.');const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');if(digest!==frame.sha256)fail('Raster SHA-256 does not match the capture receipt. Reprepare this capture.');if(generation!==imageGeneration)return;
-    url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);if(generation!==imageGeneration)return;if(img.naturalWidth!==frame.width||img.naturalHeight!==frame.height){status('Raster dimensions do not match the receipt. Reprepare this capture.',true);return;}loadedImage=img;canvas.width=frame.width;canvas.height=frame.height;draw();$('frameInfo').textContent=frame.image+' · '+frame.width+' × '+frame.height+' · SHA-256 verified · integer-centred prepared pixels';};img.onerror=()=>{URL.revokeObjectURL(url);if(generation===imageGeneration)status('Cannot decode '+frame.image+'.',true);};img.src=url;
-  } catch(error) {if(url)URL.revokeObjectURL(url);if(generation===imageGeneration)status(error.message,true);}
+    const response = await fetch('./frames/' + encodeURIComponent(frame.image), {cache:'no-store'});
+    if (!response.ok) fail('Cannot load ' + frame.image + '.');
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength !== frame.bytes) fail('Raster byte count does not match the capture receipt.');
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    if (Array.from(digest, n => n.toString(16).padStart(2,'0')).join('') !== frame.sha256)
+      fail('Raster SHA-256 does not match the capture receipt. Reprepare this capture.');
+    if (generation !== imageGeneration) return false;
+    const image = new Image();
+    url = URL.createObjectURL(new Blob([bytes], {type:'image/jpeg'}));
+    image.src = url;
+    await image.decode();
+    if (generation !== imageGeneration) return false;
+    if (image.naturalWidth !== frame.width || image.naturalHeight !== frame.height)
+      fail('Raster dimensions do not match the receipt. Reprepare this capture.');
+    loadedImage = image;
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    draw();
+    $('frameInfo').textContent = frame.image + ' · ' + frame.width + ' × ' + frame.height + ' · SHA-256 verified · integer-centred prepared pixels';
+    return true;
+  } catch (error) {
+    if (generation === imageGeneration) {
+      $('frameInfo').textContent = 'Unable to verify ' + frame.image + '.';
+      status(error.message, true);
+    }
+    return false;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
 }
 function renderLandmarks() {
   const list=$('landmarkList');list.replaceChildren();for(const landmark of landmarks)node('option',landmark.id+' ('+landmark.observations.length+' views)',list,{value:landmark.id});if(!landmarks.some(l=>l.id===selected))selected=landmarks[0]?.id||'';list.value=selected;renderObservations();draw();renderSpans();
@@ -105,6 +132,17 @@ function renderObservations() {
 function blankSpan(index) {return{id:index===0?'calibration':'check_'+index,label:index===0?'Scale calibration':'Withheld check '+index,role:index===0?'calibration':'held-out',landmarks:['',''],distanceMeters:'',uncertaintyMeters:'',method:'laser',instrument:'',measuredOn:''};}
 function renderSpans() {
   const container=$('spanRows');container.replaceChildren();const pointOptions=[['','Choose endpoint'],...landmarks.map(l=>[l.id,l.id])];
+  if (fieldReadings) {
+    for (const span of spans) {
+      const box = node('div', null, container, {class:'span'});
+      node('h3', span.label, box);
+      node('small', span.role === 'calibration' ? 'Scale calibration' : 'Held-out reading', box);
+      const endpoints = node('div', null, box, {class:'row'});
+      selectField(endpoints, 'Endpoint A', pointOptions, span.landmarks[0], v => span.landmarks[0] = v);
+      selectField(endpoints, 'Endpoint B', pointOptions, span.landmarks[1], v => span.landmarks[1] = v);
+    }
+    return;
+  }
   for(const span of spans){const box=node('div',null,container,{class:'span'}),first=node('div',null,box,{class:'row'});inputField(first,'ID',span.id,v=>span.id=v,{maxlength:'64'});inputField(first,'Label',span.label,v=>span.label=v,{maxlength:'120'});selectField(first,'Role',[['calibration','Scale calibration'],['held-out','Withheld check']],span.role,v=>span.role=v);const remove=node('button','Remove span',first,{type:'button',class:'remove'});remove.onclick=()=>{spans=spans.filter(s=>s!==span);renderSpans();};
     const second=node('div',null,box,{class:'row'});selectField(second,'Endpoint A',pointOptions,span.landmarks[0],v=>span.landmarks[0]=v);selectField(second,'Endpoint B',pointOptions,span.landmarks[1],v=>span.landmarks[1]=v);inputField(second,'Distance, metres',span.distanceMeters,v=>span.distanceMeters=v,{type:'number',min:'.001',max:'200',step:'any'});inputField(second,'Uncertainty, metres',span.uncertaintyMeters,v=>span.uncertaintyMeters=v,{type:'number',min:'0',max:'10',step:'any'});
     const third=node('div',null,box,{class:'row'});selectField(third,'Method',[['laser','Laser'],['tape','Tape'],['synthetic','Synthetic']],span.method,v=>span.method=v);inputField(third,'Instrument / source',span.instrument,v=>span.instrument=v,{maxlength:'160'});inputField(third,'Measured on',span.measuredOn,v=>span.measuredOn=v,{type:'date'});
@@ -124,6 +162,15 @@ function validateWorksheet(value) {
   let calibrations=0,heldOut=0;const spanIds=new Set(),pairs=new Set();const fields=['id','label','role','landmarks','distanceMeters','uncertaintyMeters','method','instrument','measuredOn'].sort().join(',');for(const span of value.spans){if(!span||Object.keys(span).sort().join(',')!==fields||!idPattern.test(span.id)||spanIds.has(span.id))fail('Span IDs must be unique bounded identifiers.');spanIds.add(span.id);if(typeof span.label!=='string'||!span.label.trim()||span.label.length>120)fail(span.id+' needs a label.');if(span.role==='calibration')calibrations++;else if(span.role==='held-out')heldOut++;else fail(span.id+' has an invalid role.');if(!Array.isArray(span.landmarks)||span.landmarks.length!==2||span.landmarks.some(id=>!ids.has(id))||span.landmarks[0]===span.landmarks[1])fail(span.id+' needs two different known endpoints.');const pair=[...span.landmarks].sort().join('\0');if(pairs.has(pair))fail('An endpoint pair cannot be reused, including calibration as withheld.');pairs.add(pair);if(typeof span.distanceMeters!=='number'||typeof span.uncertaintyMeters!=='number')fail(span.id+' requires numeric distance and uncertainty.');finiteNumber(span.distanceMeters,.001,200,span.id+' distance');finiteNumber(span.uncertaintyMeters,0,10,span.id+' uncertainty');const physical=value.referenceBasis==='physical-readings';if(!(physical?['tape','laser']:['synthetic']).includes(span.method))fail(span.id+' method must match the chosen reference basis.');if(typeof span.instrument!=='string'||!span.instrument.trim()||span.instrument.length>160)fail(span.id+' needs an instrument or synthetic source.');if(typeof span.measuredOn!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(span.measuredOn)||Number.isNaN(Date.parse(span.measuredOn+'T00:00:00Z'))||new Date(span.measuredOn+'T00:00:00Z').toISOString().slice(0,10)!==span.measuredOn)fail(span.id+' needs a valid reading date.');}
   if(calibrations!==1||heldOut<1)fail('Use exactly one scale calibration and at least one withheld span.');
   if(value.floorLandmarks!==undefined&&(!Array.isArray(value.floorLandmarks)||value.floorLandmarks.length<3||value.floorLandmarks.length>128||new Set(value.floorLandmarks).size!==value.floorLandmarks.length||value.floorLandmarks.some(id=>!ids.has(id))))fail('Floor plane needs at least 3 distinct known landmark IDs.');
+  if (fieldReadings) {
+    if (value.referenceBasis !== 'physical-readings' || value.spans.length !== fieldReadings.length)
+      fail('This worksheet requires its four original field readings.');
+    for (const reading of fieldReadings) {
+      const span = value.spans.find(item => item.id === reading.id);
+      if (!span || Object.keys(reading).some(key => span[key] !== reading[key]))
+        fail('A reading differs from the field record.');
+    }
+  }
   return {heldOut,landmarks:value.landmarks.length};
 }
 function attempt(action) {try{action();}catch(error){status(error.message,true);}}
@@ -135,11 +182,32 @@ $('frameSelect').onchange=()=>loadFrame(Number($('frameSelect').value));$('previ
 canvas.onclick=event=>attempt(()=>{if(!loadedImage||!capture)fail('Wait for the bound frame to load.');const landmark=landmarks.find(l=>l.id===selected);if(!landmark)fail('Add and select a landmark first.');const frame=capture.frames[currentIndex];if(landmark.observations.some(o=>o.image===frame.image))fail('An observation already exists for this landmark and frame. Remove its row before correcting it.');if(landmark.observations.length>=12)fail('Use at most 12 frame observations per landmark.');const rect=canvas.getBoundingClientRect(),borderX=canvas.clientLeft,borderY=canvas.clientTop,displayWidth=rect.width-2*borderX,displayHeight=rect.height-2*borderY;const x=(event.clientX-rect.left-borderX)*canvas.width/displayWidth-.5,y=(event.clientY-rect.top-borderY)*canvas.height/displayHeight-.5;if(x<0||y<0||x>frame.width-1||y>frame.height-1)fail('Click inside the image pixel centres.');landmark.observations.push({image:frame.image,xy:[Number(x.toFixed(4)),Number(y.toFixed(4))]});renderLandmarks();status(selected+' recorded in '+frame.image+'.');});
 $('addSpan').onclick=()=>attempt(()=>{if(spans.length>=64)fail('The worksheet allows at most 64 spans.');let index=1;while(spans.some(s=>s.id==='check_'+index))index++;spans.push(blankSpan(index));renderSpans();});
 $('applyMetadata').onclick=()=>{for(const span of spans){span.method=$('commonMethod').value;span.instrument=$('commonInstrument').value;span.measuredOn=$('commonDate').value;span.uncertaintyMeters=$('commonUncertainty').value;}renderSpans();status('Common metadata applied. Check every reading before export.');};
-$('validate').onclick=()=>attempt(()=>{const result=validateWorksheet(buildWorksheet());status('Valid worksheet: '+result.landmarks+' landmarks, one calibration, '+result.heldOut+' withheld spans.'+(result.heldOut<7?' Promotion comparison requires at least seven valid withheld spans.':''));});
+$('validate').onclick=()=>attempt(()=>{const result=validateWorksheet(buildWorksheet());status('Valid worksheet: '+result.landmarks+' landmarks, one calibration, '+result.heldOut+' withheld spans.'+(!fieldReadings&&result.heldOut<7?' Promotion comparison requires at least seven valid withheld spans.':''));});
 $('download').onclick=()=>attempt(()=>{const worksheet=buildWorksheet(),result=validateWorksheet(worksheet);const blob=new Blob([JSON.stringify(worksheet,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),anchor=node('a',null,document.body,{href:url,download:'annotations.json'});anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Downloaded annotations.json with '+result.heldOut+' withheld spans. This page remains unsaved until you download again.');});
 $('importFile').onchange=async()=>{try{const file=$('importFile').files[0];if(!file)return;if(file.size>262144)fail('Worksheet is larger than 256 KiB.');const value=JSON.parse(await file.text());validateWorksheet(value);landmarks=structuredClone(value.landmarks);spans=structuredClone(value.spans);$('referenceBasis').value=value.referenceBasis;$('floorLandmarks').value=(value.floorLandmarks||[]).join(', ');selected=landmarks[0]?.id||'';renderLandmarks();status('Worksheet restored for this exact capture.');}catch(error){status(error.message,true);}finally{$('importFile').value='';}};
+async function initialSpans(receipt) {
+  const expected = receipt.preparation?.doorwayFieldRecordSha256;
+  if (expected === undefined) return Array.from({length:8}, (_, i) => blankSpan(i));
+  if (!shaPattern.test(expected)) fail('Invalid field record hash.');
+  const response = await fetch('./field-record.json', {cache:'no-store'});
+  if (!response.ok) fail('The field record for this capture is missing.');
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > 32768) fail('The field record is too large.');
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  if (Array.from(hash, n => n.toString(16).padStart(2, '0')).join('') !== expected)
+    fail('The field record has changed since preparation.');
+  const record = JSON.parse(new TextDecoder().decode(bytes));
+  if (record.schema !== 'brainsnn.doorway-field-record.v1' || record.readings?.length !== 4)
+    fail('Invalid doorway field record.');
+  fieldReadings = record.readings;
+  $('worksheetRules').textContent = 'Identify each endpoint from the field record in at least two views. The calibration span sets scale. The clear opening width, clear opening height and clear approach width are held out for the 3 cm check.';
+  $('referenceBasis').disabled = true;
+  $('addSpan').hidden = true;
+  $('applyMetadata').closest('details').hidden = true;
+  return fieldReadings.map(reading => ({...reading, landmarks:['', '']}));
+}
 async function init() {
-  try{if(location.protocol==='file:')fail('Serve this prepared case with python -m http.server 8000 --bind 127.0.0.1 --directory CASE, then open http://127.0.0.1:8000/annotate.html.');const response=await fetch('./capture.json',{cache:'no-store'});if(!response.ok)fail('Cannot read local capture.json.');const value=await response.json();if(value.schema!=='brainsnn.comparison-frames.v1'||!shaPattern.test(value.captureSha256)||!Array.isArray(value.frames)||value.frames.length<3||value.frames.length>60)fail('Invalid capture receipt.');const seen=new Set();for(const frame of value.frames){if(!/^frame_\d{4}\.jpg$/.test(frame.image)||seen.has(frame.image)||!Number.isInteger(frame.width)||!Number.isInteger(frame.height)||frame.width<1||frame.height<1||frame.width*frame.height>24000000||!Number.isInteger(frame.bytes)||frame.bytes<1||frame.bytes>67108864||!shaPattern.test(frame.sha256))fail('Invalid prepared frame record.');seen.add(frame.image);}capture=value;$('captureInfo').textContent=capture.frames.length+' prepared frames · capture SHA-256 '+capture.captureSha256;for(const [i,frame]of capture.frames.entries())node('option',(i+1)+' / '+capture.frames.length+' · '+frame.image,$('frameSelect'),{value:String(i)});spans=Array.from({length:8},(_,i)=>blankSpan(i));renderLandmarks();await loadFrame(0);status('Capture loaded. Add a landmark and mark the same physical feature in multiple frames.');}catch(error){status(error.message,true);for(const button of document.querySelectorAll('button'))button.disabled=true;}
+  try{if(location.protocol==='file:')fail('Serve this prepared case with python -m http.server 8000 --bind 127.0.0.1 --directory CASE, then open http://127.0.0.1:8000/annotate.html.');const response=await fetch('./capture.json',{cache:'no-store'});if(!response.ok)fail('Cannot read local capture.json.');const value=await response.json();if(value.schema!=='brainsnn.comparison-frames.v1'||!shaPattern.test(value.captureSha256)||!Array.isArray(value.frames)||value.frames.length<3||value.frames.length>60)fail('Invalid capture receipt.');const seen=new Set();for(const frame of value.frames){if(!/^frame_\d{4}\.jpg$/.test(frame.image)||seen.has(frame.image)||!Number.isInteger(frame.width)||!Number.isInteger(frame.height)||frame.width<1||frame.height<1||frame.width*frame.height>24000000||!Number.isInteger(frame.bytes)||frame.bytes<1||frame.bytes>67108864||!shaPattern.test(frame.sha256))fail('Invalid prepared frame record.');seen.add(frame.image);}capture=value;$('captureInfo').textContent=capture.frames.length+' prepared frames · capture SHA-256 '+capture.captureSha256;for(const [i,frame]of capture.frames.entries())node('option',(i+1)+' / '+capture.frames.length+' · '+frame.image,$('frameSelect'),{value:String(i)});spans=await initialSpans(capture);renderLandmarks();if(!await loadFrame(0))fail($('status').textContent);status('Capture loaded. Add a landmark and mark the same physical feature in multiple frames.');}catch(error){status(error.message,true);for(const control of document.querySelectorAll('button,input,select'))control.disabled=true;}
 }
 init();
 </script>

@@ -211,8 +211,9 @@ def turn_check(cameras, rasters, names):
     Same threshold and record shape as sparse_colmap.fold_check, so the site and the qualification read both alike. It
     keeps the strict rule (any pair over the threshold is a fold) until GPU qualification measures this engine's pairs."""
     turns, skipped, reasons = [], 0, {}
-    for index in range(len(cameras) - 1):
-        a, b = matches(rasters[index], rasters[index + 1])
+    from itertools import pairwise
+    for index, (first, second) in enumerate(pairwise(rasters)):
+        a, b = matches(first, second)
         if len(a) < FOLD_MIN_MATCHES:
             skipped += 1; reasons['too few matches'] = reasons.get('too few matches', 0) + 1; continue
         matched, detail = two_view_turn(a, b, cameras[index]['K'], cameras[index + 1]['K'])

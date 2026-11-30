@@ -100,7 +100,8 @@ def frame_record(path, **extra):
 
 
 def _decode_video(source, wanted=None, target=None):
-    """Decode stored rasters in order. Display-rotation metadata is not applied."""
+    """Decode in filming order and orient the raster before resizing."""
+    from .raster_orientation import frame_orientation, upright
     import av
     from PIL import Image
     count, records, durations, first_pts = 0, [], [], None
@@ -128,6 +129,8 @@ def _decode_video(source, wanted=None, target=None):
             if wanted is not None and count in wanted:
                 image = Image.fromarray(frame.to_ndarray(format='rgb24'))
                 source_width, source_height = image.size
+                orientation = frame_orientation(frame)
+                image = upright(image, orientation)
                 image.thumbnail((1280, 1280))
                 name = target / f'frame_{len(records):04d}.jpg'
                 image.save(name, 'JPEG', quality=92)
@@ -135,16 +138,16 @@ def _decode_video(source, wanted=None, target=None):
                 records.append(frame_record(name, sourceIndex=0, sourceFrameIndex=count,
                     pts=frame.pts, timeBase=([frame.time_base.numerator, frame.time_base.denominator]
                                            if frame.time_base is not None else None),
-                    sourceWidth=source_width, sourceHeight=source_height,
-                    sourceToFramePixelCenter=photo_pixel_transform(source_width, source_height, 1, image.width, image.height)))
+                    sourceWidth=source_width, sourceHeight=source_height, displayOrientation=orientation,
+                    sourceToFramePixelCenter=photo_pixel_transform(source_width, source_height, orientation, image.width, image.height)))
             count += 1
     return count, records, {'decodedFrames': count, 'timestampRangeSeconds':
         [min(durations), max(durations)] if durations else None,
-        'displayRotation': 'Not applied; annotations and all engines use the same stored raster orientation.',
+        'displayRotation': 'Applied once before resize using the decoded frame display matrix; absent metadata uses stored orientation.',
         'decoder': f'PyAV {av.__version__}'}
 
 
-def prepare(*, out, frames=32, video=None, photos=None):
+def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None):
     if (video is None) == (photos is None):
         raise ValueError('Choose exactly one video or photo directory.')
     if type(frames) is not int or not 3 <= frames <= MAX_FRAMES:
@@ -193,6 +196,10 @@ def prepare(*, out, frames=32, video=None, photos=None):
             'preparation': {'requestedFrames': frames, 'selectedFrames': len(rows),
                             'elapsedSeconds': time.monotonic() - started, **detail},
             'metricVerified': False, 'captureProvenance': 'Local input file hashes; ownership and physical capture are not independently attested.'}
+        if field_record_sha256 is not None:
+            if video is None or not isinstance(field_record_sha256, str) or not _SHA.fullmatch(field_record_sha256):
+                raise ValueError('A field record requires a video and a valid SHA-256.')
+            receipt['preparation']['doorwayFieldRecordSha256'] = field_record_sha256
         receipt['captureSha256'] = hashlib.sha256(canonical(receipt)).hexdigest()
         write_json(out / 'capture.json', receipt)
         write_json(out / 'annotations.template.json', {'schema': 'brainsnn.comparison-annotations.v1',
@@ -312,6 +319,7 @@ def run_colmap(images, out):
                                np.asarray([p.color for p in selected]), coordinate_frame='colmap')
     write_json(out / 'cameras.json', {'schema': CAMERA_SCHEMA, 'coordinateFrame': 'colmap-arbitrary',
         'metricVerified': False, 'frames': rows})
+    visual['sha256'] = sha(out / 'points.ply')
     return {'engine': 'colmap', 'method': 'Pinned existing CPU SIFT / exhaustive matching / incremental mapping baseline',
         'device': {'type': 'cpu', 'threads': 2, 'processor': platform.processor()},
         'dependencies': {'pycolmap': pycolmap.__version__, 'numpy': np.__version__},
@@ -350,6 +358,44 @@ def hardware_record():
     return {'platform': platform.platform(), 'machine': platform.machine(), 'python': platform.python_version(),
             'cpu': cpu, 'logicalCpuCount': os.cpu_count(), 'nvidiaNameMemoryMiBDriver': gpu,
             'gpuMemoryMeasurement': 'Per-engine CUDA allocator peaks are in the actual engine result; nvidia-smi lists host devices only.'}
+
+
+def learned_turn_check(case, receipt, cameras):
+    """Compare learned poses to SIFT turns in the original prepared pixel coordinates."""
+    from . import comparison_measurements as measures, lingbot_map_stream as stream
+    import numpy as np
+    from PIL import Image
+    if len(receipt['sources']) != 1 or receipt['sources'][0]['kind'] != 'video':
+        return {'status': 'not-checked', 'reason': 'Film order requires an original video.'}
+    try:
+        import cv2
+    except ImportError:
+        return {'status': 'not-checked', 'reason': 'OpenCV is unavailable.'}
+    frames = {row['image']: row for row in receipt['frames']}
+    views = measures._cameras(cameras, frames)
+    names = [name for name in frames if name in views]
+    records = []
+    for name in names:
+        view = views[name]
+        camera = view['calibration']
+        if camera['model'] != 'PINHOLE':
+            return {'status': 'not-checked', 'reason': 'Learned turn check requires pinhole cameras.'}
+        fx, fy, cx, cy = camera['params']
+        offset = .5 if camera['pixelConvention'] == 'colmap-half-pixel' else 0.
+        k = view['inverseTransform'] @ [[fx, 0, cx-offset], [0, fy, cy-offset], [0, 0, 1]]
+        if abs(k[0, 1]) > 1e-7 or abs(k[1, 0]) > 1e-7 or min(k[0, 0], k[1, 1]) <= 0:
+            return {'status': 'not-checked', 'reason': 'Unsupported prepared-image calibration.'}
+        records.append({'K': k, 'camera_to_world': view['pose'][:, :3].T})
+
+    def rasters():
+        for name in names:
+            with Image.open(Path(case) / 'frames' / name) as image:
+                yield np.asarray(image.convert('RGB'))
+
+    try:
+        return stream.turn_check(records, rasters(), names)
+    except cv2.error as exc:
+        return {'status': 'not-checked', 'reason': 'OpenCV turn estimation failed: ' + str(exc)[:240]}
 
 
 def pose_coverage(receipt, cameras):
@@ -414,6 +460,8 @@ def engine_main(args):
     rows = cameras.get('frames', [])
     if not rows or len(rows) != len({r['image'] for r in rows}) or any(r['image'] not in valid_names for r in rows):
         raise ValueError('Engine camera identities do not match shared frames.')
+    if args.engine != 'colmap':
+        detail['captureConsistency'] = learned_turn_check(args.case, receipt, cameras)
     detail['poseCoverage'] = pose_coverage(receipt, cameras)
     try:
         import resource
@@ -550,7 +598,22 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
     return report
 
 
-def score_run(*, case, run, annotations):
+def completed_cameras(run, row, receipt):
+    engine = row['engine']
+    if engine not in SUPPORTED_ENGINES:
+        raise ValueError('Unknown engine in run receipt.')
+    target = run / engine
+    if sha(target / 'engine-result.json') != row.get('engineResultSha256'):
+        raise ValueError('Engine receipt changed after completion.')
+    result = read_json(target / 'engine-result.json')
+    if result.get('engine') != engine or result.get('captureSha256') != receipt['captureSha256']:
+        raise ValueError('Engine receipt belongs to a different engine or capture.')
+    if sha(target / 'cameras.json') != result['cameras']['sha256']:
+        raise ValueError('Camera output changed after completion.')
+    return result, read_json(target / 'cameras.json')
+
+
+def score_run(*, case, run, annotations, write_outputs=True):
     from . import comparison_measurements as measurements
     case, run = Path(case).resolve(), Path(run).resolve()
     receipt, runs, marked = validate_capture(case), read_json(run / 'run.json'), read_json(annotations)
@@ -567,13 +630,9 @@ def score_run(*, case, run, annotations):
             raise ValueError('Unknown engine in run receipt.')
         scored = {'engine': engine, 'status': row['status'], 'endToEndSeconds': row.get('endToEndSeconds')}
         if row['status'] == 'completed':
-            target = run / engine
-            if sha(target / 'engine-result.json') != row.get('engineResultSha256'):
-                raise ValueError('Engine receipt changed after completion.')
-            result = read_json(target / 'engine-result.json')
-            if sha(target / 'cameras.json') != result['cameras']['sha256']:
-                raise ValueError('Camera output changed after completion.')
-            cameras = read_json(target / 'cameras.json')
+            result, cameras = completed_cameras(run, row, receipt)
+            if result.get('syntheticFixture') is True or result.get('inferenceExecuted') is False:
+                scored['syntheticFixture'] = True
             scored['measurementReport'] = measurements.score(cameras, marked, receipt, model_estimated_metres=engine == 'metrictrail')
             scored['poseCoverage'] = pose_coverage(receipt, cameras)
             scored['captureConsistency'] = result.get('detail', {}).get('captureConsistency', {'status': 'not-checked'})
@@ -594,8 +653,9 @@ def score_run(*, case, run, annotations):
         'metricVerified': False, 'surveyAccuracyValidated': False, 'physicalRobotValidated': False}
     if runs.get('syntheticFixture') is True and runs.get('inferenceExecuted') is False:
         comparison.update(syntheticFixture=True, inferenceExecuted=False)
-    write_json(run / 'comparison.json', comparison)
-    write_markdown(run / 'comparison.md', comparison)
+    if write_outputs:
+        write_json(run / 'comparison.json', comparison)
+        write_markdown(run / 'comparison.md', comparison)
     return comparison
 
 
