@@ -22,6 +22,8 @@ Open the standalone HTML locally. It displays the original JPEG and outlines the
 node scripts/world-site-camera/benchmark.mjs calibrate --evidence first.json --zone bay.json --labels first-labels.json --out frozen.json
 ```
 
+The full registration, including its anchor rule, is frozen. Both visits use that same rule. Existing v1 zones use the box bottom center. An explicitly registered v2 box-center zone keeps its anchor in the frozen setup and held-out report.
+
 The calibration command takes only the first visit. It evaluates the extraction floor, the original zone threshold and a 0.05-spaced grid through 1.0. Among thresholds achieving 90% recall, it selects the lowest false-positive rate, then the highest recall and highest threshold. If none reaches 90%, it prioritizes recall first, false positives second and the highest threshold last. The frozen JSON records every trial, the selected threshold, the verified zone, the detector settings, the first visit’s sampling interval and frame cap, the first-visit frame hashes and a checksum.
 
 ## Score a later visit
@@ -59,3 +61,5 @@ The annotation tool creates `brainsnn.site-camera-labels.v1` with the camera, vi
   "reason": "The parked trailer obscures the delivery bay."
 }
 ```
+
+A reproducible [public parking-space check](./public-parking-proxy.md) tested this procedure on 128 externally labelled frames. Its held-out false-positive rate was 67.9%.

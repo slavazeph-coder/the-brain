@@ -351,12 +351,17 @@ jobs:
           WORLD_WEB_ROOT: brainsnn-r3f-app/dist
         run: python tests/world/work_schedule_browser_smoke.py
       - name: Site camera admission, video sampling and pinned detector geometry
-        run: python -m pytest -q tests/world/test_site_camera_detector.py tests/world/test_site_camera_job.py tests/world/test_layer_worker.py
+        run: python -m pytest -q tests/world/test_site_camera_detector.py tests/world/test_site_camera_job.py tests/world/test_layer_worker.py tests/world/test_pklot_proxy.py
       - name: Fixed-camera delivery bay review on desktop and phone
         env:
           WORLD_BROWSERS: chromium,webkit
           WORLD_WEB_ROOT: brainsnn-r3f-app/dist
         run: python tests/world/site_camera_browser_smoke.py
+      - name: Reviewed delivery bay route comparison on the built map
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/reviewed_bay_route_browser_smoke.py
       - name: As-built IFC placements, units and construction schedule readback
         run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py tests/world/test_work_schedule_ifc.py -q
       - name: MetricTrail camera comparison and offline route evidence

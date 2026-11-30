@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [Fixed-camera delivery bay review](../docs/world-site-camera.md) links retained detector frames to the exact schedule area. Reviewed sightings are distinct from simulated holds and field reports. The two-visit benchmark supplies the qualification path.
+→ [Fixed-camera delivery bay review](../docs/world-site-camera.md) links retained detector frames to the exact schedule area. Reviewed sightings are distinct from simulated holds and field reports. A separately marked footprint on a reviewed metric map supports a simulated open-versus-closed route comparison. The two-visit benchmark supplies the qualification path.
 
 → [Work schedules in World Builder](../docs/world-work-schedule.md) — source-bound planner CSV, simulated holds and reviewed field records, plus typed IFC baseline export. The doorway trial is authored.
 

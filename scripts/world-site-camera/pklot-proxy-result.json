@@ -1,0 +1,106 @@
+{
+  "schema": "brainsnn.public-parking-proxy.v1",
+  "scope": "public parking single-stall LightVehicle proxy",
+  "onSiteDeliveryValidation": false,
+  "physicalValidation": false,
+  "utcVerified": false,
+  "source": "Almeida et al., PKLot, 2015",
+  "annotationMirrorRevision": "17654327c54c4b6e551606ffa99a8999fea9f42b",
+  "annotationIndexSha256": "f2cef3361cb2698cadb59a920fc3a88504607d5f64c900aa549d24ba0aa6d37f",
+  "originalArchiveSha256": "e89bbc1dc735298c478688d50c7a682fb3b0076a87b6634923132709f2d2fa9b",
+  "jpegAndXmlPairsCheckedAgainstOriginalArchive": 128,
+  "cameraId": "PUCPR",
+  "slot": "1",
+  "polygonPixels": [
+    [
+      278,
+      230
+    ],
+    [
+      290,
+      186
+    ],
+    [
+      324,
+      185
+    ],
+    [
+      308,
+      230
+    ]
+  ],
+  "dimensions": [
+    1280,
+    720
+  ],
+  "anchor": "box bottom center",
+  "model": {
+    "id": "MirilAI/WALDO41-YOLOv26",
+    "variant": "S",
+    "revision": "75add1ffe4cdb55e7519eccb5c58cf6e1ae44bb3",
+    "sha256": "03026e4b13f90cc2bac6d6d6ff422f921c67d78b6bb67ae00c32723d97de7aaf",
+    "provider": "CPUExecutionProvider",
+    "minScore": 0.05
+  },
+  "threshold": 0.15,
+  "requirements": {
+    "occupiedRecall": 0.9,
+    "emptyFalsePositiveRate": 0.05,
+    "scorableTotal": 100,
+    "heldOutOccupied": 10,
+    "heldOutEmpty": 20
+  },
+  "decision": "missed-target",
+  "detectorAndEvaluatorCommit": "30a99015a3b8022d104a2d5888028a389a197729",
+  "originalRunTree": "3fa1354939000dda0f0664bb10c2bcb6632fd9a0",
+  "frozenCalibrationSha256": "bb35bf77042d1eddb19293d68580a0bd57ec47e60321e644b9b6c11f3316079b",
+  "scoreFileSha256": "55625a287cdad73719655f6b29243968bf2dce2f2c10002ffc458996b98fd919",
+  "visits": [
+    {
+      "role": "calibrate",
+      "date": "2012-09-12",
+      "availableSourceImages": 141,
+      "selectedDistinctFrames": 64,
+      "firstCaptureUtcAssumed": "2012-09-12T09:05:16.000Z",
+      "lastCaptureUtcAssumed": "2012-09-12T21:17:58.000Z",
+      "scorable": 64,
+      "occupied": 31,
+      "empty": 33,
+      "flaggedOccupied": 29,
+      "missedOccupied": 2,
+      "flaggedEmpty": 23,
+      "unflaggedEmpty": 10,
+      "unscorable": 0,
+      "occupiedRecall": 0.9354838709677419,
+      "emptyFalsePositiveRate": 0.696969696969697,
+      "unknownOutputs": 12,
+      "encodedTimeLapseSha256": "5b4acbf7f2f43c4c5e62b2b3b58527349d023bd85b83609318ca4f419080addd",
+      "evidenceSha256": "0bb853ef685770093424ee35ef4d8be148eea70b1e2b261149c4fa1acc2e479b",
+      "labelsSha256": "a495cbff0bec2b3d43e85e501b9082b9fa51075bc7d09b887f698580295cdd55",
+      "detectorProcessWallSecondsSingleCpuRun": 16.984
+    },
+    {
+      "role": "score",
+      "date": "2012-09-13",
+      "availableSourceImages": 124,
+      "selectedDistinctFrames": 64,
+      "firstCaptureUtcAssumed": "2012-09-13T09:05:16.000Z",
+      "lastCaptureUtcAssumed": "2012-09-13T21:15:37.000Z",
+      "scorable": 64,
+      "occupied": 36,
+      "empty": 28,
+      "flaggedOccupied": 34,
+      "missedOccupied": 2,
+      "flaggedEmpty": 19,
+      "unflaggedEmpty": 9,
+      "unscorable": 0,
+      "occupiedRecall": 0.9444444444444444,
+      "emptyFalsePositiveRate": 0.6785714285714286,
+      "unknownOutputs": 11,
+      "encodedTimeLapseSha256": "cbb5af55dbc89568bb1668af5c2002d086381db260e0a9baaa8287f0789e4feb",
+      "evidenceSha256": "d48358c208a0fc429324d9672c5732e5175ba8eab175f34f759e381f928735bc",
+      "labelsSha256": "9228adf9c143896245ea9edd025606f817006268c616ef5bb008623eedce03f1",
+      "detectorProcessWallSecondsSingleCpuRun": 16.235
+    }
+  ]
+}

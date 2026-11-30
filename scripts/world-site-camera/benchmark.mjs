@@ -169,6 +169,7 @@ export function score(frozen, bundle, evidenceSha256, labels) {
     && measured.occupiedRecall >= TARGET.occupiedRecall && measured.emptyFalsePositiveRate <= TARGET.emptyFalsePositiveRate;
   return { schema: RESULT, decision: !field ? 'illustrative' : limitations.length ? 'insufficient-data' : meetsRates ? 'passed' : 'missed-target',
     limitations, criteria: TARGET, cameraId: zone.cameraId, viewId: zone.viewId, zoneName: zone.zoneName,
+    ...(zone.anchor ? { anchor: zone.anchor } : {}),
     zoneSha256: fingerprint(zone), model: setup.model, threshold: setup.threshold, calibrationSha256: frozen.sha256,
     calibration: { visitId: calibration.visitId, reviewer: calibration.reviewer, sourceSha256: calibration.sourceSha256,
       evidenceSha256: calibration.evidenceSha256, labelsSha256: calibration.labelsSha256, sampling: calibration.sampling,

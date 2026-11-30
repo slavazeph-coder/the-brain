@@ -22,7 +22,7 @@ function requireFields(record, fields, label) {
   }
 }
 
-function checkBinding(binding) {
+export function validateScheduleBinding(binding) {
   requireFields(binding, bindingFields, 'scene binding');
   for (const key of ['sceneSha256', 'sourceSha256', 'contentSha256']) {
     if (typeof binding[key] !== 'string' || !digest.test(binding[key])) throw Error('Invalid scene binding digest.');
@@ -71,8 +71,8 @@ function checkDependencies(activities) {
 export function validateBaseline(value, binding, parts) {
   requireFields(value, ['schema', 'binding', 'activities'], 'schedule baseline');
   if (value.schema !== SCHEDULE_SCHEMA) throw Error('Unsupported work schedule schema.');
-  checkBinding(binding);
-  checkBinding(value.binding);
+  validateScheduleBinding(binding);
+  validateScheduleBinding(value.binding);
   if (bindingFields.some(key => binding[key] !== value.binding[key])) {
     throw Error('The schedule belongs to different scene bytes, source geometry or component revision.');
   }

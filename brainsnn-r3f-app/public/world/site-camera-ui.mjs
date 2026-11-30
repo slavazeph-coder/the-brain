@@ -1,5 +1,5 @@
 import {
-  MAX_CAMERA_EVIDENCE_BYTES, WALDO_CLASSES, evaluateCameraZone, parseCameraEvidence,
+  MAX_CAMERA_EVIDENCE_BYTES, WALDO_CLASSES, cameraBoxAnchor, evaluateCameraZone, parseCameraEvidence,
   registerCameraZone, validateCameraZone,
 } from './site-camera-zones.mjs';
 import {sha256} from './operational-twin.mjs';
@@ -41,12 +41,16 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
         <p>Use one fixed view. After the camera moves, give the capture a new view ID and draw the zone again.</p>
         <div class="ws-files"><label>Saved camera zone<input type="file" accept=".json,application/json" data-sc-file="zone"></label>
           <button type="button" data-sc-action="draw">Draw a new zone</button>
+          <button type="button" data-sc-action="edit-zone" hidden>Edit this zone</button>
           <button type="button" data-sc-action="export-zone" disabled>Download zone</button></div>
         <div class="sc-editor" data-sc-editor hidden>
           <div class="ws-grid"><label>Scheduled work area<select data-sc-area></select></label>
             <label>Minimum detection score<input type="number" data-sc-threshold min="0" max="1" step="any" value="0.5" required></label></div>
+          <label>Point tested against the zone<select data-sc-anchor>
+            <option value="bottom-center">Bottom centre of the box</option><option value="box-center">Centre of the box</option></select></label>
+          <p>A detection counts when this point falls inside the outline. Check the choice against labelled frames from this camera.</p>
           <fieldset><legend>Object classes to flag</legend><div class="sc-classes" data-sc-classes></div></fieldset>
-          <p>Tap at least three corners on the frame, in order around the bay. The bottom centre of each detection is tested against this outline.</p>
+          <p>Tap at least three corners on the frame, in order around the bay.</p>
           <div class="sc-corners"><label>Horizontal (%)<input data-sc-point-x type="number" min="0" max="100" step="any"></label>
             <label>Vertical (%)<input data-sc-point-y type="number" min="0" max="100" step="any"></label>
             <button type="button" data-sc-action="point">Add corner</button></div>
@@ -56,7 +60,7 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
             <button type="button" data-sc-action="cancel">Cancel drawing</button></div>
         </div>
       </details>
-      <div class="sc-result"><strong data-sc-outcome></strong><p data-sc-explanation></p></div>
+      <div class="sc-result"><strong data-sc-outcome></strong><p data-sc-explanation></p><p data-sc-anchor-readout hidden></p></div>
       <div data-sc-review hidden>
         <div class="ws-grid"><label>Linked activity<select data-sc-activity></select></label>
           <label>Reviewer name<input data-sc-reviewer type="text" maxlength="80" autocomplete="off"></label></div>
@@ -65,6 +69,8 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
         <div class="sc-actions" data-sc-after-review hidden><button type="button" data-sc-action="receipt">Download review receipt</button>
           <button type="button" data-sc-action="draft-hold">Draft simulated hold</button>
           <button type="button" data-sc-action="draft-report">Draft field report</button>
+          <button type="button" data-sc-action="route" hidden>Compare delivery routes on map</button>
+          <a href="/world/index.html?bayRoute=1" target="_blank" rel="noopener" data-sc-map-link hidden>Open map to import this receipt</a>
           <button type="button" data-sc-action="reconsider">Review again</button></div>
       </div>
     </div>`;
@@ -120,7 +126,10 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
       title.textContent = `${label(detection.label)} · ${percent(detection.score)}`;
       box.append(title);
       overlay.append(box);
-      if (matched) overlay.append(svg('circle', {class:'sc-hit', cx:(left+right)*width/2, cy:bottom*height, r:Math.max(width,height)/170}));
+      if (matched) {
+        const [x, y] = cameraBoxAnchor(detection.box, zone.anchor);
+        overlay.append(svg('circle', {class:'sc-hit', cx:x*width, cy:y*height, r:Math.max(width,height)/170}));
+      }
     }
     if (draftPoints) for (const [x,y] of vertices) {
       overlay.append(svg('circle',{class:'sc-corner',cx:x*width,cy:y*height,r:Math.max(width,height)/130}));
@@ -145,6 +154,7 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
     node('editor').hidden = !draftPoints;
     node('frame').disabled = Boolean(draftPoints);
     control('draw').disabled = Boolean(draftPoints);
+    control('edit-zone').hidden = !zone || Boolean(draftPoints);
     control('export-zone').disabled = !zone || Boolean(draftPoints);
     if (draftPoints) {
       node('points').textContent = `${draftPoints.length} of 32 corners` + (draftPoints.length ? ' · ' +
@@ -153,6 +163,10 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
       control('save-zone').disabled = draftPoints.length < 3;
     }
     result = zone && !draftPoints ? evaluateCameraZone(bundle, current.id, zone) : null;
+    const anchorReadout = node('anchor-readout');
+    anchorReadout.hidden = !result;
+    anchorReadout.dataset.anchor = result ? (zone.anchor ?? 'bottom-center') : '';
+    if (result) anchorReadout.textContent = 'Zone uses the ' + (zone.anchor === 'box-center' ? 'centre' : 'bottom centre') + ' of each detection box.';
     drawOverlay();
     const candidate = result?.status === 'occupied-candidate';
     const matching = new Set(result?.matches);
@@ -177,11 +191,22 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
     renderReviewControls();
   }
 
+  function workspaceRoute() {
+    try {
+      for (const owner of [window, window.parent]) if (typeof owner.brainsnnWorkspace?.compareDeliveryBay === 'function') return owner.brainsnnWorkspace.compareDeliveryBay;
+    } catch { /* Standalone and cross-origin workbenches use the receipt file. */ }
+    return null;
+  }
+
   function renderReviewControls() {
     control('accept').disabled = control('dismiss').disabled = !node('reviewer').value.trim() || !node('activity').value || Boolean(receipt);
     node('after-review').hidden = !receipt;
     control('draft-hold').disabled = receipt?.decision !== 'confirmed';
     control('draft-report').disabled = bundle?.source.kind === 'authored' || receipt?.decision !== 'confirmed';
+    const routeAvailable = receipt?.decision === 'confirmed';
+    const workspace = routeAvailable && workspaceRoute();
+    control('route').hidden = !workspace;
+    node('map-link').hidden = !routeAvailable || !!workspace;
   }
 
   function linkActivities() {
@@ -272,17 +297,19 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
     }
   }
 
-  function beginDrawing() {
+  function beginDrawing(editExisting) {
     stopProcessing?.cancelPending?.();
     forgetReview();
     node('frame').value = '0';
     node('setup').open = true;
-    draftPoints = [];
+    draftPoints = editExisting ? zone.polygon.map(point=>[...point]) : [];
     if (zone) node('area').value = zone.zoneName;
     node('threshold').min = bundle.model.minScore;
     node('threshold').value = zone?.threshold ?? Math.max(0.5, bundle.model.minScore);
+    node('anchor').value = zone?.anchor ?? 'bottom-center';
     for (const input of node('classes').querySelectorAll('input')) input.checked = (zone?.classes ?? ['Truck']).includes(input.value);
-    message('Draw the boundary on the first frame or add corners by percentage. Top left is 0%, 0%.');
+    message(editExisting ? 'Check the existing corners on the first frame. Save to register your settings to this view.' :
+      'Draw the boundary on the first frame or add corners by percentage. Top left is 0%, 0%.');
     render();
   }
 
@@ -324,14 +351,14 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
     try {
       if (key === 'example') { await load('example'); return; }
       if (!bundle || loading) return;
-      if (key === 'draw') beginDrawing();
+      if (key === 'draw' || (key === 'edit-zone' && zone)) beginDrawing(key === 'edit-zone');
       else if (key === 'point') addCorner(node('point-x').valueAsNumber/100, node('point-y').valueAsNumber/100);
       else if (key === 'undo') { draftPoints.pop(); render(); }
       else if (key === 'cancel') { draftPoints = null; render(); message('Drawing cancelled.'); }
       else if (key === 'save-zone') {
         const classes = Array.from(node('classes').querySelectorAll('input:checked'), input=>input.value);
         const fixed = registerCameraZone(bundle, frame().id, {zoneName:node('area').value, polygon:draftPoints,
-          classes, threshold:node('threshold').valueAsNumber});
+          classes, threshold:node('threshold').valueAsNumber, anchor:node('anchor').value});
         zone = checkArea(fixed);
         draftPoints = null;
         linkActivities();
@@ -341,6 +368,10 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
       else if (key === 'observations') download('site-camera-observations.json', JSON.stringify(bundle), 'application/json');
       else if (key === 'accept' || key === 'dismiss') await decide(key === 'accept' ? 'confirmed' : 'dismissed');
       else if (key === 'receipt' && receipt) download('site-camera-review-' + receipt.receiptSha256.slice(0,12) + '.json', JSON.stringify(receipt), 'application/json');
+      else if (key === 'route' && receipt?.decision === 'confirmed') {
+        const open = workspaceRoute();
+        if (open) await open(receipt);
+      }
       else if (key === 'reconsider' && receipt) { forgetReview(); renderReviewControls(); }
       else if ((key === 'draft-hold' || key === 'draft-report') && receipt?.decision === 'confirmed') {
         if (key === 'draft-report' && bundle.source.kind === 'authored') throw Error('Authored examples support simulation only.');
