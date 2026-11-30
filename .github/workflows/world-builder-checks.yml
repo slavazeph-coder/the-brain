@@ -30,6 +30,8 @@ on:
       - "scripts/world-demo/**"
       - "scripts/world-open4dgs/**"
       - "scripts/world-site-camera/**"
+      - "scripts/world-factory/**"
+      - "scripts/world-genesis/**"
       - "robotics/site_camera_detector/**"
       - ".github/workflows/world-builder-checks.yml"
       - ".github/workflows/brainsnn-app-deploy.yml"
@@ -362,6 +364,18 @@ jobs:
           WORLD_BROWSERS: chromium,webkit
           WORLD_WEB_ROOT: brainsnn-r3f-app/dist
         run: python tests/world/reviewed_bay_route_browser_smoke.py
+      - name: Factory layout and PLC simulation project handoff
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/factory_line_browser_smoke.py
+      - name: Genesis replay admission and comparison
+        run: python -m pytest -q tests/world/test_genesis_tabletop_replay.py
+      - name: Paired tabletop layouts and controller results on phones
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/robot_task_browser_smoke.py --batch-only
       - name: As-built IFC placements, units and construction schedule readback
         run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py tests/world/test_work_schedule_ifc.py -q
       - name: MetricTrail camera comparison and offline route evidence

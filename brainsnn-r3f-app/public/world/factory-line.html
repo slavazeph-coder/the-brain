@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Factory line handoff | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./factory-line.css">
+  <script type="module" src="./factory-line.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Site"><a href="/world/">World Builder</a></nav>
+    <h1>Factory line handoff</h1>
+    <p>Use a BrainSNN layout as a reference in Open Industry Project, or start with a conveyor cell that includes simulated control tests.</p>
+    <div class="cards">
+      <section aria-labelledby="layout-title">
+        <h2 id="layout-title">Bring your floor layout</h2>
+        <p>Use a map reviewed in World Builder for scale and obstacles. The export keeps obstacle envelopes, marks unknown and keep-out areas visually, and includes a receipt tied to the source map. This is a reference layout for authoring a simulation.</p>
+        <div class="actions">
+          <button id="use-map" type="button" hidden>Use current Workspace map</button>
+          <label for="world-file">Choose World map JSON</label>
+          <input id="world-file" type="file" accept=".json,application/json">
+        </div>
+        <p id="map-status" role="status"></p>
+        <dl id="map-summary" hidden>
+          <div><dt>Source</dt><dd id="map-name"></dd></div>
+          <div><dt>Map extent</dt><dd id="map-dimensions"></dd></div>
+          <div><dt>Mapped items</dt><dd id="map-objects"></dd></div>
+        </dl>
+        <div class="actions" id="map-downloads" hidden>
+          <button id="layout-download" type="button">Download layout (.oip)</button>
+          <button id="receipt-download" type="button">Download receipt</button>
+        </div>
+      </section>
+      <section aria-labelledby="example-title">
+        <h2 id="example-title">Try the conveyor cell</h2>
+        <p>The authored example includes a feeder, belt and discharge counter. Its two tests compare nominal flow with a timed feed pause.</p>
+        <ol>
+          <li>Download the sample project.</li>
+          <li>Open it from the project menu in Open Industry Project.</li>
+          <li>Press Play to watch the cell, or run the project’s control tests.</li>
+        </ol>
+        <div class="actions">
+          <button id="example-download" type="button">Download example (.oip)</button>
+          <a href="https://www.openindustryproject.org/app" target="_blank" rel="noopener noreferrer">Open simulator</a>
+        </div>
+      </section>
+    </div>
+    <p class="note">The reference layout and the control tests run in simulation. Physical commissioning requires equipment dimensions, timing, controls and fit checked on site. Add your own equipment or explore attributed <a href="https://fabkit.web.app/" target="_blank" rel="noopener noreferrer">FabKit assets</a> inside the simulator.</p>
+  </main>
+</body>
+</html>

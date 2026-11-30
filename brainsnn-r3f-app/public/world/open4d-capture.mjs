@@ -8,6 +8,19 @@ function hz(rate) {
   return n / d;
 }
 
+// This checks a pair of visually marked events. The browser never estimates
+// fractional-frame offsets, retimes the clips or measures the camera clocks.
+export function compareCameraMarks(cameras, rate) {
+  if (!cameras.some(camera => camera.check !== null)) return {status: 'unchecked'};
+  if (cameras.some(camera => camera.mark === null || camera.check === null)) return {status: 'incomplete'};
+  const frameSeconds = 1 / hz(rate);
+  const spans = cameras.map(camera => camera.check - camera.mark);
+  const span = Math.min(...spans);
+  if (span + 1e-9 < frameSeconds) return {status: 'too-close'};
+  const spread = Math.max(...spans) - span;
+  return {status: spread <= frameSeconds + 1e-9 ? 'within-one-frame' : 'disagreement', spread, span};
+}
+
 async function identifyFile(file) {
   const first = file.slice(0, EDGE_BYTES);
   const last = file.slice(Math.max(first.size, file.size - EDGE_BYTES));
@@ -33,6 +46,9 @@ export function mountOpen4DCapture(root) {
     <div data-open4dc-review hidden>
       <label>See the same moment in all views <input data-open4dc-time type="range" min="0" value="0" step="1"></label>
       <output data-open4dc-elapsed></output>
+      <p>For a timing check, use each video's controls to pause on a second shared event near the end. Choose <b>Mark later event</b> in each view.</p>
+      <output data-open4dc-timing aria-live="polite"></output>
+      <button type="button" data-open4dc-clear-checks hidden>Clear later marks</button>
       <button type="button" data-open4dc-save>Save camera setup</button>
     </div>
     <button type="button" data-open4dc-clear hidden>Clear camera clips</button>
@@ -46,7 +62,7 @@ export function mountOpen4DCapture(root) {
   const rate = el('rate'), seconds = el('seconds'), time = el('time'), message = el('message');
   for (const value of RATES) rate.add(new Option(String(Number(hz(value).toFixed(3))), value));
   rate.value = '30';
-  let cameras = [], generation = 0, revision = 0, frames = 0, page = 0;
+  let cameras = [], generation = 0, revision = 0, frames = 0, page = 0, saving = false;
 
   function showPage(requested) {
     const last = Math.max(0, Math.ceil(cameras.length / VISIBLE_CAMERAS) - 1);
@@ -81,6 +97,34 @@ export function mountOpen4DCapture(root) {
     el('elapsed').textContent = 'Frame ' + (frame + 1) + ' of ' + frames + ' · ' + offset.toFixed(3) + ' s after your mark';
   }
 
+  function timingStatus() {
+    const timing = compareCameraMarks(cameras, rate.value);
+    const messages = {
+      unchecked: 'Timing unchecked beyond the first event.',
+      incomplete: 'Mark the later event in every view.',
+      'too-close': 'Choose a later shared event at least one output frame after the first.',
+    };
+    let description = messages[timing.status];
+    if (!description) {
+      const difference = `Marked intervals differ by ${(timing.spread * 1000).toFixed(1)} ms`;
+      description = timing.status === 'within-one-frame'
+        ? `${difference} over ${timing.span.toFixed(2)} s. This visual check allows up to one output frame.`
+        : `${difference}. Recheck the marks or record again. The clips have not been retimed.`;
+    }
+    const output = el('timing');
+    output.dataset.status = timing.status;
+    output.textContent = description;
+    el('clear-checks').hidden = timing.status === 'unchecked';
+    el('save').disabled = saving || frames < 2 || !['unchecked', 'within-one-frame'].includes(timing.status);
+    for (const cam of cameras) {
+      cam.checkButton.hidden = cam.mark === null || frames < 2;
+      cam.checkButton.disabled = cam.video.readyState < 1;
+      cam.checkOutput.hidden = cam.check === null;
+      cam.checkOutput.textContent = cam.check === null ? '' : 'Later event at ' + cam.check.toFixed(3) + ' s';
+    }
+    return timing;
+  }
+
   function update() {
     ++revision;
     const waiting = cameras.filter(c => c.mark === null).length;
@@ -101,6 +145,7 @@ export function mountOpen4DCapture(root) {
     } else if (cameras.length) {
       message.textContent = 'Choose 0.1 to 600 seconds and a moment with at least two frames left in every clip.';
     }
+    timingStatus();
   }
 
   function release(cam) {
@@ -118,9 +163,10 @@ export function mountOpen4DCapture(root) {
     cameras = [];
     frames = 0;
     page = 0;
+    saving = false;
     el('cameras').replaceChildren();
     for (const name of ['review','options','clear','pages']) el(name).hidden = true;
-    el('save').disabled = false;
+    timingStatus();
     message.textContent = '';
   }
 
@@ -140,33 +186,48 @@ export function mountOpen4DCapture(root) {
       const id = String(number).padStart(4, '0');
       const card = document.createElement('div');
       card.className = 'open4d-camera';
-      card.innerHTML = '<strong></strong><video controls playsinline muted preload="metadata"></video><button type="button" disabled>Mark this moment</button><output></output><button data-open4dc-remove type="button">Remove clip</button>';
+      card.innerHTML = '<strong></strong><video controls playsinline muted preload="metadata"></video><button type="button" disabled>Mark this moment</button><output></output><button type="button" data-open4dc-check hidden disabled>Mark later event</button><output data-open4dc-check-time></output><button data-open4dc-remove type="button">Remove clip</button>';
       const video = card.querySelector('video'), mark = card.querySelector('button'), output = card.querySelector('output');
+      const checkButton = card.querySelector('[data-open4dc-check]'), checkOutput = card.querySelector('[data-open4dc-check-time]');
       const name = 'Camera ' + number + ' · ' + file.name;
       card.querySelector('strong').textContent = name;
       video.setAttribute('aria-label', name);
       mark.setAttribute('aria-label', 'Mark this moment for camera ' + number);
-      const cam = {id, file, video, card, mark:null, duration:0, lastPosition:0, url:URL.createObjectURL(file)};
+      checkButton.setAttribute('aria-label', 'Mark later event for camera ' + number);
+      const cam = {id, file, video, card, mark:null, check:null, checkButton, checkOutput,
+        duration:0, lastPosition:0, url:URL.createObjectURL(file)};
       cameras.push(cam);
       video.addEventListener('loadedmetadata', () => {
         if (!video.hasAttribute('src') || generation !== selected) return;
         cam.duration = video.duration;
         mark.disabled = !Number.isFinite(cam.duration) || cam.duration <= 0;
         if (!mark.disabled) video.currentTime = frames >= 2 ? cam.mark + Number(time.value) / hz(rate.value) : cam.lastPosition;
+        timingStatus();
       });
-      video.addEventListener('emptied', () => { mark.disabled = video.readyState < 1; });
+      video.addEventListener('emptied', () => {
+        mark.disabled = video.readyState < 1;
+        timingStatus();
+      });
       video.addEventListener('error', () => {
         if (generation !== selected || !cameras.includes(cam) || !video.hasAttribute('src')) return;
-        cam.mark = null;
+        cam.mark = cam.check = null;
         mark.disabled = true;
         output.textContent = 'This browser could not read this clip. Choose a playable video.';
         update();
       });
       mark.addEventListener('click', () => {
         video.pause();
+        if (cam.mark !== null) cameras.forEach(item => { item.check = null; });
         cam.mark = video.currentTime;
         output.textContent = 'Marked at ' + cam.mark.toFixed(3) + ' s';
         update();
+      });
+      checkButton.addEventListener('click', () => {
+        if (cam.mark === null || !Number.isFinite(video.currentTime)) return;
+        video.pause();
+        cam.check = video.currentTime;
+        ++revision;
+        timingStatus();
       });
       const remove = card.querySelector('[data-open4dc-remove]');
       remove.setAttribute('aria-label', 'Remove camera ' + number);
@@ -189,6 +250,12 @@ export function mountOpen4DCapture(root) {
   time.addEventListener('input', reviewFrame);
   rate.addEventListener('change', update);
   seconds.addEventListener('input', update);
+  el('clear-checks').addEventListener('click', () => {
+    cameras.forEach(cam => { cam.check = null; });
+    ++revision;
+    timingStatus();
+    el('save').focus();
+  });
   el('clear').addEventListener('click', () => {
     clear();
     el('clips').focus();
@@ -197,15 +264,19 @@ export function mountOpen4DCapture(root) {
     if (event.target === root.firstElementChild && !event.target.open) cameras.forEach(cam => cam.video.pause());
   }, true);
   el('save').addEventListener('click', async () => {
-    if (frames < 2) return;
+    if (el('save').disabled) return;
     const selected = generation;
     const version = revision;
     const current = cameras.map(cam => ({...cam}));
+    const checked = compareCameraMarks(current, rate.value).status === 'within-one-frame';
     const setup = {schema:'brainsnn.open4dgs.capture.v1', alignment:'manual-shared-event', fps:rate.value, frame_count:frames};
-    el('save').disabled = true;
+    if (checked) setup.timing_review = 'manual-second-event';
+    saving = true;
+    timingStatus();
     try {
       setup.cameras = await Promise.all(current.map(async cam => ({
         id:cam.id, file:cam.file.name, bytes:cam.file.size, edge_sha256:await identifyFile(cam.file), start_seconds:cam.mark,
+        ...(checked ? {check_seconds: cam.check} : {}),
       })));
       if (selected !== generation || version !== revision) return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(setup,null,2)+'\n'], {type:'application/json'}));
@@ -218,7 +289,10 @@ export function mountOpen4DCapture(root) {
     } catch {
       if (selected === generation) message.textContent = 'The camera setup could not be saved. Choose the original clips again.';
     } finally {
-      if (selected === generation) el('save').disabled = false;
+      if (selected === generation) {
+        saving = false;
+        timingStatus();
+      }
     }
   });
   return {pause:() => cameras.forEach(cam => cam.video.pause()), clear, dispose:clear};
