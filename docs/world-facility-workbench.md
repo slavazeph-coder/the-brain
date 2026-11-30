@@ -27,6 +27,8 @@ exports for their respective handoffs; this view does not rewrite them.
 The example button opens six authored components with 2,916 authored surface
 samples. It is a software fixture, not a real phone capture or laser scan.
 
+Open **Work schedule** to import dated activities, review a simulated disruption and export its full replay. See [Work schedules in World Builder](world-work-schedule.md).
+
 ## Source and coordinate contract
 
 Before rendering, `createFacilityReview()` snapshots the inputs and requires the

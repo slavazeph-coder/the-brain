@@ -1,0 +1,4 @@
+id,name,start,finish,predecessors,crew,equipment,zone,componentIds
+delivery,Deliver the pump,2026-11-30,2026-12-02,,Delivery crew,Pallet jack,Delivery doorway,fb7f3300-65a2-5fa1-bf99-3408e3de140c
+install,Install the pump,2026-12-01,2026-12-04,delivery,Mechanical crew,,Pump room,87117438-ba3d-5362-b999-4a3aae5b6dd8
+inspection,Inspect the cabinet,2026-12-01,2026-12-04,,Electrical crew,,Service room,41beeac8-2307-558d-8126-822bdb1d2384

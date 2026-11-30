@@ -263,6 +263,12 @@ export const chapters = [
         target: '/world/facility.html#facility-example',
       },
       {
+        label: 'Check a work schedule',
+        detail: 'Link crews and activities to your model. Close a doorway and inspect which work waits and why.',
+        access: 'Has an example',
+        target: '/world/facility.html?schedule=1',
+      },
+      {
         label: 'Review what changed in a building',
         detail: 'Compare prior IFC and current scene evidence. Review which parts were added, removed or moved.',
         access: 'Has an example',

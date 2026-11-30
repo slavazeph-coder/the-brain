@@ -2,6 +2,7 @@ import {sha256} from './operational-twin.mjs';
 import {createFacilityReview} from './facility-review.mjs';
 import {mountFacilityReview} from './facility-review-ui.mjs';
 
+const scheduleMode=new URLSearchParams(location.search).get('schedule')==='1';
 const MAX_BYTES=16*1024*1024;
 const $=id=>document.getElementById(id);
 let generation=0,dispose=null,sceneFile=null,cloudFile=null,fixtureRequest=null,alive=true;
@@ -31,7 +32,7 @@ function download(name,value,type='application/json'){
   const anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function mount(sceneBytes,cloudBytes,epoch,example=false){
+async function mount(sceneBytes,cloudBytes,epoch,example=false,exampleCsv=null){
   if(!current(epoch))return;
   const scene=json(sceneBytes,'Scene'),cloud=json(cloudBytes,'Source cloud'),sceneSha=await sha256(sceneBytes);
   if(!current(epoch))return;
@@ -40,7 +41,7 @@ async function mount(sceneBytes,cloudBytes,epoch,example=false){
   $('facility-host').hidden=false;$('facility-entry-empty').hidden=true;
   const label=example?'AUTHORED SOFTWARE FIXTURE · not a phone reconstruction or laser scan. ':'';
   const release=mountFacilityReview({host:$('facility-host'),context:{scene,cloud,dirty:false},sceneSha,
-    isCurrent:()=>current(epoch),status:(message,error)=>{if(current(epoch))status(label+message,error);},download,open:true});
+    isCurrent:()=>current(epoch),status:(message,error)=>{if(current(epoch))status(label+message,error);},download,open:true,scheduleMode,exampleCsv});
   if(!current(epoch)){release();return;}
   dispose=release;
   status(label+`${review.parts.length} compiled components and ${review.pointCount.toLocaleString()} retained points. Source binding checked; opening the local view.`);
@@ -74,11 +75,24 @@ async function example(){
   const controller=new AbortController();fixtureRequest=controller;
   status('Opening the authored software fixture. These points are not a reconstruction…');
   try{
-    const responses=await Promise.all(['asbuilt-current.scene.json','asbuilt-source.cloud.json'].map(name=>fetch('./fixtures/'+name,{signal:controller.signal})));
-    const [sceneBytes,cloudBytes]=await Promise.all([fixtureBytes(responses[0],'Scene'),fixtureBytes(responses[1],'Source cloud')]);
-    await mount(sceneBytes,cloudBytes,epoch,true);
+    const files=scheduleMode?['work-schedule.scene.json','work-schedule.cloud.json','work-schedule.csv']:['asbuilt-current.scene.json','asbuilt-source.cloud.json'];
+    const responses=await Promise.all(files.map(name=>fetch('./fixtures/'+name,{signal:controller.signal})));
+    const [sceneBytes,cloudBytes,csvBytes]=await Promise.all(responses.map((response,index)=>fixtureBytes(response,files[index])));
+    const csv=csvBytes?new TextDecoder('utf-8',{fatal:true}).decode(csvBytes):null;
+    await mount(sceneBytes,cloudBytes,epoch,true,csv);
   }catch(error){if(current(epoch)){controller.abort();clearView();status('Example unavailable: '+error.message,true);}}
   finally{if(fixtureRequest===controller)fixtureRequest=null;}
+}
+if(scheduleMode){
+  document.title='BrainSNN | Work schedule';
+  const page=document.querySelector('.facility-page');
+  page.querySelector('.eyebrow').textContent='WORLD BUILDER / WORK SCHEDULE';
+  page.querySelector('h1').textContent='See which work a closure affects.';
+  page.querySelector('.intro').textContent='Link a planner’s schedule to the model. Select a work area to see the crew, its dependencies and the evidence for its status.';
+  $('facility-example').textContent='Open doorway schedule example';
+  page.querySelector('.facility-secondary p').textContent='Try a delivery, a pump installation and an electrical inspection in an authored room.';
+  $('facility-entry-empty').querySelector('h2').textContent='Use a schedule from your site';
+  $('facility-entry-empty').querySelector('p').textContent='Open your matching scene and point cloud above. Then import a planner CSV or resume a saved schedule replay.';
 }
 $('facility-scene-file').addEventListener('change',event=>{const file=event.target.files[0];if(!file)return;sceneFile=file;void loadFiles();});
 $('facility-cloud-file').addEventListener('change',event=>{const file=event.target.files[0];if(!file)return;cloudFile=file;void loadFiles();});

@@ -47,7 +47,7 @@ function isScannerPage(target) {
 export function isWorkbenchPage(target) {
   if (isScannerPage(target)) return true;
   // Every other BrainSNN tool the playground lists (Walk, the platform, the Creative Engine, the lab...).
-  if (PLAYGROUND_PAGES.has(String(target))) return true;
+  if (PLAYGROUND_PAGES.has(String(target)) || target === '/world/facility.html?schedule=1') return true;
   return /^\/(?:world\/[a-z0-9-]+\.html|arena\/index\.html)(?:#[a-z0-9-]+)?$/u.test(String(target)) && !/^\/world\/index\.html/u.test(target);
 }
 
