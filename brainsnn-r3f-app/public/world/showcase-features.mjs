@@ -269,6 +269,12 @@ export const chapters = [
         target: '/world/facility.html?schedule=1',
       },
       {
+        label: 'Check a delivery bay',
+        detail: 'Mark a bay on a fixed camera, review truck sightings and see which scheduled deliveries could be affected.',
+        access: 'Has an example',
+        target: '/world/facility.html?camera=1',
+      },
+      {
         label: 'Review what changed in a building',
         detail: 'Compare prior IFC and current scene evidence. Review which parts were added, removed or moved.',
         access: 'Has an example',

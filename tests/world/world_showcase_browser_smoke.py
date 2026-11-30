@@ -402,6 +402,8 @@ def verify_tool_actions(page):
                     expect(frame.locator('h1').first).to_be_visible()
                 if target == '/world/facility.html?schedule=1':
                     expect(frame.locator('#facility-example')).to_have_text('Open doorway schedule example')
+                if target == '/world/facility.html?camera=1':
+                    expect(frame.locator('#facility-example')).to_have_text('Open delivery bay example')
                 if path == '/world/sense-trial.html':
                     frame.locator('#step').click()
                     expect(frame.locator('#journal li')).to_have_count(1)

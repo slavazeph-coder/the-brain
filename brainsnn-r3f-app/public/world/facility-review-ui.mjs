@@ -14,7 +14,7 @@ async function gpu(){
 }
 
 /** Source-bound inspection of existing compiler outputs. No inference or geometry editing. */
-export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,status=()=>{},download,open=false,scheduleMode=false,exampleCsv=null}){
+export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,status=()=>{},download,open=false,scheduleMode=false,cameraMode=false,exampleCsv=null}){
   if(!context.scene?.componentGraph||!sceneSha)return ()=>{};
   const root=el('details');root.id='scene-facility-review';root.className='facility-review';root.dataset.state='binding';
   root.innerHTML=`<summary><span>SPACE WORKBENCH</span> Scan to model, in one view <b>↗</b></summary><div class="facility-body"><div class="facility-heading"><div><p class="facility-eyebrow">ONE CAPTURE · LINKED COMPONENTS</p><h3>See the whole space.<br>Inspect one thing.</h3><p>Compare the retained source points with the building model. Focus a component, open a section, or replay how the completed model fits together.</p></div><span class="facility-badge">SOURCE CHECK PENDING</span></div><p class="facility-message" role="status" aria-live="polite">Checking this model against its original point cloud…</p><div class="facility-content" hidden></div></div>`;
@@ -115,7 +115,7 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
       section.scrollIntoView({block:'start',behavior:'smooth'});
     });
     schedule=mountWorkSchedule({
-      host:panel,review,displayParts,isCurrent:()=>valid()&&!context.dirty,download,exampleCsv,
+      host:panel,review,displayParts,isCurrent:()=>valid()&&!context.dirty,download,exampleCsv,cameraMode,
       onSelect:select,
       onFocus:id=>{
         ready();stop();

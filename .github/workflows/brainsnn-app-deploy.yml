@@ -14,6 +14,8 @@ on:
     paths:
       - "brainsnn-r3f-app/**"
       - "robotics/world_worker/**"
+      - "robotics/site_camera_detector/**"
+      - "scripts/world-site-camera/**"
       - "tests/world/**"
       - "Dockerfile"
       - "railway.toml"

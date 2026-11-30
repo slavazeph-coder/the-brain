@@ -25,6 +25,10 @@ Use stable activity IDs, inclusive dates in `YYYY-MM-DD` format and `|` between 
 
 Use the time control or previous/next buttons to replay the journal. The compact marker at a shared component shows the highest-priority activity status. Inspect the other linked activities in the same panel. An opening with insufficient information for a valid position stays available in the inventory. Markers identify referenced locations and remain visible through other geometry. They do not establish line of sight or physical access.
 
+## Review a delivery bay
+
+Open **Renovation → Check a delivery bay**. The authored example has one truck inside the delivery zone, one empty frame and one truck outside. Only the first frame proposes an occupied bay. For your own job, open the compiled scene and matching cloud, import your schedule and define the camera polygon for its work area. [Camera review and field qualification](world-site-camera.md)
+
 ## Handoffs
 
 - **Replay JSON** includes the immutable baseline, scene identity, ordered events and an integrity checksum. It can restore the session on the same source. Local changes must be exported to keep them across reopening. The bounded journal supports 2,048 events and a 4 MiB export. Hashes can detect accidental changes, and do not verify the authority of the person entering data.
@@ -39,7 +43,7 @@ python robotics/scene_compiler/work_schedule_ifc.py \
 
 Use a new output filename. The writer reopens the separate IFC and checks every original entity, the baseline schedule, task dates, finish-to-start dependencies and component assignments. A referenced doorway is an existing element used by the work. This assignment does not say the crew built the doorway. Field reports and scenario changes travel in the journal. For Rhino, the schedule component IDs join to the existing object user strings. There is no native Rhino time simulation in this release.
 
-There is no resource leveling, work-calendar engine, individual worker tracking, live safety interlock, site occupancy detection or robot dispatch. Validate delays and access on a real job with a planner-reviewed schedule and independently recorded site events. This layer supplies no new physical measurements.
+There is no resource leveling, work-calendar engine, individual worker tracking, live safety interlock, verified site occupancy or robot dispatch. Validate delays and access on a real job with a planner-reviewed schedule and independently recorded site events. This layer supplies no new physical measurements.
 
 ## Check the implementation
 
