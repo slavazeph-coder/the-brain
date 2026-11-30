@@ -1,0 +1,46 @@
+.site-camera { border-top: 1px solid var(--ws-border); margin: 12px 0 0; }
+.site-camera .ws-files { margin: 10px 0; }
+.site-camera .ws-files label { max-width: 340px; }
+.site-camera .sc-message { display: block; margin: 7px 0; font-size: 12px; color: #98d9d8; }
+.site-camera .sc-message.error { color: #ffb4aa; }
+.sc-frame-info { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 12px 0 7px; }
+.sc-frame-info label { max-width: 100%; }
+.sc-frame-info p, .work-schedule .sc-figure figcaption { color: var(--ws-soft); font: 12px/1.4 var(--mono, monospace); }
+.sc-figure { margin: 0; }
+.sc-frame-box { width: fit-content; max-width: 100%; position: relative; border: 1px solid var(--ws-border); background: #0a121a; line-height: 0; }
+.sc-frame-box img { display: block; width: auto; max-width: 100%; max-height: 58vh; }
+.sc-frame-box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sc-frame-box svg.sc-drawing { cursor: crosshair; touch-action: manipulation; }
+.sc-frame-box svg * { vector-effect: non-scaling-stroke; pointer-events: none; }
+.sc-frame-box .sc-outline { stroke: #68eaff; stroke-width: 2; fill: #4bd8d9; fill-opacity: .1; }
+.sc-frame-box polyline.sc-outline { fill: none; }
+.sc-frame-box rect { stroke: #e0e9ef; stroke-dasharray: 4 3; stroke-width: 1.5; fill: none; }
+.sc-frame-box rect[data-matched=true] { stroke: #ffc571; stroke-width: 3; stroke-dasharray: none; }
+.sc-frame-box .sc-corner { fill: #68eaff; stroke: #0a1620; }
+.sc-frame-box .sc-hit { fill: #ffc571; stroke: #151c23; }
+.sc-figure figcaption { padding: 7px 0; }
+.sc-editor, .sc-result { padding: 12px; background: #101e2b; border: 1px solid var(--ws-border); border-radius: 6px; margin: 8px 0 12px; }
+.work-schedule .sc-result strong { font-size: 15px; color: var(--ws-ink); }
+.work-schedule .sc-result [data-state=occupied-candidate] { color: #ffd08d; }
+.sc-actions, .sc-corners, .sc-classes { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 7px 0; }
+.sc-corners label { flex: 0 1 100px; min-width: 0; }
+.sc-corners input { width: 100%; }
+.sc-editor fieldset { min-width: 0; margin: 8px 0; padding: 7px 10px 3px; border: 1px solid var(--ws-border); border-radius: 4px; }
+.sc-editor legend, .site-camera [data-sc-points] { color: var(--ws-soft); font-size: 12px; }
+.site-camera .sc-classes label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; min-height: 30px; }
+.site-camera .sc-classes input { width: 16px; height: 16px; min-height: 0; margin: 0; }
+.site-camera [data-sc-review] { margin-bottom: 14px; }
+.site-camera [data-sc-processing] details { margin: 8px 0; }
+.site-camera [data-sc-reviewer], .site-camera [data-sc-activity], .site-camera [data-sc-area] { width: 100%; }
+.sc-detections, .site-camera [data-sc-setup] { border-top: 1px solid var(--ws-border); }
+.sc-detections ul { padding-left: 20px; max-height: 180px; overflow: auto; font-size: 12px; color: var(--ws-soft); }
+.sc-detections button { margin-bottom: 10px; }
+.site-camera [data-sc-processing] fieldset {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: 9px 13px;
+  padding: 10px 0; margin: 0; min-width: 0; border: 0;
+}
+.site-camera [data-sc-processing] fieldset input:not([type=checkbox]), .site-camera [data-sc-processing] fieldset select {
+  min-width: 0; width: 100%; box-sizing: border-box;
+}
+.site-camera [data-sc-processing] label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+.site-camera [data-sc-processing] input[type=checkbox] { flex-shrink: 0; width: 16px; margin: 0; }

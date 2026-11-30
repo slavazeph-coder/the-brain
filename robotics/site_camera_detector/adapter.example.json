@@ -1,0 +1,18 @@
+[
+  {
+    "id": "site-camera-detection",
+    "label": "Fixed-camera site observations (WALDO 4.1-S)",
+    "enabled": false,
+    "license_reviewed": false,
+    "input_kinds": ["image", "video", "site-camera-options"],
+    "max_inputs": 2,
+    "timeout_seconds": 900,
+    "command": [
+      "/absolute/path/to/site-camera-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/site_camera_job.py",
+      "--input-manifest", "{input_manifest}",
+      "--model", "/absolute/path/to/waldo41-s.onnx",
+      "--provider", "cuda"
+    ]
+  }
+]

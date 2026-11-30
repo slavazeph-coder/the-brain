@@ -2,7 +2,9 @@ import {sha256} from './operational-twin.mjs';
 import {createFacilityReview} from './facility-review.mjs';
 import {mountFacilityReview} from './facility-review-ui.mjs';
 
-const scheduleMode=new URLSearchParams(location.search).get('schedule')==='1';
+const params=new URLSearchParams(location.search);
+const cameraMode=params.get('camera')==='1';
+const scheduleMode=cameraMode||params.get('schedule')==='1';
 const MAX_BYTES=16*1024*1024;
 const $=id=>document.getElementById(id);
 let generation=0,dispose=null,sceneFile=null,cloudFile=null,fixtureRequest=null,alive=true;
@@ -41,7 +43,7 @@ async function mount(sceneBytes,cloudBytes,epoch,example=false,exampleCsv=null){
   $('facility-host').hidden=false;$('facility-entry-empty').hidden=true;
   const label=example?'AUTHORED SOFTWARE FIXTURE · not a phone reconstruction or laser scan. ':'';
   const release=mountFacilityReview({host:$('facility-host'),context:{scene,cloud,dirty:false},sceneSha,
-    isCurrent:()=>current(epoch),status:(message,error)=>{if(current(epoch))status(label+message,error);},download,open:true,scheduleMode,exampleCsv});
+    isCurrent:()=>current(epoch),status:(message,error)=>{if(current(epoch))status(label+message,error);},download,open:true,scheduleMode,cameraMode,exampleCsv});
   if(!current(epoch)){release();return;}
   dispose=release;
   status(label+`${review.parts.length} compiled components and ${review.pointCount.toLocaleString()} retained points. Source binding checked; opening the local view.`);
@@ -83,7 +85,18 @@ async function example(){
   }catch(error){if(current(epoch)){controller.abort();clearView();status('Example unavailable: '+error.message,true);}}
   finally{if(fixtureRequest===controller)fixtureRequest=null;}
 }
-if(scheduleMode){
+if(cameraMode){
+  document.title='BrainSNN | Delivery bay review';
+  const page=document.querySelector('.facility-page');
+  page.querySelector('.eyebrow').textContent='WORLD BUILDER / SITE CAMERAS';
+  page.querySelector('h1').textContent='Check a delivery bay.';
+  page.querySelector('.intro').textContent='Review a fixed camera view beside the delivery schedule. Mark the bay, inspect a possible obstruction and decide whether to rehearse a hold.';
+  $('facility-example').textContent='Open delivery bay example';
+  page.querySelector('.facility-secondary p').textContent='Try an illustrated truck arrival with three authored frames.';
+  page.querySelector('.facility-entry').before(page.querySelector('.facility-secondary'));
+  $('facility-entry-empty').querySelector('h2').textContent='Use your own site camera';
+  $('facility-entry-empty').querySelector('p').textContent='Open your scene and point cloud, then import the planner CSV. Use the camera panel to open observations or process a fixed-camera recording.';
+}else if(scheduleMode){
   document.title='BrainSNN | Work schedule';
   const page=document.querySelector('.facility-page');
   page.querySelector('.eyebrow').textContent='WORLD BUILDER / WORK SCHEDULE';
