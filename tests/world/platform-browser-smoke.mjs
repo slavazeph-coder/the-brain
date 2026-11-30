@@ -4,7 +4,7 @@
 //   node tests/world/platform-browser-smoke.mjs     (CHROMIUM_PATH, PLATFORM_SMOKE_OUT optional)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
@@ -174,6 +174,39 @@ try {
   await assert.rejects(sdk('reader').me(), error => error.code === 'invalid-api-key');
   await axe(page, 'keys');
 
+  // Organization: who has access, what happened (including the revocation above) and deleting a project by its title.
+  await page.goto(`${fixture.url}/platform/#/team`);
+  await page.getByRole('heading', { name: /people have live access/ }).waitFor();
+  await page.getByRole('row', { name: /Dana at Acme Robotics/ }).getByText('1 live key').waitFor();
+  await page.getByRole('row', { name: /Fixture reader/ }).getByText('No live key').waitFor();
+  await axe(page, 'team');
+  await page.goto(`${fixture.url}/platform/#/audit`);
+  await page.getByRole('row', { name: /revoked a key/ }).first().waitFor();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  assert.match(csv.split('\n')[0], /^at,category,type,actor_id,actor_name,actor_role,project_id,resource_id,detail$/);
+  assert.ok(csv.includes('key.revoked') && csv.includes('project.created'));
+  await page.getByLabel('Show').selectOption('project');
+  assert.equal(await page.getByRole('row', { name: /revoked a key/ }).count(), 0);
+  await axe(page, 'audit log');
+  const doomed = (await sdk('editor').createProject({ title: 'Delete me <b>now</b>' })).project;
+  await page.goto(`${fixture.url}/platform/#/projects/${doomed.id}`);
+  const zone = page.getByRole('form', { name: 'Delete this project' });
+  const confirmDelete = zone.getByRole('button', { name: 'Delete this project' });
+  await zone.waitFor();
+  assert.equal(await confirmDelete.isDisabled(), true);
+  await zone.getByLabel('Project title').fill('Delete me');
+  assert.equal(await confirmDelete.isDisabled(), true, 'a partial title does not arm deletion');
+  await zone.getByLabel('Project title').fill('Delete me <b>now</b>');
+  await axe(page, 'delete card');
+  await confirmDelete.click();
+  await toast(page, 'Deleted');
+  await page.waitForURL(/#\/projects$/);
+  await assert.rejects(sdk('editor').getProject(doomed.id), error => error.code === 'not-found');
+  await page.goto(`${fixture.url}/platform/#/audit`);
+  await page.getByRole('row', { name: /deleted a project/ }).waitFor();
+
   await page.goto(`${fixture.url}/platform/#/usage`);
   await page.getByRole('meter', { name: 'Projects' }).waitFor();
   await page.goto(`${fixture.url}/platform/#/docs`);
@@ -213,6 +246,17 @@ try {
   await toast(p, 'Approved:');
   await noOverflow(p, 'phone client view');
   await p.screenshot({ path: join(output, 'phone-client-view.png'), fullPage: true });
+  // Only a key with project:delete sees the delete card; in the sandbox the reviewer has none, the admin does.
+  assert.equal(await p.getByRole('form', { name: 'Delete this project' }).count(), 0);
+  await p.locator('#pf-role').getByRole('button', { name: 'Admin' }).click();
+  await p.getByRole('form', { name: 'Delete this project' }).waitFor();
+  await noOverflow(p, 'phone delete card');
+  await p.goto(`${fixture.url}/platform/#/audit`);
+  await p.getByRole('row', { name: /approved a change/ }).waitFor();
+  await noOverflow(p, 'phone audit log');
+  await p.goto(`${fixture.url}/platform/#/team`);
+  await p.getByRole('heading', { name: '4 of 4 people have live access' }).waitFor();
+  await noOverflow(p, 'phone team');
   // The person who proposed cannot approve: in the sandbox, the page says so and offers to switch.
   await p.locator('#pf-role').getByRole('button', { name: 'Operator' }).click();
   await p.goto(`${fixture.url}/platform/#/explorer/decideChange`);

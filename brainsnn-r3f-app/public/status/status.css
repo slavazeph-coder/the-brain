@@ -1,0 +1,14 @@
+/* Status page: the trust page's register (trust.css) plus one row per service. */
+.status .status-checked { color: var(--g-muted); margin-top: .4rem; }
+.status .status-list { list-style: none; margin: 1.4rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.status .status-item { display: grid; grid-template-columns: minmax(12rem, 1fr) auto; gap: .2rem 1rem; padding: 1rem 1.1rem;
+  border: 1px solid var(--g-line); border-radius: 12px; background: var(--g-surface); }
+.status .status-state { font-weight: 650; display: inline-flex; align-items: center; gap: .45rem; justify-self: end; }
+.status .status-state::before { content: ''; width: .7rem; height: .7rem; border-radius: 50%; background: var(--g-faint); }
+.status .is-up .status-state { color: var(--g-ok); }
+.status .is-up .status-state::before { background: var(--g-ok); }
+.status .is-down .status-state { color: var(--g-bad); }
+.status .is-down .status-state::before { background: var(--g-bad); }
+.status .status-detail { grid-column: 1 / -1; color: var(--g-muted); font-size: .95rem; }
+.status .status-note { margin-top: 1.4rem; color: var(--g-muted); line-height: 1.6; }
+@media (max-width: 520px) { .status .status-item { grid-template-columns: 1fr; } .status .status-state { justify-self: start; } }

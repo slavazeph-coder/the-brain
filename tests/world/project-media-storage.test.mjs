@@ -339,3 +339,60 @@ test('verification and downloads reserve the tenant read budget, including faile
   const retry = await f.call(download);
   assert.equal(retry.status, 429); assert.equal(retry.data.error.code, 'source-read-limit');
 });
+
+// Deletion (src/server/worldProjectGovernance.js): the rows go in one transaction, then the large-source objects; both
+// outcomes are audit entries, and an object that could not be removed is named rather than orphaned silently.
+test('deleting a project removes its rows and stored objects, refuses while uploads are open, and audits both', async t => {
+  const f = await fixture(t, { limits: { uploadPartBytes: 1024 } });
+  const p = await project(f);
+  const bytes = Buffer.alloc(2500, 7);
+  const kept = await start(f, p, bytes);
+  await uploadAll(f, p, kept, bytes);
+  let current = (await f.call(`/projects/${p.id}`)).data.project;
+  const saved = await complete(f, current, kept);
+  assert.equal(saved.status, 201, JSON.stringify(saved.data));
+  current = saved.data.project;
+  assert.equal(f.objectStore.objects.size, 3);
+  // An upload still open blocks deletion: its parts could land after the rows are gone.
+  const open = await start(f, current, Buffer.alloc(1500, 3));
+  const confirm = { confirm_title: 'Authored large-source fixture' };
+  const blocked = await f.call(`/projects/${p.id}/delete`, { method: 'POST', body: confirm });
+  assert.equal(blocked.status, 409); assert.equal(blocked.data.error.code, 'uploads-active');
+  assert.equal((await abort(f, current, open)).status, 200);
+  const editorTry = await f.call(`/projects/${p.id}/delete`, { method: 'POST', body: confirm, token: f.editor.token });
+  assert.equal(editorTry.status, 403);
+  const key = randomUUID();
+  const deleted = await f.call(`/projects/${p.id}/delete`, { method: 'POST', body: confirm, key });
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.data));
+  assert.equal(deleted.data.deleted.stored_objects, 3); assert.equal(deleted.data.deleted.sources, 1);
+  assert.equal(f.objectStore.objects.size, 0, 'every stored part of the project is gone');
+  const replay = await f.call(`/projects/${p.id}/delete`, { method: 'POST', body: confirm, key });
+  assert.equal(replay.status, 200); assert.equal(replay.headers.get('idempotency-replayed'), 'true');
+  assert.equal((await f.call(`/projects/${p.id}`)).status, 404);
+  for (const table of ['brainsnn_world_sources', 'brainsnn_world_source_uploads', 'brainsnn_world_source_parts', 'brainsnn_world_records', 'brainsnn_world_events']) {
+    assert.equal(Number((await f.pool.query(`SELECT count(*) AS n FROM ${table} WHERE tenant_id=$1 AND project_id=$2`, [f.tenant.id, p.id])).rows[0].n), 0, table);
+  }
+  const audit = (await f.call('/audit')).data.entries;
+  const objects = audit.find(e => e.type === 'project.objects-deleted');
+  assert.deepEqual([objects.detail.removed, objects.detail.failed], [3, 0]);
+  const record = audit.find(e => e.type === 'project.deleted');
+  assert.equal(record.project_id, p.id); assert.equal(record.actor.name, 'Media administrator'); assert.equal(record.actor.role, 'admin');
+  assert.equal(audit.filter(e => e.type === 'project.deleted').length, 1, 'a replay is not a second deletion');
+});
+
+test('an object the store cannot delete is named in the audit log', async t => {
+  const memory = createMemoryProjectObjectStore();
+  const failing = { ...memory, delete: async () => { throw Object.assign(new Error('down'), { code: 'object-storage-unavailable', status: 503 }); } };
+  const f = await fixture(t, { objectStore: failing, limits: { uploadPartBytes: 1024 } });
+  const p = await project(f);
+  const bytes = Buffer.alloc(1500, 9);
+  const upload = await start(f, p, bytes);
+  await uploadAll(f, p, upload, bytes);
+  const saved = await complete(f, (await f.call(`/projects/${p.id}`)).data.project, upload);
+  assert.equal(saved.status, 201);
+  const deleted = await f.call(`/projects/${p.id}/delete`, { method: 'POST', body: { confirm_title: 'Authored large-source fixture' } });
+  assert.equal(deleted.status, 200, 'the rows are deleted even when object storage is down');
+  const entry = (await f.call('/audit')).data.entries.find(e => e.type === 'project.objects-deleted');
+  assert.equal(entry.detail.failed, 2); assert.equal(entry.detail.removed, 0);
+  assert.ok(entry.detail.failed_keys.every(key => key.startsWith(`tenant/${f.tenant.id}/`)));
+});

@@ -233,6 +233,20 @@ details.pf-card summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .pf-table th { text-align: left; color: var(--pf-faint); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; padding: .5rem; border-bottom: 1px solid var(--pf-line); }
 .pf-table td { padding: .7rem .5rem; border-bottom: 1px solid var(--pf-line); vertical-align: middle; }
 .pf-meter { display: flex; flex-direction: column; gap: .35rem; }
+/* Organization: team, audit log and the delete card (platform-organization.mjs). */
+.pf-ok { color: var(--pf-ok); font-weight: 600; }
+.pf-roles { margin-top: 1rem; }
+.pf-role-list { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1.2rem; margin: .8rem 0 0; }
+.pf-role-list dt { font-weight: 600; }
+.pf-role-list dd { margin: 0; color: var(--pf-muted); }
+.pf-audit-tools { align-items: end; justify-content: space-between; margin-top: 0; }
+.pf-audit-tools label { display: grid; gap: .3rem; min-width: 12rem; }
+.pf-danger-zone { border-color: var(--pf-bad); margin-top: 1rem; }
+.pf-danger-zone label { display: grid; gap: .3rem; max-width: 28rem; margin-top: .6rem; }
+.pf-danger-button { min-height: 44px; padding: .6rem 1.1rem; border-radius: 999px; border: 1px solid var(--pf-bad); background: var(--pf-bad); color: var(--pf-surface); font: inherit; font-weight: 600; cursor: pointer; }
+.pf-danger-button:disabled { background: transparent; color: var(--pf-bad); opacity: .55; cursor: not-allowed; }
+.pf-danger-button:focus-visible { outline: 3px solid var(--pf-bad); outline-offset: 2px; }
+@media (max-width: 560px) { .pf-role-list { grid-template-columns: 1fr; } .pf-role-list dd { margin-bottom: .4rem; } }
 .pf-meter strong { font-size: 1.6rem; letter-spacing: -.02em; }
 .pf-bar { height: 8px; border-radius: 999px; background: var(--pf-sunk); overflow: hidden; }
 .pf-bar i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, var(--pf-accent), var(--pf-violet)); }

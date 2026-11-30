@@ -8,6 +8,7 @@ import * as planner from './platform-planner.mjs';
 import { h, clear, add, toast, codeTabs, explain } from './platform-dom.mjs';
 import { renderExplorer } from './platform-explorer.mjs';
 import { renderProjects, renderKeys, renderUsage, renderProcessing, renderDocs, seedSampleSite } from './platform-workspace.mjs';
+import { renderTeam, renderAudit } from './platform-organization.mjs';
 
 const BASE = '/api/world/v1';
 export const ROLE_LABELS = { admin: 'Admin', editor: 'Site operator', reviewer: 'Client reviewer', reader: 'Viewer' };
@@ -133,7 +134,7 @@ function renderStatus() {
 }
 
 const VIEWS = [
-  ['', 'Home'], ['explorer', 'API explorer'], ['projects', 'Projects'], ['keys', 'Keys'], ['usage', 'Usage'], ['processing', 'Processing'], ['docs', 'Docs'],
+  ['', 'Home'], ['explorer', 'API explorer'], ['projects', 'Projects'], ['keys', 'Keys'], ['team', 'Team'], ['audit', 'Audit log'], ['usage', 'Usage'], ['processing', 'Processing'], ['docs', 'Docs'],
 ];
 
 function renderNav(active) {
@@ -157,6 +158,8 @@ export async function route() {
     else if (known === 'explorer') await renderExplorer(page, decodeURIComponent(rest[0] || ''));
     else if (known === 'projects') await renderProjects(page, rest[0] ? decodeURIComponent(rest[0]) : null);
     else if (known === 'keys') await renderKeys(page);
+    else if (known === 'team') await renderTeam(page);
+    else if (known === 'audit') await renderAudit(page);
     else if (known === 'usage') await renderUsage(page);
     else if (known === 'processing') await renderProcessing(page);
     else if (known === 'docs') renderDocs(page);

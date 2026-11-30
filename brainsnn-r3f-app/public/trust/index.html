@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrainSNN | Security and trust</title>
+<meta name="description" content="How BrainSNN stores, protects, audits, exports and deletes your captures and projects, and what it does not claim yet.">
+<link rel="canonical" href="https://www.brainsnn.com/trust/">
+<link rel="stylesheet" href="/world/api-guide.css"><link rel="stylesheet" href="/brand/brand.css"><link rel="stylesheet" href="./trust.css">
+</head><body class="api-guide trust">
+<header class="nav"><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Main"><a href="/world/">Workspace</a><a href="/world/?area=renovation">Renovation</a><a href="/world/?area=robotics">Robotics</a><a href="/world/?open=developer-platform">Developers</a><details class="nav-more"><summary>More</summary><div><a href="/world/?area=labs">Labs</a><a href="/world/?open=creative-engine">Creative Engine</a><a href="/world/?open=agent-lab">Agent Lab</a><a href="/world/?open=move-blocks-with-a-robot-arm">Robot Arena</a><a href="/world/?open=photo-video-studio">Capture studio</a><a href="/world/?open=robot-test-pricing">Robot test pricing</a><a href="/world/?open=review-office">Review</a><a href="/world/?open=held-out-evidence">Evidence</a><a href="/trust/" aria-current="page">Security and trust</a></div></details></nav><a class="nav-action" href="/world/?open=walk">Walk a space</a></header>
+<main>
+<section><p class="eyebrow">SECURITY AND TRUST</p><h1>What we protect, and how.<br><em>What we do not claim yet.</em></h1>
+<p>Everything on this page describes how BrainSNN works today and is checked by its tests. Where something is not in place, this page says so. Send a security questionnaire to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</p>
+<nav class="trust-index" aria-label="On this page"><a href="/status/">Live status</a><a href="#data">Your data</a><a href="#access">Access</a><a href="#audit">Audit log</a><a href="#delete">Export and deletion</a><a href="#transport">Browser and network</a><a href="#providers">Service providers</a><a href="#not-yet">Not yet</a><a href="#report">Report an issue</a></nav></section>
+
+<section id="data" aria-labelledby="data-title"><h2 id="data-title">Your data</h2>
+<dl class="trust-facts">
+<dt>Where projects live</dt><dd>In the United States: the website, the API and the PostgreSQL database run in Railway’s US West region, and large captures are stored in its San Jose region. Projects, their records and their history are stored in the database. Captures larger than 512 KiB are stored in a private, S3-compatible bucket in 4 MiB parts, and every part and every whole file is checked against its SHA-256 hash when it is written and when it is read.</dd>
+<dt>What stays on your device</dt><dd>Walk and the tools the Workspace marks “On this device” run in your browser. A capture reaches BrainSNN only when you save it to a project or start processing.</dd>
+<dt>Processing</dt><dd>Reconstruction runs on a GPU worker that BrainSNN operates. The worker is shared between customers and does not run a separate process for each one. Every request to it carries your workspace’s credential, and one workspace cannot read another’s jobs or projects.</dd>
+<dt>Workspaces</dt><dd>Every project, source, record, key and audit entry belongs to one workspace, and every query is scoped to it. Each workspace has its own storage, project and request limits.</dd>
+</dl></section>
+
+<section id="access" aria-labelledby="access-title"><h2 id="access-title">Access: one named key per person</h2>
+<p>Access to projects uses API keys that name a person or system and carry one role. A key is shown once, when it is issued, and BrainSNN stores only its SHA-256 digest. Keys expire within 366 days (30 by default) and stop working the moment they are revoked.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Roles"><table><thead><tr><th>Role</th><th>Can</th></tr></thead><tbody>
+<tr><td>Viewer (reader)</td><td>Read projects, sources and processing results.</td></tr>
+<tr><td>Site operator (editor)</td><td>Also record sites: sources, revisions, evidence, changes and trials.</td></tr>
+<tr><td>Client reviewer (reviewer)</td><td>Also confirm evidence and approve or reject changes. The person who proposes a change cannot approve it.</td></tr>
+<tr><td>Admin</td><td>Also issue and revoke keys, read the audit log and delete projects.</td></tr>
+</tbody></table></div>
+<p>A key can be narrowed to some of its role’s permissions. Every write needs an idempotency key and the project’s current version, so a retried or out-of-date request never applies twice or over someone else’s change.</p></section>
+
+<section id="audit" aria-labelledby="audit-title"><h2 id="audit-title">Audit log</h2>
+<p>Admins see one newest-first log of everything that changed in the workspace: keys issued and revoked, project exports, project deletions, and every record in every project, each with who did it, their role and when. The log downloads as CSV from the <a href="/world/?open=team-and-audit">Workspace</a> and is readable through the API (<code>GET /api/world/v1/audit</code>).</p></section>
+
+<section id="delete" aria-labelledby="delete-title"><h2 id="delete-title">Export and deletion</h2>
+<dl class="trust-facts">
+<dt>Export</dt><dd>Any project exports as one JSON file with its records, its history and its small sources, plus a manifest of its large ones. The export carries a SHA-256 hash of its content. It is an integrity check, not a signature.</dd>
+<dt>Delete a project</dt><dd>An admin deletes a project by typing its title. Its sources, records, history and stored files are removed; deletion is refused while an upload is still open. The audit log keeps a record that the project was deleted, by whom and when, and whether every stored file was removed.</dd>
+<dt>Everything else</dt><dd>Files on the processing worker and anything outside a project are deleted on written request to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</dd>
+</dl></section>
+
+<section id="transport" aria-labelledby="transport-title"><h2 id="transport-title">Browser and network</h2>
+<ul class="trust-list">
+<li>HTTPS only, with HTTP Strict Transport Security.</li>
+<li>Other sites cannot frame BrainSNN pages.</li>
+<li>A strict referrer policy, and no content-type guessing.</li>
+<li>Payment, USB, serial, HID, MIDI and screen-capture access are switched off for every page. Camera, microphone and location stay available because Walk and the capture tools ask for them.</li>
+<li>Files returned by processing are served as sandboxed downloads, never as pages that can run code.</li>
+</ul></section>
+
+<section id="providers" aria-labelledby="providers-title"><h2 id="providers-title">Service providers</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Service providers"><table><thead><tr><th>Provider</th><th>What it does</th><th>What it receives</th></tr></thead><tbody>
+<tr><td>Railway</td><td>Hosts the website, the API, the database and the object storage.</td><td>Everything stored in a project.</td></tr>
+<tr><td>Stripe</td><td>Payments, when you buy something.</td><td>Billing details you give it.</td></tr>
+<tr><td>Google (Gemini API)</td><td>Optional AI analysis in Labs’ Creative Engine.</td><td>Only the draft text you submit there. Never captures or projects.</td></tr>
+</tbody></table></div></section>
+
+<section id="not-yet" aria-labelledby="not-yet-title"><h2 id="not-yet-title">What we do not claim yet</h2>
+<ul class="trust-list">
+<li>No SOC 2 or ISO 27001 report.</li>
+<li>No single sign-on (SAML or OpenID Connect). Access is by named keys.</li>
+<li>No choice of data region: everything is stored in the United States.</li>
+<li>No contractual uptime commitment. The <a href="/status/">status page</a> checks the services from your browser; it is not independent monitoring.</li>
+<li>No survey-grade accuracy. The only real-world accuracy figure we give is the one measured on your site, against your own tape readings.</li>
+</ul>
+<p>If one of these is a requirement for you, tell us: <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</p></section>
+
+<section id="report" aria-labelledby="report-title"><h2 id="report-title">Report a security issue</h2>
+<p>Email <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> with what you found and how to reproduce it. Please give us a reasonable time to fix it before you disclose it. Our contact details are also in <a href="/.well-known/security.txt">security.txt</a>.</p></section>
+</main><footer><span>BrainSNN · Security and trust</span> · <a href="/world/">Open the Workspace</a> · <a href="/world/api.html">API guide</a></footer></body></html>

@@ -8,6 +8,7 @@ export const GROUPS = [
   { id: 'records', label: 'Site records', match: path => /^\/projects\/\{project_id\}\/(sources(\/\{source_id\})?|revisions|evidence|changes|trials)$/.test(path) },
   { id: 'review', label: 'Review', match: path => /\/(review|decisions)$/.test(path) },
   { id: 'workspace', label: 'Keys and usage', match: path => /^\/(keys|usage)/.test(path) },
+  { id: 'governance', label: 'Audit and deletion', match: path => path.startsWith('/audit') || path.endsWith('/delete') },
   { id: 'processing', label: 'Processing', match: path => path.startsWith('/processing') },
   { id: 'uploads', label: 'Large sources', match: path => /source-uploads|\/content$/.test(path) },
 ];
