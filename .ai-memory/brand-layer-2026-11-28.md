@@ -128,3 +128,7 @@
   - Tracked and committed: `public/arena/site-renderer.js`.
   - Gitignored, so rebuild locally (`node scripts/build-deformable.mjs`, `build-twin-renderer.mjs`,
     `build-meshlets.mjs`): the twin, rope, robot-task and Rendering lab runtime bundles.
+- **Live check, link sweep:** `tests/world/live-site-check.mjs` now keeps each homepage link's query string. For
+  `/world/?open=<slug>` it resolves the slug through the catalogue (`findToolBySlug(workspaceChapters(...))`) and
+  fetches the tool's own page; for `?area=` it checks the area exists. Since #345, all links pointed at `/world/`,
+  so the sweep had shrunk to 2 pages. It now covers 16 links and the 11 pages behind them.
