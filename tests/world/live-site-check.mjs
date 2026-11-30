@@ -101,7 +101,7 @@ await check('homepage: title, headline, doors, font, axe', async () => {
   const p = await desk.newPage(); watch(p, 'home');
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   assert.equal(await p.title(), 'BrainSNN | Walk a space, build its world');
-  assert.match(await p.locator('#fd-title').innerText(), /Map a space\. Build its world\./);
+  assert.match(await p.locator('#fd-title').innerText(), /Film a space\.\s+Get its digital twin and plans\./);
   // Every door leads into the workspace, opening its tool there.
   const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
   assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);

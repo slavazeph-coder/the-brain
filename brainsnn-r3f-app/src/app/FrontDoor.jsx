@@ -129,9 +129,9 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">Spatial intelligence for renovation and robotics</p>
-          <h1 id="fd-title">Map a space. Build its world. <span>Test a robot in it.</span></h1>
-          <p className="fd-lead">Start with a phone walk. BrainSNN turns it into a verified 3D world that renovation teams and robots work from, and your own code can call the same pipeline.</p>
+          <p className="fd-eyebrow">Video to digital twin · renovation, real estate, robotics</p>
+          <h1 id="fd-title">Film a space. <span>Get its digital twin and plans.</span></h1>
+          <p className="fd-lead">Record a phone video of a room, a home or a site. BrainSNN turns it into a 3D digital twin, scaled with one tape measurement, and floor plans your team can open (DXF, IFC). Renovation, real estate and robotics teams work from it in the Workspace; your own software gets the same results through the API.</p>
           <div className="fd-actions">
             <a className="fd-pill fd-pill-primary" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
             <a className="fd-pill" href="/world/?open=developer-platform" onClick={() => track('front_door_opened', { door: 'platform-hero' })}>Try the API</a>

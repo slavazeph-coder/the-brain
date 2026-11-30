@@ -18,7 +18,7 @@ BASE = os.environ.get('WORLD_SITE_URL', 'http://127.0.0.1:4180').rstrip('/')
 NOT_CONFIGURED = {501}
 
 ROUTES = {
-    '/': 'Map a space.',
+    '/': 'Film a space.',
     '/app': 'Paste what you',
     '/app/improve': 'Run a Brain Scan first',
     '/app/compare': 'See which version should publish',

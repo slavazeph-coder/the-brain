@@ -58,7 +58,7 @@ describe('per-route social previews', () => {
   it('publishes the three doors at the root with each door\'s limitation', () => {
     const home = resolveRouteMeta('/');
     expect(home.title).toContain('BrainSNN');
-    expect(home.heading).toBe('Map a space. Build its world. Test a robot in it.');
+    expect(home.heading).toBe('Film a space. Get its digital twin and plans.');
     expect(home.positioning).toBe('walk-world-api-v1');
     expect(home.body.join(' ')).toContain('shapes and distances are not measured');
     expect(home.body.join(' ')).toContain('not physical robot execution');
@@ -188,7 +188,7 @@ describe('per-route social previews', () => {
     for (const attribute of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
       expect(tagContent(html, `${attribute} content="([^"]*)"`)).toBe(description);
     }
-    expect(description).toContain('World Builder');
+    expect(description).toContain('Workspace');
     expect(tagContent(html, 'property="og:title" content="([^"]*)"')).toBe(title);
     expect(tagContent(html, 'name="twitter:title" content="([^"]*)"')).toBe(title);
   });
