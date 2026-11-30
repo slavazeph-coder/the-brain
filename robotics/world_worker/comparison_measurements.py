@@ -96,6 +96,22 @@ def _frames(frames_receipt):
     return result
 
 
+def validate_reading(span, reference_basis):
+    """Validate the reading metadata shared by field records and annotated spans."""
+    _number(span['distanceMeters'], .001, 200, 'Reference distance')
+    _number(span['uncertaintyMeters'], 0, 10, 'Reference uncertainty')
+    valid_methods = ('tape', 'laser') if reference_basis == 'physical-readings' else ('synthetic',)
+    if span['method'] not in valid_methods:
+        raise ValueError('Reference method must match the declared physical or synthetic basis.')
+    _text(span['instrument'], 160, 'reference instrument')
+    stamp = span['measuredOn']
+    try:
+        if not isinstance(stamp, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamp) or datetime.date.fromisoformat(stamp).isoformat() != stamp:
+            raise ValueError('Invalid date.')
+    except (ValueError, TypeError) as error:
+        raise ValueError('Enter the actual reading date as YYYY-MM-DD.') from error
+
+
 def validate_annotations(value, frames_receipt):
     """Check a frozen annotation manifest against the validated shared frame receipt.
 
@@ -156,18 +172,7 @@ def validate_annotations(value, frames_receipt):
         if pair in pairs:
             raise ValueError('Endpoint pairs cannot be reused, including calibration as held-out.')
         pairs.add(pair)
-        _number(span['distanceMeters'], .001, 200, 'Reference distance')
-        _number(span['uncertaintyMeters'], 0, 10, 'Reference uncertainty')
-        valid_methods = ('tape', 'laser') if value['referenceBasis'] == 'physical-readings' else ('synthetic',)
-        if span['method'] not in valid_methods:
-            raise ValueError('Reference method must match the declared physical or synthetic basis.')
-        _text(span['instrument'], 160, 'reference instrument')
-        stamp = span['measuredOn']
-        try:
-            if not isinstance(stamp, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamp) or datetime.date.fromisoformat(stamp).isoformat() != stamp:
-                raise ValueError('Invalid date.')
-        except (ValueError, TypeError) as error:
-            raise ValueError('Enter the actual reading date as YYYY-MM-DD.') from error
+        validate_reading(span, value['referenceBasis'])
     if calibration_count != 1:
         raise ValueError('Exactly one calibration span is required; withheld readings cannot set scale.')
     if 'floorLandmarks' in value:
@@ -338,6 +343,7 @@ def score(cameras, annotations, frames_receipt, *, model_estimated_metres=False)
         units = float(np.linalg.norm(positions[a] - positions[b])) if a in positions and b in positions else None
         tolerance = max(.05, .02 * span['distanceMeters'])
         row['toleranceMeters'] = tolerance
+        row['triangulatedDistanceReconstructionUnits'] = units
         if model_estimated_metres:
             row['nativeEstimatedMeters'] = units
             row['nativeAbsoluteErrorMeters'] = abs(units - span['distanceMeters']) if units is not None else None

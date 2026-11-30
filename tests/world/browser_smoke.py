@@ -372,6 +372,7 @@ def check_app_shell(browser):
       const keys=(await Promise.all(names.map(n=>caches.open(n).then(c=>c.keys())))).flat().map(r=>new URL(r.url).pathname);
       return {state:sw.state,names,keys}}""")
     assert sw['state']=='activated' and len(sw['names'])==1 and '/world/app.mjs' in sw['keys'] and '/world/index.html' in sw['keys'],sw
+    assert '/walk/walk-zip.mjs' in sw['keys'], 'The offline lighting export dependency must be precached'
     page.reload(wait_until='networkidle');assert page.evaluate('navigator.serviceWorker.controller!==null')
     ctx.set_offline(True);page.reload(wait_until='domcontentloaded');page.wait_for_function("document.querySelectorAll('.system-card').length===25",timeout=15000)
     # Launching the installed app offline opens its start URL from the cache.

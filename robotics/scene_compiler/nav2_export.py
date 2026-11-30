@@ -11,6 +11,14 @@ https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst
 API: export(scene, NEW_DIRECTORY, cloud=cloud, scene_bytes=raw_scene,
             cloud_bytes=raw_cloud). CLI: python nav2_export.py --scene scene.json
             --cloud arena-cloud.json --out NEW_DIRECTORY
+
+For thinned floor samples, compare the default with an independent export using
+--floor-support sample-neighborhood. Both maps require a source point in every
+candidate cell. At resolutions up to 10 cm, the latter can also accept nine
+contiguous, near-level sampled cells and identifies conflicting low or
+below-floor returns. Its three-by-three stencil does not clear an unsampled
+cell. A coarser raster can still hide sub-cell holes or thin obstacles. Compare
+the floorEvidence counts and evaluate the proposed robot footprint on each map.
 """
 from __future__ import annotations
 
@@ -43,6 +51,8 @@ MAX_CELLS, MAX_SIDE = 1_000_000, 4096
 MAX_RASTER_CANDIDATES = 20_000_000
 MAX_SCENE_BYTES, MAX_CLOUD_BYTES = 4 * 1024 * 1024, 16 * 1024 * 1024
 UNKNOWN, FREE, OCCUPIED = 205, 254, 0
+FLOOR_MODES = ('four-quadrants', 'sample-neighborhood')
+MAX_PATCH_RELIEF = .02
 _SHA = re.compile(r'^[a-f0-9]{64}$')
 
 
@@ -279,6 +289,31 @@ def _occupied(grid, box, eligible, origin, resolution, width, height, budget):
             grid[k] = OCCUPIED
 
 
+def _extend_sampled_floor(grid, masks, heights, invalid, veto, width, height):
+    """Promote only sampled cells surrounded by eight independently sampled cells.
+
+    Use the original observations for every decision; an accepted cell cannot
+    propagate evidence to its neighbors. Unknown masks and solids also stop support.
+    """
+    added = 0
+    offsets = [dy * width + dx for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    for cell in heights:
+        if grid[cell] != UNKNOWN or invalid[cell] or veto[cell]:
+            continue
+        row, col = divmod(cell, width)
+        if not (0 < col < width - 1 and 0 < row < height - 1):
+            continue
+        neighbors = [cell + offset for offset in offsets]
+        if any(not masks[n] or invalid[n] or veto[n] or grid[n] == OCCUPIED for n in neighbors):
+            continue
+        low = min(heights[n][0] for n in neighbors)
+        high = max(heights[n][1] for n in neighbors)
+        if high - low <= MAX_PATCH_RELIEF:
+            grid[cell] = FREE
+            added += 1
+    return added
+
+
 def _publish_directory(source, target):
     """Atomic directory publication without replacing even an empty existing target.
 
@@ -299,16 +334,19 @@ def _publish_directory(source, target):
 
 
 def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
-           resolution=.05, floor_tolerance=.05, minimum_headroom=2.0):
+           resolution=.05, floor_tolerance=.05, minimum_headroom=2.0, floor_support='four-quadrants'):
     """Write a fresh, atomic PGM/YAML/manifest bundle. Return relative artifact names.
 
-    Four quadrants of each free cell need near-floor samples in the exact bound
-    cloud. These are sample-supported candidate cells, not surveyed traversability.
+    The default requires near-floor samples in all four quadrants. The optional
+    sample-neighborhood mode also accepts a level patch of nine sampled cells. These are sample-supported candidate cells, not surveyed traversability.
     Without a cloud the observed extent creates no free cells. Occupancy is raw,
     with no robot inflation; configure footprint, margin and unknown handling in
     Nav2 and validate localization, clearance and physical operation separately.
     """
-    _number(resolution, .01, 1, 'Resolution')
+    if floor_support not in FLOOR_MODES:
+        raise ValueError('Unknown floor-support policy.')
+    neighborhood = floor_support == 'sample-neighborhood'
+    _number(resolution, .01, .1 if neighborhood else 1, 'Resolution')
     _number(floor_tolerance, .001, .1, 'Floor tolerance')
     _number(minimum_headroom, .1, 5, 'Minimum headroom')
     raw_scene, scene_basis = _source(scene, scene_bytes, MAX_SCENE_BYTES, 'Scene')
@@ -342,22 +380,40 @@ def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
             if x0 >= bounds[0] - 1e-9 and y0 >= bounds[1] - 1e-9 and x1 <= bounds[2] + 1e-9 and y1 <= bounds[3] + 1e-9:
                 eligible[row * width + col] = 1
     masks = bytearray(count); floor_samples = 0
+    heights = {}
+    invalid, veto = (bytearray(count), bytearray(count)) if neighborhood else (None, None)
     for point in points:
-        if abs(point[1] - floor_y) > floor_tolerance:
+        delta = point[1] - floor_y
+        near_floor = abs(delta) <= floor_tolerance
+        if not near_floor and not neighborhood:
             continue
         gx, gy = (point[0] - origin_x) / resolution, (-point[2] - origin_y) / resolution
         col, row = math.floor(gx), math.floor(gy)
         if 0 <= col < width and 0 <= row < height and eligible[row * width + col]:
+            cell = row * width + col
+            if not near_floor:
+                # A return below the floor or inside the traversed volume contradicts floor-only support.
+                if delta <= minimum_headroom:
+                    invalid[cell] = 1
+                continue
+            if neighborhood:
+                low, high = heights.get(cell, (delta, delta))
+                heights[cell] = (min(low, delta), max(high, delta))
+                if heights[cell][1] - heights[cell][0] > MAX_PATCH_RELIEF or abs(delta) > MAX_PATCH_RELIEF:
+                    invalid[cell] = 1
             quadrant = int(gx - col >= .5) + 2 * int(gy - row >= .5)
             masks[row * width + col] |= 1 << quadrant; floor_samples += 1
     for k, mask in enumerate(masks):
-        if mask == 15:
+        if mask == 15 and (not neighborhood or not invalid[k]):
             grid[k] = FREE
     # Explicit unknown coverage always removes free status, with no interpolation.
     budget = [0]
     for x, z, size in unknown:
         for col, row in _candidates([x, -(z + size), x + size, -z], origin, resolution, width, height, budget):
-            grid[row * width + col] = UNKNOWN
+            cell = row * width + col
+            grid[cell] = UNKNOWN
+            if neighborhood:
+                veto[cell] = 1
     projected_walls = 0
     for wall in walls:
         for part in wall_parts(wall, holes):
@@ -367,6 +423,7 @@ def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
     leaves = door_parts(walls, holes)
     for box in leaves + objects:
         _occupied(grid, box, eligible, origin, resolution, width, height, budget)
+    supported_by_patch = _extend_sampled_floor(grid, masks, heights, invalid, veto, width, height) if neighborhood else 0
     # PGM starts at the highest ROS y. OccupancyGrid starts at the lowest ROS y.
     pixels = b''.join(bytes(grid[row * width:(row + 1) * width]) for row in range(height - 1, -1, -1))
     pgm = f'P5\n{width} {height}\n255\n'.encode('ascii') + pixels
@@ -417,6 +474,19 @@ def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
                                      'https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst'],
                 'artifacts': {FILES[0]: {'sha256': hashlib.sha256(pgm).hexdigest(), 'bytes': len(pgm)},
                               FILES[1]: {'sha256': hashlib.sha256(yaml).hexdigest(), 'bytes': len(yaml)}}}
+    diagnostics = {
+        'mode': floor_support, 'eligibleCells': sum(eligible),
+        'floorHitCells': sum(bool(m) for m in masks), 'fourQuadrantCellsBeforeVeto': masks.count(15),
+        'fourQuadrantFreeAfterVeto': counts['free'] - supported_by_patch,
+        'addedSampledNeighborhoodCells': supported_by_patch,
+    }
+    if neighborhood:
+        manifest['policy']['free'] = ('Four near-floor quadrants or a contiguous 3x3 patch of cells each with a near-floor '
+                                      'sample. No empty cells inferred. Contradictory returns veto evidence. Patch members '
+                                      'must be inside the observed extent and outside explicit unknown and modeled obstacles.')
+        diagnostics.update(maximumPatchReliefMeters=MAX_PATCH_RELIEF, maximumResolutionMeters=.1,
+                           rawConflictCells=sum(invalid))
+        manifest['floorEvidence'] = diagnostics
     raw_manifest = json.dumps(manifest, indent=2, allow_nan=False).encode('utf-8') + b'\n'
     target = Path(out_dir).absolute()
     if target.exists() or target.is_symlink():
@@ -432,7 +502,7 @@ def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
         if temporary.exists():
             shutil.rmtree(temporary)
     return {'written': True, 'files': list(FILES), 'width': width, 'height': height, 'resolution': resolution,
-            'counts': counts, **source}
+            'counts': counts, 'floorEvidence': diagnostics, **source}
 
 
 def main(argv=None):
@@ -441,6 +511,7 @@ def main(argv=None):
     parser.add_argument('--cloud', type=Path)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--resolution', type=float, default=.05)
+    parser.add_argument('--floor-support', choices=FLOOR_MODES, default='four-quadrants')
     args = parser.parse_args(argv)
     def read(path, maximum):
         if path.is_symlink() or not path.is_file() or path.stat().st_size > maximum:
@@ -449,7 +520,8 @@ def main(argv=None):
         return _parse(raw), raw
     scene, raw_scene = read(args.scene, MAX_SCENE_BYTES)
     cloud, raw_cloud = read(args.cloud, MAX_CLOUD_BYTES) if args.cloud else (None, None)
-    result = export(scene, args.out, cloud=cloud, scene_bytes=raw_scene, cloud_bytes=raw_cloud, resolution=args.resolution)
+    result = export(scene, args.out, cloud=cloud, scene_bytes=raw_scene, cloud_bytes=raw_cloud, resolution=args.resolution,
+                    floor_support=args.floor_support)
     print(json.dumps(result, allow_nan=False))
 
 

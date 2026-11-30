@@ -138,7 +138,8 @@ def test_video_preparation_retains_actual_decoded_indices_and_pts(tmp_path):
     assert all(row['sourceIndex'] == 0 for row in receipt['frames'])
     assert receipt['sources'][0]['sha256'] == rc.sha(source)
     assert rc.validate_capture(case) == receipt
-    assert 'Not applied' in receipt['preparation']['displayRotation']
+    assert 'Applied once' in receipt['preparation']['displayRotation']
+    assert all(row['displayOrientation'] == 1 for row in receipt['frames'])
 
 
 @pytest.mark.parametrize('change,match', [

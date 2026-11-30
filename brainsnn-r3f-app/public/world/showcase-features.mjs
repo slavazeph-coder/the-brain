@@ -110,10 +110,16 @@ export const chapters = [
     features: [
       {
         label: 'Inspect photo and video depth',
-        detail: 'Compare source frames with estimated depth, read forward distances and export a frame’s visible points. Open a saved result or use an available processing engine.',
+        detail: 'Inspect estimated depth, export a frame’s visible points or preview how a lighting change looks on the same geometry. Open a saved result or use a processing engine.',
         access: 'Has an example',
         target: 'layer:depth',
         focus: '[data-depth-source]',
+      },
+      {
+        label: 'Check a doorway across two walks',
+        detail: 'Record a scale span and three tape or laser readings, then compare the reconstructed doorway from each walkthrough.',
+        access: 'Needs two videos',
+        target: '/world/doorway-field.html',
       },
       {
         label: 'Explore the showroom',

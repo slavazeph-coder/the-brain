@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Doorway field record | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./qualification.css">
+  <link rel="stylesheet" href="./doorway-field.css">
+  <script type="module" src="./doorway-field.mjs"></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Site"><a href="/world/">World Builder</a></nav>
+  <h1>Doorway field record</h1>
+  <a href="./qualification.html">Reconstruction and route checks</a>
+  <p>Record the same open doorway in both directions. Keep both jambs, the floor and each measurement endpoint in view from at least two positions. This page reads the originals on your device.</p>
+  <form id="field-form" method="dialog">
+    <fieldset>
+      <legend>Original phone videos</legend>
+      <p>Choose two separate MOV or MP4 recordings, up to 2 GiB each. Keep each take long enough for the worker to select 32 frames.</p>
+      <div class="pair">
+        <label>Walk in<input type="file" name="forward" accept=".mov,.mp4,video/quicktime,video/mp4" required></label>
+        <label>Walk out<input type="file" name="reverse" accept=".mov,.mp4,video/quicktime,video/mp4" required></label>
+      </div>
+      <label class="confirm"><input name="independent" type="checkbox" required> I recorded two separate walks through this doorway in opposite directions.</label>
+    </fieldset>
+    <fieldset>
+      <legend>Field measurements</legend>
+      <p>One independent span sets the scale. The target is for the other three distances to each agree within 3 cm on both walks. Identify the same endpoints in both recordings. Distances are in metres and instrument uncertainty is in millimetres.</p>
+      <div class="fields">
+        <label>Method<select name="method" required><option value="">Choose a method</option><option value="tape">Tape measure</option><option value="laser">Laser measure</option></select></label>
+        <label>Instrument<input name="instrument" maxlength="160" placeholder="Make and model" required></label>
+        <label>Measurement date<input name="measuredOn" type="date" required></label>
+      </div>
+      <div id="readings"></div>
+      <label class="confirm"><input name="withheld" type="checkbox" required> I measured these spans on site and will keep the three check readings out of BIM editing.</label>
+    </fieldset>
+    <fieldset>
+      <legend>Robot profile</legend>
+      <label class="confirm"><input name="includeRobot" type="checkbox"> Include the robot's footprint for the route test</label>
+      <div id="robot-fields" class="pair" hidden>
+        <label>Robot ID<input name="robotId" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,79}" disabled required></label>
+        <label>Enclosing radius (m)<input name="radiusM" type="number" min="0.01" max="2" step="any" disabled required></label>
+        <label>Robot height (m)<input name="heightM" type="number" min="0.05" max="5" step="any" disabled required></label>
+        <label>Clearance margin (m)<input name="marginM" type="number" min="0" max="1" step="any" disabled required></label>
+      </div>
+    </fieldset>
+    <button id="prepare" type="submit" disabled>Prepare field record</button>
+    <p id="status" role="status"></p>
+    <section id="result" hidden>
+      <h2>Ready for the worker</h2>
+      <a id="download" download="doorway-field-record.json">Download field record</a>
+      <p>Transfer the JSON and both original videos to your worker. Use the original file bytes and fresh output folders.</p>
+      <details><summary>Prepare, mark and check the two walks</summary>
+        <p>Run these commands at the root of the BrainSNN checkout. Replace the two video paths with your originals.</p>
+        <pre><code>python -m robotics.world_worker.doorway_trial prepare --forward walk-in.mov --reverse walk-out.mov --field-record doorway-field-record.json --out cases
+python -m http.server 8000 --bind 127.0.0.1 --directory cases</code></pre>
+        <p>On the worker computer open <code>http://127.0.0.1:8000/forward/challenge/control/annotate.html</code>. Mark the same endpoint in two or more frames and assign the endpoints to each span. Download the worksheet as <code>forward.json</code>. Repeat for <code>/reverse/challenge/control/annotate.html</code> and save as <code>reverse.json</code>.</p>
+        <pre><code>python -m robotics.world_worker.doorway_trial run --cases cases --out run --camera-only --forward-marks forward.json --reverse-marks reverse.json
+python -m robotics.world_worker.doorway_trial assess --cases cases --run-dir run --out assessment</code></pre>
+        <p>Open <code>assessment/doorway-trial.json</code> in <a href="./qualification.html">Reconstruction and route checks</a>. The camera check scores the three withheld distances for each walk. The full robot trial additionally needs a footprint and supported free space.</p>
+      </details>
+      <p>Changing a reading requires a new field record.</p>
+    </section>
+  </form>
+  <noscript>Enable JavaScript to check the files and prepare the record on this device.</noscript>
+</main>
+</body>
+</html>

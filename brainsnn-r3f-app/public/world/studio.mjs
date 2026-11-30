@@ -241,6 +241,12 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
       frame.src = next.pathname + next.search + next.hash;
     }
     document.documentElement.dataset.workbench = 'open';
+    if (early) {
+      // The doorway already scrolled here. Preserve input focus and scroll if
+      // someone started using the iframe while the full workspace was loading.
+      if (document.activeElement !== frame) title.focus({ preventScroll: true });
+      return;
+    }
     root.scrollIntoView({ block: 'start', behavior: 'instant' });
     settleUntil = Date.now() + 8000;
     title.focus({ preventScroll: true });
