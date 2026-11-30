@@ -46,14 +46,16 @@ UPLOAD_SUFFIXES = {'image': ['.jpg', '.jpeg', '.png', '.webp'], 'video': ['.mp4'
                    'cloud': ['.json'], 'capture': ['.json'], 'replay': ['.json'], 'ifc': ['.ifc'], 'asbuilt': ['.json'],
                    'splat': ['.ply'], 'repair': ['.json'], 'survey': ['.ply'], 'localization': ['.json'],
                    'motion': ['.bvh'], 'retarget': ['.json'], 'biomech-model': ['.osim'],
-                   'biomech-motion': ['.mot', '.sto'], 'biomech-options': ['.json'], 'biomech-loads': ['.json']}
+                   'biomech-motion': ['.mot', '.sto'], 'biomech-options': ['.json'], 'biomech-loads': ['.json'],
+                   'site-camera-options': ['.json']}
 # These layers are private engine grants, never an implicit expansion of a
 # visitor's existing image/video or inspect access. Limits match each parser.
 LAYER_UPLOADS = {'splat': ('splat-repair', 64 * MIB), 'repair': ('splat-repair', 256 * 1024),
                  'survey': ('localization-map', 64 * MIB), 'localization': ('localization-map', 16 * MIB),
                  'motion': ('motion-retarget', 8 * MIB), 'retarget': ('motion-retarget', 16 * 1024),
                  'biomech-model': ('biomechanics', 8 * MIB), 'biomech-motion': ('biomechanics', 8 * MIB),
-                 'biomech-options': ('biomechanics', 32 * 1024), 'biomech-loads': ('biomechanics', 8 * MIB)}
+                 'biomech-options': ('biomechanics', 32 * 1024), 'biomech-loads': ('biomechanics', 8 * MIB),
+                 'site-camera-options': ('site-camera-detection', 8192)}
 NUMERICAL_ENV = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')
 SOMA_ENV = ('WORLD_SOMA_RUNTIME_DIR', 'WORLD_SOMA_DEVICE', 'WARP_CACHE_PATH')
 
@@ -62,7 +64,7 @@ class UploadBody(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     kind: Literal['image', 'video', 'cloud', 'capture', 'replay', 'ifc', 'asbuilt',
                   'splat', 'repair', 'survey', 'localization', 'motion', 'retarget',
-                  'biomech-model', 'biomech-motion', 'biomech-options', 'biomech-loads']
+                  'biomech-model', 'biomech-motion', 'biomech-options', 'biomech-loads', 'site-camera-options']
     size: int = Field(gt=0, le=VIDEO_BYTES, strict=True)
 
 class JobBody(BaseModel):
@@ -244,6 +246,8 @@ def validate_media(path: Path, kind: str):
             from .localization_job import validate_upload
         elif kind in ('motion', 'retarget'):
             from .motion_retarget import validate_upload
+        elif kind == 'site-camera-options':
+            from .site_camera_job import validate_upload
         else:
             from .biomechanics import validate_upload
         try:
@@ -302,6 +306,12 @@ def validate_layer_inputs(engine, checked, source_job):
                 raise ValueError('Repair request must bind the exact original Gaussian PLY.')
         except (ValueError, TypeError) as error:
             raise HTTPException(422, str(error)[:300])
+    elif engine == 'site-camera-detection':
+        from .site_camera_job import validate_request_inputs
+        try:
+            validate_request_inputs(checked, has_source=source_job is not None)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise HTTPException(422, str(error)[:300]) from None
     elif engine == 'motion-retarget':
         if kinds != ['motion', 'retarget']:
             raise HTTPException(422, 'Motion retargeting requires one motion and one retarget request.')
@@ -799,7 +809,10 @@ def create_app(*, root: Path | None = None, token: str | None = None, adapters: 
             for uid in body.upload_ids:
                 item=store.upload(uid, principal.owner_id)
                 if item['offset']!=item['size'] or item['kind'] not in engine['input_kinds']:raise HTTPException(422,'Incomplete or unsupported source.')
-                checked.append((item['kind'], validate_media(store.upload_path(uid, principal.owner_id),item['kind'])))
+                parsed = validate_media(store.upload_path(uid, principal.owner_id), item['kind'])
+                if body.engine == 'site-camera-detection' and item['kind'] in ('image', 'video'):
+                    parsed = item['name']
+                checked.append((item['kind'], parsed))
             if body.source_job is not None:
                 if engine.get('source_job') is not True:raise HTTPException(422,'This engine does not read an earlier job.')
                 if store.job(body.source_job, principal.owner_id)['status']!='complete':raise HTTPException(409,'The earlier job has not completed.')

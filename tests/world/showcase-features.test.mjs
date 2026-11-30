@@ -42,7 +42,7 @@ test('every showcase destination connects to an existing control or an implement
       assert.ok(page.includes('id="' + target.slice(1) + '"'), target);
       continue;
     }
-    const pageTarget = target === '/world/facility.html?schedule=1' ? '/world/facility.html' : target;
+    const pageTarget = ['/world/facility.html?schedule=1', '/world/facility.html?camera=1'].includes(target) ? '/world/facility.html' : target;
     const local = /^\/world\/([a-z-]+\.html)(?:#([a-z0-9-]+))?$/u.exec(pageTarget);
     if (local) {
       const [, filename, fragment] = local;

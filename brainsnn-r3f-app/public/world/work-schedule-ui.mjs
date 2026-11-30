@@ -1,3 +1,4 @@
+import {mountSiteCamera} from './site-camera-ui.mjs';
 import {MAX_SCHEDULE_BYTES, SCHEDULE_HEADER, isScheduleDate, parseScheduleCsv} from './work-schedule.mjs';
 import {MAX_REPLAY_BYTES, appendScheduleEvent, evaluateSchedule, exportScheduleReplay, exportScheduleTransitions, importScheduleReplay} from './work-schedule-events.mjs';
 
@@ -52,7 +53,7 @@ function planSvg(parts, frame) {
   return `<svg class="ws-map" viewBox="0 0 ${width} ${height}" role="group" aria-label="Work areas in plan view">${shapes.join('')}</svg>`;
 }
 
-export function mountWorkSchedule({host, review, displayParts = review.parts, onFocus = () => {}, onSelect = () => {}, onStatuses = () => {}, isCurrent = () => true, download, exampleCsv}) {
+export function mountWorkSchedule({host, review, displayParts = review.parts, onFocus = () => {}, onSelect = () => {}, onStatuses = () => {}, isCurrent = () => true, download, exampleCsv, cameraMode = false}) {
   const root = typed('section');
   root.className = 'work-schedule';
   root.dataset.workSchedule = '';
@@ -69,6 +70,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
   let activeId = null, componentId = null, fileEpoch = 0, saveRevision = 0, dirty = false, pending = null;
   let linked = new Map(), byId = new Map(), byState = new Map(), mapNodes = new Map();
   let transitionRangeEdited = false;
+  let closeCamera, cameraDraft = null;
   const current = () => !stop.signal.aborted && isCurrent();
   const ready = () => { if (!current()) throw Error('Reopen the compiled model to continue with its schedule.'); };
   function status(text, error = false) {
@@ -95,6 +97,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
       <div class="ws-main"><div class="ws-activities"><h4>Activities</h4><p class="ws-note">Scenario status at the selected time</p><div data-ws-list role="group" aria-label="Scheduled activities"></div></div>
       <div class="ws-plan"><h4>Work areas</h4><div data-ws-map></div><p class="ws-note" data-ws-map-note></p></div></div>
       <section class="ws-inspector" data-ws-inspector aria-label="Selected activity"></section>
+      <div data-ws-camera></div>
       <details class="ws-resources"><summary>Crews and equipment</summary><div data-ws-resources></div></details>
       <details class="ws-events"><summary>Record an event</summary><p>Field reports and review decisions keep the source you enter. Simulated holds affect the scenario only.</p><form data-ws-form>
       <div class="ws-grid">${formLabel('Event type',fieldSelect('kind',Object.entries(eventNames).map(([v,l])=>option(v,l)).join('')))}
@@ -109,6 +112,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
       ${button('transitions','Download transitions JSON')}</details>
       <div class="ws-footer">${button('export','Export replay JSON')}<p>Includes the frozen baseline, dated events and model identity. Export to resume this local session.</p></div>
     </div>`;
+  if (cameraMode) q('[data-ws-body]').prepend(q('[data-ws-camera]'));
   q('[data-ws-component-id]').textContent = q('[data-ws-inventory]').value;
   q('[data-ws-map]').innerHTML = planSvg(displayParts, review.frame);
   mapNodes = new Map([...q('[data-ws-map]').querySelectorAll('[data-ws-part]')].map(node => [node.dataset.wsPart,node]));
@@ -120,6 +124,8 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
 
   function install(nextBaseline, nextEvents, isSample = false) {
     ready();
+    closeCamera?.();
+    clearCameraDraft();
     baseline = nextBaseline;
     events = nextEvents;
     byId = new Map(baseline.activities.map(a => [a.id,a]));
@@ -148,11 +154,62 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     update();
     drawFields();
     onSelect(componentId);
+    closeCamera = mountSiteCamera({
+      host:q('[data-ws-camera]'), baseline, download, isCurrent:current,
+      onDraft:prepareCameraDraft, onInvalidateDraft:clearCameraDraft, cameraMode, loadExample:cameraMode && isSample,
+    });
+  }
+
+  function clearCameraDraft() {
+    if (!cameraDraft) return;
+    cameraDraft = null;
+    field('source').readOnly = false;
+    field('source').value = '';
+    field('reason').value = '';
+  }
+
+  function prepareCameraDraft(kind, receipt) {
+    ready();
+    const a = byId.get(receipt.activityId);
+    const authored = receipt.source.kind === 'authored';
+    if (receipt.decision !== 'confirmed' || (kind !== 'hold' && (kind !== 'observe' || authored)) ||
+        receipt.sceneBinding !== baseline.binding || !a || a.zone !== receipt.zone.zoneName) {
+      throw Error('This sighting cannot be used with the selected schedule activity.');
+    }
+    const source = (authored ? 'Authored camera review ' : 'Camera review ') + receipt.receiptSha256 +
+      ' / frame ' + receipt.frame.image.sha256;
+    if (events.some(event=>event.kind === kind && event.source === source)) {
+      throw Error('This review already has that event in the schedule journal.');
+    }
+    clearCameraDraft();
+    selectActivity(a.id);
+    field('kind').value = kind;
+    drawFields();
+    if (kind === 'hold') {
+      field('targetType').value = 'activity';
+      drawTargets();
+      field('targetId').value = a.id;
+    } else {
+      field('activityId').value = a.id;
+      field('state').value = 'unknown';
+    }
+    // Preserve capture time in the reason even when the journal has already advanced.
+    const captured = receipt.frame.capturedAtUtc;
+    const effective = events.length && events.at(-1).at > captured ? events.at(-1).at : captured;
+    field('at').value = inputTime(effective);
+    field('source').value = source;
+    field('source').readOnly = true;
+    field('reason').value = (receipt.reviewer + ' confirmed a sighting at ' + captured + ' in ' + a.zone +
+      (authored ? ' in the authored rehearsal.' : '.')).slice(0,512);
+    cameraDraft = {activityId:a.id, kind};
+    q('.ws-events').open = true;
+    field('reason').focus();
   }
 
   function selectActivity(id, notify = true) {
     const a = byId.get(id);
     if (!a) return;
+    if (cameraDraft && cameraDraft.activityId !== id) clearCameraDraft();
     activeId = id;
     if (!a.componentIds.includes(componentId)) componentId = a.componentIds[0];
     drawSelection();
@@ -173,6 +230,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     if (inspect || !matches.some(a => a.id === activeId)) activeId = highestPriority(matches)?.id ?? null;
     drawSelection();
     syncEventSelection();
+    if (cameraDraft && cameraDraft.activityId !== activeId) clearCameraDraft();
     if (notify && id) onSelect(id);
   }
 
@@ -310,6 +368,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
 
   function add(event) {
     events = appendScheduleEvent(baseline, events, event);
+    clearCameraDraft();
     cursor = events.at(-1).at;
     step = events.length;
     saveRevision++;
@@ -375,6 +434,9 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     try {
       ready();
       const {at,...data} = Object.fromEntries(new FormData(event.target));
+      if (cameraDraft && (data.kind !== cameraDraft.kind ||
+          (data.kind === 'hold' ? data.targetType !== 'activity' || data.targetId !== cameraDraft.activityId
+            : data.activityId !== cameraDraft.activityId))) throw Error('Review the sighting again after changing the activity.');
       add({id:newId(),...data,at:utc(at)});
       field('reason').value = '';
     } catch(error) { status(error.message,true); }
@@ -480,8 +542,9 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     const target = event.target;
     try {
       ready();
+      if (cameraDraft && ['kind','targetType','targetId','activityId'].includes(target.dataset.wsField)) clearCameraDraft();
       if (target.matches('[data-ws-inventory]')) q('[data-ws-component-id]').textContent = target.value;
-      else if (target.type === 'file') void loadFile(target);
+      else if (target.matches('[data-ws-input="csv"],[data-ws-input="replay"]')) void loadFile(target);
       else if (target === field('from') || target === field('through')) transitionRangeEdited = true;
       else if (target.matches('[data-ws-linked-part]')) selectComponent(target.value,true);
       else if (target === field('kind')) drawFields();
@@ -507,6 +570,6 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
   return {
     select: id=>selectComponent(id),
     inspect: id=>selectComponent(id,false,true),
-    dispose() { fileEpoch++; stop.abort(); root.remove(); },
+    dispose() { fileEpoch++; closeCamera?.(); stop.abort(); root.remove(); },
   };
 }

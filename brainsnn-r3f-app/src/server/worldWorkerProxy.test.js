@@ -239,7 +239,7 @@ it('world processing: private processing uploads stay with owner sessions', asyn
   try {
     const visitor=(await web.call('/api/world/session',{method:'POST',body:{}})).data.token;
     const owner=(await web.call('/api/world/session',{method:'POST',body:{passcode:PASSCODE}})).data.token;
-    for(const [kind,name] of [['ifc','prior.ifc'],['asbuilt','review.json'],['splat','source.ply'],['repair','repair.json'],['survey','scan.ply'],['localization','map.json'],['motion','human.bvh'],['retarget','motion.json'],['biomech-model','body.osim'],['biomech-motion','movement.mot'],['biomech-options','options.json'],['biomech-loads','forces.json']]) {
+    for(const [kind,name] of [['ifc','prior.ifc'],['asbuilt','review.json'],['splat','source.ply'],['repair','repair.json'],['survey','scan.ply'],['localization','map.json'],['motion','human.bvh'],['retarget','motion.json'],['biomech-model','body.osim'],['biomech-motion','movement.mot'],['biomech-options','options.json'],['biomech-loads','forces.json'],['site-camera-options','site-camera-options.json']]) {
       const body={kind,name,size:5},before=worker.seen.length;
       assert.equal((await web.call('/api/world/worker/v1/uploads',{method:'POST',token:visitor,body})).status,403);
       assert.equal(worker.seen.length,before,'Private upload never reaches the upstream.');

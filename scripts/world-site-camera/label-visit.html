@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Label a camera visit | BrainSNN</title>
+<style>
+  :root { color-scheme:dark; background:#0b1218; color:#edfbfc; font:1rem/1.4 system-ui,sans-serif; }
+  *, *::before, *::after { box-sizing:border-box; }
+  body { max-width:54rem; margin:auto; padding:1rem; }
+  h1 { font-size:clamp(1.5rem,4vw,2.3rem); margin:.35em 0; }
+  label { min-width:0; max-width:100%; display:inline-flex; flex-direction:column; gap:.25rem; }
+  .row { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; margin:.75rem 0; }
+  select,input,button { font:inherit; padding:.55rem; background:#172630; color:inherit; border:1px solid #6c858c; border-radius:.35rem; }
+  input { min-width:0; max-width:100%; }
+  button { cursor:pointer; }
+  button[aria-pressed=true] { background:#9de8d3; color:#0b191a; }
+  button:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #68eaff; }
+  figure { position:relative; margin:0; }
+  img,svg { width:100%; height:auto; display:block; }
+  svg { position:absolute; inset:0; height:100%; pointer-events:none; }
+  polygon { fill:#68eaff18; stroke:#68eaff; stroke-width:2px; vector-effect:non-scaling-stroke; }
+  #message { min-height:1.4em; }
+</style>
+<h1>Label a camera visit</h1>
+<p id="context"></p>
+<p>Inspect the outlined bay. Mark occupied when a selected object is visibly standing in the bay, or empty when you can see the bay is empty of those objects. Use unscorable when the image cannot establish either.</p>
+<div class="row">
+  <label>Reviewer<input id="reviewer" maxlength="160" autocomplete="off"></label>
+  <label>Capture origin<select id="kind"><option value="unconfirmed">Choose origin</option><option value="site-visit">Recorded site visit</option><option value="authored">Authored or synthetic</option></select></label>
+</div>
+<p id="frame-info"></p>
+<figure>
+  <img id="photo" alt="Original fixed-camera frame">
+  <svg aria-label="Registered bay polygon" role="img" viewBox="0 0 1 1" preserveAspectRatio="none"><polygon id="zone"></polygon></svg>
+</figure>
+<div class="row" id="choices" aria-label="Observed bay state">
+  <button data-truth="occupied">Occupied</button><button data-truth="empty">Empty</button><button data-truth="unscorable">Unscorable</button>
+  <label>Reason for unscorable<input id="reason" maxlength="500"></label>
+</div>
+<div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="save">Download labels</button><label>Resume saved labels<input type="file" id="load" accept="application/json,.json"></label></div>
+<p id="message" aria-live="polite"></p>
+<!--REVIEW-DATA-->
+<script>
+'use strict';
+const {labels,images,polygon,zoneName,classes}=JSON.parse(document.getElementById('data').textContent);
+const byId=id=>document.getElementById(id);
+const fixedOrigin=labels.captureKind==='authored';
+let index=0;
+byId('context').textContent=zoneName+' · '+labels.visitId+' · '+classes.join(', ');
+byId('zone').setAttribute('points',polygon.map(point=>point.join(',')).join(' '));
+byId('kind').value=labels.captureKind;
+byId('kind').disabled=fixedOrigin;
+function render(){
+  const frame=labels.frames[index];
+  byId('frame-info').textContent='Frame '+(index+1)+' of '+labels.frames.length+' · '+frame.capturedAtUtc+' · '+
+    labels.frames.filter(f=>f.truth!=='unlabelled').length+' labelled';
+  byId('photo').src='data:image/jpeg;base64,'+images[index];
+  byId('reason').value=frame.reason;
+  byId('reason').disabled=frame.truth!=='unscorable';
+  byId('prev').disabled=index===0;
+  byId('next').disabled=index===labels.frames.length-1;
+  for(const button of document.querySelectorAll('[data-truth]')){
+    button.setAttribute('aria-pressed',String(frame.truth===button.dataset.truth));
+  }
+}
+byId('choices').onclick=e=>{
+  const truth=e.target.dataset.truth;
+  if(!truth)return;
+  const frame=labels.frames[index];
+  frame.truth=truth;
+  if(truth!=='unscorable')frame.reason='';
+  render();
+  if(truth==='unscorable')byId('reason').focus();
+};
+byId('reason').oninput=e=>{labels.frames[index].reason=e.target.value;};
+byId('reviewer').oninput=e=>{labels.reviewer=e.target.value;};
+byId('kind').onchange=e=>{labels.captureKind=e.target.value;};
+byId('prev').onclick=()=>{if(index>0){index--;render();}};
+byId('next').onclick=()=>{if(index+1<labels.frames.length){index++;render();}};
+byId('save').onclick=()=>{
+  const blob=new Blob([JSON.stringify(labels,null,2)+'\n'],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=labels.visitId+'-labels.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  byId('message').textContent='Saved '+labels.frames.filter(f=>f.truth!=='unlabelled').length+' of '+labels.frames.length+' labels.';
+};
+byId('load').onchange=async e=>{
+  try {
+    const file=e.target.files[0];
+    if(!file)return;
+    if(file.size>512*1024)throw Error('Label file exceeds 512 KiB.');
+    const saved=JSON.parse(await file.text());
+    const keys=['schema','evidenceSha256','zoneSha256','cameraId','viewId','visitId','sourceSha256'];
+    if(keys.some(k=>saved[k]!==labels[k])||!Array.isArray(saved.frames)||saved.frames.length!==labels.frames.length)throw Error('Choose labels for this visit and zone.');
+    if(typeof saved.reviewer!=='string'||saved.reviewer.length>160||!['authored','site-visit','unconfirmed'].includes(saved.captureKind)
+      ||(fixedOrigin&&saved.captureKind!=='authored'))throw Error('Invalid reviewer or capture origin.');
+    const previous=new Map(saved.frames.map(f=>[f.id,f]));
+    for(const frame of labels.frames){
+      const item=previous.get(frame.id);
+      if(!item||item.imageSha256!==frame.imageSha256||item.capturedAtUtc!==frame.capturedAtUtc
+        ||!['occupied','empty','unscorable','unlabelled'].includes(item.truth)||typeof item.reason!=='string'||item.reason.length>500)throw Error('Saved frame does not match this visit.');
+    }
+    for(const frame of labels.frames){const item=previous.get(frame.id);frame.truth=item.truth;frame.reason=item.reason;}
+    labels.reviewer=saved.reviewer;labels.captureKind=saved.captureKind;
+    byId('reviewer').value=labels.reviewer;byId('kind').value=labels.captureKind;
+    const blank=labels.frames.findIndex(f=>f.truth==='unlabelled');
+    index=blank>=0?blank:0;render();byId('message').textContent='Labels restored.';
+  }catch(error){byId('message').textContent=error.message;}
+  e.target.value='';
+};
+render();
+</script>
+</html>
