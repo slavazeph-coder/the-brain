@@ -167,3 +167,13 @@
   .fd-door, .fd-pill { transition: none; }
   .fd-door:hover { transform: none; }
 }
+
+/* First screen for everyone: three big picture steps right under the hero (docs/one-product-audit.md, "Plain words"). */
+.fd-pill-big { min-height: 56px; padding: 0 30px; font-size: 1.05rem; }
+.fd-steps { padding: 8px 0 56px; }
+.fd-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.fd-steps li { display: flex; flex-direction: column; gap: 6px; padding: 22px; border: 1px solid var(--fd-line); border-radius: 16px; background: var(--fd-surface); }
+.fd-steps strong { font-size: 1.15rem; color: var(--fd-ink); }
+.fd-steps li > span:last-child { color: var(--fd-muted); font-size: 1rem; }
+.fd-step-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 14px; background: rgba(104, 234, 255, .1); color: var(--fd-accent); }
+@media (max-width: 720px) { .fd-steps ol { grid-template-columns: 1fr; } .fd-steps li { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; } .fd-step-icon { margin: 0; } .fd-steps li > span:last-child { flex-basis: 100%; } }

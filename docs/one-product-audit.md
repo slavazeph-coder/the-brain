@@ -27,6 +27,15 @@ save and API) with a "Show me" button, progress dots and a finish screen that ha
 features of its own; every step opens the tool a customer would use. Start it from "Take the tour" on the homepage
 or the Workspace, or link `/world/?tour=1`. Tests: `tests/world/tour.test.mjs` and the playground smoke.
 
+## Plain words (added the same day)
+
+The owner asked that "a 6 to 90 year old would understand the moment they open the website". The first screens now
+say what BrainSNN is in a child's words: "Film a room. See it in 3D." with three picture steps (Film it, See it in 3D,
+Use it) and one big "Try it now" button that starts the tour. Business detail moved below the first screen.
+`tests/world/plain-language.test.mjs` scores the homepage first screen, the Workspace intro and every tour step:
+Flesch-Kincaid grade at most 6 and no industry words (digital twin, DXF, IFC, API, metric, pipeline...). The homepage
+first screen went from grade 4.9 with four jargon words to grade 1.2 with none.
+
 ## Next, in order
 
 1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):

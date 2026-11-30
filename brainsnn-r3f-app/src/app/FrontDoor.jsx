@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Box, Share2, Video } from 'lucide-react';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { track } from '../lib/analytics.js';
 import '@fontsource/newsreader/latin-300.css';
@@ -129,18 +129,25 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">Video to digital twin · renovation, real estate, robotics</p>
-          <h1 id="fd-title">Film a space. <span>Get its digital twin and plans.</span></h1>
-          <p className="fd-lead">Record a phone video of a room, a home or a site. BrainSNN turns it into a 3D digital twin, scaled with one tape measurement, and floor plans your team can open (DXF, IFC). Renovation, real estate and robotics teams work from it in the Workspace; your own software gets the same results through the API.</p>
+          <p className="fd-eyebrow">3D copies of real places</p>
+          <h1 id="fd-title">Film a room. <span>See it in 3D.</span></h1>
+          <p className="fd-lead">Walk around a room with your phone camera. BrainSNN turns the video into a 3D copy of the room. You can measure it, change it and share it.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/?tour=1" onClick={() => track('front_door_opened', { door: 'tour' })}>Take the tour <ArrowRight size={16} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot</a>
-            <a className="fd-pill" href="/world/?open=developer-platform" onClick={() => track('front_door_opened', { door: 'platform-hero' })}>Try the API</a>
+            <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/?tour=1" onClick={() => track('front_door_opened', { door: 'tour' })}>Try it now <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>For businesses</a>
           </div>
         </section>
 
+        <section className="fd-steps" aria-label="How it works">
+          <ol>
+            <li><span className="fd-step-icon" aria-hidden="true"><Video size={30} /></span><strong>1. Film it</strong><span>Walk around the room with your phone.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Box size={30} /></span><strong>2. See it in 3D</strong><span>Spin it, measure it and fix what is wrong.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Share2 size={30} /></span><strong>3. Use it</strong><span>Plan a renovation, test a robot or share it.</span></li>
+          </ol>
+        </section>
+
         <section className="fd-formats" aria-labelledby="fd-formats-title">
-          <p id="fd-formats-title" className="fd-eyebrow">Delivered in the formats your team already uses</p>
+          <p id="fd-formats-title" className="fd-eyebrow">Works with the files builders and robot makers already use</p>
           <ul>{FORMATS.map((format) => <li key={format}>{format}</li>)}</ul>
         </section>
 

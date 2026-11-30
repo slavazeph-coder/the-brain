@@ -86,9 +86,9 @@ const AGENT_LAB = {
 // The homepage: three doors (Walk, World Builder, API). Unknown paths fall back to it.
 const HOME = {
   positioning: 'walk-world-api-v1',
-  title: 'BrainSNN | Video to digital twin and plans',
-  description: 'Record a phone video of a space and get its 3D digital twin and floor plans (DXF, IFC), for renovation, real estate and robotics, in the BrainSNN Workspace or through the API.',
-  heading: 'Film a space. Get its digital twin and plans.',
+  title: 'BrainSNN | Film a room. See it in 3D.',
+  description: 'Film a room with your phone and BrainSNN turns it into a 3D copy you can measure, change and share. Builders plan renovations with it and robot makers test robots in it.',
+  heading: 'Film a room. See it in 3D.',
   body: [
     'Walk: walk a space with your phone and tap features as you pass them. Export GeoPackage, GPX or CSV. Map position comes from the phone’s own GPS accuracy; shapes and distances are not measured.',
     'World Builder: turn a walk video, photos or a scan into an editable 3D world, move objects and try a robot route. Scale stays unverified until you check a known length, and robot routes are planning previews, not physical robot execution.',

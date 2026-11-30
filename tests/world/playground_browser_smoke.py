@@ -80,7 +80,7 @@ def check(browser, viewport):
     dock.get_by_role('button', name='Show me').click()
     ready(page, 'Developer platform')
     dock.get_by_role('button', name='Finish').click()
-    expect(dock.get_by_role('heading', name='You have seen the whole loop.')).to_be_visible()
+    expect(dock.get_by_role('heading', name='You have seen it all.')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'the tour dock fits the screen'
     dock.get_by_role('button', name='Close the tour').click()
     expect(dock).to_be_hidden()

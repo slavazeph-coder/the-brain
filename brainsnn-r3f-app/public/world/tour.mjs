@@ -10,18 +10,18 @@
 export const TOUR_KEY = 'brainsnn-workspace-tour-v1';
 
 export const TOUR_STEPS = [
-  { id: 'capture', slug: 'add-photos-or-a-walkthrough', title: 'Capture a space',
-    say: 'On a real job you film the room with your phone or add photos. Open the capture tool to see what it takes; the next steps use a sample room, so you do not need a video now.' },
-  { id: 'twin', slug: 'inspect-points-splats-or-meshes', title: 'See its digital twin',
-    say: 'The capture becomes a 3D model you can orbit and measure. Open the viewer and try the practice reading room.' },
-  { id: 'plans', slug: 'make-a-building-model', title: 'Get the plans',
-    say: 'Walls, floor and openings become a building model with floor plans you can export (DXF, IFC) and quantities.' },
+  { id: 'capture', slug: 'add-photos-or-a-walkthrough', title: 'Film a room',
+    say: 'Walk around a room with your phone camera. That video is all BrainSNN needs. Tap Show me to see where videos go. The next steps use a sample room.' },
+  { id: 'twin', slug: 'inspect-points-splats-or-meshes', title: 'See it in 3D',
+    say: 'The video becomes a 3D copy of the room. Spin it and look at it from any side. Try the sample reading room.' },
+  { id: 'plans', slug: 'make-a-building-model', title: 'Get a floor plan',
+    say: 'BrainSNN finds the walls, the floor and the doors and draws a plan for you, like a blueprint.' },
   { id: 'renovation', slug: 'compare-a-model-with-its-source', title: 'Check a renovation',
-    say: 'Lay the model over what was captured and see what matches, what moved and what is missing, part by part.' },
-  { id: 'robotics', slug: 'run-a-practice-route', title: 'Plan a robot route',
-    say: 'Put a robot in the same space and let it find a route. Move a box and see the route change.' },
-  { id: 'share', slug: 'developer-platform', title: 'Keep it and connect it',
-    say: 'Save the result as a project and reach it from your own software. The developer platform has a sandbox: no key needed.' },
+    say: 'Put the plan on top of the real room. See what is the same, what moved and what is missing.' },
+  { id: 'robotics', slug: 'run-a-practice-route', title: 'Send a robot',
+    say: 'Pick a robot and watch it find its way across the room. Move a box and it finds a new way.' },
+  { id: 'share', slug: 'developer-platform', title: 'Save it and share it',
+    say: 'Keep your room as a project and share it. Companies can connect it to their own software. You can try that here too.' },
 ];
 
 function load(storage) {
@@ -71,10 +71,10 @@ export function createTour({ open, actions = {}, doc = document, storage = globa
     const close = el('button', { type: 'button', class: 'tour-close', 'aria-label': 'Close the tour', text: '×', onclick: () => hide() });
     if (!step) {
       dock.append(el('header', { class: 'tour-head' }, el('p', { class: 'tour-count', text: 'Tour complete' }), close),
-        el('h2', { id: 'tour-title', tabindex: '-1', text: 'You have seen the whole loop.' }),
-        el('p', { class: 'tour-say', text: 'Capture, twin, plans, renovation, robots and the API are one workspace. Every other tool is in the bar above, and Find a tool searches all of them.' }),
+        el('h2', { id: 'tour-title', tabindex: '-1', text: 'You have seen it all.' }),
+        el('p', { class: 'tour-say', text: 'Film it, see it in 3D, plan, check, send a robot and share: it all happens here. Every other tool is in the bar above. Find a tool looks through all of them.' }),
         el('div', { class: 'tour-actions' },
-          el('button', { type: 'button', class: 'tour-primary', text: 'Start from a video', onclick: () => { hide(); actions.startFromVideo?.(); } }),
+          el('button', { type: 'button', class: 'tour-primary', text: 'Use my own video', onclick: () => { hide(); actions.startFromVideo?.(); } }),
           el('button', { type: 'button', class: 'tour-secondary', text: 'Find a tool', onclick: () => { hide(); actions.findTool?.(); } }),
           el('button', { type: 'button', class: 'tour-link', text: 'Take it again', onclick: () => { state.restart(); persist(); render({ focus: true }); } })), dots);
     } else {
