@@ -51,6 +51,11 @@ object's footprint and height (`tests/world/room-renderer.test.mjs` checks that 
 where physics matters (the robot task views and the Arena's deformable scenes); adding it here would make the map heavier without changing a
 single route. Moving scenes over time ("4D") are in Labs (`open4dgs`). "5D" has no meaning we could build.
 
+The owner then asked for Genesis World. It runs in Python, not in a browser, so it cannot draw this room. It now
+does the job it is good at: Save and share offers **Download a physics test for Genesis World**, one Python file that
+rebuilds the reviewed room and drives the robot along the route with mass and contacts, then reports what it touched.
+Verified in Genesis World 1.5.0; see `docs/genesis-world-export.md`.
+
 Cost: the bundle is about 200 KB compressed (197 KB gzip). It is cached by the service worker with the rest of the Workspace and
 works offline. Without WebGL, or with `/world/?view=map`, the Workspace keeps the flat map.
 

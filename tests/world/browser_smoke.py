@@ -391,6 +391,11 @@ def check_app_shell(browser):
     page.evaluate("()=>{navigator.share=async()=>{throw new TypeError('no share sheet');};}")
     with page.expect_download() as event:page.locator('[data-action=proof]').click()
     assert event.value.suggested_filename=='brainsnn-proof.json'
+    # Physics test for Genesis World: a Python file built from this map, robot and route, loaded on first use.
+    with page.expect_download() as event:page.locator('[data-action=genesis-export]').click()
+    assert re.fullmatch(r'brainsnn-[a-z0-9-]+-genesis\.py',event.value.suggested_filename),event.value.suggested_filename
+    script=Path(event.value.path()).read_text(encoding='utf-8')
+    assert script.startswith('#!/usr/bin/env python3\n"""BrainSNN room for Genesis World') and "MAP = json.loads(r'''" in script
     # Dismissal is not an error and does not download.
     page.evaluate("()=>{window.__dl=0;document.addEventListener('click',e=>{if(e.target.download)window.__dl++;},true);navigator.share=async()=>{const e=new Error('cancel');e.name='AbortError';throw e;};}")
     page.locator('[data-action=proof]').click();page.wait_for_timeout(300);assert page.evaluate('window.__dl')==0
