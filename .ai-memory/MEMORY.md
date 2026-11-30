@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Enterprise readiness](enterprise-readiness-2026-11-30.md) — Nov 30: security headers + security.txt, audit log and project deletion (API, sandbox, console), Team view, `/trust/` page, all inside the Workspace. Owner-only blockers ranked in `docs/enterprise-readiness.md`; backups first.
+
 → [Fixed-camera delivery bay review](../docs/world-site-camera.md) links retained detector frames to the exact schedule area. Reviewed sightings are distinct from simulated holds and field reports. The two-visit benchmark supplies the qualification path.
 
 → [Work schedules in World Builder](../docs/world-work-schedule.md) — source-bound planner CSV, simulated holds and reviewed field records, plus typed IFC baseline export. The doorway trial is authored.

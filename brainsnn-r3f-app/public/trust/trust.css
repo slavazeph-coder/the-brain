@@ -1,0 +1,12 @@
+/* The trust page uses the API guide's register (api-guide.css); these rules only lay out its facts and index. */
+.trust .trust-index { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin-top: 1.2rem; font-size: .95rem; }
+.trust .trust-index a { min-height: 44px; display: inline-flex; align-items: center; }
+.trust .trust-facts { display: grid; grid-template-columns: minmax(10rem, 14rem) 1fr; gap: .9rem 1.6rem; margin: 1rem 0 0; }
+.trust .trust-facts dt { font-weight: 650; }
+.trust .trust-facts dd { margin: 0; color: var(--g-muted); line-height: 1.6; }
+.trust .trust-list { margin: 1rem 0 0; padding-left: 1.2rem; display: grid; gap: .5rem; line-height: 1.6; }
+.trust section { scroll-margin-top: 5rem; }
+@media (max-width: 680px) {
+  .trust .trust-facts { grid-template-columns: 1fr; gap: .25rem; }
+  .trust .trust-facts dd { margin-bottom: .8rem; }
+}

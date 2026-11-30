@@ -23,12 +23,12 @@ work in one **Workspace**, organised by application.
 
 | Kind | What it is | Where it lives | Count |
 | --- | --- | --- | --- |
-| Core platform capability | Capture a real space, build and edit its 3D world, keep results and evidence | Capture, World, Save & share | 30 |
+| Core platform capability | Capture a real space, build and edit its 3D world, keep results and evidence, govern access | Capture, World, Save & share | 32 |
 | Commercial application | Work a buyer pays for, built on the platform | Renovation, Robotics | 18 |
 | Developer tool | Build on the platform: API sandbox and explorer, client review, worker kits, exports | Developers | 7 |
 | Experimental research | Movement studies, the content engine, brain models, toys, previews | Labs (and two Robotics previews marked "Preview") | 23 |
 
-78 tools in all: World Builder's 53 activities and 25 BrainSNN tools outside it. Every one stays reachable in
+80 tools in all: World Builder's 53 activities and 27 BrainSNN tools outside it. Every one stays reachable in
 three ways:
 - from its area in the Workspace bar;
 - from Find a tool;
@@ -146,7 +146,7 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 
 | Check | What it covers |
 | --- | --- |
-| `tests/world/studio.test.mjs` | Area order and kinds; every tool in exactly one area (78); the content engine and toys only in Labs, never in an application area; slugs, deep links and area aliases |
+| `tests/world/studio.test.mjs` | Area order and kinds; every tool in exactly one area (80); the content engine and toys only in Labs, never in an application area; slugs, deep links and area aliases |
 | `tests/world/sandbox-route.test.mjs` | `?area=` and `?open=` forwarding and rejection |
 | `tests/world/site-links.test.mjs` | Every routed link in the site opens a real tool or area; the click router matches the catalogue |
 | `tests/world/playground_browser_smoke.py` | Built server, 1440/1280/390 px: the bar shows the seven areas in order on one row at 1440 px; Labs opens the Creative Engine without its site chrome; `?area=renovation` and `?area=robotics` open their tools (phones too); unknown areas and slugs open nothing |
@@ -187,7 +187,7 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 | Plan a gym floor | Robotics | `/arena/gym-pilot.html` | Has an example |
 | Robot test pricing | Robotics | `/arena/index.html#campaigns` | On this device |
 
-### Core platform (30)
+### Core platform (32)
 
 | Tool | Workspace area | Opens | Access |
 | --- | --- | --- | --- |
@@ -211,6 +211,8 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 | Try different layouts | World | `layer:scanedit` | Preview · Has an example |
 | Repair a selected area | World | `layer:repair` | Needs processing |
 | Find your results | Save & share | `section:unified-workspace` | On this device |
+| Team, access and audit log | Save & share | `/platform/#/team` | No key needed |
+| Security and trust | Save & share | `/trust/` | Public page |
 | Review notes and observations | Save & share | `tab:understand` | On this device |
 | Open saved projects | Save & share | `/world/projects.html` | Needs a workspace key |
 | Save a map and its route evidence | Save & share | `tab:evidence` | Needs a map |

@@ -32,7 +32,7 @@ await mkdir(OUT, { recursive: true });
 
 // Served verbatim from public/, so equal bytes mean this build is live.
 const VERBATIM = ['platform/platform.mjs', 'platform/platform-sandbox.mjs', 'platform/platform-catalog.mjs', 'platform/platform-explorer.mjs',
-  'platform/platform-workspace.mjs', 'platform/platform-planner.mjs', 'platform/platform-snippets.mjs', 'platform/platform-dom.mjs',
+  'platform/platform-workspace.mjs', 'platform/platform-organization.mjs', 'platform/platform-planner.mjs', 'platform/platform-snippets.mjs', 'platform/platform-dom.mjs',
   'platform/platform.css', 'brand/brand.css', 'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json'];
 
 const results = [];

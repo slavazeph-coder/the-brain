@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { createWorldProjectGovernance } from './worldProjectGovernance.js';
 import { createWorldProjectStore, PROJECT_LIMITS, ROLE_SCOPES, ProjectError, bad, digest, newId, canonical, json, iso } from './worldProjectStore.js';
 import { createWorldProjectObjectStore, WorldProjectObjectStoreError } from './worldProjectObjectStore.js';
 import { createWorldProjectMedia, sourceDownloadPath, validateSourceManifest } from './worldProjectMedia.js';
@@ -360,6 +361,8 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
     return {status:resourceId?200:201,body:{project:await aggregate(client,principal,projectId),resource:receipt}};
   }
   async function dispatch(req, path, principal, body) {
+    const governed=await governance.route(req.method,path,principal,body,req.headers['idempotency-key']);
+    if(governed)return governed;
     const method=req.method;
     if(method==='GET'&&path==='/me')return {status:200,body:{tenant:{id:principal.tenant_id,name:principal.tenant_name},actor:{id:principal.actor_id,name:principal.actor_name,role:principal.role},identity:principal.identity,scopes:principal.scopes,key:{id:principal.key_id,expires_at:principal.expires_at}}};
     if(method==='GET'&&path==='/usage'){scope(principal,'project:read');return {status:200,body:await usage(pool,principal)};}
@@ -416,6 +419,8 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
           const project=await aggregate(client,principal,projectId);
           const sources=(await client.query('SELECT * FROM brainsnn_world_sources WHERE tenant_id=$1 AND project_id=$2 ORDER BY created_at,id',[principal.tenant_id,projectId])).rows.map(retainedSource);
           const externalCount=sources.filter(s=>s.storage_kind==='object').length;
+          // Data leaving the workspace is an audit entry (src/server/worldProjectGovernance.js).
+          await store.securityEvent(client,principal.tenant_id,principal.actor_id,'project.exported',{project_id:projectId,sources:sources.length});
           const value={schema:'brainsnn.project-export.v2',project,sources,includes_all_source_bytes:externalCount===0,external_source_count:externalCount,exported_at:store.time(),physical_validated:false};
           return {status:200,body:{...value,integrity:{algorithm:'sha256',canonicalization:'sorted-object-keys-v1',sha256:digest(canonical(value)),authenticated_signature:false}}};
         });
@@ -430,6 +435,7 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
     }
     throw new ProjectError(404,'not-found','This project endpoint was not found.');
   }
+  const governance=createWorldProjectGovernance({store,objectStore,scope,runIdempotent,shape,text,identifier});
   const media=createWorldProjectMedia({store,objectStore,now,authenticate,runIdempotent,aggregate,checkCapacity,bump,
     publicSource,expected,shape,text,identifier,scope});
   async function handle(req,res,next=()=>{}) {
