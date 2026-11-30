@@ -68,7 +68,7 @@ function normalizeRates(value) {
 export function defaultReviewRates() {
   return [['wall-standard','Wall finish · standard','wall-finish'],['wall-premium','Wall finish · alternative','wall-finish'],['floor-standard','Floor finish · standard','floor-finish'],['floor-premium','Floor finish · alternative','floor-finish']].map(([id,label,task])=>({id,label,task,low:null,high:null,source:'',asOf:'',reviewed:false}));
 }
-function openingDeductions(scene) {
+export function openingDeductions(scene) {
   const walls=new Map((scene.walls??[]).map(wall=>[wall.name,wall])),holes=list(scene.openings??[],32,'Hosted openings'),result=new Map();
   if (walls.size!==(scene.walls??[]).length) fail('Wall source names must be unique.');
   if (!unique(holes.map(hole=>hole.id))) fail('Opening IDs must be unique.');

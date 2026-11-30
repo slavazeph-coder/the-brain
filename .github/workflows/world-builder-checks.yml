@@ -343,8 +343,13 @@ jobs:
         env:
           WORLD_BROWSERS: chromium,webkit
         run: python tests/world/facility_browser_smoke.py
-      - name: As-built IFC placements, unit conversion and source-preserving readback
-        run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py -q
+      - name: Scheduled work, doorway holds and source-bound replay on desktop and phone
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/work_schedule_browser_smoke.py
+      - name: As-built IFC placements, units and construction schedule readback
+        run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py tests/world/test_work_schedule_ifc.py -q
       - name: MetricTrail camera comparison and offline route evidence
         run: python -m pytest tests/world/test_metrictrail_trial.py tests/world/test_comparison_metrictrail.py tests/world/test_fleet_field_trial.py -q
       - name: As-built linked views, reviewed IFC updates and held-out reference scoring
