@@ -132,7 +132,8 @@ function handoffProjectSource(source){
 $('save-map-to-project')?.addEventListener('click',saveMapToProject);
 window.addEventListener('pagehide',()=>projectSnapshotHandoff?.());
 function getVisualViewer(){if(!visualViewer)visualViewer=createVisualViewer($('visual-canvas'));return visualViewer;}
-try{renderer=createRenderer($('world-canvas'));renderer.setRobot(robot);}catch(e){status(e.message,true);}
+// The room in real 3D (room-renderer.js, three.js) where WebGL works; the flat map view everywhere else, or with ?view=map.
+try{const room3d=window.BrainSNNRoomRenderer;renderer=(room3d?.supported()&&new URLSearchParams(location.search).get('view')!=='map'?room3d.create($('world-canvas')):null)||createRenderer($('world-canvas'));renderer.setRobot(robot);$('viewport').dataset.renderer=renderer.kind==='3d'?'3d':'map';}catch(e){try{renderer=createRenderer($('world-canvas'));renderer.setRobot(robot);}catch{status(e.message,true);}}
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);unifiedWorkspace?.refresh();robotSetup?.refresh();}
 function event(type,detail){events.push({time:new Date().toISOString(),type,detail});events=events.slice(-200);
   // Missions and other page features listen to the same log; the log itself (and proof exports) is unchanged.
@@ -281,7 +282,7 @@ function renderMedia(){
   }
   if(!capture){
     $('scene-basis').textContent=world?.provenance==='authored'?(worldOrigin==='sample'?'Practice room':'Authored map'):world?.provenance==='generated'?'GENERATED / UNVERIFIED':world?.scaleReviewed&&world?.mapReviewed?'USER-REVIEWED GEOMETRY / PLANNING ONLY':'GEOMETRY REVIEW REQUIRED / NOT VERIFIED';
-    $('scene-help').textContent='Turn and zoom with the buttons, or drag · Tap a box to choose it';
+    $('scene-help').textContent='Turn and zoom with the buttons, or drag · Tap anything to choose it';
     return;
   }
   if(source.kind==='image'||source.kind==='video'){

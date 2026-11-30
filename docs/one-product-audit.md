@@ -36,6 +36,24 @@ Use it) and one big "Try it now" button that starts the tour. Business detail mo
 Flesch-Kincaid grade at most 6 and no industry words (digital twin, DXF, IFC, API, metric, pipeline...). The homepage
 first screen went from grade 4.9 with four jargon words to grade 1.2 with none.
 
+## The room in real 3D (added the same day)
+
+The owner did not like the flat boxes in "Change your space" and asked for a real 3D environment. The Workspace map
+is now a lit three.js room (`src/world/room-renderer.js`): floor, low cut-away walls, shadows, and furniture that
+looks like what its name says. Shelves hold boxes; equipment cabinets have doors and status lights; sofas, beds,
+tables, chairs, kitchen units, appliances, baths, screens and stairs each have their own shape. These are the
+names RoomPlan and BrainSNN maps use. A robot drives the route, which is drawn as a flat ribbon through every route
+point: dim ahead of the robot, bright behind it. The old smoothed tube cut corners on long cleaning routes and drew
+shortcuts the robot never took. The camera fits the whole room to any screen.
+
+What it is not: a physics simulation. It draws exactly the planning map, and every visible part stays inside the
+object's footprint and height (`tests/world/room-renderer.test.mjs` checks that for every shape). MuJoCo already runs
+where physics matters (the robot task views and the Arena's deformable scenes); adding it here would make the map heavier without changing a
+single route. Moving scenes over time ("4D") are in Labs (`open4dgs`). "5D" has no meaning we could build.
+
+Cost: the bundle is about 200 KB compressed (197 KB gzip). It is cached by the service worker with the rest of the Workspace and
+works offline. Without WebGL, or with `/world/?view=map`, the Workspace keeps the flat map.
+
 ## Next, in order
 
 1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):

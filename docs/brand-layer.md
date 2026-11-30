@@ -71,6 +71,11 @@ Rules:
   Draw-on-demand views already stop.
 - **Empty stages.** Use `.b3d-empty` in `brand.css` for a "nothing drawn yet" panel inside a 3D stage. The splat
   viewer and the Rendering lab use it.
+- **The Workspace room** (`src/world/room-renderer.js`, bundled to `public/world/room-renderer.js`) is the 3D view
+  of "Change your space". It uses the shared renderer policy, the light rig with shadows, `dark.ground` for the floor
+  and `parts` for furniture. Furniture is drawn from the object's name (shelves, cabinets, tables, sofas, beds,
+  appliances, stairs) and always stays inside the object's planning footprint and height. Routes are flat ribbons:
+  the whole route in dim cyan, the part already driven in `accent`.
 - **Data colours are not brand colours.** Region palettes such as `brainRegions.js` stay as they are, because
   legends and tests depend on them.
 
