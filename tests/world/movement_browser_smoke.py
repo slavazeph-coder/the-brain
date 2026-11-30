@@ -88,7 +88,10 @@ def check(page, clip, run_inference):
     seek.focus()
     seek.press('ArrowRight')
     expect(seek).to_be_focused()
-    page.wait_for_function("document.querySelector('#video').currentTime > 0")
+    # A video can report its requested time before the decoder delivers the frame.
+    page.wait_for_function("""() => {const v=document.querySelector('#video');
+      return !v.seeking && v.readyState >= 2 && document.querySelector('#stage').dataset.seeking === 'false'
+        && Math.abs(v.currentTime - 0.05) < 0.02}""")
     seek.evaluate("""el => { el.value = '1'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
     page.wait_for_function("""() => {const v=document.querySelector('#video');
       return !v.seeking && v.readyState >= 2 && document.querySelector('#stage').dataset.seeking === 'false'
