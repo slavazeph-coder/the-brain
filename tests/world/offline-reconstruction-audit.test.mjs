@@ -9,7 +9,9 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v61/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v62/,'Changes to precache need a new cache version');
+  assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
+  assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['doorway-field.html', 'doorway-field.css', 'doorway-field.mjs',
     'qualification.html', 'qualification.css', 'qualification.mjs', 'depth-appearance.mjs']) {
     assert.ok(sw.includes(`'./${name}'`), `Missing offline doorway or lighting asset: ${name}`);
