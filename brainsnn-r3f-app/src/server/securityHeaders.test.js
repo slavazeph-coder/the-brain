@@ -28,7 +28,7 @@ it('every response forbids cross-origin framing and sniffing and denies unused d
     assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     const permissions = r.headers.get('permissions-policy');
-    for (const denied of ['payment=()', 'usb=()', 'serial=()', 'bluetooth=()', 'hid=()']) assert.ok(permissions.includes(denied), denied);
+    for (const denied of ['payment=()', 'usb=()', 'serial=()', 'hid=()', 'midi=()']) assert.ok(permissions.includes(denied), denied);
     // Walk and the capture tools need these; the policy must leave them at the browser default.
     for (const used of ['camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope']) assert.ok(!permissions.includes(used), used);
     assert.equal(r.headers.get('strict-transport-security'), null, 'no HSTS over plain HTTP');

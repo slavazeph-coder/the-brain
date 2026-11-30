@@ -16,5 +16,9 @@ Shipped (PR after #349):
 - `/trust/` static page (api-guide.css register); Workspace tools `team-and-audit`, `security-and-trust` (Save & share);
   footer link. Docs: `docs/enterprise-readiness.md` (owner list, ranked).
 
+Follow-up in the same PR: `/status/` (browser-side checks of /healthz and /api/world/v1/status; says it is not
+independent monitoring), data location on the trust page (Railway us-west2; bucket sjc; checked with describe-environment),
+bluetooth dropped from Permissions-Policy (Chrome warns on unknown features). Backups cannot be set from the MCP tools.
+
 Owner-only, ranked: Postgres + bucket backups (no schedule seen since Nov 24), human sign-in/SSO (Workspace has no
 accounts), privacy policy/terms/DPA, encryption-at-rest confirmation, dedicated worker, SOC 2, status page/SLA.

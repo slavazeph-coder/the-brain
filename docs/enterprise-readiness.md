@@ -13,7 +13,9 @@ page may claim only what the "In place" rows say.
 | Can we see who did what? | Yes: one audit log of key issue/revoke, exports, deletions and every project record, with actor, role and time. API (`GET /audit`, paged) and the Workspace's Team, access and audit log (CSV download). | `src/server/worldProjectGovernance.js`, `public/platform/platform-organization.mjs`, `tests/world/world-project-service.test.mjs`, `platform-sandbox.test.mjs`, `platform-browser-smoke.mjs` |
 | Can we get our data out? | Project export: one JSON with records, history, small sources and a manifest of large ones, with a SHA-256 content hash (integrity, not a signature). Each export is an audit entry. | `GET /projects/{id}/export` |
 | Can we delete it? | An admin deletes a project by typing its title: rows in one transaction, then the stored objects; refused while an upload is open; the deletion and the object-removal outcome stay in the audit log. Worker-side processing files are deleted on written request. | `POST /projects/{id}/delete`, `tests/world/project-media-storage.test.mjs` |
-| Is traffic protected? | HTTPS with HSTS (one year, no subdomains or preload); same-origin framing only; nosniff; strict-origin referrer policy; payment/USB/serial/Bluetooth/HID/MIDI/screen capture switched off; processing downloads sandboxed. | `src/server/securityHeaders.js` (+ test), `projectProcessingBridge.js` |
+| Is traffic protected? | HTTPS with HSTS (one year, no subdomains or preload); same-origin framing only; nosniff; strict-origin referrer policy; payment/USB/serial/HID/MIDI/screen capture switched off; processing downloads sandboxed. | `src/server/securityHeaders.js` (+ test), `projectProcessingBridge.js` |
+| Where is our data? | United States: website, API and PostgreSQL in Railway's US West region (us-west2); large captures in the `sjc` bucket region. No region choice. | Railway `describe-environment`, 30 Nov |
+| Is there a status page? | `/status/` checks the website, the project API and database, and large-file storage from the visitor's browser. It runs on the same system, so it is not independent monitoring; the processing worker needs a key to check. | `public/status/`, `tests/world/status-page.test.mjs` |
 | How do we report a vulnerability? | `/.well-known/security.txt` (RFC 9116) and `/trust/#report`. | `securityTxt()` |
 | Which third parties see data? | Railway (hosting, database, object storage), Stripe (payments), Google Gemini (only draft text submitted to Labs' Creative Engine, when configured). | `server.ts` |
 
@@ -35,8 +37,9 @@ page may claim only what the "In place" rows say.
    A dedicated worker per enterprise customer is the usual ask.
 6. **SOC 2.** Usually the first document an enterprise procurement team requests. It needs written policies, an
    auditor and months of evidence; a compliance platform shortens the work.
-7. **Uptime commitment and status page.** There is a health check (`/healthz`) and post-deploy checks, but no public
-   status page, alerting owner or contractual SLA.
+7. **Uptime commitment and independent monitoring.** `/status/` and `/healthz` exist, but nothing outside Railway watches
+   the site and nobody is paged. An external monitor (and a Railway deployment-failure webhook to Slack or email) needs a
+   destination only the owner can give. No contractual SLA.
 8. **HSTS for every subdomain, and preload.** Commits every subdomain of brainsnn.com to HTTPS for a year. Decide once
    no subdomain needs plain HTTP.
 9. **Data region choice and a penetration test.** Usually later asks.

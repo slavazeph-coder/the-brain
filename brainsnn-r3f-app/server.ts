@@ -1271,6 +1271,13 @@ export async function startServer() {
       res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'trust', 'index.html'));
     });
+    // Status: checks public health endpoints from the visitor's browser.
+    app.get(['/status', '/status/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/status/') return res.redirect(301, `/status/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'status', 'index.html'));
+    });
     app.use(express.static(distPath, { index: false, setHeaders: setStaticCacheHeaders }));
 
     // Every route used to be served the identical index.html, so a shared

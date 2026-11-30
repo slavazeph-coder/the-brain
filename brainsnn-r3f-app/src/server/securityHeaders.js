@@ -14,7 +14,8 @@
  */
 
 export const PERMISSIONS_POLICY = [
-  'payment=()', 'usb=()', 'serial=()', 'bluetooth=()', 'hid=()', 'midi=()', 'display-capture=()',
+  // Only features Chrome recognises: an unknown one (e.g. bluetooth) logs a console warning on every page.
+  'payment=()', 'usb=()', 'serial=()', 'hid=()', 'midi=()', 'display-capture=()',
   'browsing-topics=()', 'interest-cohort=()',
 ].join(', ');
 
