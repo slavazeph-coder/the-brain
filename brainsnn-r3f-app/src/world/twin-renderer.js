@@ -67,6 +67,13 @@ export function create(container,{parts,onSelect=()=>{},onView=()=>{},frame:shar
   return {
     select(id,only=false){selected=id;isolate=only;updatePresentation();},
     pose(matrices){meshes.forEach((mesh,id)=>{const transform=matrices[id]||new THREE.Matrix4().elements;mesh.matrix.copy(new THREE.Matrix4().fromArray(rebaseWorldTransform(transform,origin))).multiply(rest.get(id));mesh.matrixWorldNeedsUpdate=true;});draw();},
+    // Normalized viewport position for a source-coordinate workface annotation.
+    projectPoint(point){
+      camera.updateMatrixWorld();
+      const position=new THREE.Vector3(...rebasePoint(point,origin)).project(camera);
+      if(position.z < -1 || position.z > 1)return null;
+      return {x:(position.x+1)/2,y:(1-position.y)/2};
+    },
     setPresentation,focus,reset,getView,setView,
     dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.removeEventListener('change',changed);controls.dispose();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',draw);group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});dots?.geometry.dispose();dots?.material.dispose();grid.geometry.dispose();grid.material.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();},
   };

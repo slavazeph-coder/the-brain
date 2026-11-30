@@ -123,7 +123,7 @@
 - **Empty stages:** `.b3d-empty` in `brand.css` drives the splat viewer's "Nothing loaded yet" (wired through
   `loaded()` in `splat.mjs`) and the Rendering lab's in-stage start (which clicks `#start`; a MutationObserver hides
   it once a canvas exists).
-- **Service workers:** World is at v63 (adds `../brand/brand-3d.mjs`; v62 was #346, merged in), Walk at v6. The World SW must also *serve* `/brand/` from the cache: its fetch handler used to answer only `/world/` paths, so an offline `/brand/brand-3d.mjs` import failed the app (browser_smoke `check_app_shell`, offline reload). `brand.css` had the same gap unnoticed, because a missing stylesheet does not block rendering.
+- **Service workers:** World is at v64 (adds `../brand/brand-3d.mjs`; v62 was #346 and v63 was #348, both merged in: #348 had also moved to v63 with a different precache list, so the merge needed its own number), Walk at v6. The World SW must also *serve* `/brand/` from the cache: its fetch handler used to answer only `/world/` paths, so an offline `/brand/brand-3d.mjs` import failed the app (browser_smoke `check_app_shell`, offline reload). `brand.css` had the same gap unnoticed, because a missing stylesheet does not block rendering.
 - **Build outputs:**
   - Tracked and committed: `public/arena/site-renderer.js`.
   - Gitignored, so rebuild locally (`node scripts/build-deformable.mjs`, `build-twin-renderer.mjs`,

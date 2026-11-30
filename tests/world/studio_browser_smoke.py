@@ -14,11 +14,11 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from threading import Thread
-from urllib.parse import urldefrag
 
 from playwright.sync_api import expect, sync_playwright
 
 from stereo_depth_browser_smoke import PUBLIC, QuietHandler, StaticServer
+from workbench_browser_navigation import wait_for_workbench_document
 
 # The workspace bar's areas (docs/product-structure.md): Renovation, Robotics, Capture, World, Save & share,
 # Developers, Labs. Ids stay those of the showcase chapters each area starts from.
@@ -114,17 +114,14 @@ def verify_in_page(page):
 
 
 def verify_workbench(page, target):
-    path, fragment = urldefrag(target)
     chapter = 'robot'
     open_chapter(page, chapter)
     page.locator(f'#studio-panel [data-studio-target="{target}"]').click()
     workbench = page.locator('#studio-workbench')
     expect(workbench).to_be_visible()
     expect(page.locator('#studio-workbench-title')).to_be_focused()
-    page.wait_for_function("""path => { try {
-      const frame = document.getElementById('studio-workbench-frame');
-      return frame.contentWindow.location.pathname === path && frame.contentDocument.readyState === 'complete';
-    } catch { return false; } }""", arg=path)
+    destination = wait_for_workbench_document(page, target)
+    path, fragment = destination.path, destination.fragment
     frame = page.frame_locator('#studio-workbench-frame')
     expect(frame.locator('#page-title' if path.startswith('/arena/') else 'h1').first).to_be_visible()
     state = page.locator('#studio-workbench-frame').evaluate("""frame => {

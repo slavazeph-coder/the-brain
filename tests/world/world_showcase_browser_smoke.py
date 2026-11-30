@@ -14,6 +14,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from stereo_depth_browser_smoke import PUBLIC, QuietHandler, StaticServer
+from workbench_browser_navigation import wait_for_workbench_document
 
 CHAPTERS = ('robot', 'capture', 'scan', 'building', 'motion', 'share')
 MINIMUM_FEATURES = dict(zip(CHAPTERS, (12, 9, 6, 5, 6, 11)))
@@ -380,28 +381,27 @@ def verify_tool_actions(page):
             assert target and card.inner_text().strip(), (key, target)
             if target.startswith('/'):
                 page_before = page.url
-                path, fragment = urldefrag(target)
                 # The card stays a real link that can open its own tab; a plain click opens the page in the studio
                 # workbench beside the world, so the map, its edits and the showcase state stay in place.
                 expect(card).to_have_attribute('target', '_blank')
                 href = card.get_attribute('href')
                 assert href and urljoin(page_before, href) == urljoin(page_before, target), (target, href)
-                standalone.add(path)
                 label = card.locator('strong').inner_text()
                 card.click()
                 workbench = page.locator('#studio-workbench')
                 expect(workbench).to_be_visible()
                 expect(page.locator('#studio-workbench-title')).to_have_text(label)
                 expect(page.locator('#studio-workbench-tab')).to_have_attribute('target', '_blank')
-                page.wait_for_function("""path => { try {
-                  const frame = document.getElementById('studio-workbench-frame');
-                  return frame.contentWindow.location.pathname === path && frame.contentDocument.readyState === 'complete';
-                } catch { return false; } }""", arg=path)
+                destination = wait_for_workbench_document(page, target)
+                path, fragment = destination.path, destination.fragment
+                standalone.add(path)
                 frame = page.frame_locator('#studio-workbench-frame')
                 if path == '/arena/index.html':
                     expect(frame.locator('#page-title')).to_have_text('Robot arcade')
                 else:
                     expect(frame.locator('h1').first).to_be_visible()
+                if target == '/world/facility.html?schedule=1':
+                    expect(frame.locator('#facility-example')).to_have_text('Open doorway schedule example')
                 if path == '/world/sense-trial.html':
                     frame.locator('#step').click()
                     expect(frame.locator('#journal li')).to_have_count(1)
