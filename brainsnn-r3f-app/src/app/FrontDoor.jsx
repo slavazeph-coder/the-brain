@@ -133,7 +133,8 @@ export function FrontDoor() {
           <h1 id="fd-title">Film a space. <span>Get its digital twin and plans.</span></h1>
           <p className="fd-lead">Record a phone video of a room, a home or a site. BrainSNN turns it into a 3D digital twin, scaled with one tape measurement, and floor plans your team can open (DXF, IFC). Renovation, real estate and robotics teams work from it in the Workspace; your own software gets the same results through the API.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-pill fd-pill-primary" href="/world/?tour=1" onClick={() => track('front_door_opened', { door: 'tour' })}>Take the tour <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot</a>
             <a className="fd-pill" href="/world/?open=developer-platform" onClick={() => track('front_door_opened', { door: 'platform-hero' })}>Try the API</a>
           </div>
         </section>

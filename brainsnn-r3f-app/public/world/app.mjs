@@ -44,6 +44,7 @@ import {mountWorldLayerTools} from './world-layer-tools.mjs';
 import {mountRobotSetup} from './robot-setup.mjs';
 import {createRobotCapability,normalizeRobotCapability,profileEnvelope} from './robot-capability.mjs';
 import {mountCameraDock} from './playground-controls.mjs';
+import {createTour} from './tour.mjs';
 // A deep link's tool loads first (doorway.mjs): the workspace boots once it has, at most 2.5 s later. Without one,
 // nothing is awaited and the workspace boots before DOMContentLoaded, as it always has.
 if(window.brainsnnDoorway)await window.brainsnnDoorway;
@@ -1114,6 +1115,10 @@ window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,open(hre
   if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
   else if(area)studioBar.openPanel(area,{focus:false});
 }
+// The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
+const tour=createTour({open:href=>window.brainsnnWorkspace.open(href),actions:{findTool:()=>$('studio-search-open')?.click(),startFromVideo:()=>$('hero-capture')?.click()}});
+$('hero-tour').onclick=()=>tour.show();
+if(new URLSearchParams(location.search).get('tour')==='1')tour.show({restart:true});
 // Missions: stars for real simulated runs and actions. "Show me" uses controls the playground already has.
 // Pickers live in collapsed <details>; open every closed ancestor so Show me lands on a visible control.
 function missionFocus(control,block='center'){if(!control)return;for(let box=control.closest('details:not([open])');box;box=box.parentElement?.closest('details:not([open])'))box.open=true;control.scrollIntoView({block,behavior:'instant'});control.focus({preventScroll:true});}

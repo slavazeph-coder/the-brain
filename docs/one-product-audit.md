@@ -18,6 +18,15 @@ the changed ones also at 390 px. Before/after screenshots are in the session tha
 | 9 | **The homepage headline speaks to robot teams only** ("Test a robot in it"). | Homepage | No: owner decision 3 in `docs/product-structure.md`. |
 | 10 | **Small leftovers.** Page backgrounds differ slightly between the React pages (`#06060a`) and the static pages (`#0b0f15`); static pages fall back to the system sans when Inter is not installed. | Computed styles | No: invisible to most visitors; fold into the next pass. |
 
+## The guided tour (added the same day)
+
+The owner asked for "all features in one playground like a game, or an interactive demo with access to all features".
+A game with 80 tools is still 80 tools, so the demo is a guided path through the product's loop instead:
+`public/world/tour.mjs` opens six real tools in order (capture, digital twin, plans, renovation check, robot route,
+save and API) with a "Show me" button, progress dots and a finish screen that hands over Find a tool. It adds no
+features of its own; every step opens the tool a customer would use. Start it from "Take the tour" on the homepage
+or the Workspace, or link `/world/?tour=1`. Tests: `tests/world/tour.test.mjs` and the playground smoke.
+
 ## Next, in order
 
 1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):
