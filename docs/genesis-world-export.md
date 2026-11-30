@@ -31,6 +31,9 @@ python brainsnn-<room>-genesis.py --strict          # exit code 3 if it touched 
 Other options: `--viewer` (the Genesis window), `--speed`, `--max-seconds`, `--report FILE.json` (schema
 `brainsnn.genesis-run.v1`) and `--cpu`.
 
+For robot arms, `scripts/world-genesis/README.md` does the other half: it replays the Workspace's tabletop Reach trial
+in Genesis World and compares it with the MuJoCo recording.
+
 ## How the room is built
 
 - **Map:** the same reviewed map as every other export. A generated or unreviewed map is refused (`planningGate`).

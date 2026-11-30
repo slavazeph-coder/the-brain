@@ -1,4 +1,4 @@
-import {normalizeRobotTask, ROBOT_TASK_DEFAULTS, ROBOT_TASK_LIMITS} from './robot-task-physics.mjs';
+import {normalizeRobotTask, normalizeRobotTaskBatch, ROBOT_TASK_BATCH_SIZES, ROBOT_TASK_DEFAULTS, ROBOT_TASK_LIMITS} from './robot-task-physics.mjs';
 import {exportTaskWorkspace, parseTaskInstruction, referencePath} from './robot-task-authoring.mjs';
 
 import {kitchenPinMarkup, mountKitchenPin} from './kitchen-pin-ui.mjs';
@@ -59,6 +59,18 @@ export function robotTaskMarkup() {
         </div>
         <p id="robot-task-seed-help">Use the same number to repeat the starting layout.</p>
       </details>
+      <details>
+        <summary>Compare both controllers across layouts</summary>
+        <p>Use the same task and distance for both controllers. The comparison uses consecutive layout numbers starting with the one selected above.</p>
+        <div class="robot-task-actions">
+          <label>Number of layouts
+            <select data-robot-task-batch-count>
+              ${ROBOT_TASK_BATCH_SIZES.map(count => `<option value="${count}">${count}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" data-robot-task-batch-run>Compare controllers</button>
+        </div>
+      </details>
       <details class="robot-task-brief">
         <summary>Describe the task or add a reference</summary>
         <label>Task brief
@@ -96,6 +108,13 @@ export function robotTaskMarkup() {
       </div>
     </form>
     <p data-robot-task-status role="status">Ready to run a practice task.</p>
+    <section class="robot-task-result" data-robot-task-batch-result hidden aria-labelledby="robot-task-batch-title">
+      <h4 id="robot-task-batch-title">Controller comparison</h4>
+      <p data-robot-task-batch-outcome></p>
+      <p data-robot-task-batch-detail></p>
+      <p data-robot-task-batch-engine></p>
+      <button type="button" data-robot-task-batch-save>Save comparison (.json)</button>
+    </section>
     <section class="robot-task-result" data-robot-task-result aria-labelledby="robot-task-result-title" hidden>
       <div class="robot-task-result-heading">
         <h4 id="robot-task-result-title">Watch the run</h4>
@@ -264,6 +283,7 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
   const referenceImage = $('image'), referenceVideo = $('video');
   let reference = null, referenceURL = '';
   let worker = null, deadline = 0, runId = 0, result = null, disposed = false;
+  let workerMode = null, batchResult = null;
   let draft = null;
   let replay = 0, playing = false, index = 0, exportRevision = 0, exportNote = null;
   let preview3D = null, viewLoading = false, viewRevision = 0;
@@ -275,6 +295,7 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
 
   function updateButtons() {
     $('run').disabled = Boolean(worker);
+    $('batch-run').disabled = Boolean(worker);
     $('stop').hidden = !worker;
     $('play').disabled = playing;
     $('pause').disabled = !playing;
@@ -386,6 +407,7 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
     clearTimeout(deadline);
     worker?.terminate();
     worker = null;
+    workerMode = null;
     updateButtons();
   }
 
@@ -402,7 +424,13 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
     result = null;
     switchTo2D();
     $('result').hidden = true;
+    clearBatchResult();
     invalidateExport();
+  }
+
+  function clearBatchResult() {
+    batchResult = null;
+    $('batch-result').hidden = true;
   }
 
   function cancelDraft(message = '') {
@@ -419,7 +447,7 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
 
   function settingsChanged() {
     editedDraft();
-    const hadRun = Boolean(worker || result);
+    const hadRun = Boolean(worker || result || batchResult);
     stopWorker();
     clearResult();
     panel.querySelector('#robot-task-description').textContent = TASKS[preset.value].description;
@@ -450,11 +478,27 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
     status('Run complete. Replay the motion or save the results below.');
   }
 
-  function start(event) {
-    event.preventDefault();
+  function completeBatch(report) {
+    if (report?.schema !== 'brainsnn.robot-task.batch.v1' || report.layouts.length !== report.settings.count) {
+      throw Error('MuJoCo returned an incomplete comparison.');
+    }
+    batchResult = report;
+    const {settings:{count, seed}, summary, engine} = report;
+    $('batch-outcome').textContent = `Standard reached the goal on ${summary.standard} of ${count} layouts. Limited travel reached it on ${summary.limited} of ${count}.`;
+    $('batch-detail').textContent = `Both reached the goal on ${summary.both} layouts. Neither reached it on ${summary.neither}.`;
+    $('batch-engine').textContent = `${engine.name} ${engine.version} · Simulated layouts ${seed} to ${seed + count - 1} · Scripted controllers`;
+    $('batch-result').hidden = false;
+    status('Comparison complete. Save the report to keep every layout and result.');
+  }
+
+  function start(mode) {
     if (worker || disposed) return;
+    const batch = mode === 'batch', count = Number($('batch-count').value);
     let chosen;
-    try { chosen = config(); }
+    try {
+      chosen = config();
+      if (batch) normalizeRobotTaskBatch(chosen, count);
+    }
     catch (error) { status(error.message, true); return; }
     if (draft) cancelDraft('Draft cancelled when the simulation started.');
     clearResult();
@@ -462,16 +506,24 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
     try {
       const active = new Worker(new URL('./robot-task-worker.mjs', import.meta.url), {type:'module', name:'robot-task-physics'});
       worker = active;
+      workerMode = mode;
       updateButtons();
-      status('Loading MuJoCo and running the task on this device…');
+      status(batch ? 'Loading MuJoCo and starting the comparison on this device…' : 'Loading MuJoCo and running the task on this device…');
       active.onmessage = ({data}) => {
         if (worker !== active || data?.id !== id) return;
+        if (data.type === 'batch-progress') {
+          status(`Compared ${data.complete} of ${data.total} layouts…`);
+          return;
+        }
         stopWorker();
         if (data.type === 'error') {
           status(data.message || 'The simulation stopped. Review the task settings and try again.', true);
           return;
         }
-        try { complete(data.episode); }
+        try {
+          if (batch) completeBatch(data.report);
+          else complete(data.episode);
+        }
         catch (error) { clearResult(); status(error.message, true); }
       };
       active.onerror = event => {
@@ -485,7 +537,7 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
         stopWorker();
         status('The simulation took too long on this device. Try running it again.', true);
       }, RUN_TIMEOUT);
-      active.postMessage({type:'run', id, config: chosen});
+      active.postMessage({type:mode, id, config:chosen, ...(batch ? {count} : {})});
     } catch {
       stopWorker();
       status('The browser could not start the simulation. Reload this page and try again.', true);
@@ -508,12 +560,23 @@ export function mountRobotTask({root, signal, draftWithGemini}) {
     invalidateExport();
   }
 
-  on('form', 'submit', start);
+  on('form', 'submit', event => { event.preventDefault(); start('run'); });
+  on('batch-run', 'click', () => start('batch'));
+  on('batch-count', 'change', () => {
+    if (workerMode !== 'batch' && !batchResult) return;
+    stopWorker();
+    clearBatchResult();
+    status('Layout count changed. Compare the controllers again.');
+  });
+  on('batch-save', 'click', () => {
+    if (batchResult) download(new Blob([JSON.stringify(batchResult, null, 2) + '\n'], {type:'application/json'}), 'robot-task-comparison.json');
+  });
   for (const control of [preset, distance, seed, controller]) control.addEventListener('input', settingsChanged, {signal: own.signal});
   on('stop', 'click', () => {
+    const mode = workerMode;
     stopWorker();
     status('Run stopped. You can change the settings or run again.');
-    $('run').focus({preventScroll: true});
+    $(mode === 'batch' ? 'batch-run' : 'run').focus({preventScroll: true});
   });
   on('timeline', 'input', () => {
     pause();

@@ -16,6 +16,8 @@ on:
       - "robotics/world_worker/**"
       - "robotics/site_camera_detector/**"
       - "scripts/world-site-camera/**"
+      - "scripts/world-factory/**"
+      - "scripts/world-genesis/**"
       - "tests/world/**"
       - "Dockerfile"
       - "railway.toml"

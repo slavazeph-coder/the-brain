@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import {
-  makeRobotTaskMJCF, normalizeRobotTask, ROBOT_TASK_DEFAULTS, ROBOT_TASK_LIMITS, runRobotTask,
+  makeRobotTaskMJCF, normalizeRobotTask, normalizeRobotTaskBatch, ROBOT_TASK_DEFAULTS, ROBOT_TASK_LIMITS, runRobotTask, runRobotTaskBatch,
 } from '../../brainsnn-r3f-app/public/world/robot-task-physics.mjs';
 
 // Also run in CI before the shared browser assets have been copied to public.
@@ -83,6 +84,47 @@ test('a frozen seed produces identical poses, commands, scores and MJCF', () => 
     close(frame.time, index * first.sampleIntervalSeconds);
     close(Math.hypot(...frame.puckQuaternion), 1);
     close(frame.errorMeters, Math.hypot(frame.puck[0] - first.scene.goal[0], frame.puck[1] - first.scene.goal[1]));
+  }
+});
+
+test('paired controller comparisons use identical scenes and reproduce the full receipt', () => {
+  const input = {task:'push', distance:.3, seed:42, controller:'limited'};
+  const updates = [];
+  const result = runRobotTaskBatch(mujoco, input, 8, (done, total) => updates.push([done, total]));
+  assert.deepEqual(result, runRobotTaskBatch(mujoco, {...input, controller:'standard'}, 8));
+  assert.deepEqual(updates, Array.from({length:8}, (_, index) => [index + 1, 8]));
+  assert.deepEqual(result.settings, {task:'push', distance:.3, seed:42, count:8});
+  assert.deepEqual(result.layouts.map(layout => layout.seed), [42, 43, 44, 45, 46, 47, 48, 49]);
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  assert.equal(new Set(result.layouts.map(layout => layout.sceneSha256)).size, 8);
+  for (const {seed, sceneSha256, standard, limited} of result.layouts) {
+    const a = runRobotTask(mujoco, {...input, seed, controller:'standard'});
+    const b = runRobotTask(mujoco, {...input, seed});
+    assert.equal(a.modelXML, b.modelXML);
+    assert.equal(sceneSha256, hash(a.modelXML));
+    assert.deepEqual(standard, a.score);
+    assert.deepEqual(limited, b.score);
+  }
+  assert.deepEqual(result.summary, {standard:8, limited:0, both:0, standardOnly:8, limitedOnly:0, neither:0});
+  assert.deepEqual(result.provenance, {physicsExecuted:true, learnedPolicyExecuted:false, physicalValidation:false});
+  const {reportSha256, ...body} = result;
+  assert.equal(reportSha256, hash(JSON.stringify(body)));
+});
+
+test('paired physics preserves a result where neither controller reaches the target', () => {
+  const report = runRobotTaskBatch(mujoco, {task:'push', distance:.72, seed:42}, 8);
+  assert.equal(report.summary.neither, 8);
+  assert.equal(report.summary.standard + report.summary.limited, 0);
+  assert.ok(report.layouts.every(layout => layout.standard.finalErrorMeters > 0 && layout.limited.finalErrorMeters > 0));
+});
+
+test('a paired layout range cannot overflow the supported seed or run without a bounded count', () => {
+  const maxSeed = ROBOT_TASK_LIMITS.maxSeed;
+  assert.equal(normalizeRobotTaskBatch({seed:maxSeed - 31}, 32).seed, maxSeed - 31);
+  assert.equal(normalizeRobotTask({seed:maxSeed}).seed, maxSeed);
+  assert.throws(() => normalizeRobotTaskBatch({seed:maxSeed}, 8), /lower starting layout/);
+  for (const count of [0, 1, 7, 33, 1024, '8', null]) {
+    assert.throws(() => normalizeRobotTaskBatch({}, count), /Choose 8, 16 or 32/);
   }
 });
 

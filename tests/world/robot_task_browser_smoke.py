@@ -335,7 +335,7 @@ def verify_session_gating(browser, url, output, engine, reference):
         context.close()
 
 
-def verify_cancel(page, context, field):
+def verify_cancel(page, context, field, *, batch=False):
     pending = []
     pattern = '**/mujoco.wasm'
     def hold(route):
@@ -343,7 +343,7 @@ def verify_cancel(page, context, field):
     context.route(pattern, hold)
     try:
         with context.expect_event('request', predicate=lambda request: request.url.endswith('/mujoco.wasm'), timeout=15_000) as started:
-            field('run').click()
+            field('batch-run' if batch else 'run').click()
         expect(field('stop')).to_be_visible()
         # The worker's import and its HTTP fetch are real. Hold the wasm response until leaving.
         assert started.value.method == 'GET'
@@ -351,6 +351,7 @@ def verify_cancel(page, context, field):
         page.locator('#layer-tab-robottask').click()
         expect(field('status')).to_contain_text('Run stopped when you left')
         expect(field('result')).to_be_hidden()
+        expect(field('batch-result')).to_be_hidden()
         expect(field('stop')).to_be_hidden()
     finally:
         for route in pending:
@@ -359,6 +360,37 @@ def verify_cancel(page, context, field):
             except PlaywrightError:
                 pass  # The discarded worker already closed its resource request.
         context.unroute(pattern, hold)
+
+
+def verify_batch(page, context, field, scene_xml, output, engine):
+    page.get_by_text('Compare both controllers across layouts', exact=True).tap()
+    field('batch-count').select_option('32')
+    verify_cancel(page, context, field, batch=True)
+    reports = {}
+    for count in (8, 32):
+        field('batch-count').select_option(str(count))
+        field('batch-run').tap()
+        expect(field('status')).to_contain_text('Comparison complete.', timeout=45_000)
+        expect(field('batch-result')).to_be_visible()
+        expect(field('result')).to_be_hidden()
+        expect(field('batch-outcome')).to_contain_text(f'Standard reached the goal on {count} of {count} layouts.')
+        expect(field('batch-outcome')).to_contain_text(f'Limited travel reached it on 0 of {count}.')
+        raw = download(page, field('batch-save'), 'robot-task-comparison.json')
+        report = json.loads(raw)
+        assert report['schema'] == 'brainsnn.robot-task.batch.v1'
+        assert report['settings'] == {'task':'push', 'distance':.3, 'seed':42, 'count':count}
+        assert [row['seed'] for row in report['layouts']] == list(range(42, 42 + count))
+        assert report['layouts'][0]['sceneSha256'] == sha256(scene_xml).hexdigest()
+        assert report['summary'] == {
+            'standard':count, 'limited':0, 'both':0, 'standardOnly':count, 'limitedOnly':0, 'neither':0,
+        }
+        reports[count] = report
+        (output / f'{engine}-comparison-{count}.json').write_bytes(raw)
+    assert reports[8]['layouts'] == reports[32]['layouts'][:8]
+    field('batch-count').select_option('16')
+    expect(field('batch-result')).to_be_hidden()
+    expect(field('status')).to_contain_text('Layout count changed.')
+    return {count: report['reportSha256'] for count, report in reports.items()}
 
 
 def verify_kitchen(page, output, engine):
@@ -418,8 +450,10 @@ def verify_kitchen(page, output, engine):
     return scores
 
 
-def verify_browser(engine, url, output, axe_path):
+def verify_browser(engine, url, output, axe_path, batch_only=False):
     args = {'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']} if engine.name == 'chromium' else {}
+    if engine.name == 'chromium' and os.environ.get('PLAYWRIGHT_CHROMIUM_PATH'):
+        args['executable_path'] = os.environ['PLAYWRIGHT_CHROMIUM_PATH']
     browser = engine.launch(headless=True, **args)
     try:
         context = browser.new_context(viewport={'width': 1360, 'height': 960}, reduced_motion='reduce',
@@ -445,6 +479,18 @@ def verify_browser(engine, url, output, axe_path):
 
         expect(field('result')).to_be_hidden()
         expect(field('run')).to_be_enabled()
+        if batch_only:
+            page.set_viewport_size({'width': 320, 'height': 850})
+            field('preset').select_option('push')
+            field('run').tap()
+            expect(field('status')).to_contain_text('Run complete.', timeout=30_000)
+            scene_xml = download(page, field('mjcf'), 'scene.xml')
+            batch = verify_batch(page, context, field, scene_xml, output, engine.name)
+            assert not errors and not writes, (errors, writes)
+            widths = panel.evaluate('el => [el.scrollWidth, el.clientWidth, document.documentElement.scrollWidth, innerWidth]')
+            assert widths[0] <= widths[1] + 1 and widths[2] <= widths[3] + 1, widths
+            print(f'{engine.name}: real 320px MuJoCo Push and 8/32 paired layouts; cancellation, scene hash and comparison downloads {batch}.', flush=True)
+            return
         film = field('film')
         assert film.get_attribute('src') is None
         summary = field('example').locator('summary')
@@ -530,6 +576,7 @@ def verify_browser(engine, url, output, axe_path):
               return violations.map(issue => ({id:issue.id, targets:issue.nodes.map(node => node.target)}));
             }""")
             assert not violations, violations
+        batch_sha256 = verify_batch(page, context, field, xml, output, engine.name)
         field('reset').tap()
         expect(field('result')).to_be_hidden()
         expect(field('preset')).to_have_value('reach')
@@ -541,7 +588,8 @@ def verify_browser(engine, url, output, axe_path):
         report = {'engine': engine.name, 'kitchen': kitchen_scores, 'version': reach['engine']['version'], 'reach': reach['score'],
                   'push': push['score'], 'limitedPush': miss['score'], 'episodeSha256': sha256(push_bytes).hexdigest(),
                   'referenceSha256': sha256(reference).hexdigest(), 'repeatable': True,
-                  'writes': writes, 'errors': errors, 'axeViolations': violations, 'replay3D':replay_3d, 'exampleFilmSeconds':film_seconds}
+                  'batchSha256':batch_sha256, 'writes': writes, 'errors': errors,
+                  'axeViolations': violations, 'replay3D':replay_3d, 'exampleFilmSeconds':film_seconds}
         (output / f'{engine.name}.json').write_text(json.dumps(report, indent=2) + '\n')
         print(f'{engine.name}: real MuJoCo {reach["engine"]["version"]} reach/push/miss, replay, repeat, ZIP, '
               '3D/fallback, worker cancellation, owner-only draft gate and 320px layout.', flush=True)
@@ -558,20 +606,22 @@ def main():
                         help='World Builder URL with #layer-tab-robottask. Defaults to a loopback server for public assets.')
     parser.add_argument('--out', type=Path, help='Directory for receipts and screenshots. Defaults to a temporary directory.')
     parser.add_argument('--axe', type=Path, help='Optional local axe-core browser bundle for the 320px audit.')
+    parser.add_argument('--batch-only', action='store_true', help='Exercise the normal 320px controller comparison and downloads.')
     args = parser.parse_args()
     server = None
     try:
         if args.url:
             url = args.url
         else:
-            server = StaticServer(('127.0.0.1', 0), partial(ShowcaseHandler, directory=str(PUBLIC)))
+            web_root = os.environ.get('WORLD_WEB_ROOT', str(PUBLIC))
+            server = StaticServer(('127.0.0.1', 0), partial(ShowcaseHandler, directory=web_root))
             Thread(target=server.serve_forever, daemon=True).start()
             url = f'http://127.0.0.1:{server.server_port}/world/index.html?nosw=1#layer-tab-robottask'
         with TemporaryDirectory() as temp, sync_playwright() as playwright:
             output = args.out or Path(temp)
             output.mkdir(parents=True, exist_ok=True)
             for engine in os.environ.get('WORLD_BROWSERS', 'chromium,webkit').split(','):
-                verify_browser(getattr(playwright, engine), url, output, args.axe)
+                verify_browser(getattr(playwright, engine), url, output, args.axe, args.batch_only)
     finally:
         if server:
             server.shutdown()
