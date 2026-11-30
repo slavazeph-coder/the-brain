@@ -1,8 +1,9 @@
 /** Display recorded Z-up physics snapshots. This renderer never advances a model. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BRAND_3D, hexNumber, pixelRatio } from '../lib/brand3d.js';
 
-const CYAN = 0x68eaff, VIOLET = 0x947cff, PINK = 0xff81c4;
+const CYAN = hexNumber(BRAND_3D.accent), VIOLET = hexNumber(BRAND_3D.violet), PINK = 0xff81c4;
 const point = value => Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite);
 const points = value => Array.isArray(value) ? value.filter(point) : [];
 
@@ -34,21 +35,21 @@ export function create(container) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: true }); }
   catch { return canvasFallback(container); }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-  renderer.setClearColor(0x0b1520); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(pixelRatio());
+  renderer.setClearColor(hexNumber(BRAND_3D.dark.background)); renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.35;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const canvas = renderer.domElement; canvas.setAttribute('aria-label', 'Three-dimensional recorded whip physics. Drag to orbit and scroll to zoom.'); canvas.setAttribute('role', 'img'); canvas.tabIndex = 0;
   container.appendChild(canvas);
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x0b1520, 7, 18);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(hexNumber(BRAND_3D.dark.background), 7, 18);
   const camera = new THREE.PerspectiveCamera(39, 1, .02, 50); camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas); controls.enableDamping = false; controls.minDistance = 2; controls.maxDistance = 12; controls.maxPolarAngle = Math.PI * .92;
   controls.target.set(.55, 0, .85);
   scene.add(new THREE.HemisphereLight(0xc4edff, 0x28334b, 2.8));
   const key = new THREE.DirectionalLight(0xe4f5ff, 4); key.position.set(-3, -4, 7); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.left = -4; key.shadow.camera.right = 4; key.shadow.camera.top = 4; key.shadow.camera.bottom = -4; key.shadow.normalBias = .025; scene.add(key);
   const accent = new THREE.PointLight(VIOLET, 16, 8); accent.position.set(0, 2, 2); scene.add(accent);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x111f2c, roughness: .9, metalness: .08 })); floor.position.z = -.018; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(14, 35, 0x375263, 0x1d3342); grid.rotation.x = Math.PI / 2; grid.position.z = -.012; scene.add(grid);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: hexNumber(BRAND_3D.dark.floor), roughness: .9, metalness: .08 })); floor.position.z = -.018; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(14, 35, hexNumber(BRAND_3D.dark.gridMajor), hexNumber(BRAND_3D.dark.grid)); grid.rotation.x = Math.PI / 2; grid.position.z = -.012; scene.add(grid);
   const armGroup = new THREE.Group(), ropeGroup = new THREE.Group(); scene.add(armGroup, ropeGroup);
   const armMaterial = new THREE.MeshStandardMaterial({ color: 0xd7e0eb, metalness: .3, roughness: .28 });
   const jointMaterial = new THREE.MeshStandardMaterial({ color: 0x1e3043, metalness: .45, roughness: .4 });

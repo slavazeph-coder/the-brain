@@ -1,4 +1,6 @@
 import { MAX_POINTS, STRIDE, bounds, frameBounds } from './visual-geometry.mjs';
+import { BRAND_3D, rgb01 } from '../brand/brand-3d.mjs';
+const CLEAR = rgb01(BRAND_3D.dark.background);
 // First-party appearance viewer. Gaussian files use DC colour only (no higher-order SH).
 // Plain point clouds retain their identity: display footprints are not trained Gaussians.
 const VERT = `#version 300 es
@@ -127,7 +129,7 @@ export function createVisualViewer(canvas, onInfo = () => {}) {
     if(sortDirty&&points.length&&uploaded&&large&&at-lastSort<200){clearTimeout(settle);settle=setTimeout(schedule,200-(at-lastSort));}
     else if(sortDirty&&points.length){lastSort=at;uploaded=true;order.sort((a,b)=>{const ai=a*STRIDE,bi=b*STRIDE;return (points[ai]-points[bi])*view[2]+(points[ai+1]-points[bi+1])*view[6]+(points[ai+2]-points[bi+2])*view[10];});for(let i=0;i<order.length;i++)sorted.set(points.subarray(order[i]*STRIDE,order[i]*STRIDE+STRIDE),i*STRIDE);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,sorted,gl.DYNAMIC_DRAW);sortDirty=false;selectionDirty=true;}
     if(selectionDirty){for(let i=0;i<order.length;i++)selectionSorted[i]=selectionMask[order[i]];gl.bindBuffer(gl.ARRAY_BUFFER,selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,selectionSorted,gl.DYNAMIC_DRAW);selectionDirty=false;}
-    gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.02,.029,.047,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.bindVertexArray(vao);
+    gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(...CLEAR,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.bindVertexArray(vao);
     gl.uniformMatrix4fv(uniforms.view,false,view);gl.uniformMatrix4fv(uniforms.projection,false,projection);gl.uniform2f(uniforms.viewport,canvas.width,canvas.height);gl.uniform1f(uniforms.focal,canvas.height/(2*Math.tan(fov*Math.PI/360)));gl.uniform1f(uniforms.size,mode===2?pointSize*.5:pointSize);gl.uniform1i(uniforms.mode,mode);gl.uniform1i(uniforms.cloud,cloud?1:0);
     const lamp = !cloud && mode === 0 ? appearanceLamp : null;
     gl.uniform1i(uniforms.lampEnabled, lamp ? 1 : 0);

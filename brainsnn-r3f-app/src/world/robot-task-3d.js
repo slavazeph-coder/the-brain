@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BRAND_3D, hexNumber, pixelRatio as brandPixelRatio } from '../lib/brand3d.js';
 
 const Z_UP = new THREE.Vector3(0, 0, 1);
 const INITIAL_VIEW = new THREE.Vector3(.60, -1.65, 1.35).normalize();
@@ -41,8 +42,8 @@ export function createRobotTask3D(canvas, episode) {
   renderer.toneMappingExposure = 1.2;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x101927);
-  scene.fog = new THREE.Fog(0x101927, 3, 12);
+  scene.background = new THREE.Color(hexNumber(BRAND_3D.dark.background));
+  scene.fog = new THREE.Fog(hexNumber(BRAND_3D.dark.background), 3, 12);
   const camera = new THREE.PerspectiveCamera(38, 1, .015, 30);
   camera.up.copy(Z_UP);
   camera.position.copy(center).addScaledVector(INITIAL_VIEW, 2.5);
@@ -130,7 +131,7 @@ export function createRobotTask3D(canvas, episode) {
   function resize() {
     const {clientWidth, clientHeight} = canvas;
     if (disposed || !clientWidth || !clientHeight) return;
-    const pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 1.75);
+    const pixelRatio = brandPixelRatio();
     if (clientWidth === lastWidth && clientHeight === lastHeight && pixelRatio === lastPixelRatio) return;
     lastWidth = clientWidth;
     lastHeight = clientHeight;

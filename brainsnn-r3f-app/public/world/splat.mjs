@@ -152,7 +152,7 @@ try {
 }
 catch (error) { status(error.message); $('asset').disabled = true; }
 
-function loaded(value) { for (const id of ['frame', 'flip']) $(id).disabled = !value; $('point-size').disabled = !value || currentKind === 'mesh'; }
+function loaded(value) { if ($('viewer-empty')) $('viewer-empty').hidden = Boolean(value); for (const id of ['frame', 'flip']) $(id).disabled = !value; $('point-size').disabled = !value || currentKind === 'mesh'; }
 function show(kind) { currentKind = kind; $('asset-canvas').parentElement.hidden = kind === 'mesh'; $('mesh-stage').hidden = kind !== 'mesh'; }
 async function openAsset(file, origin = 'unknown') {
   const token = ++epoch;
@@ -248,3 +248,6 @@ $('remove').onclick = () => { epoch++; portable.clear(); bindTour(null); clearAp
 window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); });
 window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; portable.destroy(); objectify.destroy(); lamp?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+// The empty viewer offers the same practice room as the button above it.
+document.querySelector('[data-empty-example="reading"]')?.addEventListener('click', () => document.querySelector('[data-scan-example="reading"]')?.click());

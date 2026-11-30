@@ -4,6 +4,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { pixelRatio } from '../../lib/brand3d.js';
 import { Html, Line, OrbitControls, Sparkles, Sphere, Stars } from '@react-three/drei';
 import { BRAIN_REGIONS, PATHWAYS, REGION_MAP, REGION_MEANINGS } from './brainRegions.js';
 
@@ -288,7 +289,7 @@ export default function BrainScene({
   return (
     <Canvas
       camera={{ position: [6.8, 4.4, 8.2], fov: 42 }}
-      dpr={[1, 1.75]}
+      dpr={[1, pixelRatio()]}
       frameloop={frameloop}
       gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
     >

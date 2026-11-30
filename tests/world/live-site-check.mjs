@@ -18,6 +18,8 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { snippets } from '../../brainsnn-r3f-app/public/platform/platform-snippets.mjs';
+import { chapters as showcaseChapters } from '../../brainsnn-r3f-app/public/world/showcase-features.mjs';
+import { areaFromQuery, findToolBySlug, workspaceChapters } from '../../brainsnn-r3f-app/public/world/playground-catalog.mjs';
 
 const require = createRequire(new URL('../../brainsnn-r3f-app/package.json', import.meta.url));
 const { chromium } = require('playwright');
@@ -104,14 +106,27 @@ await check('homepage: title, headline, doors, font, axe', async () => {
   const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
   assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);
   assert.ok(await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Newsreader') && f.status === 'loaded'); }), 'Newsreader loaded');
-  const links = await p.locator('a[href^="/"]').evaluateAll(as => [...new Set(as.map(a => new URL(a.href).pathname))]);
+  // Site links lead into the Workspace (/world/?open=<tool>, ?area=<area>), so check each link and, behind it, the
+  // page the tool opens, the same lookup the Workspace does (public/world/playground-catalog.mjs).
+  const links = await p.locator('a[href^="/"]').evaluateAll(as => [...new Set(as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }))]);
+  const workspace = workspaceChapters(showcaseChapters);
+  const pages = new Set();
   const broken = [];
-  for (const href of links) { const r = await fetch(`${BASE}${href}`); if (r.status >= 400) broken.push(`${href} ${r.status}`); }
+  for (const href of links) {
+    pages.add(href.split('?')[0]);
+    const url = new URL(href, BASE);
+    if (/^\/world\/(index\.html)?$/.test(url.pathname)) {
+      const slug = url.searchParams.get('open'), area = url.searchParams.get('area');
+      if (slug) { const tool = findToolBySlug(workspace, slug); if (!tool) broken.push(`${href} opens no tool`); else if (tool.feature.target.startsWith('/')) pages.add(tool.feature.target.split('#')[0]); }
+      if (area && !areaFromQuery(area)) broken.push(`${href} opens no area`);
+    }
+  }
+  for (const page of pages) { const r = await fetch(`${BASE}${page}`); if (r.status >= 400) broken.push(`${page} ${r.status}`); }
   assert.deepEqual(broken, []);
   await p.screenshot({ path: join(OUT, 'home.png'), fullPage: true });
   const r = await axe(p, 'home');
   await p.close();
-  return `${links.length} links, ${r}`;
+  return `${links.length} links, ${pages.size} pages behind them, ${r}`;
 });
 await check('API guide links the platform and the pilot', async () => {
   const p = await desk.newPage(); watch(p, 'api.html');

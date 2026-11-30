@@ -5,11 +5,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { USDAParser } from 'three/addons/loaders/usd/USDAParser.js';
 import { unzipSync, strFromU8 } from 'three/addons/libs/fflate.module.js';
+import { BRAND_3D, hexNumber, pixelRatio } from '../lib/brand3d.js';
 import { auditSurfaces, MAX_AUDIT_TRIANGLES } from '../../public/world/surface-audit.mjs';
 
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_EXPANDED = 150 * 1024 * 1024;
-const CYAN = 0x68eaff, VIOLET = 0x947cff;
+const CYAN = hexNumber(BRAND_3D.accent), VIOLET = hexNumber(BRAND_3D.violet);
 const finite = (n, fallback = 0) => Number.isFinite(Number(n)) ? Number(n) : fallback;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const point = p => Array.isArray(p) ? [finite(p[0]), finite(p[1])] :
@@ -252,8 +253,8 @@ export function create(container, options = {}) {
       clearAsset: noop, setAssetTransform: noop, setPointCloud: () => { throw new Error('3D preview is unavailable on this device.'); },
       setCoverage: noop, frameAsset: noop, resize: noop, dispose: noop, capture: () => null, getView: () => null, setView: () => { throw new Error('3D preview is unavailable on this device.'); }, getCanvas: () => null, available: false };
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-  renderer.setClearColor(0x080d16, 1);
+  renderer.setPixelRatio(pixelRatio());
+  renderer.setClearColor(hexNumber(BRAND_3D.dark.background), 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -265,7 +266,7 @@ export function create(container, options = {}) {
   container.appendChild(renderer.domElement);
 
   const world = new THREE.Scene();
-  world.fog = options.visualOnly ? null : new THREE.FogExp2(0x080d16, 0.015);
+  world.fog = options.visualOnly ? null : new THREE.FogExp2(hexNumber(BRAND_3D.dark.background), 0.015);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.03, 1500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.12;

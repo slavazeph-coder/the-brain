@@ -30,3 +30,40 @@ Tokens are available to any page as `--b-*` (light and dark sets).
 - **Walk keeps its orange primary action.** It is built for one hand, gloves and sunlight (see `public/walk/walk.css`).
 - **The developer guide (`/world/api.html`) stays dark for now.** Its stylesheet hard-codes dark-only colours, so
   moving it to the light register beside `/platform/` needs its own pass.
+
+## 3D views
+
+Every BrainSNN 3D view takes its look from one module: `src/lib/brand3d.js`. Raw-WebGL pages use the
+byte-identical copy at `public/brand/brand-3d.mjs`. Colours come from `brand.css`:
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `dark.background` | `#0b1119` | Scene background and fog (twin, robot cells, task view, Rendering lab, splat and Arena viewers) |
+| `dark.ground` | `#243245` | Building slabs under the shared light rig (twin, facility, as-built) |
+| `dark.floor` | `#0f1925` | The infinite floor of a robot cell under its own brighter rig |
+| `dark.grid` / `gridMajor` | `#1b2633` / `#2b3b4f` | Ground grids |
+| `accent` / `violet` | `#68eaff` / `#947cff` | Highlights and accent lights (`--b-dark-accent`, `--b-violet`) |
+| `parts` | six accent-family colours | Categorical parts and layers |
+
+Rules:
+- **Renderer policy.** Use `styleRenderer`: sRGB output, ACES tone mapping at exposure 1.1, and `pixelRatio()`.
+  The pixel ratio is capped at 2 on desktop and 1.5 on touch devices.
+  - Renderers with a tuned rig keep their own exposure and lights: the Arena cells (1.35) and the robot task view
+    (1.2). They still use the shared background, floor, grid, accents and pixel-ratio cap.
+- **Light rig.** Use `addLightRig`: a sky/ground fill, a warm key with optional soft shadows, and a cyan rim.
+  - The twin, facility and as-built views use it with shadows.
+  - Studio reflections (`addStudioEnvironment`) are optional. They are off in the twin: matte architecture gains
+    little, and the cost was large in software WebGL.
+- **Stop drawing when unseen.** Use `whenVisible(element, onChange)` when a view animates continuously.
+  Draw-on-demand views already stop.
+- **Empty stages.** Use `.b3d-empty` in `brand.css` for a "nothing drawn yet" panel inside a 3D stage. The splat
+  viewer and the Rendering lab use it.
+- **Data colours are not brand colours.** Region palettes such as `brainRegions.js` stay as they are, because
+  legends and tests depend on them.
+
+`tests/world/brand-3d.test.mjs` keeps this enforceable:
+- the public copy matches the source;
+- the accent and violet match `brand.css`;
+- the pixel-ratio cap and the visibility rule behave as described;
+- no bundled renderer has a private background colour, and `arena-3d.js` (a classic script) clears to the brand
+  background.
