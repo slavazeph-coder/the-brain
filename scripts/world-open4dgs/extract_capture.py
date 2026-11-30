@@ -42,6 +42,22 @@ def validate(setup):
             raise ValueError(f"Invalid mark for {cid}.")
         if type(camera.get("bytes")) is not int or camera["bytes"] <= 0 or not re.fullmatch(r"[a-f0-9]{64}", str(camera.get("edge_sha256", ""))):
             raise ValueError(f"Invalid source identifier for {cid}.")
+    if "timing_review" in setup or any("check_seconds" in camera for camera in cameras):
+        if setup.get("timing_review") != "manual-second-event":
+            raise ValueError("Unknown camera timing check.")
+        frame_seconds = float(1 / Fraction(rate))
+        spans = []
+        for camera in cameras:
+            later = camera.get("check_seconds")
+            if type(later) not in (float, int) or not 0 <= later < math.inf:
+                raise ValueError(f"Camera {camera['id']} needs a valid later shared event.")
+            span = later - camera["start_seconds"]
+            if span + 1e-9 < frame_seconds:
+                raise ValueError(f"Mark the later event for camera {camera['id']} at least one output frame after the first.")
+            spans.append(span)
+        spread = max(spans) - min(spans)
+        if spread > frame_seconds + 1e-9:
+            raise ValueError(f"The two marked intervals differ by {spread * 1000:.1f} ms. Recheck the shared events.")
     return cameras
 
 

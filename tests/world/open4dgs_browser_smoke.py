@@ -4,6 +4,7 @@ from functools import partial
 import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -49,10 +50,18 @@ def verify_extraction(setup, video_dir, output):
     args[-1] = str(output.parent / "failed")
     failed = subprocess.run(args, capture_output=True, text=True)
     assert failed.returncode != 0 and "fingerprint" in failed.stderr and not Path(args[-1]).exists()
+    invalid = json.loads(setup.read_text())
+    invalid["cameras"][1]["check_seconds"] += .1
+    bad.write_text(json.dumps(invalid))
+    failed = subprocess.run(args, capture_output=True, text=True)
+    assert failed.returncode != 0 and "marked intervals differ" in failed.stderr and not Path(args[-1]).exists()
 
 
 def verify_browser(pw, name, origin, files, output, native, ply):
-    browser = getattr(pw, name).launch(headless=True)
+    options = {"headless": True}
+    if name == "chromium" and (binary := os.environ.get("PLAYWRIGHT_CHROMIUM_PATH")):
+        options["executable_path"] = binary
+    browser = getattr(pw, name).launch(**options)
     page = browser.new_page(viewport={"width": 1360, "height": 900}, reduced_motion="reduce", accept_downloads=True)
     errors, writes = [], []
     page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
@@ -101,12 +110,35 @@ def verify_browser(pw, name, origin, files, output, native, ply):
     expect(capture.locator("[data-open4dc-elapsed]")).to_contain_text("Frame 25 of 25")
     times = capture.locator("video").evaluate_all("vs=>vs.map(v=>v.currentTime)")
     assert abs(times[0] - 1.76) < .02 and abs(times[1] - 1.36) < .02, times
+    timing = capture.locator("[data-open4dc-timing]")
+    save = capture.locator("[data-open4dc-save]")
+    first_later = capture.get_by_role("button", name="Mark later event for camera 1")
+    second_later = capture.get_by_role("button", name="Mark later event for camera 2")
+    expect(timing).to_have_attribute("data-status", "unchecked")
+    first_later.click()
+    expect(timing).to_have_attribute("data-status", "incomplete")
+    expect(save).to_be_disabled()
+    capture.locator("[data-open4dc-clear-checks]").click()
+    expect(save).to_be_enabled()
+    first_later.click()
+    later_video = capture.locator("video").nth(1)
+    seek_js = "(v,t) => new Promise(r => {v.addEventListener('seeked',r,{once:true});v.currentTime=t})"
+    later_video.evaluate(seek_js, 1.48)
+    second_later.click()
+    expect(timing).to_have_attribute("data-status", "disagreement")
+    expect(save).to_be_disabled()
+    later_video.evaluate(seek_js, 1.36)
+    second_later.click()
+    expect(timing).to_have_attribute("data-status", "within-one-frame")
+    expect(save).to_be_enabled()
     with page.expect_download() as result:
         capture.locator("[data-open4dc-save]").click()
     setup = output / f"{name}-camera-setup.json"
     result.value.save_as(setup)
     saved = json.loads(setup.read_text())
     assert saved["fps"] == "25" and saved["frame_count"] == 25
+    assert saved["timing_review"] == "manual-second-event"
+    assert all(abs(cam["check_seconds"] - cam["start_seconds"] - .96) < .02 for cam in saved["cameras"])
     assert [cam["file"] for cam in saved["cameras"]] == ["clip.webm", "clip.webm"]
     for cam, file in zip(saved["cameras"], files):
         data = file.read_bytes()
@@ -163,7 +195,7 @@ def main():
         with TemporaryDirectory() as tmp, sync_playwright() as pw:
             root = Path(tmp)
             files = make_videos(root / "videos")
-            for name in ["chromium", "webkit"]:
+            for name in os.environ.get("WORLD_BROWSERS", "chromium,webkit").split(","):
                 setup = verify_browser(pw, name, origin, files, root, args.native, args.ply)
                 verify_extraction(setup, root / "videos", root / name)
                 print(f"{name} passed playback, local import, camera alignment, matched extracted images and mobile layout", flush=True)

@@ -1103,7 +1103,7 @@ function openFromLink(params){
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
-window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,open(href){
+window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
 // /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
