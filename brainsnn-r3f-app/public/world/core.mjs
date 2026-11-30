@@ -2,6 +2,9 @@
 import '../arena/site-core.js';
 const siteCore=globalThis.BrainSNNSiteCore;
 export const SCHEMA = 'brainsnn.world.v1';
+// The requested start/goal cannot be reached on this grid, distinct from invalid planning inputs.
+export class RouteUnavailableError extends Error {}
+
 // A five-minute walkthrough is about 0.3 GB at 1080p and 1 GB in 4K, so videos get their own limit. Files stay on the
 // device until uploaded in chunks; none is read into memory whole.
 export const LIMITS = Object.freeze({ file: 200 * 1024 ** 2, video: 2 * 1024 ** 3, videoSeconds: 300, session: 4 * 1024 ** 3, json: 2 * 1024 ** 2, objects: 128, cells: 6000, sources: 12, fleet: 16 });
@@ -75,7 +78,7 @@ function startBlocked(world, robot, { cell, n, point, blocked, free }) {
   const pad = cell * Math.SQRT2 / 2, away = p => Math.hypot(p.x - world.start.x, p.z - world.start.z), at = p => `X ${p.x.toFixed(2)} m, Z ${p.z.toFixed(2)} m`;
   let spot = null;
   for (let i = 0; i < n; i++) if (free[i] && (!spot || away(point(i)) < away(spot))) spot = point(i);
-  if (spot) return Object.assign(new Error(`The start is blocked at this robot size and margin. The nearest spot where it fits is ${at(spot)}: move the start there or review the geometry.`), { advice: { start: spot } });
+  if (spot) return Object.assign(new RouteUnavailableError(`The start is blocked at this robot size and margin. The nearest spot where it fits is ${at(spot)}: move the start there or review the geometry.`), { advice: { start: spot } });
   // The largest clearance any cell centre has, bisected on the same blocked() test the planner uses.
   let best = null, clear = 0;
   for (let i = 0; i < n; i++) {
@@ -85,8 +88,8 @@ function startBlocked(world, robot, { cell, n, point, blocked, free }) {
     if (!best || lo > clear) { best = p; clear = lo; }
   }
   const size = best ? Math.floor(Math.SQRT2 * (clear - pad - robot.margin) * 20) / 20 : 0, envelope = `${robot.width} × ${robot.depth} m robot with a ${robot.margin} m margin`;
-  if (size < 0.1) return Object.assign(new Error(`The start is blocked: no spot in this map fits a ${envelope}, or any robot at that margin. Review unknown areas and obstacles, check the scale, or capture more open floor.`), { advice: null });
-  return Object.assign(new Error(`The start is blocked: no spot in this map fits a ${envelope}. The most open spot, ${at(best)}, fits a robot up to about ${size.toFixed(2)} × ${size.toFixed(2)} m at that margin. Use a smaller envelope or margin, check the scale with a measured distance, or capture more open floor.`), { advice: { start: best, size } });
+  if (size < 0.1) return Object.assign(new RouteUnavailableError(`The start is blocked: no spot in this map fits a ${envelope}, or any robot at that margin. Review unknown areas and obstacles, check the scale, or capture more open floor.`), { advice: null });
+  return Object.assign(new RouteUnavailableError(`The start is blocked: no spot in this map fits a ${envelope}. The most open spot, ${at(best)}, fits a robot up to about ${size.toFixed(2)} × ${size.toFixed(2)} m at that margin. Use a smaller envelope or margin, check the scale with a measured distance, or capture more open floor.`), { advice: { start: best, size } });
 }
 // The planning grid both planners share: cells, the inflated obstacles they avoid and the start cell, so a route to a
 // chosen goal is held to the same clearances as the coverage preview.
@@ -150,7 +153,7 @@ export function routeWorld(input, robotInput, goalInput) {
   const goal = { x: numeric(goalInput?.x, 0, world.width, 'Goal x'), z: numeric(goalInput?.z, 0, world.depth, 'Goal z') };
   const { cell, nx, nz, n, radius, blocked, point, free, freeCount, start } = planningGrid(world, robot);
   const gx = Math.floor(goal.x / cell), gz = Math.floor(goal.z / cell), target = gz * nx + gx;
-  if (gx >= nx || gz >= nz || !free[target] || blocked(goal, radius)) throw new Error('That spot is too close to an obstacle, a wall or unknown space for this robot. Choose open floor.');
+  if (gx >= nx || gz >= nz || !free[target] || blocked(goal, radius)) throw new RouteUnavailableError('That spot is too close to an obstacle, a wall or unknown space for this robot. Choose open floor.');
   // Breadth-first search finds the fewest cells on a uniform 4-connected grid, which is the shortest route here. It runs
   // over the whole reachable floor, so the reachable and unreachable areas are reported as planWorld reports them.
   const previous = new Int32Array(n).fill(-1), queue = new Int32Array(n); let head = 0, tail = 0;
@@ -160,7 +163,7 @@ export function routeWorld(input, robotInput, goalInput) {
     for (const next of [x + 1 < nx ? current + 1 : -1, z + 1 < nz ? current + nx : -1, x > 0 ? current - 1 : -1, z > 0 ? current - nx : -1])
       if (next >= 0 && free[next] && previous[next] < 0) { previous[next] = current; queue[tail++] = next; }
   }
-  if (previous[target] < 0) throw new Error('No route reaches that spot with this robot: it is cut off by obstacles or unknown space.');
+  if (previous[target] < 0) throw new RouteUnavailableError('No route reaches that spot with this robot: it is cut off by obstacles or unknown space.');
   const cells = [target]; while (cells[cells.length - 1] !== start) cells.push(previous[cells[cells.length - 1]]);
   const route = [world.start, ...cells.reverse().map(point), goal].filter((p, i, a) => !i || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 1e-8);
   let distance = 0, turns = 0, prior = null;

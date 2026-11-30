@@ -74,7 +74,7 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
     if(!part?.centre)return;
     if(rendererKind==='gpu'&&original?.centre){if(!renderer.focus(part.componentId))message('This component is outside the current section. Expand or turn off the section first.');}
     else if(renderer){const previous=renderer.getView(),size=Math.max(...part.size,.25);renderer.setView({...previous,target:[...part.centre],zoom:Math.min(100,review.frame.span/size)});currentView=renderer.getView();}
-    markers?.refresh();q('.facility-stage').scrollIntoView({block:'center',behavior:'smooth'});
+    markers?.refresh();q('.facility-stage').scrollIntoView({block:'center',behavior:'instant'});
   }
   async function start(){
     if(starting||renderer||!review||!root.open||!valid())return;starting=true;const generation=++epoch;
@@ -112,7 +112,8 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
     markers=createWorkfaceMarkers(q('.facility-stage'),displayParts,()=>renderer,id=>{
       if(!valid()||context.dirty)return;
       section.open=true;select(id);schedule?.inspect(id);
-      section.scrollIntoView({block:'start',behavior:'smooth'});
+      // A moving parent viewport can send the next pointerup to a different control.
+      section.scrollIntoView({block:'start',behavior:'instant'});
     });
     schedule=mountWorkSchedule({
       host:panel,review,displayParts,isCurrent:()=>valid()&&!context.dirty,download,exampleCsv,cameraMode,

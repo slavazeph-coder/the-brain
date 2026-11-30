@@ -80,6 +80,26 @@ test('separate, reproducible calibration selects threshold without the holdout a
   assert.equal(score(frozen, missed.bundle, missed.hash, labels(missed, zone)).decision, 'missed-target');
 });
 
+test('an opt-in box-center anchor stays frozen through holdout scoring and mismatched anchor labels fail', async () => {
+  const first = await visit(0,60,20), last = await visit(60,40,21);
+  const settings = { zoneName:'Delivery B', polygon:[[0,.3],[1,.3],[1,.7],[0,.7]] };
+  const center = registerCameraZone(first.bundle,first.bundle.frames[0].id,{...settings,anchor:'box-center'});
+  const bottom = registerCameraZone(first.bundle,first.bundle.frames[0].id,settings);
+  assert.equal(center.anchor, 'box-center');
+  assert.equal(Object.hasOwn(bottom,'anchor'), false);
+  const frozen = calibrate(first.bundle,first.hash,center,labels(first,center));
+  const centerResult = score(frozen,last.bundle,last.hash,labels(last,center));
+  assert.equal(frozen.zone.anchor,'box-center');
+  assert.equal(centerResult.anchor,'box-center');
+  assert.equal(centerResult.heldOut.flaggedOccupied,20);
+  assert.throws(() => score(frozen,last.bundle,last.hash,labels(last,bottom)),/zoneSha256/);
+  assert.throws(() => score({...frozen,zone:bottom},last.bundle,last.hash,labels(last,bottom)),/checksum/);
+  const oldFreeze = calibrate(first.bundle,first.hash,bottom,labels(first,bottom));
+  const oldResult = score(oldFreeze,last.bundle,last.hash,labels(last,bottom));
+  assert.equal(oldResult.heldOut.flaggedOccupied,0);
+  assert.equal(Object.hasOwn(oldResult,'anchor'), false);
+});
+
 test('refuses changed weights/settings, reused visits, timestamps, calibration frames, bad labels and a modified frozen receipt', async () => {
   const first = await visit(0, 4, 20), zone = register(first), truth = labels(first, zone);
   const frozen = calibrate(first.bundle, first.hash, zone, truth);

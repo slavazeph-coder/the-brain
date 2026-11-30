@@ -28,7 +28,7 @@ def upload(name, data):
     return {'name': name, 'mimeType': 'application/json', 'buffer': data}
 
 
-def smoke(page, origin, directory):
+def smoke(page, origin, directory, *, has_touch=False):
     errors, uploads = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('request', lambda req: uploads.append(req.url) if req.method not in ('GET', 'HEAD') else None)
@@ -155,14 +155,22 @@ def smoke(page, origin, directory):
         'name': 'shared-door.csv', 'mimeType': 'text/csv', 'buffer': shared_csv,
     })
     expect(panel.locator('[data-ws-message]')).to_contain_text('shared-door.csv')
-    activity('delivery').click()
-    expect(activity('delivery')).to_have_attribute('aria-pressed', 'true')
-    expect(marker).to_have_attribute('data-status', 'waiting')
-    viewer.locator('.facility-stage').scroll_into_view_if_needed()
-    marker.click()
-    expect(activity('permit')).to_have_attribute('aria-pressed', 'true')
-    viewer.locator('[data-facility-action="reset"]').click()
-    expect(panel.locator('[data-ws-activity][aria-pressed="true"]')).to_have_count(0)
+
+    def inspect_and_reset(activate):
+        activate(activity('delivery'))
+        expect(activity('delivery')).to_have_attribute('aria-pressed', 'true')
+        expect(marker).to_have_attribute('data-status', 'waiting')
+        viewer.locator('.facility-stage').scroll_into_view_if_needed()
+        activate(marker)
+        expect(activity('permit')).to_have_attribute('aria-pressed', 'true')
+        activate(viewer.locator('[data-facility-action="reset"]'))
+        expect(panel.locator('[data-ws-activity][aria-pressed="true"]')).to_have_count(0)
+
+    # An immediate reset must receive the entire pointer gesture even when the
+    # marker opened the inspector in a different scroll position in this iframe.
+    inspect_and_reset(lambda control: control.click())
+    if has_touch:
+        inspect_and_reset(lambda control: control.tap())
 
     # The geometry and IDs stay identical, but this is now a different file revision.
     viewer.locator('#facility-clear').click()
@@ -197,7 +205,7 @@ def main():
                             page = browser.new_page(viewport={'width': width, 'height': 844},
                                                     has_touch=width == 390, accept_downloads=True)
                             try:
-                                smoke(page, origin, Path(temp))
+                                smoke(page, origin, Path(temp), has_touch=width == 390)
                                 print(f'PASS {engine} {width}px: authored schedule, linked views, hold, release, CSV and replay')
                             finally:
                                 page.close()
