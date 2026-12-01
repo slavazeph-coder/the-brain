@@ -30,9 +30,9 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();
   await page.route('**/api/**',route=>['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());
   // The site's own navigation is the expectation, so this check follows the deployed commit instead of a copy.
-  const {NAV_ITEMS,OVERFLOW_ITEMS}=await import('../../src/app/navigation.js');
-  const navLinks=NAV_ITEMS.filter(item=>!item.cta).map(item=>({label:item.label,href:item.href}));
-  const labs=OVERFLOW_ITEMS.find(item=>item.id==='lab').href;
+  const {NAV_ITEMS}=await import('../../src/app/navigation.js');
+  const navLinks=NAV_ITEMS.filter(item=>!item.cta).map(item=>item.href);
+  const labs='/world/?area=labs';
   for(const width of [1440,390]){
     // `/` is the three-door homepage and `/world/` frames the Workspace (/world/index.html); none may link to the retired page.
     await page.setViewportSize({width,height:1000});await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:90000});
@@ -40,7 +40,9 @@ try{
     assert.equal(await page.locator('a[href*="/sponsor"]').count(),0);
     assert.equal(await page.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
     const homeName='brainsnn-front-door-'+width+'.png';await page.screenshot({path:path.join(out,homeName),timeout:90000});evidence.screenshots.push(homeName);
-    await page.goto(base+'/world/',{waitUntil:'domcontentloaded',timeout:90000});
+    const workspace=page.getByRole('list',{name:'Choose where to start'}).locator('a[href="/world/"]');
+    await workspace.click();
+    await page.waitForURL(base+'/world/');
     const world=page.frameLocator('iframe[src^="/world/index.html"]');await world.getByRole('heading',{level:1}).first().waitFor();await page.waitForTimeout(1000);
     assert.equal(await page.locator('a[href*="/sponsor"]').count()+await world.locator('a[href*="/sponsor"]').count(),0);
     assert.equal(await world.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
@@ -49,8 +51,8 @@ try{
     await page.goto(base+'/?classic=1',{waitUntil:'domcontentloaded',timeout:90000});await page.locator('.bh-nav').waitFor();
     assert.equal(await page.locator('.bh-nav a[href^="/sponsor"],.bh-footer a[href^="/sponsor"],.public-nav a[href^="/sponsor"],footer a[href^="/sponsor"]').count(),0);
     assert.equal(await page.getByRole('link',{name:'Sponsor Robot 001',exact:true}).count(),0);
-    assert.deepEqual(await page.locator('.public-nav nav > a').evaluateAll(links=>links.map(link=>({label:link.textContent.trim(),href:link.getAttribute('href')}))),navLinks);
-    assert.equal(await page.locator(`.public-nav .public-overflow a[href="${labs}"]`).count(),1);
+    assert.deepEqual(await page.locator('.public-nav nav > a').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),navLinks);
+    assert.equal(await page.locator(`.public-nav .public-overflow a[href="${labs}"]`).count(),0);
     assert.ok(await page.locator(`footer a[href="${labs}"]`).count()>=1,'Labs stays reachable from the footer');
     const name='brainsnn-home-'+width+'.png';await page.screenshot({path:path.join(out,name),timeout:90000});evidence.screenshots.push(name);
   }

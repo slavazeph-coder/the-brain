@@ -93,7 +93,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install chromium --with-deps
-      - name: Verify hosted launch enhancements without submitting applications
+      - name: Verify hosted sponsorship redirects and shared service
         run: node sponsorship/tests/launch-live.mjs
       - name: Upload hosted evidence
         if: always()
