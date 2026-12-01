@@ -45,6 +45,7 @@ export function shapeFor(name, h) {
   if (/\bbed\b|mattress/.test(n) && h > 0.2) return 'bed';
   if (/bath|tub|sink|basin|toilet|shower/.test(n)) return 'basin';
   if (/\btv\b|television|screen|monitor|display/.test(n)) return 'screen';
+  if (/\bwalls?\b|partition/.test(n)) return 'wall';
   if (/stair|steps/.test(n) && h > 0.3) return 'stairs';
   if (/shel|rack|storage|stock|bookcase|book case/.test(n) && h > 0.6) return 'shelf';
   if (/counter|island|kitchen/.test(n) && h > 0.5) return 'counter';
@@ -187,6 +188,11 @@ export function buildFurniture(o, colour, room) {
         box(0.025, Math.min(0.25, h * 0.2), 0.012, metal, x + side * (dw / 2 - 0.08), h * 0.55, side * (bf + 0.014));
         if (lit) for (let j = 0; j < 3; j++) box(0.035, 0.02, 0.01, glow(GLOW[(seed + i + j) % GLOW.length]), x - dw / 2 + 0.1 + j * 0.06, h - 0.13, side * (bf + 0.01));
       }
+      break;
+    }
+    case 'wall': {
+      // An inside wall drawn like the room's own cut-away walls, so it reads as part of the building, not furniture.
+      box(L, h, Dp, material('#3a4b60', { roughness: 0.85 }), 0, h / 2, 0);
       break;
     }
     case 'mat': {
@@ -463,6 +469,13 @@ export function create(canvas, { wheelZoom = true } = {}) {
   resize();
   return {
     kind: '3d',
+    getView() { return { yaw, zoom, mode }; },
+    /** Where a point in the room appears on the canvas, in CSS pixels (for screen-relative controls). */
+    screenPoint(x, y, z) {
+      if (!world) return null;
+      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(camera);
+      return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height };
+    },
     setWorld(w) { world = w; buildRoom(); buildThings(); buildOverlay(); frameCamera(); draw(); },
     setResult(r) { result = r; cursor = 0; buildOverlay(); draw(); },
     setGhost(g) { ghost = Array.isArray(g) && g.length > 1 ? g : null; buildOverlay(); draw(); },

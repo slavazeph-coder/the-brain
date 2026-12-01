@@ -19,7 +19,7 @@ test('objects are drawn as what their names say', () => {
     ['Sofa', 0.85, 'sofa'], ['Chair', 0.9, 'chair'], ['Bed', 0.6, 'bed'], ['Refrigerator', 1.8, 'fridge'],
     ['Stove', 0.9, 'appliance'], ['Bathtub', 0.55, 'basin'], ['Television', 0.8, 'screen'], ['Stairs', 1.1, 'stairs'],
     ['Kitchen counter', 0.9, 'counter'], ['Dining table', 0.75, 'table'], ['Bookcase', 1.9, 'shelf'], ['Wardrobe', 2, 'cabinet'],
-    ['Rug', 0.02, 'mat'], ['Pallet', 1.2, 'block'], ['', 1, 'block'],
+    ['Rug', 0.02, 'mat'], ['Pallet', 1.2, 'block'], ['', 1, 'block'], ['Wall', 1.1, 'wall'], ['Partition', 2.4, 'wall'],
   ];
   for (const [name, h, kind] of cases) assert.equal(shapeFor(name, h), kind, `${name || '(no name)'} at ${h} m`);
   // Height decides when a name could mislead: a 10 cm "table" is a mat on the plan, not a table.
@@ -28,7 +28,7 @@ test('objects are drawn as what their names say', () => {
 
 test('every part of every shape stays inside the footprint and height', () => {
   const room = { W: 12, D: 9 };
-  const names = ['Equipment bank', 'Storage rack', 'Mat', 'Sofa', 'Chair', 'Bed', 'Fridge', 'Stove', 'Sink', 'TV', 'Stairs', 'Kitchen island', 'Desk', 'Locker', 'Crate'];
+  const names = ['Equipment bank', 'Storage rack', 'Mat', 'Sofa', 'Chair', 'Bed', 'Fridge', 'Stove', 'Sink', 'TV', 'Stairs', 'Kitchen island', 'Desk', 'Locker', 'Crate', 'Wall'];
   const sizes = [{ w: 2.8, d: 0.9, h: 1.45 }, { w: 0.6, d: 2.2, h: 0.9 }, { w: 1.2, d: 1.2, h: 2 }, { w: 2.4, d: 1.8, h: 0.12 }];
   const spots = [{ x: 0.2, z: 0.2 }, { x: 9, z: 6.5 }, { x: 0.3, z: 6 }, { x: 8.5, z: 0.4 }];
   const tol = 0.005;

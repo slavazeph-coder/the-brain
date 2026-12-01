@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, Box, Share2, Video } from 'lucide-react';
+import { ArrowRight, Bot, Move, Star } from 'lucide-react';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { track } from '../lib/analytics.js';
 import '@fontsource/newsreader/latin-300.css';
@@ -118,7 +118,7 @@ function AdaptScene() {
 /** The homepage: what BrainSNN does, how the engine keeps a site current, and three ways in. */
 export function FrontDoor() {
   useEffect(() => {
-    document.title = 'BrainSNN | Walk a space, build its world';
+    document.title = 'BrainSNN | Can the robot get through?';
     track('front_door_viewed');
   }, []);
 
@@ -129,20 +129,20 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">3D copies of real places</p>
-          <h1 id="fd-title">Film a room. <span>See it in 3D.</span></h1>
-          <p className="fd-lead">Walk around a room with your phone camera. BrainSNN turns the video into a 3D copy of the room. You can measure it, change it and share it.</p>
+          <p className="fd-eyebrow">A free game about real rooms</p>
+          <h1 id="fd-title">Can the robot <span>get through?</span></h1>
+          <p className="fd-lead">Move things in a room and help a robot find its way. Short routes win stars. Then try it with a room of your own.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/?tour=1" onClick={() => track('front_door_opened', { door: 'tour' })}>Try it now <ArrowRight size={18} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/world/?open=site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>For businesses</a>
+            <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/companies/" onClick={() => track('front_door_opened', { door: 'companies' })}>For companies</a>
           </div>
         </section>
 
         <section className="fd-steps" aria-label="How it works">
           <ol>
-            <li><span className="fd-step-icon" aria-hidden="true"><Video size={30} /></span><strong>1. Film it</strong><span>Walk around the room with your phone.</span></li>
-            <li><span className="fd-step-icon" aria-hidden="true"><Box size={30} /></span><strong>2. See it in 3D</strong><span>Spin it, measure it and fix what is wrong.</span></li>
-            <li><span className="fd-step-icon" aria-hidden="true"><Share2 size={30} /></span><strong>3. Use it</strong><span>Plan a renovation, test a robot or share it.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Move size={30} /></span><strong>1. Move things</strong><span>Pick a box and move it.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Bot size={30} /></span><strong>2. Send the robot</strong><span>Press Go and watch it drive.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Star size={30} /></span><strong>3. Win stars</strong><span>Then try a room of your own.</span></li>
           </ol>
         </section>
 
