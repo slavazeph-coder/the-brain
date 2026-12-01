@@ -247,6 +247,7 @@ def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
         mesh_views.load_views(stage/'views.json', glb_hash)
         write_json(stage/'source.json', dict(schema='brainsnn.mesh-camera-bridge.v1',
                    sourceGlbSha256=glb_hash,handoffSha256=digest(raw),sourceCloudSha256=views[0]['source_cloud_sha256'],
+                   viewsSha256=digest((stage/'views.json').read_bytes()),
                    ledgerSha256=ledger_hash, sources=record['sources'], metrology=scale_record,
                    fromSource=cloud['fromSource'], availableFrames=len(views), selectedFrames=len(frames),
                    selectionMethod='approximate-source-point-coverage-and-pose-diversity',

@@ -52,9 +52,11 @@ def quality_report(appearance,target):
 
 def build(out, *, job=None, handoff=None, depth=None, poses=None,
           count=32, image_edge=4096, texture_edge=2048, sensor_edge=160,
-          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender'):
+          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None):
     native = job is not None and handoff is not None and depth is None and poses is None
     registered = depth is not None and poses is not None and job is None and handoff is None
+    if depth_model is not None and not native:
+        raise ValueError('--depth-model is only for native camera-job inputs.')
     if not (native or registered):
         raise ValueError('Supply either --job and --handoff, or --depth and --poses.')
     if not 0 < coverage_target <= 1 or not math.isfinite(coverage_target):
@@ -71,6 +73,11 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
             run_script('scripts/world-mesh-cameras/from_ledger.py','--job',job,'--handoff',handoff,
                        '--out',capture,'--count',count,'--edge',image_edge,'--blender',blender)
             mesh,views = capture/'scene.glb',capture/'views.json'
+            if depth_model is not None:
+                fused = stage/'registered-depth-fusion'
+                run_script('scripts/world-mesh-fusion/from_ledger.py','--capture',capture,'--handoff',handoff,
+                           '--model',depth_model,'--out',fused,'--voxel',voxel)
+                mesh,views = fused/'fused.glb',fused/'camera-views.json'
         else:
             run_script('scripts/world-mesh-fusion/fuse_rgbd.py','--depth',depth,'--poses',poses,
                        '--out',capture,'--voxel',voxel)
@@ -96,6 +103,10 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
             capture_receipt = json.loads((capture/'source.json').read_text())
             quality['registeredCameraFrames'] = capture_receipt['availableFrames']
             quality['selectedCameraFrames'] = capture_receipt['selectedFrames']
+            if depth_model is not None:
+                depth_receipt = json.loads((stage/'registered-depth-fusion/fusion.json').read_text())
+                quality['depthAlignedFrames'] = depth_receipt['sampledFrames']
+                quality['depthRegistrationBasis'] = depth_receipt['registrationBasis']
         else:
             capture_receipt = json.loads((capture/'fusion.json').read_text())
             quality['registeredCameraFrames'] = capture_receipt['sampledFrames']
@@ -128,6 +139,7 @@ def main():
     p.add_argument('--texture-edge',type=int,default=2048)
     p.add_argument('--sensor-edge',type=int,default=160)
     p.add_argument('--voxel',type=float,default=.04)
+    p.add_argument('--depth-model',type=Path,help='Pinned Depth Anything V2 Small ONNX; infer from exact registered photos.')
     p.add_argument('--formats',nargs='*',choices=mesh_interchange.FORMATS,default=['obj'])
     p.add_argument('--coverage-target',type=float,default=.8)
     p.add_argument('--blender',default='blender')

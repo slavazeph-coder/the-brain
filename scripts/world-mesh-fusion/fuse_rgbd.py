@@ -99,12 +99,34 @@ def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
         raise ValueError('A bounded pose source is required.')
     if all(np.linalg.norm(f[3][:3,3]-frames[0][3][:3,3]) < .005 for f in frames[1:]):
         raise ValueError('Registered fusion needs at least two distinct camera centres.')
+    rows = [_rgb(row,frame[1].shape) for row,frame in zip(seq['frames'],frames,strict=True)]
+    identity = dict(sourceSha256=source['sha256'], depthArtifactSha256=sequence_hash,
+                    posesSha256=pose_hash)
+    return integrate(frames,rows,out,voxel,max_depth,basis,poses['poseSource'],identity,fixture)
+
+
+def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity, fixture):
+    """Integrate already validated, exactly registered RGB/depth pairs.
+
+    Identity is supplied by the caller after checking its actual registration
+    contract (source PTS or retained raster identity). No synthetic timestamps.
+    """
+    if not .01 <= voxel <= .25 or not .1 <= max_depth <= 20:
+        raise ValueError('Use voxel size 0.01–0.25 m and depth limit 0.1–20 m.')
+    if not 2 <= len(frames) <= 32 or len(rows) != len(frames):
+        raise ValueError('Fusion requires 2–32 registered RGB/depth pairs.')
+    if all(np.linalg.norm(f[3][:3,3]-frames[0][3][:3,3]) < .005 for f in frames[1:]):
+        raise ValueError('Registered fusion needs at least two distinct camera centres.')
+    out = Path(out)
+    if out.exists() or out.is_symlink():
+        raise FileExistsError('Choose a fresh output directory.')
     sources = []
     lo = np.full(3,np.inf)
     hi = -lo
-    for row,(idx, depth, (fx,fy,cx,cy), pose) in zip(seq['frames'],frames):
-        jpeg, rgb = _rgb(row, depth.shape)
-        valid = np.isfinite(depth) & (depth <= max_depth)
+    for (jpeg,rgb),(idx, depth, (fx,fy,cx,cy), pose) in zip(rows,frames,strict=True):
+        if rgb.shape != (*depth.shape,3) or rgb.dtype != np.uint8 or max(depth.shape) > 160:
+            raise ValueError('Fusion requires aligned bounded RGB and depth.')
+        valid = np.isfinite(depth) & (depth > 0) & (depth <= max_depth)
         y,x = np.where(valid)
         if len(y) < 32:
             raise ValueError(f'Frame {idx} has fewer than 32 usable depth pixels.')
@@ -135,12 +157,12 @@ def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
                        depth_scale=1., depth_trunc=max_depth+1e-5, convert_rgb_to_intensity=False)
             camera = o3d.camera.PinholeCameraIntrinsic(w,h,fx,fy,cx,cy)
             volume.integrate(rgbd,camera,np.linalg.inv(pose))
-            stem = f'frames/{idx:04d}'
+            stem = f'frames/{len(views):04d}'
             (stage/(stem+'.jpg')).write_bytes(jpeg)
             values[~valid] = np.nan
             zfile = stage/(stem+'.npy')
             np.save(zfile, values, allow_pickle=False)
-            views.append(dict(id=f'frame-{idx}', width=w, height=h, fx=fx, fy=fy, cx=cx, cy=cy, worldFromCamera=pose.tolist(),
+            views.append(dict(id=f'frame-{idx}' if type(idx) is int else idx, width=w, height=h, fx=fx, fy=fy, cx=cx, cy=cy, worldFromCamera=pose.tolist(),
                               rgb=dict(path=stem+'.jpg',sha256=_sha(jpeg)),
                               depth=dict(path=stem+'.npy',sha256=_sha(zfile.read_bytes()),units='m',convention='camera-z')))
         mesh = volume.extract_triangle_mesh()
@@ -148,16 +170,15 @@ def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
         glb = _glb(mesh)
         (stage/'fused.glb').write_bytes(glb)
         view_file = stage/'camera-views.json'
-        _json(view_file, dict(schema='brainsnn.mesh-camera-views.v1',sourceGlbSha256=_sha(glb),poseSource=poses['poseSource'],
+        _json(view_file, dict(schema='brainsnn.mesh-camera-views.v1',sourceGlbSha256=_sha(glb),poseSource=pose_source,
               scaleBasis=basis,coordinateFrame=WORLD,cameraAxes='camera-x-right-y-down-z-forward',poseConvention='camera-to-world',
               translationUnits='m',frames=views, **fixture))
-        receipt = dict(schema='brainsnn.rgbd-tsdf.v1', sourceSha256=source['sha256'], depthArtifactSha256=sequence_hash,
-                       posesSha256=pose_hash, scaleBasis=basis, engine='Open3D ScalableTSDFVolume', open3dVersion=o3d.__version__,
+        receipt = dict(schema='brainsnn.rgbd-tsdf.v1', **identity, scaleBasis=basis, engine='Open3D ScalableTSDFVolume', open3dVersion=o3d.__version__,
                        worldFrame=WORLD, sampledFrames=len(frames), usableDepthPixels=[int(v.sum()) for _,_,v in sources],
                        voxelMeters=voxel,truncationMeters=4*voxel,maxDepthMeters=max_depth,vertices=len(mesh.vertices),
                        triangles=len(mesh.triangles), glbSha256=_sha(glb), viewsSha256=_sha(view_file.read_bytes()),
                        metricVerified=False, collisionReady=False, surveyAccuracyValidated=False,
-                       artifactBasis='integrated-depth-with-vertex-colors', poseSource=poses['poseSource'], **fixture)
+                       artifactBasis='integrated-depth-with-vertex-colors', poseSource=pose_source, **fixture)
         _json(stage/'fusion.json',receipt)
         _publish_directory(stage,out)
     return receipt

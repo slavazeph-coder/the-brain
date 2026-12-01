@@ -57,3 +57,13 @@ python -m robotics.world_worker.mesh_pipeline --depth depth.json --poses poses.j
 ```
 
 The pipeline publishes one atomic directory with original capture derivatives, the textured GLB, source-bound synthetic sensor views, selected portable formats and a hashed manifest. `quality.json` reports actual textured mesh coverage against the configurable target (default 80%). `--strict-coverage` exits 3 **after** publishing review evidence when the target is missed. This is not a room completeness or metrology certificate. Registered phone depth requires actual synchronized, source-bound poses; the older FPS-resampled COLMAP ledger lacks original timestamps and cannot be silently paired with independently sampled depth. A physical phone-walk benchmark and hosted worker integration remain separate release gates.
+
+## Native registered phone-image depth fusion
+
+For native jobs, opt in to inference on the **same retained, hashed camera images** used by the camera ledger, not independently sampled video frames:
+
+```sh
+python -m robotics.world_worker.mesh_pipeline --job /path/to/worker-job --handoff /path/to/arena-cloud.json --depth-model /models/depth-anything-v2-small.onnx --out depth-bundle --formats obj
+```
+
+Install the existing pinned ONNX runtime requirements (`robotics/world_worker/requirements-dense.txt`) and mesh operator dependencies. The model file is checked against the existing Depth Anything V2 Small checkpoint hash. The camera bridge binds the exact view ledger and handoff; depth is fitted to projected scaled reconstruction points using spatially held-out anchors and then filtered by agreement from another displaced registered camera before TSDF fusion. Low-resolution depth and photo evidence are retained together (160 pixel longest edge); this optional path does not yet bake the original high-resolution photo separately. No missing source video PTS is invented. Projected anchors and pose estimates are not independent measurements, and shared model error is possible. If insufficient frames pass, the depth-fusion run fails rather than substituting synthetic geometry. Benchmark with measured rooms before promotion.
