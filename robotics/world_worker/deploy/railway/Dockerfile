@@ -88,6 +88,24 @@ COPY brainsnn-r3f-app/public/world/core.mjs brainsnn-r3f-app/public/world/scene-
 COPY brainsnn-r3f-app/public/arena/site-core.js /app/brainsnn-r3f-app/public/arena/site-core.js
 RUN chmod 755 robotics/world_worker/deploy/railway/start.sh robotics/world_worker/deploy/railway/blender
 
+# Optional private API mesh runtime. Keep numerical dependencies isolated.
+ARG WORLD_REGISTERED_MESH_BUILD=0
+COPY scripts/world-mesh-appearance /app/scripts/world-mesh-appearance
+COPY scripts/world-mesh-cameras /app/scripts/world-mesh-cameras
+COPY scripts/world-mesh-fusion /app/scripts/world-mesh-fusion
+COPY scripts/world-mesh-sensors /app/scripts/world-mesh-sensors
+RUN if [ "$WORLD_REGISTERED_MESH_BUILD" = "1" ]; then \
+      python3.12 -m venv /opt/registered-mesh \
+      && /opt/registered-mesh/bin/pip install --no-cache-dir \
+         -r scripts/world-mesh-appearance/requirements.txt \
+         -r scripts/world-mesh-fusion/requirements.txt onnxruntime==1.22.1 \
+      && /opt/registered-mesh/bin/pip check \
+      && /opt/registered-mesh/bin/python -c "import urllib.request; urllib.request.urlretrieve('https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx','/opt/brainsnn-models/depth-anything-v2-small.onnx')" \
+      && /opt/registered-mesh/bin/python -m robotics.world_worker.mesh_runtime_qualification \
+         --model /opt/brainsnn-models/depth-anything-v2-small.onnx --out /opt/registered-mesh/qualification.json \
+      && chmod a-w /opt/registered-mesh/qualification.json /opt/brainsnn-models/depth-anything-v2-small.onnx; \
+    elif [ "$WORLD_REGISTERED_MESH_BUILD" != "0" ]; then exit 1; fi
+
 # Uploads and job outputs live on the Railway volume mounted at /data; jobs are deleted after 24 hours.
 ENV WORLD_WORKER_DIR=/data/worker PYTHONUNBUFFERED=1
 CMD ["/app/robotics/world_worker/deploy/railway/start.sh"]

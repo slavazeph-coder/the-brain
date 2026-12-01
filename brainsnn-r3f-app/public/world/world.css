@@ -449,3 +449,11 @@ body.playground :is(.goal-entry-index,.system-top span,.closing .eyebrow,.workfl
 body.playground .integrity-strip b{font-size:var(--reading-ui)}
 body.playground .closing a.ghost{font-size:var(--reading-ui)}
 body.playground :is(.panel .event,.panel .event b){font-size:var(--reading-small)}
+
+.mesh-sensor-views { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.mesh-sensor-views summary { cursor: pointer; }
+.mesh-sensor-views figure { position: relative; margin: 12px 0; }
+.mesh-sensor-views canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: crosshair; }
+.mesh-sensor-views figure i { position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #141722; pointer-events: none; }
+.mesh-sensor-views table { font: 12px var(--mono); border-spacing: .6em .3em; text-align: right; }
+.mesh-sensor-views caption { text-align: left; white-space: normal; color: var(--muted); }

@@ -245,7 +245,6 @@ try {
   await p.getByRole('button', { name: 'Approve' }).click();
   await toast(p, 'Approved:');
   await noOverflow(p, 'phone client view');
-  // The sandbox is the only mode that shows the role switch, so scan it here too (dark violet once failed contrast).
   await axe(p, 'sandbox client view');
   await p.screenshot({ path: join(output, 'phone-client-view.png'), fullPage: true });
   // Only a key with project:delete sees the delete card; in the sandbox the reviewer has none, the admin does.
