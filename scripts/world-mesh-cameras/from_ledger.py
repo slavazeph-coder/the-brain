@@ -44,12 +44,23 @@ def rectify(raw, frame, edge):
     resize = min(1., edge / max(w, h))
     cols, rows = max(1, round(w * resize)), max(1, round(h * resize))
     sx, sy = cols / w, rows / h
-    col, row = np.meshgrid(np.arange(cols), np.arange(rows))
-    x, y = ((col + .5) / sx - .5 - cx) / fx, ((row + .5) / sy - .5 - cy) / fy
-    r2 = x*x + y*y
-    u, v = cx + fx*x*(1 + radial*r2), cy + fy*y*(1 + radial*r2)
-    # Inner, monotone lens branch only. Crop instead of synthesizing a black border.
-    valid = (1 + 3*radial*r2 > 0) & (u >= -1e-8) & (u <= w-1+1e-8) & (v >= -1e-8) & (v <= h-1+1e-8)
+    # Work in row stripes instead of allocating multiple full-resolution float64 grids.
+    # The retained source is never enlarged; 4K output is possible only with 4K evidence.
+    if w*h > 24_000_000 or rows*cols > 4096**2:
+        raise ValueError('Camera raster exceeds the rectification pixel budget.')
+    def coordinates(top, bottom, left, right):
+        x = ((np.arange(left, right)[None, :] + .5) / sx - .5 - cx) / fx
+        y = ((np.arange(top, bottom)[:, None] + .5) / sy - .5 - cy) / fy
+        r2 = x*x + y*y
+        u = cx + fx*x*(1 + radial*r2)
+        v = cy + fy*y*(1 + radial*r2)
+        return u, v, r2
+    valid = np.empty((rows, cols), dtype=bool)
+    for first in range(0, rows, 128):
+        last = min(first+128, rows)
+        u, v, r2 = coordinates(first,last,0,cols)
+        valid[first:last] = ((1 + 3*radial*r2 > 0) & (u >= -1e-8) & (u <= w-1+1e-8)
+                            & (v >= -1e-8) & (v <= h-1+1e-8))
     top, bottom, left, right = 0, rows, 0, cols
     while top < bottom and left < right:
         window = valid[top:bottom, left:right]
@@ -69,21 +80,25 @@ def rectify(raw, frame, edge):
             right -= 1
     if bottom-top < 2 or right-left < 2:
         raise ValueError('Insufficient supported pixels after lens rectification.')
-    u = np.clip(u[top:bottom,left:right], 0, w-1)
-    v = np.clip(v[top:bottom,left:right], 0, h-1)
     with Image.open(io.BytesIO(raw)) as image:
         if image.size != (w, h):
             raise ValueError('Frame dimensions changed during rectification.')
         if 'A' in image.getbands() or 'transparency' in image.info:
             raise ValueError('Transparent camera rasters are unsupported.')
         src = np.asarray(image.convert('RGB'))
-    x0, y0 = u.astype(int), v.astype(int)
-    x1, y1 = np.minimum(x0+1, w-1), np.minimum(y0+1, h-1)
-    ax, ay = (u-x0)[:,:,None], (v-y0)[:,:,None]
-    rgb = ((1-ay)*((1-ax)*src[y0,x0]+ax*src[y0,x1]) + ay*((1-ax)*src[y1,x0]+ax*src[y1,x1]))
+    rgb = np.empty((bottom-top,right-left,3), dtype=np.uint8)
+    for first in range(top,bottom,128):
+        last = min(first+128,bottom)
+        u,v,_ = coordinates(first,last,left,right)
+        u,v = np.clip(u,0,w-1), np.clip(v,0,h-1)
+        x0,y0 = u.astype(int),v.astype(int)
+        x1,y1 = np.minimum(x0+1,w-1),np.minimum(y0+1,h-1)
+        ax,ay = (u-x0)[:,:,None],(v-y0)[:,:,None]
+        stripe = ((1-ay)*((1-ax)*src[y0,x0]+ax*src[y0,x1]) + ay*((1-ax)*src[y1,x0]+ax*src[y1,x1]))
+        rgb[first-top:last-top] = np.rint(stripe).astype(np.uint8)
     calibration = dict(width=right-left, height=bottom-top, fx=fx*sx, fy=fy*sy,
                        cx=(cx+.5)*sx-.5-left, cy=(cy+.5)*sy-.5-top)
-    return Image.fromarray(np.rint(rgb).astype(np.uint8)), calibration
+    return Image.fromarray(rgb), calibration
 
 
 def world_pose(from_source, scale, cam_from_world):
@@ -96,9 +111,9 @@ def world_pose(from_source, scale, cam_from_world):
     return out.tolist()
 
 
-def build(job, handoff, output, *, count=8, edge=256, blender='blender'):
-    if not 1 <= count <= 32 or not 2 <= edge <= 1024:
-        raise ValueError('Select 1–32 views and a longest edge between 2 and 1024 pixels.')
+def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
+    if type(count) is not int or type(edge) is not int or not 1 <= count <= 32 or not 2 <= edge <= 4096:
+        raise ValueError('Select 1–32 views and a longest edge between 2 and 4096 pixels.')
     job = camera_frames._root(job)
     handoff = Path(handoff)
     if handoff.is_symlink() or not handoff.is_file():
@@ -162,6 +177,8 @@ def build(job, handoff, output, *, count=8, edge=256, blender='blender'):
             image, intrinsics = rectify(raw_image, frame, edge)
             filename = 'rgb/' + frame['frame_id'] + '.png'
             image.save(stage/filename)
+            if (stage/filename).stat().st_size > 32 * 1024**2:
+                raise ValueError('Rectified image exceeds the 32 MiB photo budget. Choose a smaller edge.')
             frames.append(dict(id=frame['frame_id'], **intrinsics,
                                worldFromCamera=world_pose(cloud['fromSource'],scale,frame['cam_from_world']),
                                rgb=dict(path=filename,sha256=digest((stage/filename).read_bytes()))))
@@ -205,8 +222,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('job','handoff','out'):
         parser.add_argument('--'+name, type=Path, required=True)
-    parser.add_argument('--count', type=int, default=8)
-    parser.add_argument('--edge', type=int, default=256)
+    parser.add_argument('--count', type=int, default=32)
+    parser.add_argument('--edge', type=int, default=1024)
     parser.add_argument('--blender', default='blender')
     args = parser.parse_args()
     try:

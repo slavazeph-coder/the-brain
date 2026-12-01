@@ -9,7 +9,7 @@ For a completed BrainSNN reconstruction, use the worker's job directory and its 
 ```sh
 python scripts/world-mesh-cameras/from_ledger.py \
   --job /path/to/worker-job --handoff /path/to/arena-cloud.json \
-  --out captured-mesh --count 8 --edge 1024
+  --out captured-mesh --count 32 --edge 4096
 ```
 
 Use `captured-mesh/scene.glb` and `captured-mesh/views.json` as the bake inputs below. The bridge textures the compiler's geometry. Its surfaces are approximations from reconstructed geometry. To fuse a triangle surface from registered optical-axis depth and its paired RGB frames, use the [RGB-D fusion operator](../scripts/world-mesh-fusion/README.md), then use `fused.glb` and `camera-views.json` from that output. The pose sidecar must already match the images, geometry and scale.
@@ -28,7 +28,7 @@ python scripts/world-mesh-sensors/render.py \
   --out mesh-sensors.json --edge 160
 ```
 
-The GLB embeds cropped photographs with UV coordinates. Each textured triangle gets one visible source view. The bake checks nearest-surface visibility at the embedded texel centres and leaves a rear face neutral when a foreground triangle occupies its projected interior. If a registered depth raster is supplied, the sampled triangle locations must agree with valid depth. Unsupported triangles stay grey. `appearance.json` records source image hashes and textured coverage. Texture edges can be set up to 4096 pixels. The bake does not enlarge source pixels. This single-view projection can show seams and retain uneven lighting.
+The GLB embeds cropped photographs with UV coordinates. Each textured triangle gets one visible source view. The operator evaluates up to 32 registered cameras, ranks them by remaining visible surface area and relative projection quality, and tries alternative cameras for triangles rejected during texel validation. The bake checks nearest-surface visibility at the embedded texel centres and leaves a rear face neutral when a foreground triangle occupies its projected interior. If a registered depth raster is supplied, the sampled triangle locations must agree with valid depth. Unsupported triangles stay grey. `appearance.json` records source image hashes and textured coverage. Texture edges can be set up to 4096 pixels. The bake does not enlarge source pixels. Camera rectification now supports a 4096-pixel edge in bounded stripes; it cannot restore detail discarded by upstream reconstruction. The receipt separates candidate coverage, actual texture coverage, recovered triangles and spatial bounds for untextured regions. These bounds describe the supplied mesh, not all real-room surfaces. This single-view projection can show seams and retain uneven lighting.
 
 In [World Builder's asset viewer](https://www.brainsnn.com/world/splat.html), load `appearance/textured.glb`, then `mesh-sensors.json` under **Surface inspection**. Use the frame and layer controls to inspect depth, normals and sparse returns. The GLB's bytes must match the sensor file exactly. The generated rasters share the selected pinhole camera. Depth is optical-axis Z in metres, camera-facing geometric normals follow the camera axes, and the sparse returns are simulated samples from opaque mesh triangles. The set does not include hardware LiDAR readings or guarantee clearance.
 

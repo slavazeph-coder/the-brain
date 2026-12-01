@@ -112,3 +112,16 @@ def test_radial_remap_matches_source_pixel_for_gradient():
     native=np.array([u,v])*52*(1+.2*(u*u+v*v))+[50,40]
     np.testing.assert_allclose(rot[y,x,:2],native,atol=.501)
     assert rect.width<w and rect.height<h
+
+
+def test_large_retained_pinhole_raster_is_not_upscaled_or_limited_to_1024():
+    w,h = 1600,900
+    image = Image.new('RGB',(w,h),(12,23,34))
+    buf=io.BytesIO()
+    image.save(buf,format='PNG')
+    camera={'image':{'width':w,'height':h},'camera':{'model':'PINHOLE',
+            'params':[900.,900.,799.5,449.5]}}
+    result,k=bridge.rectify(buf.getvalue(),camera,4096)
+    assert result.size == (w,h)
+    assert k['fx'] == 900 and k['cx'] == 799.5
+    assert result.getpixel((0,0)) == (12,23,34)

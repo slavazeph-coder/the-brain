@@ -12,7 +12,7 @@ import trimesh
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 
 MAX_FACES = 200_000
-MAX_CAMERAS = 8
+MAX_CAMERAS = 32
 MAX_IMAGE_BYTES = 32 * 1024**2
 MAX_IMAGE_PIXELS = 24_000_000
 MAX_TEXTURE_EDGE = 4096
@@ -188,45 +188,94 @@ def surface_part(triangles, material, uv=None):
                            visual=visual, process=False)
 
 
+def coverage_regions(triangles, areas, owner, candidates, maximum=20):
+    """Report uncovered areas of the supplied mesh, not unobserved real-world space."""
+    missing = np.flatnonzero(owner < 0)
+    if not len(missing):
+        return []
+    centres = triangles[missing].mean(axis=1)
+    cells = np.floor(centres).astype(np.int64)
+    _, labels = np.unique(cells, axis=0, return_inverse=True)
+    totals = np.bincount(labels, weights=areas[missing])
+    rows = []
+    for label in np.argsort(-totals, kind='stable')[:maximum]:
+        ids = missing[labels == label]
+        points = triangles[ids].reshape(-1, 3)
+        rows.append({
+            'boundsMinM': points.min(axis=0).tolist(), 'boundsMaxM': points.max(axis=0).tolist(),
+            'centreM': triangles[ids].mean(axis=(0, 1)).tolist(),
+            'untexturedAreaM2': float(areas[ids].sum()), 'triangles': len(ids),
+            'noCandidateTriangles': int((~candidates[ids]).sum()),
+            'texelRejectedTriangles': int(candidates[ids].sum()),
+            'guidance': 'Review this mesh region and capture additional overlapping, well-lit viewpoints.',
+        })
+    return rows
+
+
 def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
     frames = [frame for frame in views['frames'] if 'rgb' in frame]
     if not 1 <= len(frames) <= MAX_CAMERAS:
         raise ValueError(f'Choose 1 to {MAX_CAMERAS} posed photographs for the appearance bake.')
-    if not 64 <= edge_limit <= MAX_TEXTURE_EDGE or len(mesh.faces) > MAX_FACES:
-        raise ValueError('The bake accepts at most 200,000 triangles and a 64 to 4096 pixel texture limit.')
+    if not 64 <= edge_limit <= MAX_TEXTURE_EDGE or not 1 <= len(mesh.faces) <= MAX_FACES:
+        raise ValueError('The bake accepts 1 to 200,000 triangles and a 64 to 4096 pixel texture limit.')
     triangles = np.asarray(mesh.triangles, dtype=float)
     intersector = RayMeshIntersector(mesh)
-    scores = np.full(len(triangles), -np.inf)
-    owner = np.full(len(triangles), -1)
-    uv_pixels = np.zeros((len(triangles), 3, 2))
+    areas = np.asarray(mesh.area_faces, dtype=float)
+    # At most 32 * 200,000 float32 ranks; do not retain all projected pixels.
+    ranks = np.full((len(frames), len(triangles)), -np.inf, dtype=np.float32)
     for index, frame in enumerate(frames):
-        # Recheck even unused sources so the receipt cannot cite replaced pixels.
-        photograph(views_path, frame)
-        ids, pixels, rank = project(triangles, mesh.face_normals, frame, intersector, registered_depth(views_path, frame))
-        improve = rank > scores[ids]
-        update = ids[improve]
-        owner[update], scores[update], uv_pixels[update] = index, rank[improve], pixels[improve]
-    if not np.any(owner >= 0):
+        photograph(views_path, frame)  # Validate even views which ultimately contribute no texture.
+        ids, _, rank = project(triangles, mesh.face_normals, frame, intersector,
+                               registered_depth(views_path, frame))
+        ranks[index, ids] = rank
+    best = ranks.max(axis=0)
+    candidates = np.isfinite(best)
+    if not candidates.any():
         raise ValueError('No triangle passed the registered photo coverage checks. Check mesh-to-camera alignment.')
-    scene, receipts = trimesh.Scene(), []
-    for index, frame in enumerate(frames):
-        selected = owner == index
-        if not selected.any():
+    owner = np.full(len(triangles), -1, dtype=int)
+    attempts = np.zeros(len(triangles), dtype=np.uint8)
+    scene, receipts, evaluated = trimesh.Scene(), [], []
+    unused = set(range(len(frames)))
+    while unused:
+        # Select the view with the most remaining geometrically visible area,
+        # weighted by relative projected resolution and viewing angle.
+        scores = []
+        unassigned = owner < 0
+        for i in sorted(unused):
+            mask = unassigned & np.isfinite(ranks[i])
+            scores.append((float(np.sum(areas[mask] * ranks[i, mask] / best[mask])), -i, i))
+        gain, _, index = max(scores)
+        if gain <= 0:
+            break
+        unused.remove(index)
+        frame = frames[index]
+        depth = registered_depth(views_path, frame)
+        indices = np.flatnonzero(unassigned & np.isfinite(ranks[index]))
+        # Reproject only selected triangles; eligibility was already established
+        # with the same hashed assets and nearest-hit/depth tests.
+        pose = np.asarray(frame['worldFromCamera'])
+        camera = (triangles[indices] - pose[:3, 3]) @ pose[:3, :3]
+        pixels = camera[:, :, :2] / camera[:, :, 2:3]
+        pixels = pixels * [frame['fx'], frame['fy']] + [frame['cx'], frame['cy']]
+        image, uv, supported, visible_texels = texture(photograph(views_path, frame), pixels,
+                                                       indices, frame, intersector, edge_limit, depth)
+        attempts[indices] += 1
+        accepted = indices[supported]
+        evaluated.append({'id': frame['id'], 'attemptedTriangles': len(indices),
+                          'acceptedTriangles': len(accepted),
+                          'rejectedTriangles': int(len(indices)-len(accepted)),
+                          'candidateAreaM2': float(areas[indices].sum())})
+        # Failed faces stay unowned and may be recovered by any unused camera.
+        if not len(accepted) or not visible_texels:
             continue
-        indices = np.flatnonzero(selected)
-        image, uv, supported, visible_texels = texture(photograph(views_path, frame), uv_pixels[selected],
-                                                       indices, frame, intersector, edge_limit,
-                                                       registered_depth(views_path, frame))
-        owner[indices[~supported]] = -1
-        if not visible_texels:
-            continue
-        selected = owner == index
+        owner[accepted] = index
         material = trimesh.visual.material.PBRMaterial(
-            name=f"Photo {frame['id']}", baseColorTexture=image, metallicFactor=0.0, roughnessFactor=1.0,
-            doubleSided=True)
-        scene.add_geometry(surface_part(triangles[selected], material, uv[supported]), geom_name=f'photo-{index}')
+            name=f"Photo {frame['id']}", baseColorTexture=image, metallicFactor=0.0,
+            roughnessFactor=1.0, doubleSided=True)
+        scene.add_geometry(surface_part(triangles[accepted], material, uv[supported]),
+                           geom_name=f'photo-{index}')
         receipts.append({'id': frame['id'], 'photoSha256': frame['rgb']['sha256'],
-                         'triangles': int(selected.sum()), 'textureSize': list(image.size),
+                         'triangles': len(accepted), 'textureSize': list(image.size),
                          'depthChecked': 'depth' in frame, 'visibleTexels': visible_texels})
     if not receipts:
         raise ValueError('No photo pixels survived sampling. Increase the texture edge or check registration.')
@@ -237,7 +286,14 @@ def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
     return trimesh.exchange.gltf.export_glb(scene), {
         'triangles': len(triangles), 'texturedTriangles': int((owner >= 0).sum()),
         'untexturedTriangles': int((owner < 0).sum()), 'triangleCoverage': float(np.mean(owner >= 0)),
-        'surfaceAreaCoverage': float(mesh.area_faces[owner >= 0].sum() / mesh.area) if mesh.area else 0,
+        'surfaceAreaCoverage': float(areas[owner >= 0].sum() / mesh.area) if mesh.area else 0,
+        'candidateAreaCoverage': float(areas[candidates].sum() / mesh.area) if mesh.area else 0,
+        'candidateViews': len(frames), 'evaluatedViews': evaluated,
+        'recoveredTriangles': int(((attempts > 1) & (owner >= 0)).sum()),
+        'noCandidateTriangles': int((~candidates).sum()),
+        'texelRejectedTriangles': int((candidates & (owner < 0)).sum()),
+        'untexturedRegions': coverage_regions(triangles, areas, owner, candidates),
+        'coverageBasis': 'supplied visual mesh surface only; not completeness of the real room',
         'usedViews': receipts,
     }
 
@@ -271,7 +327,7 @@ def write_bundle(mesh_path, views_path, out, edge_limit):
     receipt = {'schema': 'brainsnn.mesh-photo-bake.v1', 'inputGlb': source, 'inputViewsSha256': views_sha,
                'texturedGlbSha256': glb_sha, 'meshCameraViewsSha256': sha(rebound_bytes),
                'scaleBasis': views['scaleBasis'], 'metricAccuracyValidated': False,
-               'physicalRobotValidated': False, 'method': 'single-view UV projection with per-texel visibility mask',
+               'physicalRobotValidated': False, 'method': 'coverage-ranked multi-view selection and alternate-camera recovery with per-texel visibility masks',
                **coverage}
     if 'syntheticFixture' in views:
         receipt['syntheticFixture'] = views['syntheticFixture']

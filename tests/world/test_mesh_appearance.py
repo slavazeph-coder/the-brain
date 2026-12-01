@@ -97,3 +97,42 @@ def test_texel_mask_rejects_rear_projection_hidden_between_probes(tmp_path):
     assert report['texturedTriangles'] == report['untexturedTriangles'] == 1
     scene = trimesh.load_scene(BytesIO(glb), file_type='glb', process=False)
     assert np.allclose(scene.geometry['no-photo-coverage'].triangles, mesh.triangles[:1])
+
+
+def test_alternate_camera_recovers_texel_rejected_surface(tmp_path, monkeypatch):
+    mesh = faced_mesh()
+    red = photo(tmp_path/'first.png', (215,40,17))
+    blue = photo(tmp_path/'second.png', (20,40,215))
+    frames = [frame(red,'first'), frame(blue,'second')]
+    original = appearance.texture
+    def reject_first(image, pixels, faces, camera, raycaster, edge_limit, depth):
+        if camera['id'] == 'first':
+            return image, np.zeros_like(pixels), np.zeros(len(faces), dtype=bool), 0
+        return original(image,pixels,faces,camera,raycaster,edge_limit,depth)
+    monkeypatch.setattr(appearance,'texture',reject_first)
+    _, report = appearance.bake(mesh,{'frames':frames},tmp_path/'views.json',64)
+    assert report['texturedTriangles'] == 1
+    assert report['recoveredTriangles'] == 1
+    assert report['usedViews'][0]['id'] == 'second'
+    assert report['evaluatedViews'][0]['rejectedTriangles'] == 1
+    assert report['noCandidateTriangles'] == 1
+    assert report['untexturedRegions']
+
+
+def test_accepts_more_than_eight_registered_views(tmp_path):
+    record = photo(tmp_path/'camera.png',(24,190,81))
+    frames = [frame(record,str(i)) for i in range(10)]
+    _, report = appearance.bake(faced_mesh(),{'frames':frames},tmp_path/'views.json',64)
+    assert report['candidateViews'] == 10
+    assert report['texturedTriangles'] == 1
+    assert report['untexturedTriangles'] == 1
+    assert report['candidateAreaCoverage'] == pytest.approx(report['surfaceAreaCoverage'])
+
+
+def test_region_receipt_distinguishes_no_candidate_and_rejected():
+    triangles = np.array([[[0,0,0],[.1,0,0],[0,.1,0]],
+                          [[2,0,0],[2.1,0,0],[2,.1,0]]])
+    rows = appearance.coverage_regions(triangles,np.array([.005,.005]),np.array([-1,-1]),
+                                       np.array([False,True]))
+    assert sum(r['noCandidateTriangles'] for r in rows) == 1
+    assert sum(r['texelRejectedTriangles'] for r in rows) == 1
