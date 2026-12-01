@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import sys
+import shutil
+import tempfile
 
 import bpy
 from mathutils import Vector
@@ -43,7 +45,11 @@ for kind in formats:
         bpy.ops.export_scene.fbx(filepath=target,object_types={'MESH'},axis_forward='-Z',axis_up='Y',
                                  path_mode='COPY',embed_textures=True,bake_anim=False)
         clear()
-        bpy.ops.import_scene.fbx(filepath=target)
+        with tempfile.TemporaryDirectory() as verify:
+            isolated = str(Path(verify)/'scene.fbx')
+            shutil.copyfile(target,isolated)
+            bpy.ops.import_scene.fbx(filepath=isolated)
+            after = metrics()
     elif kind == 'usdz':
         props = {p.identifier for p in bpy.ops.wm.usd_export.get_rna_type().properties}
         options = {'filepath':target}
@@ -53,10 +59,13 @@ for kind in formats:
                 options[name] = value
         bpy.ops.wm.usd_export(**options)
         clear()
-        bpy.ops.wm.usd_import(filepath=target)
+        with tempfile.TemporaryDirectory() as verify:
+            isolated = str(Path(verify)/'scene.usdz')
+            shutil.copyfile(target,isolated)
+            bpy.ops.wm.usd_import(filepath=isolated)
+            after = metrics()
     else:
         raise ValueError('Unsupported Blender export.')
-    after = metrics()
     tolerance = max(1e-4,max(abs(v) for side in before[1:] for v in side)*1e-5)
     error = max(abs(a-b) for left,right in zip(before[1:],after[1:]) for a,b in zip(left,right))
     if before[0] != after[0] or error > tolerance:

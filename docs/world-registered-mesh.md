@@ -47,3 +47,13 @@ python -m robotics.world_worker.mesh_interchange --mesh appearance/textured.glb 
 ```
 
 OBJ includes MTL, UVs, normals and separate PNG textures. Optional FBX/USDZ conversions require local Blender and successful geometry re-import; USDZ must package textures. A failed format aborts the transaction rather than writing a placeholder. The manifest hashes the exact input and outputs. Independent third-party appearance validation remains required. Do not use these visual meshes as collision meshes. Camera selection prefers new visible source points when a ledger exceeds the view budget; sensor preview explicitly selects a subset when over 16 frames. Existing independent pose, scale and physical validation gates remain unchanged.
+
+## Single-command local capture bundle
+
+```sh
+python -m robotics.world_worker.mesh_pipeline --job /path/to/worker-job --handoff /path/to/arena-cloud.json --out capture-bundle --formats obj --strict-coverage
+# Or use an exact registered depth sequence and pose sidecar:
+python -m robotics.world_worker.mesh_pipeline --depth depth.json --poses poses.json --out registered-bundle --formats obj fbx usdz
+```
+
+The pipeline publishes one atomic directory with original capture derivatives, the textured GLB, source-bound synthetic sensor views, selected portable formats and a hashed manifest. `quality.json` reports actual textured mesh coverage against the configurable target (default 80%). `--strict-coverage` exits 3 **after** publishing review evidence when the target is missed. This is not a room completeness or metrology certificate. Registered phone depth requires actual synchronized, source-bound poses; the older FPS-resampled COLMAP ledger lacks original timestamps and cannot be silently paired with independently sampled depth. A physical phone-walk benchmark and hosted worker integration remain separate release gates.
