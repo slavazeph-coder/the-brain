@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Source-bound surface handoff](../docs/world-surface-handoff.md) — operator CLI for aligned depth, world normals, supported textured OBJ patches and derived ray ranges. Not a fused mesh, 4K atlas, physical LiDAR or collision-qualified output. Real-room and integration gates remain.
+
 → [Factory simulator handoff](../docs/world-factory-handoff.md) exports reviewed metric envelopes and an independent PLC conveyor example. [Genesis replay](../scripts/world-genesis/README.md) compares the existing tabletop Reach recording across engines, while the tabletop workbench compares both controllers across several layouts. The [moving-scene capture guide](../scripts/world-open4dgs/capture.md) records a second shared timing marker when available.
 
 → [Enterprise readiness](enterprise-readiness-2026-11-30.md) — Nov 30: security headers + security.txt, audit log and project deletion (API, sandbox, console), Team view, `/trust/` page, all inside the Workspace. Owner-only blockers ranked in `docs/enterprise-readiness.md`; backups first.
