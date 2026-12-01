@@ -260,3 +260,15 @@ def test_synthetic_rays_preserve_optional_source_origin(tmp_path, origin):
         assert ('syntheticFixture' in result) == (origin is not None)
         if origin is not None:
             assert result['syntheticFixture'] is origin
+
+
+def test_explicit_sensor_subset_preserves_original_ledger_identity(tmp_path):
+    mesh = tmp_path/'mesh.glb'
+    mesh.write_bytes(glb([TRI]))
+    frames = [{**frame(),'id':f'view-{i}'} for i in range(32)]
+    path = write_json(tmp_path/'views.json',ledger(mesh,frames))
+    with pytest.raises(ValueError,match='16 frames'):
+        sensor.render(mesh,path)
+    report = sensor.render(mesh,path,max_views=4)
+    assert [f['id'] for f in report['frames']] == ['view-0','view-10','view-21','view-31']
+    assert report['viewsSha256'] == hashlib.sha256(path.read_bytes()).hexdigest()

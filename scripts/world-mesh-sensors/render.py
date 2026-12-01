@@ -38,14 +38,21 @@ def lidar_points(frame, depth, stride):
                 columns=['u', 'v', 'x', 'y', 'z', 'rangeM'], points=rows)
 
 
-def render(mesh, cameras, *, edge=256, lidar_stride=8):
+def render(mesh, cameras, *, edge=256, lidar_stride=8, max_views=None):
     triangles, source = load_mesh(mesh)
     views, views_sha = load_views(cameras, source['sha256'])
     if type(edge) is not int or not 1 <= edge <= 1024:
         raise ValueError('--edge must be an integer from 1 to 1024.')
     if type(lidar_stride) is not int or not 1 <= lidar_stride <= 1024:
         raise ValueError('--lidar-stride must be an integer from 1 to 1024.')
-    frames = [scaled_frame(f, edge) for f in views['frames']]
+    selected = views['frames']
+    if max_views is not None:
+        if type(max_views) is not int or not 1 <= max_views <= 16:
+            raise ValueError('--max-views must be an integer from 1 to 16.')
+        if len(selected) > max_views:
+            indices = np.linspace(0,len(selected)-1,max_views).round().astype(int)
+            selected = [selected[i] for i in indices]
+    frames = [scaled_frame(f, edge) for f in selected]
     if len(frames) > 16 or sum(f['width'] * f['height'] for f in frames) > MAX_PIXELS:
         raise ValueError('Sensor export allows 16 frames and 524288 total rendered pixels. Select fewer views or a smaller --edge.')
     if any(math.ceil(f['width'] / lidar_stride) * math.ceil(f['height'] / lidar_stride) > 4096
@@ -97,9 +104,10 @@ def main():
     parser.add_argument('--out', type=Path, required=True, help='New mesh-sensors.json path.')
     parser.add_argument('--edge', type=int, default=256, help='Maximum output raster edge, default 256. No upscaling.')
     parser.add_argument('--lidar-stride', type=int, default=8, help='Pixel spacing of simulated camera rays, default 8.')
+    parser.add_argument('--max-views', type=int, help='Explicit evenly spaced subset of up to 16 original camera records.')
     args = parser.parse_args()
     try:
-        result = export(args.mesh, args.cameras, args.out, edge=args.edge, lidar_stride=args.lidar_stride)
+        result = export(args.mesh, args.cameras, args.out, edge=args.edge, lidar_stride=args.lidar_stride, max_views=args.max_views)
     except (ValueError, OSError) as exc:
         parser.exit(1, f'{exc}\n')
     hits = sum(f['hitCount'] for f in result['frames'])

@@ -111,6 +111,44 @@ def world_pose(from_source, scale, cam_from_world):
     return out.tolist()
 
 
+def choose_camera_indices(points, views, scale, count):
+    """Greedy approximate source-point coverage, then pose diversity.
+
+    This is camera selection only: the bake performs exact mesh visibility tests.
+    """
+    if len(views) <= count:
+        return list(range(len(views)))
+    sample = points[np.linspace(0,len(points)-1,min(8192,len(points))).round().astype(int)]
+    masks, poses = [], []
+    for view in views:
+        uv,z = object_names.project(view,sample)
+        w,h = view['width'],view['height']
+        valid = np.isfinite(uv).all(axis=1) & (z>0) & (uv[:,0]>=0) & (uv[:,0]<w) & (uv[:,1]>=0) & (uv[:,1]<h)
+        ids = np.flatnonzero(valid)
+        cells = np.floor(uv[ids]/8).astype(int)
+        # Group only occupied cells rather than allocating the full image.
+        _, inverse = np.unique(cells,axis=0,return_inverse=True)
+        nearest = np.full(int(inverse.max())+1 if len(inverse) else 0,np.inf)
+        np.minimum.at(nearest,inverse,z[ids])
+        mask = np.zeros(len(sample),dtype=bool)
+        mask[ids] = z[ids] <= nearest[inverse]+.1/scale
+        masks.append(mask)
+        pose = view['cam_from_world']
+        poses.append(np.concatenate((-pose[:,:3].T@pose[:,3]*scale,pose[2,:3])))
+    poses = np.asarray(poses)
+    seen = np.zeros(len(sample),dtype=bool)
+    chosen, remaining = [], set(range(len(views)))
+    for _ in range(count):
+        def score(i):
+            diversity = min(float(np.linalg.norm(poses[i]-poses[j])) for j in chosen) if chosen else 0.
+            return (int((masks[i]&~seen).sum()), diversity, -i)
+        best = max(remaining,key=score)
+        remaining.remove(best)
+        chosen.append(best)
+        seen |= masks[best]
+    return sorted(chosen)
+
+
 def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
     if type(count) is not int or type(edge) is not int or not 1 <= count <= 32 or not 2 <= edge <= 4096:
         raise ValueError('Select 1–32 views and a longest edge between 2 and 4096 pixels.')
@@ -163,7 +201,7 @@ def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
         # Recheck selected frame identities against the same ledger bytes used to match the cloud.
         if camera_frames.load_record(job, ledger_path=ledger) != record:
             raise ValueError('Camera ledger changed during association.')
-        pick = np.linspace(0,len(views)-1,min(count,len(views))).round().astype(int)
+        pick = choose_camera_indices(xyz,views,scale,count)
         rgb_dir = stage/'rgb'
         rgb_dir.mkdir()
         frames = []
@@ -211,6 +249,7 @@ def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
                    sourceGlbSha256=glb_hash,handoffSha256=digest(raw),sourceCloudSha256=views[0]['source_cloud_sha256'],
                    ledgerSha256=ledger_hash, sources=record['sources'], metrology=scale_record,
                    fromSource=cloud['fromSource'], availableFrames=len(views), selectedFrames=len(frames),
+                   selectionMethod='approximate-source-point-coverage-and-pose-diversity',
                    rawImageSha256={f['id']:by_id[f['id']]['image']['sha256'] for f in frames},
                    workerConsistency=consistency.get('status','not-checked'),
                    physicalScaleVerified=False, cameraCalibrationVerified=False))

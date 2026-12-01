@@ -25,7 +25,7 @@ python -m robotics.world_worker.mesh_appearance \
   --out appearance --texture-edge 2048
 python scripts/world-mesh-sensors/render.py \
   --mesh appearance/textured.glb --cameras appearance/mesh-camera-views.json \
-  --out mesh-sensors.json --edge 160
+  --out mesh-sensors.json --edge 160 --max-views 16
 ```
 
 The GLB embeds cropped photographs with UV coordinates. Each textured triangle gets one visible source view. The operator evaluates up to 32 registered cameras, ranks them by remaining visible surface area and relative projection quality, and tries alternative cameras for triangles rejected during texel validation. The bake checks nearest-surface visibility at the embedded texel centres and leaves a rear face neutral when a foreground triangle occupies its projected interior. If a registered depth raster is supplied, the sampled triangle locations must agree with valid depth. Unsupported triangles stay grey. `appearance.json` records source image hashes and textured coverage. Texture edges can be set up to 4096 pixels. The bake does not enlarge source pixels. Camera rectification now supports a 4096-pixel edge in bounded stripes; it cannot restore detail discarded by upstream reconstruction. The receipt separates candidate coverage, actual texture coverage, recovered triangles and spatial bounds for untextured regions. These bounds describe the supplied mesh, not all real-room surfaces. This single-view projection can show seams and retain uneven lighting.
@@ -37,3 +37,13 @@ GLB is the visual interchange output. The existing IFC, DXF and USD exports rema
 ## Reference comparison
 
 SpAItial documents a guided capture product with textured GLB and companion FBX, USDZ and OBJ conversions. It provides reconstructed cameras and pixel-to-world floorplans. The splat and textured mesh can have different camera registrations. This BrainSNN implementation requires visible registered evidence, uses a local GLB and displays where texture coverage is missing. It does not claim Echo-3 visual parity or independent metric accuracy. [SpAItial capture API](https://docs.spaitial.ai/api/capture-worlds) · [SpAItial export specifications](https://docs.spaitial.ai/api/exports)
+
+## Portable visual exports
+
+```sh
+python -m robotics.world_worker.mesh_interchange --mesh appearance/textured.glb --out portable --formats obj
+# Optional: a local Blender build with FBX and USDZ export/import support
+python -m robotics.world_worker.mesh_interchange --mesh appearance/textured.glb --out portable-all --formats obj fbx usdz
+```
+
+OBJ includes MTL, UVs, normals and separate PNG textures. Optional FBX/USDZ conversions require local Blender and successful geometry re-import; USDZ must package textures. A failed format aborts the transaction rather than writing a placeholder. The manifest hashes the exact input and outputs. Independent third-party appearance validation remains required. Do not use these visual meshes as collision meshes. Camera selection prefers new visible source points when a ledger exceeds the view budget; sensor preview explicitly selects a subset when over 16 frames. Existing independent pose, scale and physical validation gates remain unchanged.

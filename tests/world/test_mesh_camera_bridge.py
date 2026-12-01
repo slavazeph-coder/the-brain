@@ -59,8 +59,11 @@ def test_compiled_mesh_pose_crop_and_hashes(tmp_path):
     result=bridge.build(tmp_path,handoff,bundle,count=2,edge=32)
     assert result['syntheticFixture'] is True
     assert result['sourceGlbSha256']==bridge.digest((bundle/'scene.glb').read_bytes())
-    assert [f['id'] for f in result['frames']]==[ledger[0]['frame_id'],ledger[2]['frame_id']]
-    for a,b in zip(result['frames'],(ledger[0],ledger[2])):
+    assert len(result['frames']) == 2
+    assert len({f['id'] for f in result['frames']}) == 2
+    by_id = {f['frame_id']: f for f in ledger}
+    for a in result['frames']:
+        b = by_id[a['id']]
         pose = np.array(a['worldFromCamera'])
         np.testing.assert_allclose(pose[:3,:3],np.diag([1,-1,-1]))
         np.testing.assert_allclose(pose[:3,3],[1-2*b['cam_from_world'][0][3],.7,.5])
@@ -125,3 +128,17 @@ def test_large_retained_pinhole_raster_is_not_upscaled_or_limited_to_1024():
     assert result.size == (w,h)
     assert k['fx'] == 900 and k['cx'] == 799.5
     assert result.getpixel((0,0)) == (12,23,34)
+
+
+def test_camera_selection_prefers_complementary_visible_points(monkeypatch):
+    points = np.array([[0,0,1],[1,0,1],[2,0,1],[3,0,1]],float)
+    pose = np.c_[np.eye(3),np.zeros(3)]
+    views = [{'width':100,'height':100,'cam_from_world':pose,'which':i} for i in range(3)]
+    def projection(view, points):
+        groups = [[0,1],[0,1],[2,3]]
+        uv = np.full((4,2),-1.,dtype=float)
+        for j in groups[view['which']]:
+            uv[j] = [10+j*16,10]
+        return uv,np.ones(4)
+    monkeypatch.setattr(object_names,'project',projection)
+    assert bridge.choose_camera_indices(points,views,1.,2) == [0,2]
