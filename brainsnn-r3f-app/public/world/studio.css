@@ -358,3 +358,10 @@ html[data-contrast=more] body.playground .studio-more-tools{border-color:#c3c8d6
 @media(min-width:761px) and (max-width:1320px){body.playground .studio-chapter{padding:0 8px;font-size:14px}}
 @media(min-width:761px) and (max-width:1600px){body.playground .studio-home{max-width:190px}}
 .studio-group{padding:3px 9px;border-radius:999px;font:600 13px/1.4 var(--font);color:#d7ccff;background:#947cff1f;border:1px solid #947cff40}
+
+/* Three steps under the Workspace title: what to do first, in order (docs/one-product-audit.md). */
+body.playground .workspace-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: step; font-size: .9rem; color: var(--muted, #a9b4c2); }
+body.playground .workspace-steps li { counter-increment: step; display: inline-flex; align-items: baseline; gap: 8px; }
+body.playground .workspace-steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(104, 234, 255, .5); color: #68eaff; font: 600 .72rem/1 var(--b-mono, ui-monospace, monospace); transform: translateY(-1px); }
+body.playground .workspace-steps strong { color: var(--text, #f4f4fa); font-weight: 600; }
+@media (max-width: 620px) { body.playground .workspace-steps { flex-direction: column; font-size: .85rem; } }

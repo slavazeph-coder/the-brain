@@ -25,6 +25,10 @@ export function worldDocumentSource(search = '', hash = '') {
     // Workspace areas the site nav links to (Renovation, Robotics...); see public/world/playground-catalog.mjs.
     area: ['renovation', 'robotics', 'capture', 'world', 'share', 'developers', 'labs'],
     install: ['1'],
+    // ?tour=1 starts the guided tour (public/world/tour.mjs).
+    tour: ['1'],
+    // ?view=map keeps the flat map view instead of the 3D room (room-renderer.js).
+    view: ['map'],
     nosw: ['1'],
   };
   for (const [key, values] of Object.entries(allowed)) {

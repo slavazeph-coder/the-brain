@@ -40,7 +40,7 @@ test('whenVisible reports hidden tabs and off-screen canvases once per change', 
 });
 
 test('every renderer uses the shared background and pixel-ratio policy', () => {
-  const bundled = ['src/world/twin-renderer.js', 'src/arena/deformable-renderer.js', 'src/arena/site-renderer.js', 'src/world/robot-task-3d.js', 'src/lab/meshlets/renderer.js'];
+  const bundled = ['src/world/twin-renderer.js', 'src/world/room-renderer.js', 'src/arena/deformable-renderer.js', 'src/arena/site-renderer.js', 'src/world/robot-task-3d.js', 'src/lab/meshlets/renderer.js'];
   for (const path of bundled) {
     const source = read(path);
     assert.match(source, /from '\.\.\/(\.\.\/)?lib\/brand3d\.js'/, `${path} imports the shared look`);

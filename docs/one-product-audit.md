@@ -1,0 +1,76 @@
+# One product: look and clarity audit
+
+Status: 30 November 2026. Measured with a headless browser on the production build: 18 public surfaces at 1440 px,
+the changed ones also at 390 px. Before/after screenshots are in the session that produced this change.
+
+## What the audit found
+
+| # | Finding | Evidence | Fixed here? |
+| --- | --- | --- | --- |
+| 1 | **Two colour schemes.** The homepage, developer platform, API guide, trust and status pages were light; the Workspace, Walk, Labs, Arena, Agent Lab and every tool page were dark. The main path (Home → Workspace → Developers) flipped three times. | Page background luminance per surface | **Yes**: every page now uses the one dark register (`docs/brand-layer.md`, "One register"). The platform keeps an optional light theme behind its theme button. |
+| 2 | **Header drift on the static pages.** API guide and trust headers measured 89 px against the site header's 78 px; the status page had its own shorter link list. | Header height and link text per surface | **Yes**: one header markup and spacing (81 px, within the border of the React header), and the More menu lists Security and trust and Status. |
+| 3 | **Off-brand primary actions.** Agent Lab used mint `#a4ede5` with 4 px corners; Walk used orange. | Computed style of each page's primary button | **Yes**: both use the brand cyan pill. Rule written down: page actions are cyan pills, tool controls are rounded rectangles. |
+| 4 | **Two names for one place.** Navigation says Workspace; inside it, "Back to playground", "Try this part in the playground", "Playground video tour", "How to play" and the frame titles said playground. | Visible strings | **Yes**: Workspace throughout ("How it works" for the help button). Recorded video transcripts keep what the film says. |
+| 5 | **No first step in the Workspace.** The title said what it is, not what to do first. | First screen at 1440 px | **Yes**: three numbered steps under the title (Capture, Check, Use it). |
+| 6 | **Each app has its own top bar.** Walk, the developer platform, Arena, Agent Lab, the Creative Engine, saved projects and the tool pages keep their own bars. They share the mark and a way back to the Workspace, but not one structure. | Header element per surface (8 kinds) | No: see "Next", below. |
+| 7 | **The Workspace front is dense.** Before the 3D world: hero actions, the area bar, the studio header with two selects and Run a route, then six tabs. "Save & share" is both an area and a tab. | First screen at 1440 px | No: changing it moves tested controls; needs a design pass. |
+| 8 | **Labs sits inside the product.** 23 of the 80 tools are research and toys, reachable from the same Workspace as the paid applications. | `docs/product-structure.md` | No: owner decision 1 in that document (spin out the Creative Engine). |
+| 9 | **The homepage headline speaks to robot teams only** ("Test a robot in it"). | Homepage | No: owner decision 3 in `docs/product-structure.md`. |
+| 10 | **Small leftovers.** Page backgrounds differ slightly between the React pages (`#06060a`) and the static pages (`#0b0f15`); static pages fall back to the system sans when Inter is not installed. | Computed styles | No: invisible to most visitors; fold into the next pass. |
+
+## The guided tour (added the same day)
+
+The owner asked for "all features in one playground like a game, or an interactive demo with access to all features".
+A game with 80 tools is still 80 tools, so the demo is a guided path through the product's loop instead:
+`public/world/tour.mjs` opens six real tools in order (capture, digital twin, plans, renovation check, robot route,
+save and API) with a "Show me" button, progress dots and a finish screen that hands over Find a tool. It adds no
+features of its own; every step opens the tool a customer would use. Start it from "Take the tour" on the homepage
+or the Workspace, or link `/world/?tour=1`. Tests: `tests/world/tour.test.mjs` and the playground smoke.
+
+## Plain words (added the same day)
+
+The owner asked that "a 6 to 90 year old would understand the moment they open the website". The first screens now
+say what BrainSNN is in a child's words: "Film a room. See it in 3D." with three picture steps (Film it, See it in 3D,
+Use it) and one big "Try it now" button that starts the tour. Business detail moved below the first screen.
+`tests/world/plain-language.test.mjs` scores the homepage first screen, the Workspace intro and every tour step:
+Flesch-Kincaid grade at most 6 and no industry words (digital twin, DXF, IFC, API, metric, pipeline...). The homepage
+first screen went from grade 4.9 with four jargon words to grade 1.2 with none.
+
+## The room in real 3D (added the same day)
+
+The owner did not like the flat boxes in "Change your space" and asked for a real 3D environment. The Workspace map
+is now a lit three.js room (`src/world/room-renderer.js`): floor, low cut-away walls, shadows, and furniture that
+looks like what its name says. Shelves hold boxes; equipment cabinets have doors and status lights; sofas, beds,
+tables, chairs, kitchen units, appliances, baths, screens and stairs each have their own shape. These are the
+names RoomPlan and BrainSNN maps use. A robot drives the route, which is drawn as a flat ribbon through every route
+point: dim ahead of the robot, bright behind it. The old smoothed tube cut corners on long cleaning routes and drew
+shortcuts the robot never took. The camera fits the whole room to any screen.
+
+What it is not: a physics simulation. It draws exactly the planning map, and every visible part stays inside the
+object's footprint and height (`tests/world/room-renderer.test.mjs` checks that for every shape). MuJoCo already runs
+where physics matters (the robot task views and the Arena's deformable scenes); adding it here would make the map heavier without changing a
+single route. Moving scenes over time ("4D") are in Labs (`open4dgs`). "5D" has no meaning we could build.
+
+The owner then asked for Genesis World. It runs in Python, not in a browser, so it cannot draw this room. It now
+does the job it is good at: Save and share offers **Download a physics test for Genesis World**, one Python file that
+rebuilds the reviewed room and drives the robot along the route with mass and contacts, then reports what it touched.
+Verified in Genesis World 1.5.0; see `docs/genesis-world-export.md`.
+
+Cost: the bundle is about 200 KB compressed (197 KB gzip). It is cached by the service worker with the rest of the Workspace and
+works offline. Without WebGL, or with `/world/?view=map`, the Workspace keeps the flat map.
+
+## Next, in order
+
+1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):
+   brand mark, app name, Workspace link, and the same More menu, with each app's own controls in a second row.
+   Hidden inside the Workspace like today's site headers.
+2. **A design pass on the Workspace front**: one row of choices before the world, and rename the Save & share tab so it
+   is not also an area.
+3. **The two owner decisions** above (Labs, homepage headline).
+
+## How this is checked
+
+- `node --test tests/world/*.test.mjs`, `npm test` and lint.
+- axe WCAG 2.1 AA: 0 violations on the homepage, Workspace, developer platform, API guide, trust, status, Walk and Agent
+  Lab at 1440 and 390 px, with no horizontal overflow and no console warnings.
+- Browser smokes: playground, studio, layers, Walk, showcase, World shell (offline reload on cache v67) and platform.

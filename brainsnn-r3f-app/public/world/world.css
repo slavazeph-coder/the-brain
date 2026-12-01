@@ -371,6 +371,8 @@ html[data-reading-size="large"] body.playground{--reading-ui:19px;--reading-copy
 .edit-step{display:inline-flex;align-items:center;gap:6px}
 .edit-step svg{width:18px;height:18px;flex:none}
 .world-axis{font-size:12px;opacity:.8}
+/* The 3D room turns freely, so a fixed axis key would point the wrong way. */
+.viewport[data-renderer="3d"] .world-axis{display:none}
 .scene-stamp span,.scene-stamp small{display:inline-block;max-width:100%;background:rgba(6,6,10,.84);padding:4px 9px;border-radius:7px;color:#e2e6ef}
 .scene-stamp small{margin-top:4px}
 /* Things in this world: a large-target way to choose an object, in step with the list and with taps on the map. */

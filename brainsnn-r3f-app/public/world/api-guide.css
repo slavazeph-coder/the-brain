@@ -1,29 +1,22 @@
-/* The API guide, in the developer platform's register: light by default, dark with the system setting. It no
-   longer loads world.css (the dark World Builder sheet), so its colours come only from these tokens. */
+/* The API guide, trust and status pages: BrainSNN's one dark register, the same as the Workspace and the developer
+   platform. It does not load world.css (the World Builder sheet), so its colours come only from these tokens. */
 :root {
-  --g-bg: #f7f8fa; --g-surface: #ffffff; --g-sunk: #eef1f5; --g-line: #dde3ea; --g-line-strong: #c4ccd6;
-  --g-text: #10161f; --g-muted: #475262; --g-faint: #5a6575;
-  --g-accent: #0b7285; --g-accent-strong: #075866; --g-on-accent: #ffffff; --g-code: #0b4f5c;
-  --g-ok: #13795b; --g-bad: #b3261e;
-  --g-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --g-bg: #0b0f15; --g-surface: #121822; --g-sunk: #0e131b; --g-line: #232c38; --g-line-strong: #33404f;
+  --g-text: #e9eef5; --g-muted: #a9b4c2; --g-faint: #8f9bab;
+  --g-accent: #68eaff; --g-accent-strong: #9cf2ff; --g-on-accent: #04141a; --g-code: #b7eef2;
+  --g-ok: #5fd3a3; --g-bad: #ff8a80;
+  color-scheme: dark;
+  --g-font: var(--b-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --g-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --g-bg: #0b0f15; --g-surface: #121822; --g-sunk: #0e131b; --g-line: #232c38; --g-line-strong: #33404f;
-    --g-text: #e9eef5; --g-muted: #a9b4c2; --g-faint: #8f9bab;
-    --g-accent: #68eaff; --g-accent-strong: #9cf2ff; --g-on-accent: #04141a; --g-code: #b7eef2;
-    --g-ok: #5fd3a3; --g-bad: #ff8a80;
-    color-scheme: dark;
-  }
-}
+
 body.api-guide { --b-focus: var(--g-accent); margin: 0; background: var(--g-bg); color: var(--g-text); font: 16px/1.6 var(--g-font); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 /* Site header: same links as the rest of BrainSNN, all leading into the workspace. */
-header.nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; padding: 12px 20px; border-bottom: 1px solid var(--g-line); }
+/* The same height and spacing as the React site header (public-nav), so every page's header lines up. */
+header.nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; max-width: 1100px; min-height: 78px; margin: 0 auto; padding: 8px 20px; border-bottom: 1px solid var(--g-line); }
 header.nav .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; color: var(--g-text); text-decoration: none; }
 header.nav .brand strong { font-size: 15px; }
 header.nav nav { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }

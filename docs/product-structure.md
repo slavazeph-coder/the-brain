@@ -160,7 +160,18 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
    reversible step.
 2. **Pricing:** one platform subscription plus per-application packages (Renovation review, Robotics site-to-sim
    pilot), matching the existing pilot offer.
-3. **Homepage headline:** it still ends "Test a robot in it." A renovation buyer may need their own line or door.
+3. ~~**Homepage headline**~~ Decided 30 Nov 2026: the owner set the core promise as rapid video capture to a digital
+   twin and plans, used by companies in any industry through the API. The headline is now "Film a space. Get its
+   digital twin and plans." and names renovation, real estate and robotics.
+4. **Real estate as a third application area?** It is named in the copy, but the Workspace bar still has two
+   application areas. Adding one moves tested layout (seven areas fit one row at 1440 px).
+
+### Positioning since 30 Nov 2026
+
+One core capability, many buyers: **video in, measured digital twin and plans out** (scaled with one tape
+measurement; DXF and IFC plans; USD/glTF scenes), in the Workspace or through one API. Renovation, real estate and
+robotics are the named starting points; every other industry comes in through the API. The copy claims no speed: the
+time from upload to twin has not been measured end to end on production hardware.
 
 ## Classification of every tool
 

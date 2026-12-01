@@ -145,7 +145,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
       doc.head.append(style);
     }
     const pageTitle = doc.title.replace(/\s*[|·]\s*BrainSNN.*$/u, '').replace(/^BrainSNN\s*[|·]\s*/u, '').trim();
-    if (pageTitle) frame.title = pageTitle + ' — in the BrainSNN playground';
+    if (pageTitle) frame.title = pageTitle + ' — in the BrainSNN Workspace';
     const standalone = new URL(doc.location.href);
     standalone.searchParams.delete('nosw');
     ownTab.href = standalone.pathname + standalone.search + standalone.hash;
@@ -221,7 +221,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
     title.textContent = feature.label;
     detail.textContent = feature.detail;
     ownTab.href = feature.target;
-    frame.title = feature.label + ' — in the BrainSNN playground';
+    frame.title = feature.label + ' — in the BrainSNN Workspace';
     const next = new URL(feature.target, location.href);
     if (next.pathname !== '/scan' && new URLSearchParams(location.search).get('nosw') === '1') next.searchParams.set('nosw', '1');
     let same = false;

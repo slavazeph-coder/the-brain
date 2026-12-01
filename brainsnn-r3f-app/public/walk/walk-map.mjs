@@ -2,7 +2,7 @@
 // leaves the phone to draw it). Draws the GPS error the walk actually had.
 import { featureType, formatMetres, isFix, measureBetween, projector, trackFixes } from './walk-core.mjs';
 
-const TRACK = '#ffa31a';
+const TRACK = '#68eaff'; // brand.css --b-dark-accent
 const niceLength = metres => {
   const power = 10 ** Math.floor(Math.log10(Math.max(metres, 0.1)));
   return [1, 2, 5, 10].map(n => n * power).filter(n => n <= metres).at(-1) ?? power;
