@@ -135,3 +135,20 @@ def test_storage_budget_follows_the_volume(tmp_path, monkeypatch):
     monkeypatch.setenv('WORLD_STORAGE_BYTES', str(1024 ** 3))  # smaller than one job's 4 GiB budget
     with pytest.raises(ValueError, match='Storage capacity'):
         create_app(root=tmp_path / 'small', token='w' * 43)
+
+
+def test_optional_registered_mesh_profile_requires_qualification_and_never_grants_visitors():
+    from mesh_profile import profile,ENGINE
+    base=json.loads(ADAPTERS.read_text())
+    receipt={'schema':'brainsnn.registered-mesh-runtime.v1','inferenceExecuted':True,'fixtureOnly':True}
+    with pytest.raises(ValueError,match='qualified'):
+        profile(base,{},'/opt/mesh/bin/python','/models/depth.onnx','/bin/blender')
+    extended=profile(base,receipt,'/opt/mesh/bin/python','/models/depth.onnx','/bin/blender')
+    assert extended[-1]['id']==ENGINE and extended[-1]['source_job'] is True
+    assert len(base)==13 and len(extended)==14
+    env={'WORLD_WORKER_SITE_OWNER_TOKEN':OWNER,'WORLD_WORKER_SITE_VISITOR_TOKEN':VISITOR}
+    tenants=registry(env,9*1024**3,[x['id'] for x in extended])['tenants']
+    assert ENGINE in tenants[0]['engines']
+    assert ENGINE not in tenants[1]['engines']
+    with pytest.raises(ValueError,match='duplicate'):
+        profile(extended,receipt,'/opt/mesh/bin/python','/models/depth.onnx','/bin/blender')
