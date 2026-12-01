@@ -35,7 +35,7 @@ const DOORS = [
     kicker: 'For developers',
     title: 'API',
     lead: 'Try the World Projects API in a browser sandbox. Connect your own app to projects, captures and review decisions.',
-    limit: 'Live project data requires a pilot key.',
+    limit: 'Live API processing requires an approved beta key.',
     action: 'Open the platform',
     art: 'api',
   },
@@ -220,7 +220,7 @@ export function FrontDoor() {
           <h2 id="fd-closing-title">Bring us one site.</h2>
           <p>A phone walk of one building, checked and delivered as a scene, a map and a route report your robot team can load.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/?open=site-pilot">Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-pill fd-pill-primary" href="/world/api.html#waitlist">Join the API beta <ArrowRight size={16} aria-hidden="true" /></a>
             <a className="fd-pill" href="/world/?open=developer-platform">Open the platform</a>
           </div>
         </section>

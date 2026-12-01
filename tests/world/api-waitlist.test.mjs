@@ -181,3 +181,18 @@ test('waitlist routes: sign-ups have their own strict rate tier', () => {
   assert.equal(routeTier('/api/world/waitlist/entries'), 'general');
   assert.ok(LIMITS.waitlist.limit <= 10 && LIMITS.waitlist.windowMs >= 60 * 60_000);
 });
+
+
+test('one beta intake form serves the company page and the developer platform', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const read=path=>readFile(new URL('../../brainsnn-r3f-app/'+path,import.meta.url),'utf8');
+  const [guide,companies,platform,home]=await Promise.all(['public/world/api.html','public/companies/index.html','public/platform/index.html','src/app/FrontDoor.jsx'].map(read));
+  assert.equal((guide.match(/id="waitlist-form"/g)||[]).length,1);
+  assert.match(guide,/Join the BrainSNN API beta/);
+  assert.match(guide,/action="\/api\/world\/waitlist"/);
+  for(const page of [companies,platform,home]){
+    assert.match(page,/\/world\/api\.html#waitlist/);
+    assert.doesNotMatch(page,/id="waitlist-form"/);
+  }
+  assert.doesNotMatch(companies,/Within 48 hours/);
+});

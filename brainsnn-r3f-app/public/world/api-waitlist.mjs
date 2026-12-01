@@ -51,7 +51,11 @@ export function mountWaitlist(form, { fetchImpl = globalThis.fetch } = {}) {
 }
 
 if (typeof document !== 'undefined') {
-  mountWaitlist(document.getElementById('waitlist-form'));
+  const form = document.getElementById('waitlist-form');
+  mountWaitlist(form);
+  const selected = new URLSearchParams(location.search).get('use_case');
+  const useCase = form?.querySelector('select[name="use_case"]');
+  if (useCase && Array.from(useCase.options).some(option => option.value === selected)) useCase.value = selected;
   // "Request a site pilot" lands on the same form with the scan-to-sim use case chosen.
   for (const link of document.querySelectorAll('[data-pilot-request]')) {
     link.addEventListener('click', () => {

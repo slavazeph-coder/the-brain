@@ -7,9 +7,9 @@
 </head><body class="api-guide trust companies">
 <header class="nav"><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Main"><a href="/world/">Workspace</a><a href="/world/?area=renovation">Renovation</a><a href="/world/?area=robotics">Robotics</a><a href="/companies/" aria-current="page">For companies</a><details class="nav-more"><summary>More</summary><div><a href="/world/?open=walk">Walk (phone app)</a><a href="/world/?open=developer-platform">Developer platform</a><a href="/world/api.html">API guide</a><a href="/world/?open=photo-video-studio">Capture studio</a><a href="/trust/">Security and trust</a><a href="/status/">Status</a></div></details></nav><a class="nav-action" href="/world/game.html">Play the robot game</a></header>
 <main>
-<section><p class="eyebrow">FOR COMPANIES</p><h1>Send a phone video of a building.<br><em>Get back a checked site.</em></h1>
-<p>BrainSNN turns a walkthrough of a real building into a 3D site, with its size checked against tape measurements. Your robots, designers and teams use the same site through one API.</p>
-<p class="companies-actions"><a class="companies-primary" href="/world/?open=site-pilot" data-companies="pilot">Ask us to check a site</a><a class="companies-secondary" href="/world/?open=developer-platform" data-companies="sandbox">Try the API sandbox</a><a class="companies-secondary" href="/world/game.html" data-companies="game">Play the robot game</a></p>
+<section><p class="eyebrow">FOR COMPANIES</p><h1>Real spaces.<br><em>One spatial intelligence API.</em></h1>
+<p>Turn phone video and registered imagery into 3D site models, building plans and robot planning data. Review scale against known distances and connect the same evidence to your applications through one private API beta.</p>
+<p class="companies-actions"><a class="companies-primary" href="/world/api.html#waitlist" data-companies="pilot">Join the API beta</a><a class="companies-secondary" href="/world/?open=developer-platform" data-companies="sandbox">Try the API sandbox</a><a class="companies-secondary" href="/world/game.html" data-companies="game">Play the robot game</a></p>
 <nav class="trust-index" aria-label="On this page"><a href="#outputs">What you get</a><a href="#industries">By industry</a><a href="#pilot">The pilot</a><a href="#developers">For developers</a><a href="#security">Security and status</a><a href="#limits">What it is not</a></nav></section>
 
 <section id="outputs" aria-labelledby="outputs-title"><h2 id="outputs-title">One site, five outputs</h2>
@@ -26,7 +26,7 @@
 
 <section id="industries" aria-labelledby="industries-title"><h2 id="industries-title">Start with your industry</h2>
 <div class="companies-cards">
-<article><h3>Robot makers and integrators</h3><p><strong>Site check and route.</strong> Check your robot against this building before it ships, and again when the building changes, in your simulator’s format.</p><a href="/world/?open=site-pilot" data-companies="robotics">Ask for a site check</a></article>
+<article><h3>Robot makers and integrators</h3><p><strong>Site check and route.</strong> Check your robot against this building before it ships, and again when the building changes, in your simulator’s format.</p><a href="/world/api.html?use_case=scan-to-sim#waitlist" data-companies="robotics">Request a pilot</a></article>
 <article><h3>Renovation and design</h3><p><strong>Measure and compare.</strong> Measure the rooms, plan the change, and compare the building after the work with the plan.</p><a href="/world/?area=renovation" data-companies="renovation">See the renovation tools</a></article>
 <article><h3>Real estate</h3><p><strong>Plan from a video.</strong> A floor plan and room sizes from a walkthrough, through the same API.</p><a href="/world/api.html" data-companies="real-estate">Read the API guide</a></article>
 </div></section>
@@ -34,19 +34,20 @@
 <section id="pilot" aria-labelledby="pilot-title"><h2 id="pilot-title">The pilot: one site, a fixed fee</h2>
 <dl class="trust-facts">
 <dt>What we deliver</dt><dd>The scaled scene, the plan, a fit check and route report for your robot, a Nav2 map, and the tape-measure checks with their error.</dd>
-<dt>How fast</dt><dd>Within 48 hours of a usable capture. We tell you if a capture is not usable, and what to film again.</dd>
-<dt>Price</dt><dd>A fixed fee per site, paid up front. Ask for a quote: <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</dd>
+<dt>How fast</dt><dd>Delivery timing is confirmed after capture review. If a capture is not usable, we explain what to film again.</dd>
+<dt>Price</dt><dd>Pilot scope, price and delivery are agreed before payment. <a href="/world/api.html?use_case=scan-to-sim#waitlist">Request a pilot through the API beta</a>.</dd>
 <dt>What you send</dt><dd>A phone video walking the space, plus three or more tape-measured lengths we keep out of the fit to check it.</dd>
 </dl></section>
 
 <section id="developers" aria-labelledby="developers-title"><h2 id="developers-title">For developers</h2>
-<p>Every call runs in a browser sandbox without a key. Live keys come with a pilot.</p>
+<p>Try the browser sandbox without a key. Live processing keys are provisioned to approved beta workspaces. API admission depends on available engine grants and agreed usage limits.</p>
 <ul class="trust-list">
 <li><a href="/world/?open=developer-platform" data-companies="sandbox">Developer platform and sandbox</a>: projects, sources, revisions, evidence, change decisions, trials, keys, usage and audit.</li>
 <li><a href="/world/api.html" data-companies="api-guide">API guide</a>: how to send captures, read results and use keys.</li>
 <li><a href="/world/projects-api.openapi.json" data-companies="openapi">OpenAPI description</a> of the World Projects API.</li>
 </ul></section>
 
+<section id="enterprise-beta" aria-labelledby="enterprise-beta-title"><h2 id="enterprise-beta-title">A controlled enterprise beta</h2><div class="companies-cards"><article><h3>One integration</h3><p>Use the Projects API and its processing bridge with one named workspace key. Inspect available engines before starting jobs; downloads are authenticated and hash-checked.</p></article><article><h3>Reviewable 3D assets</h3><p>Registered mesh and camera tools support photo textures, depth, normals and simulated range views in the qualified local workflow. Hosted mesh processing is capability-gated; review surface coverage and measure scale independently.</p></article><article><h3>Procurement and security</h3><p>Discuss deployment scope, data retention, access roles, support and pricing before using production client data. No certified physical accuracy, SLA or compliance certification is implied.</p></article></div><p class="companies-actions"><a class="companies-primary" href="/world/api.html#waitlist" data-companies="pilot">Join the API beta</a><a class="companies-secondary" href="/world/api.html">Read the developer guide</a></p></section>
 <section id="security" aria-labelledby="security-title"><h2 id="security-title">Security and status</h2>
 <ul class="trust-list">
 <li><a href="/trust/">Security and trust</a>: what we protect, how we audit and delete, and what we do not claim yet.</li>

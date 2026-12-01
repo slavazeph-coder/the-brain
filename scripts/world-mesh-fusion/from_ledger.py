@@ -168,7 +168,8 @@ def build(capture,handoff,out,predict,*,model_record,voxel=.04,max_depth=8.):
                 'depthModel':model_record,'registeredFrameCount':len(views['frames']),
                 'alignmentReports':reports,'independentMetrology':False}
     return integrate(confirmed,rows,out,voxel,max_depth,'reconstruction-anchored-model-estimated',
-                     views['poseSource'],identity,fixture)
+                     views['poseSource'],identity,fixture,photo_views={f['id']:f for f in views['frames']},
+                     photo_ledger=capture/'views.json')
 
 
 def main():

@@ -219,8 +219,14 @@ function metricSceneCard(source){if(!multiView(source))return '';const entry=sce
   const naming=entry?.object_naming&&sourceJobOptions(sourceBindings.get(source),client).source_job?`<label class="check"><input id="scene-naming" type="checkbox">Also send crops of each separated object from your walkthrough frames to ${esc(entry.object_naming.provider||'the naming model')} (${esc(entry.object_naming.model||'')}) to suggest its name. Names are suggestions for you to review.</label>`:'';
   return entry?`<label class="check"><input id="scene-consent" type="checkbox">Upload this measured point cloud to your worker to compile a simulation scene.</label>${naming}<button class="wide" data-action="metric-scene" ${isRemoteActive()?'disabled':''}>Build metric simulation scene (GLB, USD, IFC) →</button><p class="micro">${esc(entry.label)}. The scene uses your measured distance, so it is in metres but self-reported, not verified.</p>`
     :`<p class="micro">Connect a worker with a simulation scene engine to compile this measured cloud into a metric scene (GLB, USD, IFC).</p>`;}
+function registeredMeshCard(source){
+  const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+  const ancestry=sourceJobOptions(sourceBindings.get(source),client);
+  if(!entry||!multiView(source)||!ancestry.source_job)return '';
+  return '<div class="proposal-card"><h4>Photo-textured digital twin</h4><label class="check"><input id="mesh-consent" type="checkbox">Upload the measured cloud to the connected private worker and reuse its retained registered camera images.</label><button class="wide" data-action="metric-textured-mesh" '+(isRemoteActive()?'disabled':'')+'>Build textured 3D model →</button><p class="micro">Visual mesh, simulated depth and normals, and OBJ download. Coverage and measured scale require review; this is not collision-qualified geometry.</p></div>';
+}
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
-  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
+  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
 function recoveryCard(evidence) {
   const result=reconstructionRecovery(evidence),audit=reconstructionFrameAudit(evidence);
   if (!result) return '';
@@ -321,7 +327,7 @@ function renderPanel(){
 function renderInspector(){const options=$('objects');options.replaceChildren();for(const o of world?.objects||[]){const op=document.createElement('option');op.value=o.id;op.textContent=o.name;options.append(op);}if(!world?.objects.some(o=>o.id===selected))selected=world?.objects[0]?.id||'';options.value=selected;{const chips=$('object-chips'),list=world?.objects||[];if(chips){chips.innerHTML=list.slice(0,40).map(o=>`<button type="button" class="object-chip" data-object-chip="${esc(o.id)}" aria-pressed="${o.id===selected}">${esc(o.name)}</button>`).join('')+(list.length>40?`<p class="micro">${list.length-40} more in the list below.</p>`:'');}const chooser=$('object-chooser');if(chooser)chooser.hidden=!list.length;}const o=world?.objects.find(o=>o.id===selected);$('object-fields').innerHTML=o?`<label>Object name<input id="object-name" maxlength="160" value="${esc(o.name)}"></label><div class="field-row">${numericField('X · m','object-x',o.x,0,world.width-o.w)}${numericField('Z · m','object-z',o.z,0,world.depth-o.d)}${numericField('Width · m','object-w',o.w,.05,world.width-o.x)}${numericField('Depth · m','object-d',o.d,.05,world.depth-o.z)}</div><label>Object type<select id="object-kind">${['obstacle','unknown','no-go'].map(k=>`<option ${o.kind===k?'selected':''}>${k}</option>`).join('')}</select></label><button class="small" data-action="remove-object">Remove object</button>`:'<p class="micro">Import or create geometry to edit objects.</p>';renderer?.setSelected(selected);}
 function update(){
   updateWorkflow();robotSetup?.refresh();cameraDock?.sync();updateUndo();
-  const capture=activeSource&&(tab==='capture'||!world);$('world-title').textContent=capture?activeSource.name:world?.name||'Your capture';$('provenance').textContent=capture&&activeSource.visual?'VISUAL / SCALE UNVERIFIED':!world?'LOCAL SOURCE':world.provenance==='authored'?'AUTHORED SAMPLE':world.provenance==='generated'?'GENERATED / UNVERIFIED':world.mapReviewed&&world.scaleReviewed?'USER-REVIEWED MAP':'REVIEW REQUIRED';
+  const capture=activeSource&&(tab==='capture'||!world);$('world-title').textContent=capture?activeSource.name:world?.name||'Your capture';$('provenance').textContent=capture?(activeSource.visual?'VISUAL / SCALE UNVERIFIED':'LOCAL SOURCE'):!world?'LOCAL SOURCE':world.provenance==='authored'?'AUTHORED SAMPLE':world.provenance==='generated'?'GENERATED / UNVERIFIED':world.mapReviewed&&world.scaleReviewed?'USER-REVIEWED MAP':'REVIEW REQUIRED';
   const gate=planningGate(world);$('run').textContent=planning?'Stop planning':'Try this robot route →';$('run').title=gate||'Calculate a simulated route on this map';$('run').disabled=!world||!!capture;
   $('replay').disabled=!result;$('scrub').disabled=!result;
   for(const id of ['area','distance','time','cost'])$('metric-'+id).textContent='—';
@@ -726,6 +732,27 @@ async function openSceneArtifact(index,context=currentResultContext()){
     if(controller.signal.aborted)return;
     surfaceReview.set(sceneViewer,{job:sourceJob.id,engine:sourceJob.engine,name:item.name,bytes:item.size,sha256:item.sha256});
     $('scene-facts').replaceChildren(...sceneFacts(scene).map(text=>Object.assign(document.createElement('li'),{textContent:text})));
+    if(item.name==='textured.glb'&&sourceJob.engine==='registered-visual-mesh'){
+      const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-quality.json');
+      const receiptIndex=sourceJob.artifacts.findIndex(a=>a.name==='visual-mesh.json');
+      const sensorIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-sensors.json');
+      try{
+        if(qualityIndex<0||receiptIndex<0||sensorIndex<0)throw Error('Incomplete visual mesh evidence.');
+        const evidence=JSON.parse(new TextDecoder().decode(await sourceClient.previewArtifact(sourceJob,receiptIndex,controller.signal)));
+        const quality=JSON.parse(new TextDecoder().decode(await sourceClient.previewArtifact(sourceJob,qualityIndex,controller.signal)));
+        if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+        const q=quality.measuredMeshAreaFraction;
+        if(evidence.schema!=='brainsnn.hosted-visual-mesh.v1'||evidence.visualGlbSha256!==item.sha256||
+            quality.schema!=='brainsnn.visual-quality.v1'||!Number.isFinite(q)||q<0||q>1||
+            !evidence.artifacts?.some(a=>a.name==='mesh-quality.json'&&a.sha256===sourceJob.artifacts[qualityIndex].sha256))
+          throw Error('Visual mesh quality receipt does not match the open GLB.');
+        $('scene-facts').append(Object.assign(document.createElement('li'),{textContent:'Textured surface coverage: '+(q*100).toFixed(1)+'% of reconstructed mesh. Room completeness and independent metric accuracy remain unverified.'}));
+        const sensor=await sourceClient.previewArtifact(sourceJob,sensorIndex,controller.signal);
+        if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+        await surfaceReview.loadSensors(sensor);
+      }catch(error){if(controller.signal.aborted)return;event('visual_mesh_evidence_unavailable',error.message);}
+      if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+    }
     sceneStatus(`${item.name} from ${sourceJob.engine} · ${parsed.meshes.toLocaleString('en')} meshes · ${parsed.vertices.toLocaleString('en')} vertices · SHA-256 checked`);
     event('scene_opened',{job:sourceJob.id,engine:sourceJob.engine,sha256:item.sha256,sceneJsonSha256:sceneIndex>=0?sourceJob.artifacts[sceneIndex].sha256:null});
     if(scene?.schema==='brainsnn.scene.v1'&&scene.units==='m'){sceneMap={scene,job:sourceJob.id,engine:sourceJob.engine,source:typeof scene.source==='string'?scene.source.slice(0,80):item.name};$('scene-plan').hidden=false;}
@@ -739,7 +766,7 @@ async function openSceneArtifact(index,context=currentResultContext()){
     await bimWorkflow.showScene({scene,cloud,report,job:sourceJob.id,artifacts:sourceJob.artifacts,sourceClient,signal:controller.signal,sceneSha:sceneIndex>=0?sourceJob.artifacts[sceneIndex].sha256:null});
     if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
     sceneContext={jobKey:context.key,name:item.name,ready:true};
-    update();status('Simulation scene opened. Review dimensions and openings before using its BIM exports. Routes remain planning previews.');
+    update();status(item.name==='textured.glb'?'Textured visual model opened. Review coverage and simulated sensor views. Geometry is not certified for robot clearance.':'Simulation scene opened. Review dimensions and openings before using its BIM exports. Routes remain planning previews.');
   }catch(e){if(!controller.signal.aborted){sceneStatus('Scene preview failed: '+e.message,true);status('Scene preview failed: '+e.message,true);}}
   finally{if(sceneAbort===controller)sceneAbort=null;}
 }
@@ -816,6 +843,18 @@ async function action(name,value){try{
     if(c.picking){c.picking=false;c.picks=[];visualViewer?.setMarkers([]);status('Point picking cancelled.');}
     else{c.picking=true;c.picks=[];display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);status('Tap the first end of the distance you measured.');}
     renderPanel();if(c.picking)$('visual-canvas').scrollIntoView({block:'center'});return;}
+  if(name==='metric-textured-mesh'&&activeSource?.visual){
+    const source=activeSource,c=calibrationFor(source.visual);
+    c.distance=$('measured-distance')?.value??c.distance;
+    const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+    const ancestry=sourceJobOptions(sourceBindings.get(source),client);
+    if(!client||!entry||!ancestry.source_job||!multiView(source)||!measuredScale(source.visual))
+      throw new Error('Open a registered reconstruction on its original connected worker and confirm a measured distance.');
+    if(isRemoteActive())throw new Error('Wait for the active worker job.');
+    if(!$('mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
+    const cloud=metricCloud(),file=new File([JSON.stringify(cloud)],'brainsnn-point-cloud.json',{type:'application/json'});
+    await runJob(entry.id,[{file,kind:'cloud',name:file.name}],ancestry,[source]);return;
+  }
   if(name==='metric-scene'&&activeSource?.visual){
     const source=activeSource,c=calibrationFor(source.visual),entry=sceneEngine();c.distance=$('measured-distance')?.value??c.distance;
     const scale=measuredScale(source.visual);
@@ -1134,7 +1173,6 @@ else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBa
 else {
   const entry = new URLSearchParams(location.search);
   void sandbox.start().then(() => {
-    // Start the scene before opening a native tool, so its initial tab cannot replace the requested one.
     if (entry.has('open') || entry.has('area')) openFromLink(entry, {focus:false});
   });
 }
