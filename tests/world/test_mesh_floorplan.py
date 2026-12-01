@@ -15,7 +15,7 @@ def square(y):
 def test_coordinate_mapping_and_highest_visible_surface():
     image,report=render(np.concatenate([square(0),square(2)]),edge=64)
     pixels=np.asarray(image)
-    assert report['surfaceHeightRangeM']==[2.,2.]
+    np.testing.assert_allclose(report['surfaceHeightRangeM'],[2.,2.],atol=1e-12)
     assert report['metricVerified'] is False and report['collisionValidated'] is False
     a=np.array(report['pixelToWorldXZ']);b=np.array(report['worldXZToPixel'])
     np.testing.assert_allclose(a@b,np.eye(3),atol=1e-12)
@@ -24,7 +24,7 @@ def test_coordinate_mapping_and_highest_visible_surface():
     assert (pixels[0,:,3]==0).all()
     assert report['supportedPixels']+report['unknownPixels']==image.width*image.height
     _,cut=render(np.concatenate([square(0),square(2)]),edge=64,cut_y=1)
-    assert cut['surfaceHeightRangeM']==[0.,0.]
+    np.testing.assert_allclose(cut['surfaceHeightRangeM'],[0.,0.],atol=1e-12)
     _,empty=render(square(2),edge=64,cut_y=1)
     assert empty['supportedPixels']==0
 

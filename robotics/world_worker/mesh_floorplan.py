@@ -37,8 +37,8 @@ def render(triangles, *, edge=768, cut_y=None):
         raise ValueError('Mesh has no usable horizontal extent or exceeds the visual map budget.')
     # Equal metres per pixel in X and Z. Pixel (0,0) means its centre.
     step=float(max(span[0],span[2])/(edge-2))
-    w=max(3,math.ceil(span[0]/step)+2)
-    h=max(3,math.ceil(span[2]/step)+2)
+    w=min(edge,max(3,math.ceil(span[0]/step-1e-9)+2))
+    h=min(edge,max(3,math.ceil(span[2]/step-1e-9)+2))
     x0,z0=float(lo[0]-step/2),float(lo[2]-step/2)
     heights=np.full((h,w),-np.inf,dtype=float)
     tested=0
