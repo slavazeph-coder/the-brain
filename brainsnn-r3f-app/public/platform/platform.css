@@ -3,7 +3,7 @@
   --pf-bg: #f7f8fa; --pf-surface: #ffffff; --pf-sunk: #eef1f5; --pf-line: #dde3ea; --pf-line-strong: #c4ccd6;
   --pf-text: #10161f; --pf-muted: #475262; --pf-faint: #5a6575;
   --pf-accent: #0b7285; --pf-accent-strong: #075866; --pf-accent-soft: #e2f4f7; --pf-on-accent: #ffffff;
-  --pf-violet: #6a4fd8; --pf-ok: #13795b; --pf-ok-soft: #e3f4ec; --pf-warn: #a14e00; --pf-warn-soft: #fdf0e1; --pf-bad: #b3261e; --pf-bad-soft: #fbe9e7;
+  --pf-violet: #6a4fd8; --pf-on-violet: #ffffff; --pf-ok: #13795b; --pf-ok-soft: #e3f4ec; --pf-warn: #a14e00; --pf-warn-soft: #fdf0e1; --pf-bad: #b3261e; --pf-bad-soft: #fbe9e7;
   --pf-robot-a: #0b8fa6; --pf-robot-b: #7b5cf0;
   --pf-toy-floor: #0f1620; --pf-toy-grid: rgba(255,255,255,.05); --pf-toy-shelf: #3a4657; --pf-toy-box: #f08a24; --pf-toy-text: #e8eef6;
   --pf-radius: 14px; --pf-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -15,7 +15,7 @@
     --pf-bg: #0b0f15; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
     --pf-text: #e9eef5; --pf-muted: #a9b4c2; --pf-faint: #8592a3;
     --pf-accent: #68eaff; --pf-accent-strong: #9cf2ff; --pf-accent-soft: rgba(104,234,255,.1); --pf-on-accent: #04141a;
-    --pf-violet: #a493ff; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);
+    --pf-violet: #a493ff; --pf-on-violet: #12082e; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);
     --pf-robot-a: #68eaff; --pf-robot-b: #a493ff;
     color-scheme: dark;
   }
@@ -24,7 +24,7 @@
   --pf-bg: #0b0f15; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
   --pf-text: #e9eef5; --pf-muted: #a9b4c2; --pf-faint: #8592a3;
   --pf-accent: #68eaff; --pf-accent-strong: #9cf2ff; --pf-accent-soft: rgba(104,234,255,.1); --pf-on-accent: #04141a;
-  --pf-violet: #a493ff; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);
+  --pf-violet: #a493ff; --pf-on-violet: #12082e; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);
   --pf-robot-a: #68eaff; --pf-robot-b: #a493ff;
   color-scheme: dark;
 }
@@ -84,7 +84,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pf-who { color: var(--pf-muted); font-size: .84rem; }
 .pf-role { display: inline-flex; padding: 3px; border: 1px solid var(--pf-line); border-radius: 999px; background: var(--pf-surface); }
 .pf-role button { min-height: 32px; padding: 0 .7rem; border: 0; border-radius: 999px; background: none; color: var(--pf-muted); font: 600 .8rem/1 var(--pf-font); cursor: pointer; }
-.pf-role button[aria-pressed="true"] { background: var(--pf-violet); color: #fff; }
+.pf-role button[aria-pressed="true"] { background: var(--pf-violet); color: var(--pf-on-violet); }
 .pf-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 62px); }
 .pf-shell > *, .pf-view, .pf-card, .pf-codebox { min-width: 0; }
 .pf-side { position: sticky; top: 62px; align-self: start; display: flex; flex-direction: column; gap: 2px; padding: 1.2rem .8rem; height: calc(100vh - 62px); border-right: 1px solid var(--pf-line); }
