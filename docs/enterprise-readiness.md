@@ -1,6 +1,6 @@
 # Enterprise readiness
 
-Status: 30 November 2026. This is the internal record behind the public trust page (`/trust/`). Each row says what is
+Status: 1 December 2026 (production backup configuration checked separately from CI). This is the internal record behind the public trust page (`/trust/`). Each row says what is
 in place, where the code or test is, and what still needs the owner. Keep the trust page and this file in step: the
 page may claim only what the "In place" rows say.
 
@@ -21,10 +21,7 @@ page may claim only what the "In place" rows say.
 
 ## Not in place: owner decisions and actions, in order
 
-1. **Database backups.** As of 24 November the production Postgres volume showed no backup schedule, and nothing
-   since confirms one. Turn on daily backups in Railway (Postgres volume, Backups tab) and run the safe restore drill
-   in `docs/sales/site-to-sim-pilot.md`. Do the same for the object bucket. Until then, the trust page does not mention
-   backups, and no enterprise customer should upload production data.
+1. **Database backups.** On 1 December the production Railway Postgres volume initially had no schedules or snapshots. Daily automatic backups were enabled and a manual backup named `BrainSNN API launch readiness` was initiated. At the first follow-up query the daily schedule was present, but no completed snapshot was listed. Verify a completed backup and execute an isolated restore drill (never restore over production as a test). Object-bucket backup/versioning and recovery are still unverified. Do not claim verified recoverability or accept enterprise production data until the recovery gates pass.
 2. **Human sign-in and SSO.** The Workspace has no accounts: it runs in the browser, and the console takes a pasted API
    key. Enterprise buyers expect SSO (SAML or OpenID Connect) with roles mapped from their identity provider. The key
    model maps cleanly onto it (a signed-in person gets a short-lived key for their role), but choosing a provider
