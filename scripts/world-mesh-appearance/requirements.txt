@@ -1,0 +1,4 @@
+trimesh==4.12.2
+embreex==4.4.0
+Pillow==11.3.0
+numpy==2.2.6

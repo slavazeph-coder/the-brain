@@ -94,6 +94,32 @@ def wait_visual_source(page, label, errors):
         raise
 
 
+def check_sensor_attachment(page, directory, expected_sha):
+    from scene_fixture_adapter import glb
+    mesh = directory / 'sensor-check.glb'
+    mesh.write_bytes(glb())
+    assert hashlib.sha256(mesh.read_bytes()).hexdigest() == expected_sha
+    views = directory / 'sensor-views.json'
+    views.write_text(json.dumps({
+        'schema': 'brainsnn.mesh-camera-views.v1', 'sourceGlbSha256': expected_sha,
+        'poseSource': 'Authored browser fixture', 'scaleBasis': 'Authored fixture model units',
+        'coordinateFrame': 'right-handed-y-up', 'cameraAxes': 'camera-x-right-y-down-z-forward',
+        'poseConvention': 'camera-to-world', 'translationUnits': 'm', 'frames': [{
+            'id': 'away', 'width': 8, 'height': 8, 'fx': 8, 'fy': 8, 'cx': 3.5, 'cy': 3.5,
+            'worldFromCamera': [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 100], [0, 0, 0, 1]],
+        }],
+    }))
+    bundle = directory / 'sensor-result.json'
+    subprocess.run([sys.executable, str(ROOT / 'scripts/world-mesh-sensors/render.py'),
+                    '--mesh', str(mesh), '--cameras', str(views), '--out', str(bundle)], check=True)
+    sensor = page.locator('#scene-surface-review .mesh-sensor-views')
+    sensor.locator(':scope > summary').click()
+    sensor.locator('[data-mesh-sensors-file]').set_input_files(str(bundle))
+    sensor.locator('[data-mesh-sensors-body]').wait_for(state='visible')
+    assert '0 mesh hits of 64 rays' in sensor.locator('[data-mesh-sensors-camera]').inner_text()
+    sensor.locator(':scope > summary').click()
+
+
 def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
     executable = os.environ.get('PLAYWRIGHT_' + name.upper() + '_PATH')
     browser = getattr(pw, name).launch(headless=True, **({'executable_path': executable} if executable else {}))
@@ -135,6 +161,8 @@ def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
         surface_report = json.loads(Path(surface_download.value.path()).read_text())
         assert surface_report['source']['name'] == 'scene.glb' and len(surface_report['source']['sha256']) == 64
         assert surface_report['sourceGeometryChanged'] is False and surface_report['metricVerified'] is False
+        with tempfile.TemporaryDirectory(prefix='scene-sensors-') as sample:
+            check_sensor_attachment(page, Path(sample), surface_report['source']['sha256'])
         page.get_by_label('Scene surface mode').select_option('original')
         facts = page.locator('#scene-facts li').all_inner_texts()
         assert facts[:4] == FACTS and 'Export static OpenUSD' in facts[4], facts

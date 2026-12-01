@@ -89,6 +89,57 @@ async function checkTourRecording(page,label,cameraPath) {
     throw Error(`Camera tour recording failed: ${JSON.stringify(diagnostic)}`,{cause:error});
   } finally { page.off('download',onDownload); }
 }
+// A virtual camera two units behind the authored triangle hits its centre and misses to its right.
+async function checkMeshSensorViews(page, glb) {
+  const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
+  function pack(values,floats=false) {
+    const bytes=Buffer.alloc(values.length*(floats?4:1));
+    values.forEach((v,i)=>floats?bytes.writeFloatLE(v,i*4):bytes.writeUInt8(v,i));
+    return {encoding:floats?'float32-le-base64':'uint8-base64',sha256:sha(bytes),data:bytes.toString('base64')};
+  }
+  const doc={schema:'brainsnn.mesh-sensors.v1',source:{name:'original.glb',sha256:sha(glb),bytes:glb.length},viewsSha256:sha('authored camera'),
+    poseSource:'Authored camera',scaleBasis:'Authored model units',coordinateFrame:'right-handed-y-up',cameraAxes:'camera-x-right-y-down-z-forward',
+    poseConvention:'camera-to-world',units:'m',synthetic:true,syntheticFixture:true,metricAccuracyVerified:false,physicalRobotValidated:false,frames:[{
+      id:'front',width:2,height:1,fx:1,fy:1,cx:0,cy:0,worldFromCamera:[[1,0,0,0],[0,1,0,0],[0,0,1,-2],[0,0,0,1]],
+      hitCount:1,depthM:pack([2,0],true),hitMask:pack([1,0]),normalCamera:pack([0,0,-1,0,0,0],true),
+      lidar:{kind:'simulated-camera-grid',stridePixels:2,columns:['u','v','x','y','z','rangeM'],points:[[0,0,0,0,2,2]]},
+    }]};
+  const root=page.locator('#surface-panel .mesh-sensor-views');
+  const field=key=>root.locator('[data-mesh-sensors-'+key+']');
+  const open=payload=>field('file').setInputFiles({name:'mesh-sensors.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+  await root.locator(':scope > summary').click(); await open(doc);
+  await field('body').waitFor({state:'visible'});
+  assert.match(await field('status').textContent(),/1 simulated view in a bundle matching the open GLB/);
+  assert.match(await field('status').textContent(),/source is declared an authored or simulated fixture/);
+  const canvas=field('canvas');
+  await canvas.focus(); await canvas.press('ArrowLeft');
+  assert.match(await field('probe').textContent(),/camera Z 2 m/);
+  await field('layer').selectOption('normals');
+  assert.match(await field('probe').textContent(),/camera normal \(0, 0, -1\)/);
+  assert.deepEqual(await canvas.evaluate(el=>Array.from(el.getContext('2d').getImageData(0,0,1,1).data)),[128,128,0,255]);
+  await field('layer').selectOption('lidar');
+  assert.match(await field('probe').textContent(),/simulated range 2 m/);
+  await canvas.press('ArrowRight');
+  assert.match(await field('probe').textContent(),/outside the sampled grid/);
+  await field('layer').selectOption('depth');
+  assert.match(await field('probe').textContent(),/ray missed the mesh/);
+  await page.evaluate(()=>{
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=function() {
+      if(this.name!=='slow-sensors.json')return read.call(this);
+      return new Promise(resolve=>{window.finishSensorRead=()=>{File.prototype.arrayBuffer=read;resolve(read.call(this));};});
+    };
+  });
+  await field('file').setInputFiles({name:'slow-sensors.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
+  await page.waitForFunction(()=>typeof window.finishSensorRead==='function');
+  doc.source.sha256=sha('wrong mesh');
+  await open(doc);
+  await page.waitForFunction(()=>/does not match the open GLB/.test(document.querySelector('[data-mesh-sensors-status]').textContent));
+  await page.evaluate(()=>window.finishSensorRead());
+  await drawSettled(page);
+  assert.ok(await field('body').isHidden(),'a delayed sensor import must not restore a replaced file');
+  await root.locator(':scope > summary').click();
+}
 async function check(browser, mobile) {
   const context=await browser.newContext(mobile ? {...devices['iPhone 15'],deviceScaleFactor:1} : {viewport:{width:1280,height:1000},deviceScaleFactor:1});
   const page=await context.newPage(), errors=[], requests=[];
@@ -152,6 +203,8 @@ async function check(browser, mobile) {
   const meshPixels=await countPixels(mesh);assert.ok(meshPixels.count>500,JSON.stringify(meshPixels));assert.equal(meshPixels.error,0);
   assert.ok(await page.locator('#point-size').isDisabled());
   const meshImage=await mesh.evaluate(el=>el.toDataURL('image/png'));
+  // Keep this manual-stop playback long enough for a real click on a busy renderer.
+  await page.locator('[data-tour-interval]').fill('10');
   await page.locator('[data-tour-add]').click();
   await page.locator('[data-tour-add]').click();
   const meshPathDownload=page.waitForEvent('download');await page.locator('[data-tour-export]').click();
@@ -167,6 +220,7 @@ async function check(browser, mobile) {
   assert.notEqual(await mesh.evaluate(el=>el.toDataURL()),meshImage);
   await page.locator('#surface-mode').selectOption('original');await mesh.scrollIntoViewIfNeeded();await drawSettled(page);
   assert.equal(await mesh.evaluate(el=>el.toDataURL()),meshImage,'original materials and geometry must restore exactly');
+  await checkMeshSensorViews(page,glbFixture());
   await page.locator('#surface-check').click();
   assert.match(await page.locator('#surface-status').textContent(),/1 triangles · 3 boundary edges/);
   const downloadPromise=page.waitForEvent('download');await page.locator('#surface-download').click();
