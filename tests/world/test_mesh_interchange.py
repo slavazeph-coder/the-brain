@@ -52,3 +52,19 @@ def test_external_asset_is_rejected():
     raw = struct.pack('<4sIIII',b'glTF',2,20+len(doc),len(doc),0x4e4f534a)+doc
     with pytest.raises(ValueError,match='URI'):
         interchange.glb_document(raw)
+
+
+def test_real_blender_fbx_usdz_roundtrip_when_qualified_runtime_supplied(tmp_path):
+    import os
+    blender = os.environ.get('BRAINSNN_INTERCHANGE_BLENDER')
+    if not blender:
+        pytest.skip('Dedicated Blender interchange job supplies the pinned executable.')
+    source = textured(tmp_path/'source.glb')
+    out = tmp_path/'portable'
+    report = interchange.convert(source,out,['obj','fbx','usdz'],blender=blender)
+    for kind in ('fbx','usdz'):
+        assert report['formats'][kind]['geometryReimported']
+        assert report['formats'][kind]['triangles']==1
+        assert report['formats'][kind]['boundsErrorM']<1e-4
+        assert (out/f'scene.{kind}').stat().st_size>100
+    interchange.validate_usdz(out/'scene.usdz',True)

@@ -121,3 +121,40 @@ def test_fusion_bake_and_sensor_export_share_the_textured_mesh(tmp_path):
     assert len(bundle['frames']) == 2 and all(frame['hitCount'] > 0 for frame in bundle['frames'])
     with pytest.raises(ValueError, match='source GLB hash mismatch'):
         sensors.render(fused / 'fused.glb', views)
+
+
+def test_high_resolution_photo_keeps_low_resolution_depth_grid(tmp_path):
+    pytest.importorskip('open3d')
+    pytest.importorskip('trimesh')
+    pytest.importorskip('embreex')
+    from robotics.world_worker.mesh_appearance import registered_depth,sample_depth,write_bundle
+    from robotics.world_worker.mesh_views import load_views, load_mesh
+    d,p = capture(tmp_path)
+    seq,poses = json.loads(d.read_bytes()),json.loads(p.read_bytes())
+    from robotics.world_worker.depth_reprojection import _frames
+    frames = _frames(seq,poses)
+    rows = [fusion._rgb(row,f[1].shape) for row,f in zip(seq['frames'],frames)]
+    photo_views = {}
+    for idx,z,k,pose in frames:
+        h,w = z.shape
+        path = tmp_path/f'photo-{idx}.png'
+        Image.new('RGB',(w*3,h*3),(150,40,75)).save(path)
+        photo_views[idx] = dict(id=f'frame-{idx}',width=w*3,height=h*3,fx=k[0]*3,fy=k[1]*3,
+                                cx=(k[2]+.5)*3-.5,cy=(k[3]+.5)*3-.5,worldFromCamera=pose.tolist(),
+                                rgb=dict(path=path.name,sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+    out=tmp_path/'hi'
+    fusion.integrate(frames,rows,out,.04,4.,'model-estimated','Authored fixture',{}, {'syntheticFixture':True},
+                     photo_views=photo_views,photo_ledger=tmp_path/'views.json')
+    _,mesh=load_mesh(out/'fused.glb')
+    views,_=load_views(out/'camera-views.json',mesh['sha256'])
+    f=views['frames'][0]
+    assert f['width']==168 and f['depth']['width']==56
+    depth=registered_depth(out/'camera-views.json',f)
+    assert depth.shape==(40,56)
+    got=sample_depth(depth,f,np.array([1.,31.]),np.array([31.,31.]))
+    assert np.isnan(got[0]) and got[1]==2.
+    assert views['frames'][0]['rgb']['sha256']==photo_views[0]['rgb']['sha256']
+    rc=write_bundle(out/'fused.glb',out/'camera-views.json',tmp_path/'appearance',256)
+    assert rc['texturedTriangles']>0
+    assert all(v['depthChecked'] for v in rc['usedViews'])
+    assert max(max(v['textureSize']) for v in rc['usedViews'])>56
