@@ -18,7 +18,8 @@ export function PublicNav({ active }) {
   return <header className="bh-nav public-nav">
     <a className="bh-brand" href="/" aria-label="BrainSNN home"><span className="bh-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
     <nav aria-label="Main navigation">
-      {LINKS.map((item) => <a key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.label}</a>)}
+      {LINKS.map((item) => <a key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.mobileLabel && item.mobileLabel !== item.label
+        ? <><span className="nav-label-full">{item.label}</span><span className="nav-label-short">{item.mobileLabel}</span></> : item.label}</a>)}
       <details className="public-overflow" ref={overflow}><summary aria-label="More navigation">More</summary><div>{OVERFLOW_ITEMS.map((item) => <a key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>{item.label}</a>)}</div></details>
     </nav>
     <a className="world-nav-cta" href={CTA.href} aria-current={active === CTA.id ? 'page' : undefined}><CTA.icon size={16} aria-hidden="true" />{CTA.ctaLabel} <ArrowUpRight size={15} aria-hidden="true" /></a>
