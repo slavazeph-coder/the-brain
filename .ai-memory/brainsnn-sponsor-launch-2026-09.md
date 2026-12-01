@@ -13,4 +13,4 @@ Verified before this pass: canonical www.brainsnn.com/sponsor/ and application A
 
 Production payment enablement requires secure runtime keys, signed webhook configuration, applicable tax review, real test-mode scenarios and agreed campaign scope. Do not disclose keys or silently enable charges. Apex redirect/DNS requires registrar access. No mailbox delivery was added by this pass.
 
-The BrainSNN retirement smoke follows the homepage's World Builder link to `/world/`, where the editor iframe lives. It also checks the classic lobby and the redirect to XIO. Both live sponsorship workflows use this shared smoke test.
+December launch: the retired sponsorship route smoke now follows the actual Workspace link, checks current primary navigation by href and expects Research in the footer rather than Labs in the removed menu. No sponsorship charges are submitted.

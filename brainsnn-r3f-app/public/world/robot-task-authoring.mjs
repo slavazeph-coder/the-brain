@@ -66,6 +66,10 @@ export async function exportTaskWorkspace({brief = '', reference = null, result}
         'From the BrainSNN repository, use this command to run the Google Robotics plugin static asset audit on this export.',
         '',
         '`uv run --python 3.12 scripts/world-mujoco/audit_scene.py --scene /path/to/scene.xml --output-dir /new/path/to/audit`',
+        '',
+        ...(result.config.task === 'reach' ? [
+          'To compare this Reach recording in Genesis World, keep the original ZIP and follow scripts/world-genesis/README.md in the BrainSNN repository.',
+        ] : []),
       ] : ['Ask the plugin to create a self-contained scene.xml and keep the test results beside it.']),
       '',
       '[Google Robotics plugin and setup](https://github.com/google-deepmind/robotics-antigravity-plugin)',

@@ -147,3 +147,9 @@ WORLD_DEPTH_SEQUENCE_MODEL=/absolute/path/to/pinned-moge-model.onnx \
 ```
 
 The test checks the pinned bytes and executes the real photo/video model path without downloading. An authored test image can establish execution, not physical depth accuracy. A deployed acceptance should additionally use representative permitted source media and independent distance checks. No Depth Pro 2 weight or hardware execution was qualified in this implementation.
+
+## Preview lighting on the existing depth
+
+Open **Inspect photo and video depth → Open a real camera example** for the TUM Freiburg3 sample. The browser computes local surface normals from the original camera-Z depth and pinhole calibration. Warm and cool directional lighting affect the RGB preview only. Depth holes and strong depth edges retain their source colour. The known example links directly to its sensor comparison. The original depth artifact is available independently of the edited image.
+
+For a report across camera viewpoints, run the [depth reprojection evaluator](world-depth-reprojection.md) with the unmodified depth file and a source-bound sidecar containing camera poses. A preview can look stable even when its depths differ from an independent sensor. On the six-frame Freiburg3 sample the mean absolute depth difference from registered Kinect was 0.346 m with no fitted scale or bias. The optional lighting preview is deterministic, camera-relative and per frame. Prompt-conditioned editing, generated motion and a jointly learned RGB/depth/pose representation remain separate research capabilities.

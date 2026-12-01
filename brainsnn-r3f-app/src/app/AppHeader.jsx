@@ -8,6 +8,8 @@ export function AppHeader({ active, onOpenCommand, onExport, hasResult }) {
   return (
     <header className="app-header app-header-compact">
       <div>
+        {/* Phones hide the sidebar; the mark and product name keep the top bar from being empty. */}
+        <a className="app-mobile-brand" href="/" aria-label="BrainSNN home"><span className="bh-mark" aria-hidden="true">B</span><strong>Creative Engine</strong></a>
         <p className="bsn-kicker">{item.label}</p>
       </div>
       <div className="header-actions">

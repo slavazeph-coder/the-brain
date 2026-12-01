@@ -105,15 +105,21 @@ export const chapters = [
   {
     id: 'capture',
     label: 'Add a capture',
-    title: 'Bring a place into the playground',
+    title: 'Bring a place into the Workspace',
     description: 'Start with a picture, a slow walkthrough or a file you already have.',
     features: [
       {
         label: 'Inspect photo and video depth',
-        detail: 'Compare source frames with estimated depth, read forward distances and export a frame’s visible points. Open a saved result or use an available processing engine.',
+        detail: 'Inspect estimated depth, export a frame’s visible points or preview how a lighting change looks on the same geometry. Open a saved result or use a processing engine.',
         access: 'Has an example',
         target: 'layer:depth',
         focus: '[data-depth-source]',
+      },
+      {
+        label: 'Check a doorway across two walks',
+        detail: 'Record a scale span and three tape or laser readings, then compare the reconstructed doorway from each walkthrough.',
+        access: 'Needs two videos',
+        target: '/world/doorway-field.html',
       },
       {
         label: 'Explore the showroom',
@@ -255,6 +261,18 @@ export const chapters = [
         detail: 'Open the Space Workbench. Inspect model and capture side by side, cut a section and save viewpoints.',
         access: 'Has an example',
         target: '/world/facility.html#facility-example',
+      },
+      {
+        label: 'Check a work schedule',
+        detail: 'Link crews and activities to your model. Close a doorway and inspect which work waits and why.',
+        access: 'Has an example',
+        target: '/world/facility.html?schedule=1',
+      },
+      {
+        label: 'Check a delivery bay',
+        detail: 'Mark a bay on a fixed camera, review truck sightings and see which scheduled deliveries could be affected.',
+        access: 'Has an example',
+        target: '/world/facility.html?camera=1',
       },
       {
         label: 'Review what changed in a building',

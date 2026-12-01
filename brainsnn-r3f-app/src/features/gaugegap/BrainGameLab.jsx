@@ -27,6 +27,10 @@ import { DETECTOR_LIMITS } from '../../lib/persuasionTechniques.js';
 import { useReducedMotion } from '../../hooks/useReducedMotion.js';
 import { createGameAudio } from '../../lib/audio/gameAudio.js';
 import { buildGameShareUrl, CUSTOM_LEVEL_ID, describeSharedGame, parseGameState } from './brainGameShare.js';
+// The game is also mounted on its own by /toys/defend-the-brain, outside the arcade that used to bring these in.
+// Without them the HUD runs together and the canvas has no layout box, so its own height attribute drove layout.
+import '../../styles/arcade.css';
+import '../../styles/deep-arcade.css';
 
 // three is ~250 KB gzipped. It loads when someone actually plays in 3D, never
 // on first paint — enforced by scripts/check-three-imports.mjs.
@@ -267,8 +271,10 @@ export function BrainGameLab({ onAchievement, onRunComplete }) {
     function resize() {
       const rect = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(320, rect.width);
-      height = Math.max(320, rect.height);
+      // Clamp the drawing size: if the canvas ever drives its own layout box again, the box cannot grow
+      // without bound (a phone at 2x reached 67 million pixels and crashed the tab).
+      width = Math.min(2400, Math.max(320, rect.width));
+      height = Math.min(1600, Math.max(320, rect.height));
       canvas.width = Math.floor(width * ratio);
       canvas.height = Math.floor(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);

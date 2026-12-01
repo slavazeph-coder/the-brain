@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BrainSNN World Projects API",
-    "version": "1.2.0",
+    "version": "1.3.1",
     "description": "Private operator-provisioned API for durable tenant projects, source evidence, revisions, review decisions, trial outcomes, and an optional owner-scoped processing bridge. PostgreSQL and explicit worker configuration are required. This contract does not assert field validation or provide public signup/billing. Processing success payloads preserve native extensible worker objects; discover engines through capabilities. Optional private S3-compatible chunk storage retains large original sources through resumable uploads. Project export schema v2 includes inline bytes and authenticated external-source references; it is not a self-contained media archive."
   },
   "servers": [
@@ -3628,7 +3628,7 @@
       "post": {
         "operationId": "createProcessingJob",
         "summary": "Prepare a granted processing job",
-        "description": "Inputs must be complete, owned by this tenant, and valid for the available licensed engine. Explicit consent:true is required. Preparation does not start model execution.",
+        "description": "Inputs must be complete, owned by this tenant, and valid for the available licensed engine. Explicit consent:true is required. Preparation does not start model execution. For registered-visual-mesh, use one measured cloud and the completed same-tenant camera source job; visual outputs are not collision-certified.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ProcessingIdempotencyKey"
@@ -6068,6 +6068,438 @@
           "project:read"
         ]
       }
+    },
+    "/audit": {
+      "get": {
+        "operationId": "getAuditLog",
+        "summary": "Read the workspace audit log",
+        "description": "Newest first, 100 per page: credential changes, data exports, deletions and every project event in this workspace. Needs audit:read, or keys:manage for admin keys issued before audit:read existed.",
+        "parameters": [],
+        "x-required-scopes": [
+          "audit:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Server-assigned diagnostic request ID."
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "True when a stored POST result is replayed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit/pages/{cursor}": {
+      "get": {
+        "operationId": "getAuditLogPage",
+        "summary": "Read older audit log entries",
+        "description": "Pass the previous page's next value. The API takes no query parameters, so the cursor is part of the path.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/cursor"
+          }
+        ],
+        "x-required-scopes": [
+          "audit:read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Server-assigned diagnostic request ID."
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "True when a stored POST result is replayed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/delete": {
+      "post": {
+        "operationId": "deleteProject",
+        "summary": "Delete a project and its stored data",
+        "description": "Permanently deletes the project's sources, records, history and large-source objects. Send the project's exact title as confirm_title. Refused while an upload is open. The deletion itself stays in the audit log; processing jobs on the GPU worker are not covered. Needs project:delete, which admin keys issued before December 2026 do not carry.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project_id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Server-assigned diagnostic request ID."
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "True when a stored POST result is replayed."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "project:delete"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteProject"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6230,6 +6662,15 @@
           "maximum": 4194304
         },
         "description": "Exact part byte count: upload.part_bytes except the final remainder. Fetch supplies this header for a Uint8Array or Blob body; browser callers must not set it manually."
+      },
+      "cursor": {
+        "name": "cursor",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,200}$"
+        }
       }
     },
     "schemas": {
@@ -6425,7 +6866,9 @@
           "review:decide",
           "processing:read",
           "processing:write",
-          "keys:manage"
+          "keys:manage",
+          "audit:read",
+          "project:delete"
         ]
       },
       "Role": {
@@ -6630,13 +7073,13 @@
           },
           "content_text": {
             "type": "string",
-            "description": "Exact UTF-8 bytes are retained. Decoded payload must be 1–524288 bytes; character count is not byte count."
+            "description": "Exact UTF-8 bytes are retained. Decoded payload must be 1\u2013524288 bytes; character count is not byte count."
           },
           "data_base64": {
             "type": "string",
             "contentEncoding": "base64",
             "maxLength": 699052,
-            "description": "Canonical standard base64 for 1–524288 decoded bytes."
+            "description": "Canonical standard base64 for 1\u2013524288 decoded bytes."
           },
           "sha256": {
             "type": "string",
@@ -8473,7 +8916,7 @@
                 "type": "null"
               }
             ],
-            "description": "Optional completed job belonging to the same owner, only for an engine that permits source_job."
+            "description": "Optional completed job belonging to the same owner, only for an engine that permits source_job. Required for registered-visual-mesh: supply the completed camera reconstruction and its exact measured cloud."
           }
         },
         "required": [
@@ -8863,6 +9306,168 @@
             }
           }
         ]
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "category",
+          "type",
+          "actor",
+          "project_id",
+          "resource_id",
+          "detail"
+        ],
+        "description": "One credential or project event. Credential events (category security) are key.created, key.revoked, key.bootstrapped, project.exported, project.deleted and project.objects-deleted; project events are the project's own history.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "security",
+              "project"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "role"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "AuditPage": {
+        "type": "object",
+        "required": [
+          "entries",
+          "next",
+          "page_size"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass to GET /audit/pages/{cursor} for older entries; null on the last page."
+          },
+          "page_size": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeleteProject": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "confirm_title"
+        ],
+        "properties": {
+          "confirm_title": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "The project's exact title, as a typed confirmation."
+          }
+        }
+      },
+      "ProjectDeleted": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "object",
+            "required": [
+              "project_id",
+              "title",
+              "sources",
+              "records",
+              "events",
+              "stored_objects",
+              "deleted_at"
+            ],
+            "properties": {
+              "project_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "integer"
+              },
+              "records": {
+                "type": "integer"
+              },
+              "events": {
+                "type": "integer"
+              },
+              "stored_objects": {
+                "type": "integer",
+                "description": "Large-source object parts removed after the rows; the outcome is its own audit entry (project.objects-deleted)."
+              },
+              "deleted_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
       }
     }
   }

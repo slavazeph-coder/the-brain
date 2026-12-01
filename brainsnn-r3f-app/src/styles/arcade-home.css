@@ -9,7 +9,7 @@
   border-radius: var(--bsn-radius-lg);
   background:
     radial-gradient(circle at 88% 12%, rgba(168, 85, 247, 0.12), transparent 34%),
-    linear-gradient(135deg, rgba(0, 245, 255, 0.035), rgba(168, 85, 247, 0.05)),
+    linear-gradient(135deg, rgba(104, 234, 255, 0.035), rgba(168, 85, 247, 0.05)),
     var(--bsn-surface-2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
@@ -19,10 +19,10 @@
   height: 48px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(0, 245, 255, 0.2);
+  border: 1px solid rgba(104, 234, 255, 0.2);
   border-radius: 12px;
   color: var(--bsn-cyan);
-  background: rgba(0, 245, 255, 0.05);
+  background: rgba(104, 234, 255, 0.05);
   box-shadow: var(--bsn-glow-cyan);
 }
 

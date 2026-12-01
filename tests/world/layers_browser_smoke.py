@@ -18,7 +18,7 @@ BASE = os.environ.get('WORLD_SITE_URL', 'http://127.0.0.1:4180').rstrip('/')
 NOT_CONFIGURED = {501}
 
 ROUTES = {
-    '/': 'Map a space.',
+    '/': 'Can the robot',
     '/app': 'Paste what you',
     '/app/improve': 'Run a Brain Scan first',
     '/app/compare': 'See which version should publish',
@@ -29,7 +29,7 @@ ROUTES = {
     '/agent-lab': 'An evidence engine',
     '/office': 'Follow the signal',
     '/evidence': 'never seen',
-    '/lab': 'Lab',
+    '/lab': 'Research and experiments',
     '/lab/powder': 'Drop sand',
     '/play': 'Poke the brain',
     '/arcade': 'Arcade',

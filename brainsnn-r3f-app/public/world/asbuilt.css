@@ -5,3 +5,6 @@
 .asbuilt-hosted>button,.asbuilt-hosted>div>button{margin:8px 8px 8px 0}
 .asbuilt-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .asbuilt-photos figure{margin:0;min-width:0}.asbuilt-photo{position:relative}.asbuilt-photo img{width:100%;display:block;border-radius:8px}.asbuilt-photo i{position:absolute;border:2px solid #68eaff;box-sizing:border-box;pointer-events:none}.asbuilt-photos figcaption{font-size:11px;overflow-wrap:anywhere;color:#aabacc;margin-top:8px}
+
+/* The authored example mounts here right after load; hold its space so the sections below do not jump (CLS 0.35 before). */
+#asbuilt-host:empty{min-height:100vh}

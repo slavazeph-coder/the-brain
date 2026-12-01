@@ -14,6 +14,14 @@ on:
     paths:
       - "brainsnn-r3f-app/**"
       - "robotics/world_worker/**"
+      - "robotics/site_camera_detector/**"
+      - "scripts/world-site-camera/**"
+      - "scripts/world-factory/**"
+      - "scripts/world-genesis/**"
+      - "scripts/world-mesh-appearance/**"
+      - "scripts/world-mesh-cameras/**"
+      - "scripts/world-mesh-fusion/**"
+      - "scripts/world-mesh-sensors/**"
       - "tests/world/**"
       - "Dockerfile"
       - "railway.toml"
@@ -85,20 +93,25 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8080/healthz | grep -q '"status":"ok"'
-          # The root is the three-door homepage; World Builder's wrapper is /world.
+          # The root leads with the robot game (docs/robot-game.md); World Builder's wrapper is /world.
+          # Keep these in step with src/lib/routeMeta.js HOME: this check runs only on main, so a PR cannot catch a stale title.
           curl -fsS http://127.0.0.1:8080/ -o /tmp/brainsnn-home.html
-          grep -Fq "BrainSNN | Walk a space, build its world" /tmp/brainsnn-home.html
-          grep -Fq "walk-world-api-v1" /tmp/brainsnn-home.html
+          grep -Fq "BrainSNN | Can the robot get through?" /tmp/brainsnn-home.html
+          grep -Fq "robot-game-v1" /tmp/brainsnn-home.html
           grep -Fq 'href="/walk/"' /tmp/brainsnn-home.html
+          # The game and the page for companies are standalone pages; /game is the short link to the game.
+          curl -fsS http://127.0.0.1:8080/world/game.html | grep -Fq "Can the robot get through? | BrainSNN"
+          curl -fsS http://127.0.0.1:8080/companies/ | grep -Fq "BrainSNN | For companies"
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/game)" = "http://127.0.0.1:8080/world/game.html"
           # The Creative Engine is served at /app, not redirected to Review.
           curl -fsS http://127.0.0.1:8080/app -o /tmp/brainsnn-app.html
           grep -Fq "BrainSNN | Creative Engine" /tmp/brainsnn-app.html
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/no-such-route)" = "404"
           curl -fsS http://127.0.0.1:8080/world/ -o /tmp/brainsnn-world-route.html
-          grep -Fq "BrainSNN | World Builder" /tmp/brainsnn-world-route.html
+          grep -Fq "BrainSNN | Workspace" /tmp/brainsnn-world-route.html
           grep -Fq "world-builder-v1" /tmp/brainsnn-world-route.html
           curl -fsS http://127.0.0.1:8080/world/index.html -o /tmp/brainsnn-world.html
-          grep -Fq "BrainSNN | World Builder" /tmp/brainsnn-world.html
+          grep -Fq "BrainSNN | Workspace" /tmp/brainsnn-world.html
           grep -Fq "world-builder-v1" /tmp/brainsnn-world.html
           curl -fsS 'http://127.0.0.1:8080/?classic=1' -o /tmp/brainsnn-classic.html
           grep -Fq 'BrainSNN | Robot policy testing' /tmp/brainsnn-classic.html

@@ -2,6 +2,7 @@
 import { state, api, can, done, go, needConnection, actAs, refreshMe, origin, ROLE_LABELS, createIdempotencyKey } from './platform.mjs';
 import { snippets } from './platform-snippets.mjs';
 import { h, clear, add, toast, codeTabs, explain, copy, fmtBytes, fmtWhen } from './platform-dom.mjs';
+import { deleteSection } from './platform-organization.mjs';
 
 const READINESS = {
   'needs-evidence': ['Needs evidence', 'The site record is missing a baseline or reviewed measurements.'],
@@ -98,7 +99,8 @@ async function renderProject(main, projectId) {
   add(main, h('details', { class: 'pf-card' }, h('summary', { text: 'The full record (for developers)' }),
     h('p', { class: 'pf-muted' }, 'Everything above comes from GET /projects/{id}. ', h('a', { href: `#/explorer/getProject`, text: 'Open it in the explorer' }), ', or the ',
       h('a', { href: '/world/projects.html', text: 'full project workspace' }), ' for sources, revisions and trials.'),
-    codeTabs(snippets({ method: 'GET', path: `/projects/${project.id}`, op: { id: 'getProject' }, origin: origin() }), 'Read this project')));
+    codeTabs(snippets({ method: 'GET', path: `/projects/${project.id}`, op: { id: 'getProject' }, origin: origin() }), 'Read this project')),
+    deleteSection(project));
 }
 
 function fact(label, value, note) {

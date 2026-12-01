@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Can the robot get through? | BrainSNN</title>
+  <meta name="description" content="A free game about real rooms. Move things, send the robot, win stars. Every star is a real route BrainSNN worked out.">
+  <link rel="canonical" href="https://www.brainsnn.com/world/game.html">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <link rel="stylesheet" href="./game.css">
+  <script defer src="./room-renderer.js"></script>
+  <script type="module" src="./game.mjs"></script>
+</head>
+<body class="robot-game">
+  <a class="game-skip" href="#game-main">Skip to the game</a>
+  <header class="game-bar">
+    <a class="game-brand" href="/" aria-label="BrainSNN home"><span class="game-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <span class="game-total" id="game-total" aria-live="polite">0 of 12 stars</span>
+    <a class="game-work" href="/companies/" data-link="companies">For companies</a>
+  </header>
+  <main id="game-main" class="game-main" data-build-marker="robot-game-v1">
+    <section class="game-card" aria-labelledby="level-title">
+      <nav aria-label="Levels"><ol class="game-levels" id="game-levels"></ol></nav>
+      <p class="game-count" id="level-count">Level 1 of 6</p>
+      <h1 id="level-title">Can the robot get through?</h1>
+      <p class="game-say" id="level-say">Loading the room…</p>
+      <p class="game-challenge" id="challenge" hidden></p>
+      <div class="game-stars" id="game-stars" role="img" aria-label="No stars yet"></div>
+      <div class="game-actions" id="play-actions">
+        <button type="button" class="game-go" id="go">Go</button>
+        <button type="button" class="game-plain" id="reset">Start again</button>
+        <button type="button" class="game-next" id="next" hidden>Next level</button>
+      </div>
+      <div class="game-result" id="result" role="status" aria-live="polite"></div>
+      <div class="game-extra" id="extra" hidden></div>
+    </section>
+    <section class="game-stage" aria-label="The room">
+      <canvas id="game-canvas" tabindex="0" aria-label="The room in 3D. Tap something to pick it, then move it with the arrows."></canvas>
+      <div class="game-pad" id="pad" hidden>
+        <p><span>Moving</span> <strong id="picked-name"></strong></p>
+        <div class="game-arrows" role="group" aria-label="Move it">
+          <button type="button" data-move="up" aria-label="Move away">▲</button>
+          <button type="button" data-move="left" aria-label="Move left">◀</button>
+          <button type="button" data-move="down" aria-label="Move closer">▼</button>
+          <button type="button" data-move="right" aria-label="Move right">▶</button>
+        </div>
+        <button type="button" class="game-plain" id="drop">Done</button>
+      </div>
+      <div class="game-view" role="group" aria-label="Look around">
+        <button type="button" id="turn">Turn</button>
+        <button type="button" id="above" aria-pressed="false">From above</button>
+      </div>
+      <p class="game-hint" id="hint">Tap a box to move it.</p>
+    </section>
+  </main>
+  <footer class="game-foot">
+    <span>Routes are worked out by the BrainSNN planner in your browser. It is a game about planning, not a test of a real robot.</span>
+    <a href="/world/">Open the full workspace</a>
+  </footer>
+</body>
+</html>

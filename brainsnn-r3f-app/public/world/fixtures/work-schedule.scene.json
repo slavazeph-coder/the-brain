@@ -1,0 +1,180 @@
+{
+  "schema": "brainsnn.scene.v1",
+  "source": "Authored work schedule rehearsal. Geometry, schedule and crews are fictional.",
+  "units": "m",
+  "scale": {
+    "source": "authored-example",
+    "metresPerUnit": 1,
+    "selfReported": false,
+    "verified": false
+  },
+  "floor_y": 0,
+  "walls": [
+    {
+      "name": "service_partition",
+      "label": "Service partition",
+      "centre": [
+        0,
+        1.4,
+        0
+      ],
+      "size": [
+        6,
+        2.8,
+        0.16
+      ],
+      "yaw_degrees": 0,
+      "provenance": "authored-example",
+      "componentId": "da897b3a-3ad5-5693-b642-f52974d62707"
+    }
+  ],
+  "objects": [
+    {
+      "name": "floor_observed",
+      "label": "floor",
+      "centre": [
+        0,
+        -0.02,
+        0
+      ],
+      "size": [
+        6,
+        0.04,
+        6
+      ],
+      "yaw_degrees": 0,
+      "provenance": "authored-example",
+      "min": [
+        -3,
+        -0.04,
+        -3
+      ],
+      "max": [
+        3,
+        0,
+        3
+      ],
+      "componentId": "647dcc94-89cd-5937-b0ea-54c99bfc2f07"
+    },
+    {
+      "name": "equipment_plinth",
+      "label": "Equipment plinth",
+      "centre": [
+        -1.65,
+        0.15,
+        1.65
+      ],
+      "size": [
+        1.6,
+        0.3,
+        1.1
+      ],
+      "yaw_degrees": 0,
+      "provenance": "authored-example",
+      "kind": "separated",
+      "ifcClass": "IfcBuildingElementProxy",
+      "componentId": "87117438-ba3d-5362-b999-4a3aae5b6dd8"
+    },
+    {
+      "name": "inspection_cabinet",
+      "label": "Inspection cabinet",
+      "centre": [
+        1.7,
+        0.9,
+        -1.7
+      ],
+      "size": [
+        0.8,
+        1.8,
+        0.55
+      ],
+      "yaw_degrees": 0,
+      "provenance": "authored-example",
+      "kind": "separated",
+      "ifcClass": "IfcBuildingElementProxy",
+      "componentId": "41beeac8-2307-558d-8126-822bdb1d2384"
+    }
+  ],
+  "openings": [
+    {
+      "id": "delivery_entry",
+      "label": "Delivery doorway",
+      "hostWall": "service_partition",
+      "offsetMeters": 2.4,
+      "widthMeters": 1.2,
+      "sillMeters": 0,
+      "heightMeters": 2.1,
+      "kind": "opening",
+      "reviewed": true,
+      "provenance": "authored-example",
+      "componentId": "fb7f3300-65a2-5fa1-bf99-3408e3de140c",
+      "hostComponentId": "da897b3a-3ad5-5693-b642-f52974d62707",
+      "host": {
+        "centre": [
+          0,
+          1.4,
+          0
+        ],
+        "size": [
+          6,
+          2.8,
+          0.16
+        ],
+        "yaw_degrees": 0
+      }
+    }
+  ],
+  "unknown": [],
+  "cloudPointsSha256": "f3b5cefeff0590f4fd9f7a3849803f23cfb99182736ba132da94d5500f4fb74c",
+  "metric_verified": false,
+  "metricVerified": false,
+  "certified": false,
+  "clearanceVerified": false,
+  "physicalRobotValidated": false,
+  "componentGraph": {
+    "schema": "brainsnn.component-graph.v1",
+    "sourceSha256": "f3b5cefeff0590f4fd9f7a3849803f23cfb99182736ba132da94d5500f4fb74c",
+    "namespaceBasis": "supplied-source-sha256",
+    "sourceSceneSha256": "ca447933392ca73fe96aaacc0ea8cdf88209ff40ac633b53bc1b32062fc5a904",
+    "contentSha256": "a07bf8601ba7d1c47427986df66fc4ef35f0ddbf50c1b28b5127351133b1e332",
+    "revision": 0,
+    "components": [
+      {
+        "componentId": "da897b3a-3ad5-5693-b642-f52974d62707",
+        "kind": "wall",
+        "index": 0,
+        "sourceName": "service_partition"
+      },
+      {
+        "componentId": "647dcc94-89cd-5937-b0ea-54c99bfc2f07",
+        "kind": "object",
+        "index": 0,
+        "sourceName": "floor_observed"
+      },
+      {
+        "componentId": "87117438-ba3d-5362-b999-4a3aae5b6dd8",
+        "kind": "object",
+        "index": 1,
+        "sourceName": "equipment_plinth"
+      },
+      {
+        "componentId": "41beeac8-2307-558d-8126-822bdb1d2384",
+        "kind": "object",
+        "index": 2,
+        "sourceName": "inspection_cabinet"
+      },
+      {
+        "componentId": "fb7f3300-65a2-5fa1-bf99-3408e3de140c",
+        "kind": "opening",
+        "index": 0,
+        "sourceName": "delivery_entry",
+        "hostComponentId": "da897b3a-3ad5-5693-b642-f52974d62707"
+      }
+    ],
+    "editHistory": [],
+    "evidenceStatus": "source-scene",
+    "invalidatedEvidence": [],
+    "metricVerified": false,
+    "certified": false
+  }
+}

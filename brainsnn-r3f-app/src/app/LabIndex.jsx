@@ -13,7 +13,7 @@ const EXPERIMENTS = [
 ];
 export function LabIndex() {
   return <div className="bh-site"><PublicNav active="lab" /><main className="lab-index">
-    <p className="bh-kicker">Experiments</p><h1>Lab</h1><p>A place to play with the mechanisms. These experiments describe their simulated conditions.</p>
+    <p className="bh-kicker">Research and experiments</p><h1>Labs</h1><p>A place to play with the mechanisms, separate from the renovation and robotics products. Each experiment describes its simulated conditions.</p>
     <div className="lab-cards">{EXPERIMENTS.map(([href, title, description]) => <a className="lab-card" key={href} href={href}><h2>{title}</h2><p>{description}</p><span>Open experiment →</span></a>)}</div>
   </main><PublicFooter /></div>;
 }

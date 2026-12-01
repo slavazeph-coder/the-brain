@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import urlsplit
+from zipfile import ZipFile
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -202,6 +203,30 @@ def smoke(origin, output, server):
         expect(get('basis')).to_contain_text('Frames estimated independently')
         assert server.ticket_reads == 1
         assert bytes(server.uploaded) == server.depth_source
+        get('lighting').locator('summary').click()
+        original_rgb = get('image').evaluate("canvas => canvas.toDataURL()")
+        original_depth = get('map').evaluate("canvas => canvas.toDataURL()")
+        get('light-preset').select_option('cool-right')
+        expect(get('save-light')).to_be_enabled()
+        with page.expect_download() as edited:
+            get('save-light').click()
+        receipt = json.loads(edited.value.path().read_text())
+        assert receipt['sourceIdentity'] == 'checked-against-selected-file'
+        assert receipt['depthSequenceSha256'] == hashlib.sha256(server.depth_result).hexdigest()
+        assert receipt['changedPixels'] > 0 and receipt['originalRgbaSha256'] != receipt['editedRgbaSha256']
+        assert receipt['measured'] is False and receipt['collisionReady'] is False
+        result = json.loads(server.depth_result)['frames'][0]
+        geometry = [result['width'], result['height'], *[result['camera'][k] for k in ('fx','fy','cx','cy')], result['depth']]
+        geometry_hash = hashlib.sha256(json.dumps(geometry, separators=(',', ':')).encode()).hexdigest()
+        assert receipt['geometrySha256'] == geometry_hash
+        with Image.open(io.BytesIO(base64.b64decode(receipt['imageDataUrl'].split(',')[1]))) as png:
+            assert hashlib.sha256(png.convert('RGBA').tobytes()).hexdigest() == receipt['editedRgbaSha256']
+        with page.expect_download() as preview:
+            get('save-light-png').click()
+        assert preview.value.path().read_bytes() == base64.b64decode(receipt['imageDataUrl'].split(',')[1])
+        get('light-preset').select_option('neutral')
+        assert get('light-preview').evaluate("canvas => canvas.toDataURL()") == original_rgb
+        assert get('map').evaluate("canvas => canvas.toDataURL()") == original_depth
         with page.expect_download() as pending:
             get('save-json').click()
         saved = pending.value.path().read_bytes()
@@ -233,11 +258,46 @@ def smoke(origin, output, server):
             page.screenshot(path=output / f'depth-workbench-{width}.png')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
             assert panel.locator('button:visible').evaluate_all('(buttons)=>buttons.every(b=>b.getBoundingClientRect().height>=44)')
+        missing = json.loads(server.depth_result)
+        missing['frames'][0]['imageDataUrl'] = None
+        get('file').set_input_files({'name': 'depth-only.json', 'mimeType': 'application/json', 'buffer': json.dumps(missing).encode()})
+        expect(get('light-status')).to_contain_text('no aligned RGB')
+        expect(get('save-light')).to_be_disabled()
+        expect(get('light-preview')).to_be_hidden()
+        get('real-example').click()
+        expect(get('origin')).to_contain_text('FREIBURG3 KINECT')
+        expect(get('light-preview')).to_be_visible()
+        expect(get('capture-credit')).to_contain_text('CC BY 4.0')
+        expect(get('sensor-check')).to_be_visible()
+        expect(get('sensor-check')).to_contain_text('64,182')
+        expect(get('light-preset')).to_have_value('warm-left')
+        with page.expect_download() as bundled:
+            get('save-light-png').click()
+        with ZipFile(bundled.value.path()) as archive:
+            assert 'CC BY 4.0' in archive.read('CREDITS.txt').decode()
+            assert any(name.endswith('.png') for name in archive.namelist())
+        with page.expect_download() as derived:
+            get('save-light').click()
+        camera_edit = json.loads(derived.value.path().read_text())
+        assert camera_edit['attribution']['license'] == 'CC BY 4.0'
+        assert camera_edit['changedPixels'] > 0
+        assert camera_edit['scale']['verified'] is False
+        get('next').click()
+        expect(get('light-status')).to_contain_text('Frame 2')
+        # Reprocessing the very same source must never inherit the pinned evaluation.
+        different = json.loads((PUBLIC / 'world/examples/depth/tum-fr3-depth.json').read_bytes())
+        different['frames'][0]['depth'] = [None] * len(different['frames'][0]['depth'])
+        get('file').set_input_files({'name': 'reprocessed.json', 'mimeType': 'application/json', 'buffer': json.dumps(different).encode()})
+        expect(get('status')).to_contain_text('Saved depth opened locally')
+        expect(get('sensor-check')).to_be_hidden()
+        expect(get('capture-credit')).to_be_visible()
+        assert sum(path == '/v1/jobs' for path, _ in server.depth_writes) == 1
         assert not errors, errors
         assert not external, external
         print(json.dumps({'depthProbe': True, 'opticalZ': True, 'frameScrub': True, 'pointsExport': True,
                           'projectHandoff': True, 'dedicatedDepthEngineRoute': True,
                           'realWorkerClientFixture': True, 'inferenceExecuted': False,
+                          'lightingExportWithSourceAndGeometryDigests': True, 'missingRgbHandled': True, 'shippedFreiburg3Capture': True,
                           'originalEvidenceBytes': True, 'sourceUploadBytes': len(server.uploaded),
                           'ticketReads': server.ticket_reads, 'mobileWidths': [390, 320], 'pageErrors': errors}, indent=2))
         browser.close()

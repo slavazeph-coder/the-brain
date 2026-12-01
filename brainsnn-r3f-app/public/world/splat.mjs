@@ -5,12 +5,14 @@ import { mountCameraTour } from './camera-tour-ui.mjs';
 import { mountObjectify } from './objectify-ui.mjs';
 import {mountPortableObject} from './portable-object-ui.mjs';
 import {mountScanExamples, practiceRoomView, sendScanSelection} from './scan-examples.mjs';
+import {mountReconstructedViews} from './reconstructed-views-ui.mjs';
 import {mountSplatLamp} from './splat-lamp.mjs';
 
 const $ = id => document.getElementById(id);
 const status = message => { $('viewer-status').textContent = message; };
 let viewer = null, meshViewer = null, meshPromise = null, epoch = 0, currentKind = 'points', disposed = false;
 let surfaceReport = null, meshSource = null, lamp = null;
+const sensorViews = mountReconstructedViews($('surface-panel'));
 let displayFlipped = false;
 let baseAppearance = null, objectCount = 0, objectInteraction = false, variantEpoch = 0, stagedVariant = null, tourKey = null;
 const tour = mountCameraTour({ root: $('camera-tour'), getViewer: () => currentKind === 'mesh' ? meshViewer : viewer });
@@ -141,6 +143,7 @@ async function sourceFor(file, buffer) {
   return { name: file.name, bytes: file.size, sha256: Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2, '0')).join('') };
 }
 function clearInspection() {
+  sensorViews.setSource(null);
   surfaceReport=null; meshSource=null; $('surface-mode').value='original'; $('stripe-frequency').value='18';
   $('surface-panel').hidden=true; $('surface-download').disabled=true;
   $('surface-status').textContent='Inspect the original mesh locally. No geometry is smoothed or repaired.';
@@ -152,7 +155,7 @@ try {
 }
 catch (error) { status(error.message); $('asset').disabled = true; }
 
-function loaded(value) { for (const id of ['frame', 'flip']) $(id).disabled = !value; $('point-size').disabled = !value || currentKind === 'mesh'; }
+function loaded(value) { if ($('viewer-empty')) $('viewer-empty').hidden = Boolean(value); for (const id of ['frame', 'flip']) $(id).disabled = !value; $('point-size').disabled = !value || currentKind === 'mesh'; }
 function show(kind) { currentKind = kind; $('asset-canvas').parentElement.hidden = kind === 'mesh'; $('mesh-stage').hidden = kind !== 'mesh'; }
 async function openAsset(file, origin = 'unknown') {
   const token = ++epoch;
@@ -176,7 +179,7 @@ async function openAsset(file, origin = 'unknown') {
       if (token !== epoch) return;
       const source=await sourceFor(file);
       if (token !== epoch) return;
-      meshSource=source;
+      meshSource=source; sensorViews.setSource(source);
       bindTour(source, 'identity', 'bbox-min-origin', parsed.sourceTranslation);
       $('surface-panel').hidden=false;
       loaded(true);
@@ -246,5 +249,8 @@ $('surface-download').onclick=()=>{
 };
 $('remove').onclick = () => { epoch++; portable.clear(); bindTour(null); clearAppearance(); viewer?.clear(); meshViewer?.clear(); clearInspection(); $('asset').value = ''; loaded(false); status('Asset cleared from this viewer.'); };
 window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); });
-window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; portable.destroy(); objectify.destroy(); lamp?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
+window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+// The empty viewer offers the same practice room as the button above it.
+document.querySelector('[data-empty-example="reading"]')?.addEventListener('click', () => document.querySelector('[data-scan-example="reading"]')?.click());

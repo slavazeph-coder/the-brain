@@ -1,7 +1,7 @@
 // Real HTTP checks for the exact static middleware used by server.ts. No
 // paid services or browser are needed. Pass --dist to inspect Vite's output.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import express from 'express';
@@ -36,7 +36,13 @@ try {
     }
   });
   await test('all local entry scripts and styles resolve with their correct content types', async () => {
-    const resources = [...expected.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"#]+)"/g)].map(x => x[1]).filter(x => !/^(?:https?:|data:)/.test(x) && /\.(?:css|js)(?:\?|$)/.test(x));
+    const linked = [...expected.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"#]+)"/g)].map(x => x[1]).filter(x => !/^(?:https?:|data:)/.test(x) && /\.(?:css|js)(?:\?|$)/.test(x));
+    // The Arena router serves its own files; site-wide files it links (the /brand/ layer) come from the main
+    // static middleware, so here they only need to exist beside the Arena in the same build.
+    const resources = linked.filter(file => new URL(file, base + '/arena/').pathname.startsWith('/arena/'));
+    for (const file of linked.filter(file => !resources.includes(file))) {
+      assert(existsSync(path.join(directory, '..', new URL(file, base).pathname)), file);
+    }
     assert(resources.length >= 10);
     for (const file of resources) {
       const r = await get(new URL(file, base + '/arena/').pathname); assert.equal(r.status, 200, file);

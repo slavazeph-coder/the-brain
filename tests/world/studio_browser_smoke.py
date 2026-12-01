@@ -14,20 +14,23 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from threading import Thread
-from urllib.parse import urldefrag
 
 from playwright.sync_api import expect, sync_playwright
 
 from stereo_depth_browser_smoke import PUBLIC, QuietHandler, StaticServer
+from workbench_browser_navigation import wait_for_workbench_document
 
-CHAPTERS = ('robot', 'capture', 'scan', 'building', 'motion', 'share')
+# The workspace bar's areas (docs/product-structure.md): Renovation, Robotics, Capture, World, Save & share,
+# Developers, Labs. Ids stay those of the showcase chapters each area starts from.
+CHAPTERS = ('building', 'robot', 'capture', 'scan', 'share', 'developers', 'labs')
 WORKBENCH_SAMPLES = ('/world/autonomy.html#view', '/world/sense-trial.html', '/arena/index.html')
 
 
 def chapter_sizes(page):
-    """Each chapter's (core, total) tool counts, from the catalog the page itself loads."""
+    """Each bar area's (core, total) tool counts, composed exactly as the page composes them."""
     return page.evaluate("""async () => {
-      const {chapters} = await import('./showcase-features.mjs');
+      const [{chapters: showcase}, {workspaceChapters}] = await Promise.all([import('./showcase-features.mjs'), import('./playground-catalog.mjs')]);
+      const chapters = workspaceChapters(showcase);
       return Object.fromEntries(chapters.map(chapter => [chapter.id,
         [chapter.features.filter(feature => feature.core).length, chapter.features.length]]));
     }""")
@@ -111,17 +114,14 @@ def verify_in_page(page):
 
 
 def verify_workbench(page, target):
-    path, fragment = urldefrag(target)
     chapter = 'robot'
     open_chapter(page, chapter)
     page.locator(f'#studio-panel [data-studio-target="{target}"]').click()
     workbench = page.locator('#studio-workbench')
     expect(workbench).to_be_visible()
     expect(page.locator('#studio-workbench-title')).to_be_focused()
-    page.wait_for_function("""path => { try {
-      const frame = document.getElementById('studio-workbench-frame');
-      return frame.contentWindow.location.pathname === path && frame.contentDocument.readyState === 'complete';
-    } catch { return false; } }""", arg=path)
+    destination = wait_for_workbench_document(page, target)
+    path, fragment = destination.path, destination.fragment
     frame = page.frame_locator('#studio-workbench-frame')
     expect(frame.locator('#page-title' if path.startswith('/arena/') else 'h1').first).to_be_visible()
     state = page.locator('#studio-workbench-frame').evaluate("""frame => {
@@ -306,6 +306,8 @@ def verify_browser(engine, url, output, axe_script):
         assert response and response.ok, url
         expect(page.locator('#objects option').first).to_be_attached()
         expect(page.locator('#studio-chapters [data-studio-chapter]')).to_have_count(len(CHAPTERS))
+        expect(page.locator('#studio-chapter-building')).to_have_text(re.compile('Renovation'))
+        expect(page.locator('#studio-chapter-labs')).to_be_visible()
         sizes = chapter_sizes(page)
         flow = verify_flow(page)
         draft = make_map_edit(page)

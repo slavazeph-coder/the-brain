@@ -1,5 +1,8 @@
+import {sha256} from './projects-sha256.mjs';
+
 export const ROBOT_TASK_LIMITS = Object.freeze({minDistance: .14, maxDistance: .72, maxSeed: 0xffffffff});
 export const ROBOT_TASK_DEFAULTS = Object.freeze({task: 'reach', distance: .30, seed: 42, controller: 'standard'});
+export const ROBOT_TASK_BATCH_SIZES = Object.freeze([8, 16, 32]);
 
 const TIMESTEP = .002;
 const SAMPLE_INTERVAL = .05;
@@ -245,4 +248,49 @@ export function runRobotTask(mujoco, input = {}) {
     data?.delete();
     model.delete();
   }
+}
+
+export function normalizeRobotTaskBatch(input, count) {
+  const {task, distance, seed} = normalizeRobotTask(input);
+  if (!ROBOT_TASK_BATCH_SIZES.includes(count)) throw Error('Choose 8, 16 or 32 paired layouts.');
+  if (seed > ROBOT_TASK_LIMITS.maxSeed - count + 1) {
+    throw Error('Choose a lower starting layout number to fit this comparison.');
+  }
+  return {task, distance, seed, count};
+}
+
+const checksum = text => Array.from(sha256(new TextEncoder().encode(text)),
+  byte => byte.toString(16).padStart(2, '0')).join('');
+
+/** Run the existing physics and scorer for both controllers on each rendered starting layout. */
+export function runRobotTaskBatch(mujoco, input, count, progress) {
+  const settings = normalizeRobotTaskBatch(input, count);
+  const {task, distance, seed} = settings;
+  const summary = {standard: 0, limited: 0, both: 0, standardOnly: 0, limitedOnly: 0, neither: 0};
+  const layouts = [];
+  for (let offset = 0; offset < count; offset++) {
+    const trial = {task, distance, seed: seed + offset};
+    const standard = runRobotTask(mujoco, {...trial, controller:'standard'});
+    const limited = runRobotTask(mujoco, {...trial, controller:'limited'});
+    if (standard.modelXML !== limited.modelXML) throw Error('Both controllers must use the same starting scene.');
+    const a = standard.score.success, b = limited.score.success;
+    summary.standard += Number(a);
+    summary.limited += Number(b);
+    if (a && b) summary.both++;
+    else if (a) summary.standardOnly++;
+    else if (b) summary.limitedOnly++;
+    else summary.neither++;
+    layouts.push({
+      seed:trial.seed, sceneSha256:checksum(standard.modelXML),
+      standard:standard.score, limited:limited.score,
+    });
+    progress?.(layouts.length, count);
+  }
+  const report = {
+    schema:'brainsnn.robot-task.batch.v1',
+    engine:{name:'MuJoCo', version:mujoco.mj_versionString(), backend:'Official single-thread WebAssembly'},
+    settings, controllers:['standard', 'limited'], layouts, summary,
+    provenance:{physicsExecuted:true, learnedPolicyExecuted:false, physicalValidation:false},
+  };
+  return {...report, reportSha256:checksum(JSON.stringify(report))};
 }

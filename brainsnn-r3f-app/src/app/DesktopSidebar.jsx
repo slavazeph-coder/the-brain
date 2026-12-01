@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, BrainCircuit, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { IconButton } from '../components/ui/IconButton.jsx';
 import { ANALYZER_ITEMS, ANALYZER_MORE_ITEMS } from '../features/analyzer/analyzerNavigation.js';
 
@@ -18,7 +18,7 @@ export function DesktopSidebar({ active, onNavigate, collapsed, onToggle }) {
   return (
     <aside className={`desktop-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Primary navigation">
       <div className="sidebar-brand">
-        <span className="brand-glyph"><BrainCircuit size={22} aria-hidden="true" /></span>
+        <span className="brand-glyph bh-mark" aria-hidden="true">B</span>
         {!collapsed ? (
           <span>
             <strong>BrainSNN</strong>

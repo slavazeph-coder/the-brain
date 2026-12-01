@@ -156,6 +156,8 @@ const MUTATIONS = Object.freeze({
   createTrial: { ids: 1, path: p => `/projects/${p}/trials` },
   createKey: { ids: 0, path: () => '/keys' },
   revokeKey: { ids: 1, path: key => `/keys/${key}/revoke` },
+  // Needs project:delete and the project's exact title: { confirm_title }. The deletion stays in the audit log.
+  deleteProject: { ids: 1, path: p => `/projects/${p}/delete` },
   createSourceUpload: { ids: 1, path: p => `/projects/${p}/source-uploads` },
   completeSourceUpload: { ids: 2, path: (p, u) => `/projects/${p}/source-uploads/${u}/complete`, timeoutMs: 300000 },
   abortSourceUpload: { ids: 2, path: (p, u) => `/projects/${p}/source-uploads/${u}/abort` },
@@ -444,6 +446,13 @@ export function createProjectsClient({ apiKey = '', baseUrl = '/api/world/v1', f
     },
     usage: options => request('/usage', options),
     listKeys: options => request('/keys', options),
+    /** Newest-first audit log of credential and project events; pass the previous page's `next` for older entries. */
+    audit: (cursor = null, options = {}) => {
+      if (cursor !== null && (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{8,200}$/.test(cursor))) {
+        return Promise.reject(new ProjectsApiError('Use the `next` value from the previous audit page.', { code: 'invalid_cursor' }));
+      }
+      return request(cursor ? `/audit/pages/${cursor}` : '/audit', options);
+    },
     clearApiKey: () => { secret = ''; },
     /** Native worker JSON behind tenant-scoped project authentication. Never retries. */
     processingRequest(path, { method = 'GET', body, raw = false, signal, idempotencyKey, requestId, timeoutMs: requestTimeout } = {}) {

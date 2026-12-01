@@ -1,0 +1,29 @@
+/* The guided tour dock (tour.mjs): a compact card at the bottom right on desktop, a bottom sheet on phones. It sits
+   above the workbench so a visitor can read the step and use the tool it opened at the same time. */
+.workspace-tour { position: fixed; z-index: 80; right: 20px; bottom: 20px; width: min(380px, calc(100vw - 40px)); padding: 18px 18px 14px;
+  background: #111821; color: #e9eef5; border: 1px solid #2c3a4a; border-radius: 16px; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .8);
+  font: 15px/1.5 var(--b-sans, Inter, system-ui, sans-serif); }
+.workspace-tour[hidden] { display: none; }
+.workspace-tour .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.workspace-tour .tour-count { margin: 0; font: 600 .72rem/1.2 var(--b-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #68eaff; }
+.workspace-tour .tour-close { min-width: 44px; min-height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: #a9b4c2; font-size: 1.5rem; line-height: 1; cursor: pointer; border-radius: 10px; }
+.workspace-tour .tour-close:hover { color: #e9eef5; background: #17202b; }
+.workspace-tour h2 { margin: 6px 0 6px; font: 400 1.45rem/1.2 var(--b-serif, Georgia, serif); color: #f4f7fb; outline: none; }
+.workspace-tour .tour-say { margin: 0; color: #b9c4d0; }
+.workspace-tour .tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.workspace-tour .tour-primary, .workspace-tour .tour-secondary { min-height: 44px; padding: 0 18px; border-radius: 999px; font: 600 .92rem/1 inherit; font-family: inherit; cursor: pointer; }
+.workspace-tour .tour-primary { background: #68eaff; color: #04141a; border: 1px solid #68eaff; }
+.workspace-tour .tour-primary:hover { background: #9af1ff; }
+.workspace-tour .tour-secondary { background: #17202b; color: #e9eef5; border: 1px solid #2c3a4a; }
+.workspace-tour .tour-secondary:hover { background: #1f2a37; }
+.workspace-tour .tour-link { min-height: 44px; padding: 0 8px; border: 0; background: none; color: #a9b4c2; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.workspace-tour :focus-visible { outline: 2px solid #68eaff; outline-offset: 3px; }
+.workspace-tour .tour-dots { display: flex; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.workspace-tour .tour-dots li { flex: 1; height: 4px; border-radius: 2px; background: #2c3a4a; }
+.workspace-tour .tour-dots li.is-done { background: rgba(104, 234, 255, .5); }
+.workspace-tour .tour-dots li.is-current { background: #68eaff; }
+@media (max-width: 620px) {
+  .workspace-tour { right: 0; left: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) { .workspace-tour:not([hidden]) { animation: tour-in .18s ease-out; } }
+@keyframes tour-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

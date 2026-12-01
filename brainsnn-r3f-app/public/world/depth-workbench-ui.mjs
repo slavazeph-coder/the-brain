@@ -1,3 +1,5 @@
+import {zipParts} from '../walk/walk-zip.mjs';
+import {geometryBytes, LIGHT_PRESETS, relightDepthFrame} from './depth-appearance.mjs';
 import {authoredDepthSequence,parseDepthSequence,verifyDepthSource,depthRange,depthColour,probeDepth,depthFramePoints,exportDepthFramePLY,samePixelChange,depthReviewSummary,MAX_DEPTH_SEQUENCE_BYTES} from './depth-sequence.mjs';
 import {createLayerJobRunner} from './layer-job-client.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
@@ -9,9 +11,19 @@ const metres=value=>`${value.toFixed(value<10?2:1)} m`;
 const engines=[['metric-depth-sequence','Photo / video depth · MoGe-2'],['depth-pro-2','Depth Pro 2 · separately licensed worker']];
 const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 
+const TUM_SOURCE_SHA = '669244dee38937eb17b270a013139c59fe45840e2bfb4e363cf50612bd9ce741';
+const TUM_RESULT_SHA = 'ed5aa4e3ad9fae7b249077fe99656c95bfcef89b8e8345a63e0b8830945bef7f';
+const TUM_CREDIT = {
+  title: 'TUM RGB-D SLAM benchmark, Freiburg3 structure texture near',
+  authors: 'J. Sturm, N. Engelhard, F. Endres, W. Burgard and D. Cremers',
+  source: 'https://cvg.cit.tum.de/data/datasets/rgbd-dataset',
+  license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+  adaptation: 'BrainSNN selected and resampled RGB frames, estimated depth and rendered this lighting preview.',
+};
+
 export function depthWorkbenchMarkup(){return `<div class="depth-workbench">
   <header class="depth-heading"><span class="depth-eyebrow">CAPTURE / DEPTH</span><h3>Review depth across sampled frames</h3><p>Compare your photo or video with its estimated depth. Inspect a frame, read a distance and look around the visible points. Video review uses up to 16 selected frames from a clip of up to 60 seconds.</p></header>
-  <div class="depth-actions"><button type="button" data-depth-example>Try an authored example</button><button type="button" data-depth-connect>Connect processing</button></div>
+  <div class="depth-actions"><button type="button" data-depth-real-example>Open a real camera example</button><button type="button" data-depth-example>Try an authored example</button><button type="button" data-depth-connect>Connect processing</button></div>
   <div class="depth-inputs">
     <label>Photo or short video<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm" data-depth-source></label>
     <label>Depth engine<select data-depth-engine>${engines.map(([id,label])=>`<option value="${id}" disabled>${label}</option>`).join('')}</select></label>
@@ -24,11 +36,20 @@ export function depthWorkbenchMarkup(){return `<div class="depth-workbench">
   <section data-depth-result hidden aria-label="Depth review">
     <div class="depth-result-head"><div><span class="depth-eyebrow" data-depth-origin></span><h4 data-depth-name></h4></div><span class="depth-badge" data-depth-badge>Estimated metres</span></div>
     <p class="depth-note" data-depth-basis></p>
+    <p class="depth-note" data-depth-capture-credit hidden>Freiburg3 Kinect recording from the <a href="${TUM_CREDIT.source}">TUM RGB-D benchmark</a> by Sturm et al. (<a href="${TUM_CREDIT.licenseUrl}">CC BY 4.0</a>). BrainSNN estimated the displayed depth from RGB. The dataset’s separate depth-sensor readings are reserved for comparison.</p>
+    <p class="depth-note" data-depth-sensor-check hidden>The RGB model’s depth differed from the Kinect sensor by <strong>0.35 m on average</strong> (mean absolute difference over 64,182 matched samples across six frames, with no fitted scale). <a href="./examples/depth/sensor-comparison.json">Download sensor comparison</a></p>
     <div class="depth-images"><figure><figcaption data-depth-source-caption>Source frame</figcaption><canvas data-depth-image role="img" aria-label="Source frame used for this depth preview"></canvas></figure><figure><figcaption>Estimated depth</figcaption><div class="depth-map"><canvas data-depth-map tabindex="0" aria-label="Depth map. Use arrow keys to inspect a pixel." aria-describedby="depth-probe-help"></canvas><span data-depth-marker hidden></span></div></figure></div>
     <div class="depth-colour-key"><span data-depth-near></span><span class="depth-colour-ramp" aria-hidden="true"></span><span data-depth-far></span><span>Dark = unavailable</span></div>
     <p class="depth-note">The same colour range is used for every frame. Colours beyond the displayed range are clipped; the exported values retain their depth.</p>
     <div class="depth-timeline"><button type="button" data-depth-prev aria-label="Previous depth frame">Previous</button><label>Frame<input type="range" min="0" max="0" step="1" value="0" data-depth-seek></label><button type="button" data-depth-next aria-label="Next depth frame">Next</button></div>
     <p class="depth-frame-label" data-depth-frame-label></p>
+    <details data-depth-lighting><summary>Preview lighting</summary>
+      <label>Lighting preset<select data-depth-light-preset>${Object.entries(LIGHT_PRESETS).map(([key, preset]) => `<option value="${key}"${key === 'warm-left' ? ' selected' : ''}>${preset.label}</option>`).join('')}</select></label>
+      <p class="depth-note">A camera-relative colour and shading edit uses estimated surface normals. Pixels near holes and depth breaks keep their original colour.</p>
+      <canvas data-depth-light-preview role="img" aria-label="Lighting preview of the selected review frame" hidden></canvas>
+      <p data-depth-light-status class="depth-note" role="status"></p>
+      <div class="depth-actions"><button type="button" data-depth-save-light-png disabled>Save preview PNG</button><button type="button" data-depth-save-light disabled>Save preview with evidence (JSON)</button></div>
+    </details>
     <div class="depth-facts"><div><span>Visible samples</span><strong data-depth-valid></strong></div><div><span>Model input</span><strong data-depth-resolution></strong></div><div><span>Review grid</span><strong data-depth-grid></strong></div></div>
     <p id="depth-probe-help" class="depth-note">Tap a point on the depth map, or focus it and use the arrow keys. Depth is distance along the camera’s forward axis.</p>
     <p class="depth-probe" data-depth-probe role="status">Pick a pixel to read its estimated depth.</p>
@@ -45,6 +66,7 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   const abort=new AbortController(),signal=abort.signal,$=selector=>root.querySelector(selector);
   const on=(selector,type,callback)=>$(selector).addEventListener(type,callback,{signal});
   let sequence=null,rawBytes=null,range=null,artifactSha=null,sourceMatched=false,index=0,pixel=null,epoch=0,paintEpoch=0,disposed=false,busy=false,preparing=null,viewer=null,shown=false,lastResults='',lastCaps='',lastCapabilities=null,sourceBindings=new WeakMap();
+  let lightSource = null, lightResult = null;
   const status=(message,error=false)=>{$('[data-depth-status]').textContent=message;$('[data-depth-status]').classList.toggle('error',error);};
   const attempt=fn=>Promise.resolve().then(fn).catch(error=>{if(!disposed&&error.name!=='AbortError')status(error.message,true);});
   const runner=createLayerJobRunner({getConnection,onComplete:rememberResult,onStatus:status,onBusy(value){busy=value;renderControls();onChange();}});
@@ -98,15 +120,70 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     }
     ctx.putImageData(image,0,0);
   }
+  function updateLighting() {
+    const frame = sequence?.frames[index];
+    const canvas = $('[data-depth-light-preview]');
+    canvas.hidden = true;
+    lightResult = null;
+    $('[data-depth-save-light]').disabled = true;
+    $('[data-depth-save-light-png]').disabled = true;
+    if (!frame || !$('[data-depth-lighting]').open) return;
+    if (!lightSource) {
+      $('[data-depth-light-status]').textContent = frame.imageDataUrl ? 'Waiting for the aligned source preview.' : 'This result has no aligned RGB preview.';
+      return;
+    }
+    const preset = $('[data-depth-light-preset]').value;
+    const edit = relightDepthFrame(frame, lightSource, preset);
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    canvas.getContext('2d').putImageData(new ImageData(edit.rgba, frame.width, frame.height), 0, 0);
+    canvas.hidden = false;
+    lightResult = {preset, ...edit};
+    $('[data-depth-light-status]').textContent = `Frame ${index + 1} · ${edit.normalPixels.toLocaleString()} usable surface normals · ${edit.changedPixels.toLocaleString()} pixels changed.`;
+    $('[data-depth-save-light]').disabled = false;
+    $('[data-depth-save-light-png]').disabled = false;
+  }
+
+  async function saveLighting() {
+    const edit = lightResult;
+    if (!edit || !lightSource) return;
+    const frame = sequence.frames[index];
+    const basis = depthReviewSummary(sequence, {artifactSha256: artifactSha, selectedFrame: index, sourceMatched});
+    const png = $('[data-depth-light-preview]').toDataURL('image/png');
+    const [geometrySha256, originalRgbaSha256, editedRgbaSha256, depthSequenceSha256] = await Promise.all([
+      sha256(geometryBytes(frame)), sha256(lightSource), sha256(edit.rgba),
+      artifactSha || sha256(new TextEncoder().encode(JSON.stringify(sequence))),
+    ]);
+    if (disposed || lightResult !== edit) return;
+    const receipt = {
+      schema: 'brainsnn.depth-appearance.v1', kind: 'appearance-preview', algorithm: 'camera-normal-srgb-v1',
+      preset: edit.preset, source: basis.source, sourceIdentity: basis.sourceIdentity, depthSequenceSha256,
+      frameIndex: frame.index, timeSeconds: frame.timeSeconds, timestampBasis: frame.timestampBasis,
+      width: frame.width, height: frame.height, geometrySha256, originalRgbaSha256, editedRgbaSha256,
+      normalPixels: edit.normalPixels, changedPixels: edit.changedPixels, imageDataUrl: png,
+      ...(sequence.source.sha256 === TUM_SOURCE_SHA ? {attribution: TUM_CREDIT} : {}),
+      scale: basis.scale, registration: basis.registration, measured: false, collisionReady: false,
+    };
+    download(`appearance-frame-${frame.index}-${edit.preset}.json`, new Blob([JSON.stringify(receipt)], {type:'application/json'}));
+  }
   async function paintSource(frame,token){
     const canvas=$('[data-depth-image]');drawPlaceholder(frame,canvas);
-    if(!frame.imageDataUrl)return;
+    if (!frame.imageDataUrl) {
+      if (sequence.engine === 'authored-depth-example') {
+        lightSource = canvas.getContext('2d').getImageData(0, 0, frame.width, frame.height).data;
+        updateLighting();
+      }
+      return;
+    }
     const [header,base64]=frame.imageDataUrl.split(','),binary=atob(base64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:header.slice(5,header.indexOf(';'))});
     const size=await inspectStereoPhoto(blob);
     if(size.width!==frame.width||size.height!==frame.height)throw Error('The source preview dimensions do not match its depth grid.');
     let bitmap;try{bitmap=await createImageBitmap(blob);if(token!==paintEpoch||disposed)return;
       if(bitmap.width!==frame.width||bitmap.height!==frame.height)throw Error('The browser rotated or resized a source preview.');
-      canvas.getContext('2d').drawImage(bitmap,0,0);
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap,0,0);
+      lightSource = context.getImageData(0, 0, frame.width, frame.height).data;
+      updateLighting();
     }finally{bitmap?.close();}
   }
   function showFrame(next){
@@ -115,12 +192,14 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     if(pixel){pixel.x=Math.min(pixel.x,frame.width-1);pixel.y=Math.min(pixel.y,frame.height-1);}
     $('[data-depth-known]').value='';$('[data-depth-seek]').value=String(index);$('[data-depth-seek]').max=String(sequence.frames.length-1);
     $('[data-depth-prev]').disabled=index===0;$('[data-depth-next]').disabled=index===sequence.frames.length-1;
-    const timing=frame.timestampBasis==='still-image'?'still photo':frame.timeSeconds===null?'source time unavailable':sequence.engine==='authored-depth-example'?`authored time ${frame.timeSeconds.toFixed(2)} s`:`source time ${frame.timeSeconds.toFixed(3)} s`;
+    const timing=frame.timestampBasis==='still-image'?'still photo':frame.timeSeconds===null?'source time unavailable':sequence.engine==='authored-depth-example'?`authored time ${frame.timeSeconds.toFixed(2)} s`:`${sequence.source.sha256 === TUM_SOURCE_SHA ? 'prepared clip time' : 'source time'} ${frame.timeSeconds.toFixed(3)} s`;
     $('[data-depth-frame-label]').textContent=`Frame ${index+1} of ${sequence.frames.length} · ${timing}`;
     $('[data-depth-valid]').textContent=`${frame.depth.filter(z=>z!==null).length.toLocaleString()} / ${frame.depth.length.toLocaleString()}`;
     $('[data-depth-resolution]').textContent=`${frame.inputWidth} × ${frame.inputHeight}`;$('[data-depth-grid]').textContent=`${frame.width} × ${frame.height}`;
     $('[data-depth-source-caption]').textContent=sequence.engine==='authored-depth-example'?'Authored illustration':frame.imageDataUrl?'Source frame · review sample':'Source preview unavailable';
     const canvas=$('[data-depth-map]');canvas.width=frame.width;canvas.height=frame.height;const ctx=canvas.getContext('2d'),image=ctx.createImageData(frame.width,frame.height);frame.depth.forEach((z,i)=>image.data.set(depthColour(z,range),i*4));ctx.putImageData(image,0,0);
+    lightSource = null;
+    updateLighting();
     const token=++paintEpoch;void paintSource(frame,token).catch(error=>{if(token===paintEpoch&&!disposed)status(error.message,true);});
     const change=samePixelChange(sequence.frames[index-1],frame);
     $('[data-depth-change]').textContent=change?`Against the preceding review frame: median absolute same-pixel change ${metres(change.medianAbsoluteMetres)} across ${change.pairs.toLocaleString()} pairs. No camera-motion compensation.`:'Choose a later frame with matching dimensions to compare pixels.';
@@ -130,6 +209,10 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     sequence=value;rawBytes=bytes;range=depthRange(value);artifactSha=hash;sourceMatched=matched;pixel=null;index=0;
     $('[data-depth-result]').hidden=false;$('[data-depth-name]').textContent=value.source.name;
     const authored=value.engine==='authored-depth-example';
+    const tum = value.source.sha256 === TUM_SOURCE_SHA;
+    $('[data-depth-capture-credit]').hidden = !tum;
+    $('[data-depth-sensor-check]').hidden = !(tum && hash === TUM_RESULT_SHA);
+    $('[data-depth-save-light-png]').textContent = tum ? 'Save preview PNG and credits (ZIP)' : 'Save preview PNG';
     $('[data-depth-origin]').textContent=authored?'AUTHORED EXAMPLE · NO INFERENCE':matched?'SOURCE FILE MATCHED · DEPTH REVIEW':'IMPORTED DEPTH · DECLARED SOURCE';
     $('[data-depth-badge]').textContent=authored?'Authored geometry':'Estimated metres';
     $('[data-depth-basis]').textContent=authored?'These test frames demonstrate the controls. They are authored geometry, not a camera recording or a model result.':`${value.model.repo} · ${value.temporal.mode==='joint-video'?'Frames processed jointly by the declared video model.':'Frames estimated independently; temporal consistency has not been established.'} Scale is model-estimated and has not been verified.`;
@@ -166,18 +249,57 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     sourceBindings.set(context,expected);
     refresh();if(token!==epoch||disposed){status('Depth processing finished. The result is in your workspace files.');return;}await openResult(context);
   }
-  function clearReview(){epoch++;paintEpoch++;sequence=null;rawBytes=null;range=null;artifactSha=null;sourceMatched=false;pixel=null;viewer?.clear();$('[data-depth-result]').hidden=true;$('[data-depth-file]').value='';$('[data-depth-known]').value='';status('Depth review cleared.');}
+  function clearReview(){lightSource=null;lightResult=null;epoch++;paintEpoch++;sequence=null;rawBytes=null;range=null;artifactSha=null;sourceMatched=false;pixel=null;viewer?.clear();$('[data-depth-result]').hidden=true;$('[data-depth-file]').value='';$('[data-depth-known]').value='';status('Depth review cleared.');}
   async function cancelWork(){preparing?.abort();await runner.cancel();status('Depth processing cancelled.');}
   on('[data-depth-connect]','click',()=>connect?.());
   on('[data-depth-source]','change',()=>{epoch++;$('[data-depth-consent]').checked=false;renderControls();});
   on('[data-depth-consent]','change',renderControls);on('[data-depth-engine]','change',()=>{$('[data-depth-consent]').checked=false;renderControls();});
   on('[data-depth-run]','click',()=>void attempt(run));on('[data-depth-cancel]','click',()=>void attempt(cancelWork));
+  on('[data-depth-real-example]', 'click', () => void attempt(async () => {
+    const token = ++epoch;
+    status('Opening the Freiburg3 camera example…');
+    const response = await fetch(new URL('./examples/depth/tum-fr3-depth.json', import.meta.url));
+    if (disposed || token !== epoch) return;
+    if (!response.ok) throw Error('The Freiburg3 camera example could not be opened.');
+    const bytes = await response.arrayBuffer();
+    const value = parseDepthSequence(bytes), hash = await sha256(bytes);
+    if (disposed || token !== epoch) return;
+    if (hash !== TUM_RESULT_SHA || value.source.sha256 !== TUM_SOURCE_SHA || value.engine !== 'metric-depth-sequence' || !value.provenance.inferenceExecuted) {
+      throw Error('The example does not identify the expected Freiburg3 RGB clip and executed depth engine.');
+    }
+    adopt(value, hash, bytes);
+    $('[data-depth-origin]').textContent = 'FREIBURG3 KINECT RGB · MODEL-ESTIMATED DEPTH';
+    $('[data-depth-light-preset]').value = 'warm-left';
+    $('[data-depth-lighting]').open = true;
+    updateLighting();
+    status('Freiburg3 recording opened. Scrub the frames to compare source RGB, estimated depth and preview lighting.');
+  }));
   on('[data-depth-example]','click',()=>{epoch++;adopt(authoredDepthSequence());status('Authored example ready. No source was uploaded and no model ran.');});
   on('[data-depth-file]','change',()=>void attempt(async()=>{const file=$('[data-depth-file]').files[0];if(!file)return;if(file.size<1||file.size>MAX_DEPTH_SEQUENCE_BYTES)throw Error('Choose a depth-sequence JSON file up to 16 MiB.');const token=++epoch,bytes=await file.arrayBuffer(),value=parseDepthSequence(bytes),hash=await sha256(bytes);if(token===epoch&&!disposed){adopt(value,hash,bytes);status('Saved depth opened locally. Model provenance comes from the file.');}}));
   on('[data-depth-open-result]','click',()=>void attempt(async()=>{const key=$('[data-depth-results]').value;if(!key)throw Error('Choose a saved workspace result.');await openResult(getResult(key));}));
   on('[data-depth-prev]','click',()=>showFrame(index-1));on('[data-depth-next]','click',()=>showFrame(index+1));on('[data-depth-seek]','input',()=>showFrame(Number($('[data-depth-seek]').value)));
   on('[data-depth-map]','click',event=>{if(!sequence)return;const frame=sequence.frames[index],rect=event.currentTarget.getBoundingClientRect();pixel={x:Math.max(0,Math.min(frame.width-1,Math.floor((event.clientX-rect.left)/rect.width*frame.width))),y:Math.max(0,Math.min(frame.height-1,Math.floor((event.clientY-rect.top)/rect.height*frame.height)))};$('[data-depth-known]').value='';updateProbe();});
   on('[data-depth-map]','keydown',event=>{if(!sequence||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const frame=sequence.frames[index];pixel??={x:Math.floor(frame.width/2),y:Math.floor(frame.height/2)};pixel.x=Math.max(0,Math.min(frame.width-1,pixel.x+(event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0)));pixel.y=Math.max(0,Math.min(frame.height-1,pixel.y+(event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0)));$('[data-depth-known]').value='';updateProbe();});
+  on('[data-depth-lighting]', 'toggle', updateLighting);
+  on('[data-depth-light-preset]', 'change', updateLighting);
+  on('[data-depth-save-light-png]', 'click', () => void attempt(async () => {
+    const edit = lightResult;
+    if (!edit) return;
+    const frame = sequence.frames[index];
+    const blob = await new Promise(resolve => $('[data-depth-light-preview]').toBlob(resolve, 'image/png'));
+    if (disposed || edit !== lightResult) return;
+    if (!blob) throw Error('The browser could not export this preview.');
+    const name = `appearance-frame-${frame.index}-${edit.preset}`;
+    if (sequence.source.sha256 === TUM_SOURCE_SHA) {
+      const data = await blob.arrayBuffer();
+      if (disposed || edit !== lightResult) return;
+      const entries = [{name: name + '.png', data}, {name: 'CREDITS.txt', data: Object.values(TUM_CREDIT).join('\n') + '\n'}];
+      download(name + '.zip', new Blob(zipParts(entries), {type: 'application/zip'}));
+    } else {
+      download(name + '.png', blob);
+    }
+  }));
+  on('[data-depth-save-light]', 'click', () => void attempt(saveLighting));
   on('[data-depth-known]','input',updateProbe);on('[data-depth-3d]','toggle',updatePoints);
   for(const button of root.querySelectorAll('[data-depth-turn]'))button.addEventListener('click',()=>viewer?.rotateYaw(button.dataset.depthTurn==='left'?.2:-.2),{signal});
   on('[data-depth-reset-view]','click',()=>viewer?.reset());

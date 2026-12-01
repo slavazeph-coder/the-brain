@@ -22,12 +22,21 @@ export function worldDocumentSource(search = '', hash = '') {
     sandbox: ['map', 'capture', 'street'],
     scene: ['planning-map', 'green-gardens'],
     tool: ['edit', 'simulate', 'evidence', 'export'],
+    // Workspace areas the site nav links to (Renovation, Robotics...); see public/world/playground-catalog.mjs.
+    area: ['renovation', 'robotics', 'capture', 'world', 'share', 'developers', 'labs'],
     install: ['1'],
+    // ?tour=1 starts the guided tour (public/world/tour.mjs).
+    tour: ['1'],
+    // ?view=map keeps the flat map view instead of the 3D room (room-renderer.js).
+    view: ['map'],
     nosw: ['1'],
   };
   for (const [key, values] of Object.entries(allowed)) {
     if (input.getAll(key).length === 1 && values.includes(input.get(key))) output.set(key, input.get(key));
   }
+  // ?open=<tool> names one playground tool to open in the workbench; the native document checks it against
+  // its catalog, so only the slug shape is enforced here.
+  if (input.getAll('open').length === 1 && /^[a-z0-9-]{2,48}$/.test(input.get('open'))) output.set('open', input.get('open'));
   const query = output.toString();
   return '/world/index.html' + (query ? '?' + query : '') + publicWorldFragment(hash);
 }

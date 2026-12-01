@@ -5,11 +5,11 @@
   --bsn-surface-2: #0b0b12;
   --bsn-surface-3: #12121d;
   --bsn-border: rgba(241, 241, 246, 0.1);
-  --bsn-border-strong: rgba(0, 245, 255, 0.24);
+  --bsn-border-strong: rgba(104, 234, 255, 0.24);
   --bsn-text: #f1f1f6;
   --bsn-text-secondary: #9aa0b4;
   --bsn-text-muted: #7c8294;
-  --bsn-cyan: #00f5ff;
+  --bsn-cyan: #68eaff;
   --bsn-purple: #a855f7;
   --bsn-indigo: #6366f1;
   --bsn-magenta: #e879f9;
@@ -22,7 +22,7 @@
   --bsn-radius: 8px;
   --bsn-radius-lg: 12px;
   --bsn-shadow: 0 22px 80px rgba(0, 0, 0, 0.58);
-  --bsn-glow-cyan: 0 0 34px rgba(0, 245, 255, 0.18);
+  --bsn-glow-cyan: 0 0 34px rgba(104, 234, 255, 0.18);
   --bsn-glow-purple: 0 0 42px rgba(168, 85, 247, 0.18);
   --bsn-font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --bsn-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -41,7 +41,7 @@ body {
 }
 
 ::selection {
-  background: rgba(0, 245, 255, 0.28);
+  background: rgba(104, 234, 255, 0.28);
   color: #cffafe;
 }
 
@@ -72,10 +72,10 @@ select {
 
 @keyframes bsn-neon-pulse {
   0%, 100% {
-    text-shadow: 0 0 4px rgba(0, 245, 255, 0.18), 0 0 14px rgba(0, 245, 255, 0.12);
+    text-shadow: 0 0 4px rgba(104, 234, 255, 0.18), 0 0 14px rgba(104, 234, 255, 0.12);
   }
   50% {
-    text-shadow: 0 0 8px rgba(0, 245, 255, 0.58), 0 0 22px rgba(168, 85, 247, 0.28);
+    text-shadow: 0 0 8px rgba(104, 234, 255, 0.58), 0 0 22px rgba(168, 85, 247, 0.28);
   }
 }
 

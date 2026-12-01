@@ -156,18 +156,20 @@ def check(browser, mobile=False):
     ctx.close()
 
 def check_front_door(page, base):
-    """The root is three doors; links shared while World Builder was the homepage still open it."""
+    """The root leads with the robot game, then three doors; links shared while World Builder was the homepage still open it."""
     response=page.goto(base+'/',wait_until='domcontentloaded')
     assert response is not None and response.status==200
     page.locator('#fd-title').wait_for()
     assert page.locator('iframe').count()==0,'The homepage must not load World Builder'
     doors=page.get_by_role('list',name='Choose where to start').locator('a.fd-door')
-    assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/walk/','/world/','/platform/']
+    # Every door leads into the workspace and opens its tool there (docs/playground.md).
+    assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/world/?open=walk','/world/','/world/?open=developer-platform']
     for i in range(3):assert doors.nth(i).locator('.fd-door-limit').inner_text().strip(),'Each door states its limitation'
     nav=page.get_by_role('navigation',name='Main navigation',exact=True)
-    assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['World Builder','Creative Engine','API','Lab']
+    assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['Workspace','Renovation','Robotics','For companies']
     assert all(a.is_visible() for a in nav.locator(':scope > a').all()),'Every primary link stays visible on a phone'
-    assert page.locator('header .world-nav-cta').get_attribute('href')=='/walk/'
+    assert page.locator('header .world-nav-cta').get_attribute('href')=='/world/game.html','Play is the main button (docs/robot-game.md)'
+    assert page.locator('.fd-hero a.fd-pill-primary').get_attribute('href')=='/world/game.html'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
     doors.nth(1).click();page.wait_for_url(base+'/world/')
     assert open_world(page,base+'/world/',require_response=True) is not page
@@ -190,8 +192,8 @@ def check_routes(browser, base):
     page.set_viewport_size({'width':844,'height':390})
     assert page.evaluate('document.documentElement.scrollHeight <= innerHeight+1'),'Landscape must not add a second outer scrollbar'
     page.set_viewport_size({'width':390,'height':844})
-    # Site pages keep their own navigation; opening them leaves the current playground intact.
-    for query, path, selector in [('classic', '/?classic=1', '#lobby-title'), ('research lab', '/lab', 'h1')]:
+    # The classic lobby is a separate site page: it opens in a new tab and leaves the playground intact.
+    for query, path, selector in [('classic', '/?classic=1', '#lobby-title')]:
         frame.locator('#studio-search-open').click()
         frame.locator('#studio-search').fill(query)
         with ctx.expect_page() as opened:
@@ -202,6 +204,15 @@ def check_routes(browser, base):
         assert destination.locator('iframe[src="/world/index.html"]').count() == 0
         destination.close()
         frame.locator('#studio-search').press('Escape')
+    # Every other BrainSNN tool (here the lab) opens inside the playground's workbench, without its site header.
+    frame.locator('#studio-search-open').click()
+    frame.locator('#studio-search').fill('lab experiments')
+    frame.locator('#studio-panel [data-studio-target="/lab"]').click()
+    lab = frame.locator('#studio-workbench-frame').element_handle().content_frame()
+    lab.locator('h1').first.wait_for()
+    assert lab.url.endswith('/lab') and lab.evaluate("document.documentElement.dataset.embedded") == 'studio'
+    assert not lab.locator('.public-nav').first.is_visible()
+    frame.locator('#studio-workbench-close').click()
     frame.locator('#studio-search-open').click()
     frame.locator('#studio-search').fill('move blocks')
     frame.locator('#studio-panel [data-studio-target="/arena/index.html"]').click()
@@ -362,6 +373,7 @@ def check_app_shell(browser):
       const keys=(await Promise.all(names.map(n=>caches.open(n).then(c=>c.keys())))).flat().map(r=>new URL(r.url).pathname);
       return {state:sw.state,names,keys}}""")
     assert sw['state']=='activated' and len(sw['names'])==1 and '/world/app.mjs' in sw['keys'] and '/world/index.html' in sw['keys'],sw
+    assert '/walk/walk-zip.mjs' in sw['keys'], 'The offline lighting export dependency must be precached'
     page.reload(wait_until='networkidle');assert page.evaluate('navigator.serviceWorker.controller!==null')
     ctx.set_offline(True);page.reload(wait_until='domcontentloaded');page.wait_for_function("document.querySelectorAll('.system-card').length===25",timeout=15000)
     # Launching the installed app offline opens its start URL from the cache.
@@ -380,6 +392,11 @@ def check_app_shell(browser):
     page.evaluate("()=>{navigator.share=async()=>{throw new TypeError('no share sheet');};}")
     with page.expect_download() as event:page.locator('[data-action=proof]').click()
     assert event.value.suggested_filename=='brainsnn-proof.json'
+    # Physics test for Genesis World: a Python file built from this map, robot and route, loaded on first use.
+    with page.expect_download() as event:page.locator('[data-action=genesis-export]').click()
+    assert re.fullmatch(r'brainsnn-[a-z0-9-]+-genesis\.py',event.value.suggested_filename),event.value.suggested_filename
+    script=Path(event.value.path()).read_text(encoding='utf-8')
+    assert script.startswith('#!/usr/bin/env python3\n"""BrainSNN room for Genesis World') and "MAP = json.loads(r'''" in script
     # Dismissal is not an error and does not download.
     page.evaluate("()=>{window.__dl=0;document.addEventListener('click',e=>{if(e.target.download)window.__dl++;},true);navigator.share=async()=>{const e=new Error('cancel');e.name='AbortError';throw e;};}")
     page.locator('[data-action=proof]').click();page.wait_for_timeout(300);assert page.evaluate('window.__dl')==0

@@ -10,7 +10,8 @@ export const ROLE_SCOPES = Object.freeze({
   reader: ['project:read', 'processing:read'],
   editor: ['project:read', 'project:write', 'processing:read', 'processing:write'],
   reviewer: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write'],
-  admin: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write', 'keys:manage'],
+  // audit:read and project:delete were added in Dec 2026; keys issued before then keep the scopes they were issued with.
+  admin: ['project:read', 'project:write', 'review:decide', 'processing:read', 'processing:write', 'keys:manage', 'audit:read', 'project:delete'],
 });
 // What a workspace used each calendar month (UTC), for invoicing. Rate-limit buckets expire after a day;
 // these rows are kept. Only these metrics are counted.

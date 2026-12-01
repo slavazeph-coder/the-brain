@@ -24,7 +24,19 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [One robot sees, another adapts](world-update-loop-2026-11-25.md) — Nov 25: XIO AI = platform, BrainSNN = engine, extend #321. Phone-as-robot-A walk → located → change found (seen-empty test) → proposed for review via #321 → per-robot reroute. Rendered-room proof; real room next. Shipped in #340 (Nov 28, bfde750a) with /platform/ and the calm homepage.
+→ [Source-bound surface handoff](../docs/world-surface-handoff.md) — operator CLI for aligned depth, world normals, supported textured OBJ patches and derived ray ranges. Not a fused mesh, 4K atlas, physical LiDAR or collision-qualified output. Real-room and integration gates remain.
+
+→ [Registered mesh workflow](../docs/world-registered-mesh.md) adds an optional local camera-ledger bridge, RGB-D fusion, visible-photo texturing and source-bound simulated sensor views. Scale provenance and independent validation remain distinct.
+
+→ [Factory simulator handoff](../docs/world-factory-handoff.md) exports reviewed metric envelopes and an independent PLC conveyor example. [Genesis replay](../scripts/world-genesis/README.md) compares the existing tabletop Reach recording across engines, while the tabletop workbench compares both controllers across several layouts. The [moving-scene capture guide](../scripts/world-open4dgs/capture.md) records a second shared timing marker when available.
+
+→ [Enterprise readiness](enterprise-readiness-2026-11-30.md) — Nov 30: security headers + security.txt, audit log and project deletion (API, sandbox, console), Team view, `/trust/` page, all inside the Workspace. Owner-only blockers ranked in `docs/enterprise-readiness.md`; backups first.
+
+→ [Fixed-camera delivery bay review](../docs/world-site-camera.md) links retained detector frames to the exact schedule area. Reviewed sightings are distinct from simulated holds and field reports. A separately marked footprint on a reviewed metric map supports a simulated open-versus-closed route comparison. The two-visit benchmark supplies the qualification path.
+
+→ [Work schedules in World Builder](../docs/world-work-schedule.md) — source-bound planner CSV, simulated holds and reviewed field records, plus typed IFC baseline export. The doorway trial is authored.
+
+→ [One robot sees, another adapts](world-update-loop-2026-11-25.md) — Nov 25: XIO AI = platform, BrainSNN = engine, extend #321. Phone-as-robot-A walk → located → change found (seen-empty test) → proposed for review via #321 → per-robot reroute. Rendered-room proof; real room next. Shipped in #340 (Nov 28, bfde750a) with /platform/ and the calm homepage; #342 (5ef21fe5) parity + DB startup lock; post-deploy browser check `tests/world/live-site-check.mjs`.
 
 → [Photo and video depth review](world-depth-workbench-2026-11-23.md) — native frame/pixel/point review, pinned MoGe worker baseline, source identity checks and disabled separately licensed Depth Pro 2 connector; coordinated robot/scan release approved.
 
@@ -895,3 +907,8 @@ canon: /HACKATHON.md.
 - See [api-waitlist-2026-11-19.md](api-waitlist-2026-11-19.md) for the
   `/world/api.html` waitlist form, its PostgreSQL storage, rate limits,
   owner-only export and what it promises visitors.
+
+### Site-wide brand layer and visual pass — 2026-11-28
+
+- See [brand-layer-2026-11-28.md](brand-layer-2026-11-28.md): one shared `public/brand/brand.css` on every page,
+  service-worker cache bumps when it changes, and the bugs the audit found (phone crash on Defend the Brain, layout shifts).

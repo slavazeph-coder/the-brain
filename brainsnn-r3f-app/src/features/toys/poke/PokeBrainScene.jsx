@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, PerformanceMonitor } from '@react-three/drei';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BRAND_3D } from '../../../lib/brand3d.js';
 import { BRAIN_REGIONS, PATHWAYS, REGION_MAP, pathwayControlPoint, pointOnPathway } from '../../brain3d/brainRegions.js';
 import { buildBrainShell, SHELL, SHELL_DETAIL, silhouette, surfacePointToward } from './brainShell.js';
 import {
@@ -57,8 +58,8 @@ import {
   STAGE,
 } from './jellySlice.js';
 
-const CYAN = '#68eaff';
-const VIOLET = '#947cff';
+const CYAN = BRAND_3D.accent;
+const VIOLET = BRAND_3D.violet;
 const MINT = '#73efba';
 const INHIBIT = '#fb7185';
 

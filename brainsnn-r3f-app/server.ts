@@ -1,5 +1,6 @@
 import express from "express";
 import { createCompression, setStaticCacheHeaders } from "./src/server/staticDelivery.js";
+import { securityHeaders, securityTxt } from "./src/server/securityHeaders.js";
 import path from "path";
 import { readFileSync } from "node:fs";
 import crypto from "crypto";
@@ -53,6 +54,9 @@ const gpuBridge = createGpuBridge(process.env);
 const gpuInference = createGpuInferenceClient(process.env, { transport: gpuBridge });
 
 export const app = express();
+// HSTS, same-origin framing, nosniff, referrer and permissions policies on every response (docs/enterprise-readiness.md).
+app.use(securityHeaders());
+app.get('/.well-known/security.txt', (_req, res) => { res.type('text/plain').setHeader('Cache-Control', 'public, max-age=86400'); res.send(securityTxt()); });
 // Compressed text and long-lived hashed assets: see src/server/staticDelivery.js.
 app.use(createCompression());
 // The arena is a standalone application with relative assets. Keep both its
@@ -1259,6 +1263,32 @@ export async function startServer() {
       if (!pathname.endsWith('/')) return res.redirect(301, `/platform/${search ? `?${search}` : ''}`);
       res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'platform', 'index.html'));
+    });
+    // Security and trust: a standalone page with relative assets (docs/enterprise-readiness.md).
+    app.get(['/trust', '/trust/', '/security', '/security/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/trust/') return res.redirect(301, `/trust/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'trust', 'index.html'));
+    });
+    // Status: checks public health endpoints from the visitor's browser.
+    app.get(['/status', '/status/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/status/') return res.redirect(301, `/status/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'status', 'index.html'));
+    });
+    // For companies: the one page for the API, the pilot, the sandbox, security and status (docs/robot-game.md).
+    app.get(['/companies', '/companies/', '/business', '/business/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/companies/') return res.redirect(301, `/companies/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'companies', 'index.html'));
+    });
+    // The robot game lives in the World shell (public/world/game.html); /game is the short link people share.
+    app.get(['/game', '/game/'], (req, res) => {
+      const search = req.originalUrl.split('?')[1];
+      res.redirect(302, `/world/game.html${search ? `?${search}` : ''}`);
     });
     app.use(express.static(distPath, { index: false, setHeaders: setStaticCacheHeaders }));
 

@@ -201,9 +201,13 @@ def prepare(source_root, reconstruction_root, options):
 
 def read_mesh(path):
     """Only self-contained bounded GLB; load its actual triangles, not proxy boxes."""
+    return decode_mesh(path.read_bytes())
+
+
+def decode_mesh(raw, *, max_faces=30_000, max_accessors=1_000_000, check_document=None):
+    """Read triangles and node names from the exact supplied bytes."""
     import numpy as np
     import trimesh
-    raw = path.read_bytes()
     if len(raw) > 50 * 1024**2 or len(raw) < 20 or raw[:4] != b'glTF':
         raise ValueError('Model must be a bounded self-contained GLB.')
     import struct
@@ -217,17 +221,23 @@ def read_mesh(path):
         return isinstance(v, dict) and ('uri' in v or any(external(x) for x in v.values())) or isinstance(v, list) and any(external(x) for x in v)
     if external(data) or data.get('extensionsRequired'):
         raise ValueError('External or extension-dependent model resources are not replay inputs.')
-    if sum(a.get('count', 0) for a in data.get('accessors', [])) > 1_000_000:
+    if check_document is not None:
+        check_document(data)
+    if sum(a.get('count', 0) for a in data.get('accessors', [])) > max_accessors:
         raise ValueError('GLB accessor budget exceeded.')
-    model = trimesh.load(io.BytesIO(raw), file_type='glb', force='scene', process=False)
+    model = trimesh.load(io.BytesIO(raw), file_type='glb', force='scene', process=False, skip_materials=True)
     triangles, names = [], []
+    total_faces = 0
     for node in model.graph.nodes_geometry:
         transform, name = model.graph[node]
         geometry = model.geometry[name]
+        total_faces += len(geometry.faces)
+        if total_faces > max_faces:
+            raise ValueError('Model triangle budget exceeded.')
         p = np.asarray(geometry.vertices) @ transform[:3, :3].T + transform[:3, 3]
         t = p[np.asarray(geometry.faces)]
-        if not np.isfinite(t).all() or len(t) + sum(len(a) for a in triangles) > 30_000:
-            raise ValueError('Model triangle budget exceeded.')
+        if not np.isfinite(t).all():
+            raise ValueError('Nonfinite model coordinates.')
         triangles.append(t); names.extend([str(node)[:100]] * len(t))
     if not triangles:
         raise ValueError('Compiled model has no renderable triangles.')

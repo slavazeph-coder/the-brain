@@ -8,6 +8,7 @@ import {SYSTEMS} from './catalog.mjs';
 import {mountShowcase} from './showcase.mjs';
 import {chapters as studioChapters} from './showcase-features.mjs';
 import {createWorkbench,isWorkbenchPage,mountStudioBar} from './studio.mjs';
+import {areaFromQuery,findToolBySlug,workspaceChapters} from './playground-catalog.mjs';
 import {mountMissions} from './missions.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {fromDepth,parseVisualAsset,toPLY,toArenaCloud,STRIDE} from './visual-geometry.mjs';
@@ -43,6 +44,10 @@ import {mountWorldLayerTools} from './world-layer-tools.mjs';
 import {mountRobotSetup} from './robot-setup.mjs';
 import {createRobotCapability,normalizeRobotCapability,profileEnvelope} from './robot-capability.mjs';
 import {mountCameraDock} from './playground-controls.mjs';
+import {createTour} from './tour.mjs';
+// A deep link's tool loads first (doorway.mjs): the workspace boots once it has, at most 2.5 s later. Without one,
+// nothing is awaited and the workspace boots before DOMContentLoaded, as it always has.
+if(window.brainsnnDoorway)await window.brainsnnDoorway;
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const workspaceResults=createWorkspaceResults(),sourceIds=new WeakMap();
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;
@@ -59,7 +64,8 @@ function currentRobotCapability(){return robotCapability?clone(robotCapability):
 function applyRobotCapability(value){robotCapability=normalizeRobotCapability(value);robot=profileEnvelope(robotCapability);robotId='custom';invalidate();dropStaleWhatIf();renderPanel();renderer?.setRobot(robot);robotSetup?.refresh();layerTools?.refresh();}
 let nativeCheckAbort=null;
 let sources=[],activeSource=null,events=[],client=null,caps=null,job=null,jobStatus='',remoteAbort=null,poll=null,siteProcessing=null;
-let demoVideoDispose=null;
+let demoVideoDispose=null, bayRouteDialog=null, bayRouteOpenId=0;
+const openBayRouteOnLoad=new URLSearchParams(location.search).get('bayRoute')==='1';
 let videoAbort=null,replayFrame=null,replayStart=0,filter='all',systemsOpen=false,renderer=null,cameraHeight=PROPOSAL.cameraHeight;
 // Scale calibration: two picked reconstruction points (indices into visual.points) and the distance the user measured between them.
 let calibration={visual:null,picks:[],picking:false,distance:''};
@@ -126,7 +132,8 @@ function handoffProjectSource(source){
 $('save-map-to-project')?.addEventListener('click',saveMapToProject);
 window.addEventListener('pagehide',()=>projectSnapshotHandoff?.());
 function getVisualViewer(){if(!visualViewer)visualViewer=createVisualViewer($('visual-canvas'));return visualViewer;}
-try{renderer=createRenderer($('world-canvas'));renderer.setRobot(robot);}catch(e){status(e.message,true);}
+// The room in real 3D (room-renderer.js, three.js) where WebGL works; the flat map view everywhere else, or with ?view=map.
+try{const room3d=window.BrainSNNRoomRenderer;renderer=(room3d?.supported()&&new URLSearchParams(location.search).get('view')!=='map'?room3d.create($('world-canvas')):null)||createRenderer($('world-canvas'));renderer.setRobot(robot);$('viewport').dataset.renderer=renderer.kind==='3d'?'3d':'map';}catch(e){try{renderer=createRenderer($('world-canvas'));renderer.setRobot(robot);}catch{status(e.message,true);}}
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);unifiedWorkspace?.refresh();robotSetup?.refresh();}
 function event(type,detail){events.push({time:new Date().toISOString(),type,detail});events=events.slice(-200);
   // Missions and other page features listen to the same log; the log itself (and proof exports) is unchanged.
@@ -137,7 +144,7 @@ function stopReplay(){cancelAnimationFrame(replayFrame);replayFrame=null;$('repl
 // A what-if compares one robot's route before and after a map edit. Once the robot's footprint, speed or margin changes,
 // that comparison is no longer like for like, so it is dropped rather than shown as "same robot". Returns true if it was.
 function dropStaleWhatIf(){if(!whatIf||sameRobot(whatIf,robot))return false;whatIf=null;renderer?.setGhost(null);return true;}
-function invalidate(){runIssue=null;epoch++;planner?.terminate();planner=null;planning=false;result=null;receipt=null;stopReplay();renderer?.setResult(null);$('scrub').value=0;update();renderMedia();}
+function invalidate(){bayRouteOpenId++;bayRouteDialog?.close();bayRouteDialog=null;runIssue=null;epoch++;planner?.terminate();planner=null;planning=false;result=null;receipt=null;stopReplay();renderer?.setResult(null);$('scrub').value=0;update();renderMedia();}
 function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?'sample':(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
 function mutate(fn,kind='edited'){try{const next=clone(world);fn(next);const prior={world:clone(world),selected};const before=captureBefore({goal:result?.goal,result,world,selected,kind,robot});apply(next,'Map updated. Review changed geometry before planning.',{review:true});editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];updateUndo();whatIf=before||whatIf;if(whatIf&&!before)whatIf.after=null;renderer?.setGhost(null);renderPanel();event('geometry_edit',selected||'floor');}catch(e){status(e.message,true);renderInspector();renderPanel();}}
 function updateUndo(){const street=!!sandbox?.isStreet();for(const [id,list] of [['undo-edit',editHistory.undo],['redo-edit',editHistory.redo]]){const b=$(id);if(!b)continue;b.hidden=street;b.disabled=street||!world||!list.length;}}
@@ -212,8 +219,14 @@ function metricSceneCard(source){if(!multiView(source))return '';const entry=sce
   const naming=entry?.object_naming&&sourceJobOptions(sourceBindings.get(source),client).source_job?`<label class="check"><input id="scene-naming" type="checkbox">Also send crops of each separated object from your walkthrough frames to ${esc(entry.object_naming.provider||'the naming model')} (${esc(entry.object_naming.model||'')}) to suggest its name. Names are suggestions for you to review.</label>`:'';
   return entry?`<label class="check"><input id="scene-consent" type="checkbox">Upload this measured point cloud to your worker to compile a simulation scene.</label>${naming}<button class="wide" data-action="metric-scene" ${isRemoteActive()?'disabled':''}>Build metric simulation scene (GLB, USD, IFC) →</button><p class="micro">${esc(entry.label)}. The scene uses your measured distance, so it is in metres but self-reported, not verified.</p>`
     :`<p class="micro">Connect a worker with a simulation scene engine to compile this measured cloud into a metric scene (GLB, USD, IFC).</p>`;}
+function registeredMeshCard(source){
+  const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+  const ancestry=sourceJobOptions(sourceBindings.get(source),client);
+  if(!entry||!multiView(source)||!ancestry.source_job)return '';
+  return '<div class="proposal-card"><h4>Photo-textured digital twin</h4><label class="check"><input id="mesh-consent" type="checkbox">Upload the measured cloud to the connected private worker and reuse its retained registered camera images.</label><button class="wide" data-action="metric-textured-mesh" '+(isRemoteActive()?'disabled':'')+'>Build textured 3D model →</button><p class="micro">Visual mesh, simulated depth and normals, and OBJ download. Coverage and measured scale require review; this is not collision-qualified geometry.</p></div>';
+}
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
-  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
+  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
 function recoveryCard(evidence) {
   const result=reconstructionRecovery(evidence),audit=reconstructionFrameAudit(evidence);
   if (!result) return '';
@@ -275,7 +288,7 @@ function renderMedia(){
   }
   if(!capture){
     $('scene-basis').textContent=world?.provenance==='authored'?(worldOrigin==='sample'?'Practice room':'Authored map'):world?.provenance==='generated'?'GENERATED / UNVERIFIED':world?.scaleReviewed&&world?.mapReviewed?'USER-REVIEWED GEOMETRY / PLANNING ONLY':'GEOMETRY REVIEW REQUIRED / NOT VERIFIED';
-    $('scene-help').textContent='Turn and zoom with the buttons, or drag · Tap a box to choose it';
+    $('scene-help').textContent='Turn and zoom with the buttons, or drag · Tap anything to choose it';
     return;
   }
   if(source.kind==='image'||source.kind==='video'){
@@ -301,9 +314,9 @@ function renderPanel(){
     const unknowns=world?.objects.filter(o=>o.kind==='unknown')||[];
     p.innerHTML=`<h3>Check what we know.</h3><p>There are ${unknowns.length} areas we have not confirmed. The robot avoids these areas in the preview.</p>${unknowns.map(o=>`<div class="event"><b>${esc(o.name)}</b>${esc(o.note||'Capture this area from another angle.')}</div>`).join('')}<label>What is this note about?<select id="note-source"><option value="">Reviewed map</option>${sources.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('')}</select></label>${numericField('Time in the video · seconds','note-time',0,0,86400,1)}<label>What did you notice?<textarea id="note-text" rows="3" maxlength="400" placeholder="For example: the passage was blocked at 00:18."></textarea></label><button class="wide" data-action="add-note">Save your note</button><p class="note">These are your own notes. AI suggestions keep their source images and review records separately.</p><div id="observation-reviews"></div>`;observations.render($('observation-reviews'));
   }else if(tab==='test'){
-    p.innerHTML=whatIfCard(whatIf,planningGate(world))+`<h3>Try a robot.</h3><p>Choose a robot for the planning preview. These example sizes can be changed to match your robot.</p><label>Robot shape<select id="robot">${robotId==='custom'?`<option value="custom" selected>${esc(robot.name)} · custom profile</option>`:''}${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}" ${id===robotId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Width · m','robot-width',robot.width,.1,5)}${numericField('Depth · m','robot-depth',robot.depth,.1,5)}${numericField('Speed · m/s','robot-speed',robot.speed,.01,3,.01)}${numericField('Extra clearance · m','robot-margin',robot.margin,0,2,.01)}</div><details class="goal-spot"><summary>Route to a spot</summary><div class="field-row">${numericField('Goal x · m','goal-x',goalSpot?.x??'',0,world?.width??80,.1)}${numericField('Goal z · m','goal-z',goalSpot?.z??'',0,world?.depth??80,.1)}</div><button class="wide" data-action="route-spot" ${world?'':'disabled'}>Route to the spot</button><button class="wide" data-action="record-map-route" ${world?'':'disabled'}>Record this robot going here</button><p class="micro">Shortest route on the reviewed grid, this robot's footprint and margin. Edit the map afterwards and route again to compare.</p></details><details class="fleet-edit"><summary>Add more robots to this map${world?.fleet?.length?` · ${world.fleet.length}`:''}</summary>${(world?.fleet||[]).map(f=>`<div class="field-row fleet-row"><span>${esc(f.name)} · ${esc(ROBOTS[f.robot]?.name||f.robot)} at (${f.start.x}, ${f.start.z})</span><button data-action="fleet-remove" data-value="${esc(f.id)}">Remove</button></div>`).join('')}<label>Robot<select id="fleet-robot">${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}">${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Start x · m','fleet-x','',0,world?.width??80,.1)}${numericField('Start z · m','fleet-z','',0,world?.depth??80,.1)}</div><button class="wide" data-action="fleet-add" ${world?'':'disabled'}>Add robot at this start</button><p class="micro">Adding or removing a robot sends the map back to review. Route to a spot to check fleet separation. Each robot occupies its start until it departs.</p></details>${receiptCard(receipt)}<h4>Optional time and cost estimates</h4><p class="micro">Use your own times and hourly rates. Leave rates blank if you do not need a cost estimate.</p><div class="field-row">${numericField('Setup time · min','setupMinutes',assumptions.setupMinutes,0,240,1)}${numericField('Time per turn · sec','turnSeconds',assumptions.turnSeconds,0,120,.1)}${numericField('Help needed · min','assistanceMinutes',assumptions.assistanceMinutes,0,240,1)}${numericField('Robot · C$/h','robotRate',assumptions.robotRate,0,10000,1)}${numericField('Labour · C$/h','labourRate',assumptions.labourRate,0,10000,1)}</div>${result?`<p>${estimate(result,assumptions).minutes.toFixed(1)} min including your allowances.<br>Unreachable free grid: ${result.unreachableArea.toFixed(1)} m².</p>`:''}${baseline?`<p class="note">Baseline saved${result?`: route ${(result.distance-baseline.result.distance).toFixed(1)} m; time ${(estimate(result,assumptions).minutes-estimate(baseline.result,baseline.assumptions).minutes).toFixed(1)} min versus baseline.`:'. Run this scenario to compare.'}</p>`:''}<p class="note">This preview checks routes on a flat map. It does not run a real robot, test balance or optimize cleaning. Check the settings for your robot.</p>${mapProposal?locatorCard():''}`;
+    p.innerHTML=whatIfCard(whatIf,planningGate(world))+`<h3>Try a robot.</h3><p>Choose a robot for the planning preview. These example sizes can be changed to match your robot.</p><label>Robot shape<select id="robot">${robotId==='custom'?`<option value="custom" selected>${esc(robot.name)} · custom profile</option>`:''}${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}" ${id===robotId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Width · m','robot-width',robot.width,.1,5)}${numericField('Depth · m','robot-depth',robot.depth,.1,5)}${numericField('Speed · m/s','robot-speed',robot.speed,.01,3,.01)}${numericField('Extra clearance · m','robot-margin',robot.margin,0,2,.01)}</div><button type="button" class="wide" data-action="bay-route" ${world?'':'disabled'}>Compare delivery bay routes</button><details class="goal-spot"><summary>Route to a spot</summary><div class="field-row">${numericField('Goal x · m','goal-x',goalSpot?.x??'',0,world?.width??80,.1)}${numericField('Goal z · m','goal-z',goalSpot?.z??'',0,world?.depth??80,.1)}</div><button class="wide" data-action="route-spot" ${world?'':'disabled'}>Route to the spot</button><button class="wide" data-action="record-map-route" ${world?'':'disabled'}>Record this robot going here</button><p class="micro">Shortest route on the reviewed grid, this robot's footprint and margin. Edit the map afterwards and route again to compare.</p></details><details class="fleet-edit"><summary>Add more robots to this map${world?.fleet?.length?` · ${world.fleet.length}`:''}</summary>${(world?.fleet||[]).map(f=>`<div class="field-row fleet-row"><span>${esc(f.name)} · ${esc(ROBOTS[f.robot]?.name||f.robot)} at (${f.start.x}, ${f.start.z})</span><button data-action="fleet-remove" data-value="${esc(f.id)}">Remove</button></div>`).join('')}<label>Robot<select id="fleet-robot">${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}">${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Start x · m','fleet-x','',0,world?.width??80,.1)}${numericField('Start z · m','fleet-z','',0,world?.depth??80,.1)}</div><button class="wide" data-action="fleet-add" ${world?'':'disabled'}>Add robot at this start</button><p class="micro">Adding or removing a robot sends the map back to review. Route to a spot to check fleet separation. Each robot occupies its start until it departs.</p></details>${receiptCard(receipt)}<h4>Optional time and cost estimates</h4><p class="micro">Use your own times and hourly rates. Leave rates blank if you do not need a cost estimate.</p><div class="field-row">${numericField('Setup time · min','setupMinutes',assumptions.setupMinutes,0,240,1)}${numericField('Time per turn · sec','turnSeconds',assumptions.turnSeconds,0,120,.1)}${numericField('Help needed · min','assistanceMinutes',assumptions.assistanceMinutes,0,240,1)}${numericField('Robot · C$/h','robotRate',assumptions.robotRate,0,10000,1)}${numericField('Labour · C$/h','labourRate',assumptions.labourRate,0,10000,1)}</div>${result?`<p>${estimate(result,assumptions).minutes.toFixed(1)} min including your allowances.<br>Unreachable free grid: ${result.unreachableArea.toFixed(1)} m².</p>`:''}${baseline?`<p class="note">Baseline saved${result?`: route ${(result.distance-baseline.result.distance).toFixed(1)} m; time ${(estimate(result,assumptions).minutes-estimate(baseline.result,baseline.assumptions).minutes).toFixed(1)} min versus baseline.`:'. Run this scenario to compare.'}</p>`:''}<p class="note">This preview checks routes on a flat map. It does not run a real robot, test balance or optimize cleaning. Check the settings for your robot.</p>${mapProposal?locatorCard():''}`;
   }else{
-    p.innerHTML=`<h3>Save and share.</h3><p>Make a short video, or download the map, assumptions and route. File checks detect changes; they do not verify accuracy.</p><button class="wide${result?' primary':''}" data-action="share-video" ${world?'':'disabled'}>${videoAbort?'Cancel the share video':'Make a share video ↗'}</button><p class="micro" id="share-video-status">${videoAbort?'Recording… keep this tab open.':`About 25 s, made on this device: the map, its largest obstacles with their sizes${result?', and this robot run':''}, with the scale labelled as it is.`}</p><button class="wide" data-action="proof">Download evidence pack ↗</button><button class="wide" data-action="arena-export">Download Robot Arena map ↗</button><button class="wide" data-action="usd-export">Download 3D scene (OpenUSD) ↗</button><button class="wide" data-action="scenario-export" ${baseline?'':'disabled'}>Download scenario comparison ↗</button>${job?.status==='complete'?`<h4>Your processed files</h4><p class="micro">Created with ${esc(job.engine)}. Choose a file to download or explore.</p>${(job.artifacts||[]).map((a,i)=>`<button class="wide" data-artifact="${i}">Download ${esc(a.name)} ↗</button>${a.name==='observations.json'&&a.kind==='observations'?`<button class="wide" data-review-artifact="${i}">Review model observations</button>`:''}${job.engine==='locate-photo'&&a.name==='localization.json'&&located?.url?`<button class="wide" data-locate-artifact="${i}">Place this photo on the map</button>`:''}${/\.(ply|splat)$/i.test(a.name)?`<button class="wide" data-preview-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}${/\.glb$/i.test(a.name)?`<button class="wide" data-scene-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}`).join('')}`:''}<div>${events.slice(-5).reverse().map(e=>`<div class="event"><b>${esc(e.type.replaceAll('_',' '))}</b>${esc(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail))}</div>`).join('')}</div><button class="wide" data-action="clear">Clear this local session</button>`;
+    p.innerHTML=`<h3>Save and share.</h3><p>Make a short video, or download the map, assumptions and route. File checks detect changes; they do not verify accuracy.</p><button class="wide${result?' primary':''}" data-action="share-video" ${world?'':'disabled'}>${videoAbort?'Cancel the share video':'Make a share video ↗'}</button><p class="micro" id="share-video-status">${videoAbort?'Recording… keep this tab open.':`About 25 s, made on this device: the map, its largest obstacles with their sizes${result?', and this robot run':''}, with the scale labelled as it is.`}</p><button class="wide" data-action="proof">Download evidence pack ↗</button><button class="wide" data-action="arena-export">Download Robot Arena map ↗</button><button class="wide" data-action="usd-export">Download 3D scene (OpenUSD) ↗</button><button class="wide" data-action="genesis-export">Download a physics test for Genesis World ↗</button><p class="micro">A Python file for Genesis World, a free robot simulator. It builds this room, drives ${result?'this robot along this route':'this robot around the floor'} with real physics, and says if it bumps into anything.</p><button class="wide" data-action="scenario-export" ${baseline?'':'disabled'}>Download scenario comparison ↗</button>${job?.status==='complete'?`<h4>Your processed files</h4><p class="micro">Created with ${esc(job.engine)}. Choose a file to download or explore.</p>${(job.artifacts||[]).map((a,i)=>`<button class="wide" data-artifact="${i}">Download ${esc(a.name)} ↗</button>${a.name==='observations.json'&&a.kind==='observations'?`<button class="wide" data-review-artifact="${i}">Review model observations</button>`:''}${job.engine==='locate-photo'&&a.name==='localization.json'&&located?.url?`<button class="wide" data-locate-artifact="${i}">Place this photo on the map</button>`:''}${/\.(ply|splat)$/i.test(a.name)?`<button class="wide" data-preview-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}${/\.glb$/i.test(a.name)?`<button class="wide" data-scene-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}`).join('')}`:''}<div>${events.slice(-5).reverse().map(e=>`<div class="event"><b>${esc(e.type.replaceAll('_',' '))}</b>${esc(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail))}</div>`).join('')}</div><button class="wide" data-action="clear">Clear this local session</button>`;
   }
   if(tab==='evidence'&&job?.status==='complete'&&client&&job.artifacts?.some(a=>['reconstruction.json','scene.json'].includes(a.name))){
     const sourceJob=job,sourceClient=client;
@@ -719,6 +732,27 @@ async function openSceneArtifact(index,context=currentResultContext()){
     if(controller.signal.aborted)return;
     surfaceReview.set(sceneViewer,{job:sourceJob.id,engine:sourceJob.engine,name:item.name,bytes:item.size,sha256:item.sha256});
     $('scene-facts').replaceChildren(...sceneFacts(scene).map(text=>Object.assign(document.createElement('li'),{textContent:text})));
+    if(item.name==='textured.glb'&&sourceJob.engine==='registered-visual-mesh'){
+      const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-quality.json');
+      const receiptIndex=sourceJob.artifacts.findIndex(a=>a.name==='visual-mesh.json');
+      const sensorIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-sensors.json');
+      try{
+        if(qualityIndex<0||receiptIndex<0||sensorIndex<0)throw Error('Incomplete visual mesh evidence.');
+        const evidence=JSON.parse(new TextDecoder().decode(await sourceClient.previewArtifact(sourceJob,receiptIndex,controller.signal)));
+        const quality=JSON.parse(new TextDecoder().decode(await sourceClient.previewArtifact(sourceJob,qualityIndex,controller.signal)));
+        if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+        const q=quality.measuredMeshAreaFraction;
+        if(evidence.schema!=='brainsnn.hosted-visual-mesh.v1'||evidence.visualGlbSha256!==item.sha256||
+            quality.schema!=='brainsnn.visual-quality.v1'||!Number.isFinite(q)||q<0||q>1||
+            !evidence.artifacts?.some(a=>a.name==='mesh-quality.json'&&a.sha256===sourceJob.artifacts[qualityIndex].sha256))
+          throw Error('Visual mesh quality receipt does not match the open GLB.');
+        $('scene-facts').append(Object.assign(document.createElement('li'),{textContent:'Textured surface coverage: '+(q*100).toFixed(1)+'% of reconstructed mesh. Room completeness and independent metric accuracy remain unverified.'}));
+        const sensor=await sourceClient.previewArtifact(sourceJob,sensorIndex,controller.signal);
+        if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+        await surfaceReview.loadSensors(sensor);
+      }catch(error){if(controller.signal.aborted)return;event('visual_mesh_evidence_unavailable',error.message);}
+      if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
+    }
     sceneStatus(`${item.name} from ${sourceJob.engine} · ${parsed.meshes.toLocaleString('en')} meshes · ${parsed.vertices.toLocaleString('en')} vertices · SHA-256 checked`);
     event('scene_opened',{job:sourceJob.id,engine:sourceJob.engine,sha256:item.sha256,sceneJsonSha256:sceneIndex>=0?sourceJob.artifacts[sceneIndex].sha256:null});
     if(scene?.schema==='brainsnn.scene.v1'&&scene.units==='m'){sceneMap={scene,job:sourceJob.id,engine:sourceJob.engine,source:typeof scene.source==='string'?scene.source.slice(0,80):item.name};$('scene-plan').hidden=false;}
@@ -732,14 +766,28 @@ async function openSceneArtifact(index,context=currentResultContext()){
     await bimWorkflow.showScene({scene,cloud,report,job:sourceJob.id,artifacts:sourceJob.artifacts,sourceClient,signal:controller.signal,sceneSha:sceneIndex>=0?sourceJob.artifacts[sceneIndex].sha256:null});
     if(controller.signal.aborted||!workspaceResults.isCurrent(context))return;
     sceneContext={jobKey:context.key,name:item.name,ready:true};
-    update();status('Simulation scene opened. Review dimensions and openings before using its BIM exports. Routes remain planning previews.');
+    update();status(item.name==='textured.glb'?'Textured visual model opened. Review coverage and simulated sensor views. Geometry is not certified for robot clearance.':'Simulation scene opened. Review dimensions and openings before using its BIM exports. Routes remain planning previews.');
   }catch(e){if(!controller.signal.aborted){sceneStatus('Scene preview failed: '+e.message,true);status('Scene preview failed: '+e.message,true);}}
   finally{if(sceneAbort===controller)sceneAbort=null;}
 }
 function renderSystems(){const q=$('system-search').value.toLowerCase().trim();const list=SYSTEMS.filter(s=>(filter==='all'||s.state===filter)&&[s.name,s.description,s.gate].join(' ').toLowerCase().includes(q));$('systems-grid').innerHTML=list.length?list.map(s=>`<article class="system-card" data-state="${s.state}"><div class="system-top"><span>${s.id} / SYSTEM</span><span>${s.state==='local'?'LOCAL TOOL':s.state==='adapter'?'WORKER / LOADER INTERFACE':s.state==='gated'?'GATED CANDIDATE':'PLANNED'}</span></div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p><p class="system-gate">${esc(s.gate)}</p>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Primary source ↗</a>`:''}</article>`).join(''):'<p class="micro">No matching systems.</p>';
   // The full catalog folds to its first rows until asked for; a search or filter always shows every match.
   const browsing=filter==='all'&&!q,more=$('systems-more');$('systems-grid').toggleAttribute('data-collapsed',browsing&&!systemsOpen);more.hidden=!browsing;more.setAttribute('aria-expanded',String(systemsOpen));more.textContent=systemsOpen?'Show fewer systems':`Show all ${list.length} systems`;}
+async function showBayRoute(initialReceipt = null) {
+  const gate = planningGate(world);
+  if (gate) throw Error(gate);
+  const id = ++bayRouteOpenId, original = world, envelope = JSON.stringify(robot);
+  const stillCurrent = () => id === bayRouteOpenId && world === original && JSON.stringify(robot) === envelope && !planningGate(world);
+  const {openBayRoute} = await import('./site-camera-route-ui.mjs');
+  if (!stillCurrent()) throw Error('The reviewed map or robot changed. Open the comparison again.');
+  bayRouteDialog?.close();
+  const dialog = openBayRoute({world:clone(world), robot:clone(robot), goal:goalSpot, initialReceipt,
+    isCurrent:stillCurrent, download, opener:document.activeElement});
+  bayRouteDialog = dialog;
+  dialog.addEventListener('close', ()=>{ if (bayRouteDialog === dialog) bayRouteDialog = null; }, {once:true});
+}
 async function action(name,value){try{
+  if(name==='bay-route'){await showBayRoute();return;}
   if(name==='files')$('files').click();
   if(name==='locate-photo')$('locate-file').click();
   if(name==='native-capture')$('native-capture-files').click();
@@ -795,6 +843,18 @@ async function action(name,value){try{
     if(c.picking){c.picking=false;c.picks=[];visualViewer?.setMarkers([]);status('Point picking cancelled.');}
     else{c.picking=true;c.picks=[];display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);status('Tap the first end of the distance you measured.');}
     renderPanel();if(c.picking)$('visual-canvas').scrollIntoView({block:'center'});return;}
+  if(name==='metric-textured-mesh'&&activeSource?.visual){
+    const source=activeSource,c=calibrationFor(source.visual);
+    c.distance=$('measured-distance')?.value??c.distance;
+    const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+    const ancestry=sourceJobOptions(sourceBindings.get(source),client);
+    if(!client||!entry||!ancestry.source_job||!multiView(source)||!measuredScale(source.visual))
+      throw new Error('Open a registered reconstruction on its original connected worker and confirm a measured distance.');
+    if(isRemoteActive())throw new Error('Wait for the active worker job.');
+    if(!$('mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
+    const cloud=metricCloud(),file=new File([JSON.stringify(cloud)],'brainsnn-point-cloud.json',{type:'application/json'});
+    await runJob(entry.id,[{file,kind:'cloud',name:file.name}],ancestry,[source]);return;
+  }
   if(name==='metric-scene'&&activeSource?.visual){
     const source=activeSource,c=calibrationFor(source.visual),entry=sceneEngine();c.distance=$('measured-distance')?.value??c.distance;
     const scale=measuredScale(source.visual);
@@ -843,6 +903,8 @@ async function action(name,value){try{
     return;}
   if(name==='arena-export')download('brainsnn-arena-map.json',arenaMap(world));
   if(name==='usd-export')download('brainsnn-world.usda',usdScene(world),'text/plain');
+  // Loaded on first use: the Genesis World export is a Python file built from this map, robot and route (genesis-export.mjs).
+  if(name==='genesis-export'&&world){const{genesisScript,genesisFileName}=await import('./genesis-export.mjs');download(genesisFileName(world),genesisScript(world,robot,result),'text/x-python');event('genesis_export',{route:!!result,robot:robot.name||robotId});status('Genesis World test saved. Run it with Python on any computer: it prints what the robot touched.');}
   if(name==='scenario-export'&&baseline)download('brainsnn-scenarios.json',{schema:'brainsnn.comparison.v1',baseline,current:{world,result,assumptions},claim:'Scenario estimates, not measured outcomes.'});
   if(name==='add-note'){const text=$('note-text').value.trim(),s=$('note-source').value,t=Number($('note-time').value);if(!text||!Number.isFinite(t)||t<0||t>86400)throw new Error('Enter an observation and valid timestamp.');event('human_observation',{source:s===''?'reviewed map':sources[Number(s)]?.name,seconds:t,text:text.slice(0,400)});$('note-text').value='';status('Human-authored observation saved in this session.');}
   if(name==='clear'){if(!confirm('Clear the local map, captures and observations? Remote uploads expire separately on the worker.'))return;resetProjectReview();await layerTools?.clear();workspaceResults.clear();sourceBindings=new WeakMap();sceneContext=null;artifactAbort?.abort();sceneAbort?.abort();cancelConnection();capture.stop({discard:true});await cancelRemote();depthAbort?.abort();detectAbort?.abort();artifactAbort?.abort();sceneAbort?.abort();$('scene-dialog').close();sceneViewer?.destroy();sceneViewer=null;scenePromise=null;depthStatus='';observations.clear();measurements.clear();bimWorkflow.reset({clearDrafts:true});visibleVisual=null;calibration={visual:null,picks:[],picking:false,distance:''};visualViewer?.destroy();visualViewer=null;sources.forEach(s=>URL.revokeObjectURL(s.url));sources=[];activeSource=null;events=[];baseline=null;client=null;caps=null;job=null;jobExecution=null;localStorage.removeItem('brainsnn.world.v1');apply(sampleWorld(),'Local session cleared. Authored sample restored.');setTab('world');$('worker-summary').textContent='Local planning available';$('worker-note').textContent='No model is connected.';}
@@ -1021,6 +1083,7 @@ layerTools=mountWorldLayerTools({root:$('world-layer-tools'),
 // One studio: the bar reaches every tool, and separate tool pages open in the workbench beside the world.
 const workbench=createWorkbench({
   root:$('studio-workbench'),
+  onOpenLink:params=>openFromLink(params),
   onCapture:id => id ? receiveCaptureHandoff(id) : showWorkspaceTab('capture'),
 });
 // Links inside a running activity can visit another registered tool and return to the same control.
@@ -1058,7 +1121,10 @@ const showcaseNavigator=mountShowcase({
   },
 });
 function studioStatus(message){const node=$('studio-status');node.textContent=message;node.hidden=!message;}
-const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
+// The bar shows the workspace's areas (Renovation, Robotics, Capture, World, Save & share, Developers, Labs): World
+// Builder's activities re-grouped with every other BrainSNN tool, all opening in the same workbench.
+const playgroundChapters=workspaceChapters(studioChapters);
+const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapters,
   onHome:()=>{studioStatus('');workbench.hide({restoreFocus:false});$('workspace').scrollIntoView({block:'start'});$('workspace').focus?.({preventScroll:true});},
   openFeature:async(feature,chapter,origin)=>{
     studioStatus('');
@@ -1067,6 +1133,34 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:studioChapters,
     if(feature.target==='#showroom'){if(location.hash==='#showroom')window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash='showroom';return;}
     try{await showcaseNavigator.openInPlace(feature);}catch(error){studioStatus(error?.message||'That tool could not open. Try it again.');}
   }});
+// Deep link: /world/?open=<tool> opens the playground with that tool already in the workbench, so every page
+// on the site can send people into the one playground instead of a separate copy of the tool.
+// A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
+// area here instead of loading a second workspace in the frame.
+function openFromLink(params){
+  const wanted=findToolBySlug(playgroundChapters,params.get('open'));
+  const area=areaFromQuery(params.get('area'));
+  if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
+  workbench.hide({restoreFocus:false});
+  if(area)studioBar.openPanel(area,{focus:true});
+  else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
+}
+// Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
+window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
+  try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
+}});
+// /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
+{
+  const query=new URLSearchParams(location.search);
+  const wanted=findToolBySlug(playgroundChapters,query.get('open'));
+  const area=areaFromQuery(query.get('area'));
+  if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
+  else if(area)studioBar.openPanel(area,{focus:false});
+}
+// The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
+const tour=createTour({open:href=>window.brainsnnWorkspace.open(href),actions:{findTool:()=>$('studio-search-open')?.click(),startFromVideo:()=>$('hero-capture')?.click()}});
+$('hero-tour').onclick=()=>tour.show();
+if(new URLSearchParams(location.search).get('tour')==='1')tour.show({restart:true});
 // Missions: stars for real simulated runs and actions. "Show me" uses controls the playground already has.
 // Pickers live in collapsed <details>; open every closed ancestor so Show me lands on a visible control.
 function missionFocus(control,block='center'){if(!control)return;for(let box=control.closest('details:not([open])');box;box=box.parentElement?.closest('details:not([open])'))box.open=true;control.scrollIntoView({block,behavior:'instant'});control.focus({preventScroll:true});}
@@ -1082,7 +1176,9 @@ mountMissions({button:$('studio-missions-open'),studio:studioBar,viewport:$('vie
 }});
 // A local handoff opens Capture even when a shared Street route is also present.
 // Do not start a competing lazy Street activation before the file is received.
-if(handoffId)void receiveCaptureHandoff(handoffId);else void sandbox.start();
+if(handoffId)void receiveCaptureHandoff(handoffId);
+else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
+else void sandbox.start();
 // Arriving from the homepage's install button: show the iOS steps on the page they apply to.
 if(new URLSearchParams(location.search).has('install')&&!standalone())void installApp();
 

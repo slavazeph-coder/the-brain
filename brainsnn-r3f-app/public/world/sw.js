@@ -1,15 +1,16 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v57';
+const CACHE = 'world-shell-front-door-workbenches-v71';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
+  './factory-line.html', './factory-line.css', './factory-line.mjs', './factory-oip.mjs',
   './recorded-views.mjs', './recorded-views-ui.mjs', './sense-trial.html', './sense-trial-ui.mjs', './sense-trial.css', './sense-trial-worker.mjs', './sense-room.mjs', './sense-policy.mjs',
   './reviewed-map-run-ui.mjs', './reviewed-map-episode.mjs', './showroom-episode-policy.mjs', './assets/showroom-driver.mjs', './kitchen-pin-physics.mjs', './kitchen-pin-ui.mjs', './showroom-run-ui.mjs', './showroom-episode-physics.mjs', './showroom-episode-worker.mjs', './showroom-episode-usd.mjs', './showroom-walk.mjs', './showroom-walk-ui.mjs', './showroom-walk-appearance.mjs', './assets/showroom-depth.mjs', './showroom-entry.mjs', './showroom-page.mjs', './showroom-view.mjs', './showroom-model.mjs', './showroom-view.css', './showroom-host.css',
   './assets/sense-cart-amber.jpg', './assets/sense-cart-teal.jpg', './assets/sense-cart-purple.jpg', './assets/sense-cart-white.jpg',
   './assets/showroom-views.mjs', './assets/showroom-camera-1.jpg', './assets/showroom-camera-2.jpg', './assets/showroom-camera-3.jpg',
-  './robot-capability.mjs', './robot-capability-controller.mjs', './robot-capability-physics.mjs', './robot-capability-ui.mjs', './robot-capability.css', './robot-frames.mjs', './robot-arm.mjs', './robot-telemetry.mjs', './robot-drive-analysis.mjs', './bim-workbench.mjs', './bim-workbench-ui.mjs', './bim-workbench.css', './depth-sequence.mjs', './depth-workbench-ui.mjs', './depth-workbench.css',
+  './robot-capability.mjs', './robot-capability-controller.mjs', './robot-capability-physics.mjs', './robot-capability-ui.mjs', './robot-capability.css', './robot-frames.mjs', './robot-arm.mjs', './robot-telemetry.mjs', './robot-drive-analysis.mjs', './bim-workbench.mjs', './bim-workbench-ui.mjs', './bim-workbench.css', './depth-sequence.mjs', './depth-workbench-ui.mjs', './depth-appearance.mjs', './depth-workbench.css',
   './robot-task-panel.mjs', './robot-task-authoring.mjs', './robot-task-physics.mjs', './robot-task-worker.mjs', './robot-task.css', './pancake-material.mjs', './pancake-lab-ui.mjs', './pancake-lab.css',
-  './showcase.mjs', './showcase.css', './showcase-features.mjs', './studio.mjs', './studio.css', './missions.mjs', './workspace-surface.css', './playground-library.css', './media/showcase-poster.jpg', './media/showcase-captions.vtt',
+  './showcase.mjs', './showcase.css', './showcase-features.mjs', './studio.mjs', './tour.mjs', './tour.css', './room-renderer.js', './genesis-export.mjs', './game.html', './game.css', './game.mjs', './game-core.mjs', './playground-catalog.mjs', './doorway.mjs', './doorway-field.html', './doorway-field.css', './doorway-field.mjs', './qualification.html', './qualification.css', './qualification.mjs', './studio.css', './missions.mjs', './workspace-surface.css', './playground-library.css', './media/showcase-poster.jpg', './media/showcase-captions.vtt',
   './splat.html', './splat.mjs', './mesh-viewer.mjs', './scan-workspace.mjs', './scan-workshop.css', './scan-examples.mjs',
   './objectify-region.mjs', './portable-object.mjs', './portable-object-ui.mjs', './splat-lamp.mjs', './splat-lamp.css',
   './stereo-export.mjs', './stereo-export-data.mjs', './stereo-depth-data.mjs', './stereo-depth-tool.mjs', './stereo-photo.mjs',
@@ -17,17 +18,19 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './open4dgs-tool.mjs', './open4dgs-data.mjs', './open4dgs-player.mjs', './open4dgs-trigs.mjs', './open4d-capture.mjs', './open4d-capture.css',
   './examples/open4dgs/export_meta.json', ...Array.from({length: 16}, (_, i) => './examples/open4dgs/frame_' + String(i).padStart(6, '0') + '.ply'),
   './visual-geometry.mjs', './worker-client.mjs', './artifact-review.mjs', './depth-client.mjs', './depth-worker.mjs', './import-world.mjs', './observation-ui.mjs', './observations.mjs',
+  './facility.html', './facility-page.mjs', './work-schedule.mjs', './work-schedule-ui.mjs', './work-schedule-events.mjs', './work-schedule.css', './work-schedule-geometry.mjs', './work-schedule-markers.mjs', './fixtures/work-schedule.scene.json', './fixtures/work-schedule.cloud.json', './fixtures/work-schedule.csv', './site-camera-route.mjs', './site-camera-route-ui.mjs', './site-camera-route.css', './site-camera-zones.mjs', './site-camera-ui.mjs', './site-camera-processing.mjs', './site-camera.css', './fixtures/site-camera-example.json', './fixtures/site-camera-zone.json',
   './dimension-review.mjs', './bim-workflow-ui.mjs', './facility-review.mjs', './facility-review-ui.mjs', './facility-review.css', './operational-twin.mjs', './operational-twin-ui.mjs', './operational-twin-view.mjs', './operational-twin.css', './asbuilt-core.mjs', './asbuilt-ui.mjs', './asbuilt-hosted-ui.mjs', './asbuilt-worker.mjs', './asbuilt.css', './omniverse-ui.mjs', './fragments-ui.mjs', './foothold-focus.mjs', './foothold-ui.mjs', './measurement-ui.mjs', './measurement-evidence.mjs', './planner-worker.mjs', './capture-client.mjs', './video-metadata.mjs', './capture-handoff.mjs', './reconstruction-recovery.mjs', './reconstruction-frame-audit.mjs', './native-capture.mjs', './reconstruction-map.mjs', './what-if.mjs', './route-receipt.mjs', './capture-report.mjs', './capture-path.mjs',
-  './detections.mjs', './detect-client.mjs', './detect-worker.mjs', './surface-review-ui.mjs', './camera-path.mjs', './camera-tour-ui.mjs', './camera-tour-video.mjs', './objectify-core.mjs', './objectify-ui.mjs', './objectify.css',
+  './detections.mjs', './detect-client.mjs', './detect-worker.mjs', './surface-review-ui.mjs', './reconstructed-views-ui.mjs', './mesh-sensor-data.mjs', './camera-path.mjs', './camera-tour-ui.mjs', './camera-tour-video.mjs', './objectify-core.mjs', './objectify-ui.mjs', './objectify.css',
   './project-review.mjs', './project-review-ui.mjs', './project-review.css', './review-page.mjs', './review.html',
   '../arena/site-renderer.js',
   './projects.html', './projects.css', './projects-ui.mjs', './projects-client.mjs', './projects-sha256.mjs', './projects-api.openapi.json',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', '../arena/site-core.js'];
+  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', '../arena/site-core.js', '../walk/walk-zip.mjs',
+  '../brand/brand.css', '../brand/brand-3d.mjs', '../brand/fonts/newsreader-latin-300-normal.woff2', '../brand/fonts/newsreader-latin-400-normal.woff2'];
 // The module graph imports one file outside /world/ (RoomPlan/Arena import); without it the shell cannot start offline.
 const TASK_RUNTIME = [
   '/arena/deformable/rope-physics.js', '/arena/deformable/vendor/mujoco.js', '/arena/deformable/vendor/mujoco.wasm', '/world/vendor/robot-task-zip.mjs', '/world/vendor/robot-task-3d.mjs',
 ];
-const SHARED = ['/arena/site-core.js', '/arena/site-renderer.js'];
+const SHARED = ['/arena/site-core.js', '/arena/site-renderer.js', '/walk/walk-zip.mjs'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -61,7 +64,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method === 'GET' && url.origin === location.origin && url.pathname === '/world/') {
     e.respondWith(fetch(e.request).catch(() => caches.match('./index.html'))); return;
   }
-  if (e.request.method !== 'GET' || url.origin !== location.origin || !(url.pathname.startsWith('/world/') || SHARED.includes(url.pathname))) return;
+  // /brand/ holds the shared brand layer the World imports (brand.css, fonts, brand-3d.mjs): served from the cache offline too.
+  if (e.request.method !== 'GET' || url.origin !== location.origin || !(url.pathname.startsWith('/world/') || url.pathname.startsWith('/brand/') || SHARED.includes(url.pathname))) return;
   e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put(e.request, r.clone())); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
 });

@@ -1,0 +1,87 @@
+/* The API guide, trust and status pages: BrainSNN's one dark register, the same as the Workspace and the developer
+   platform. It does not load world.css (the World Builder sheet), so its colours come only from these tokens. */
+:root {
+  --g-bg: #0b0f15; --g-surface: #121822; --g-sunk: #0e131b; --g-line: #232c38; --g-line-strong: #33404f;
+  --g-text: #e9eef5; --g-muted: #a9b4c2; --g-faint: #8f9bab;
+  --g-accent: #68eaff; --g-accent-strong: #9cf2ff; --g-on-accent: #04141a; --g-code: #b7eef2;
+  --g-ok: #5fd3a3; --g-bad: #ff8a80;
+  color-scheme: dark;
+  --g-font: var(--b-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --g-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+body.api-guide { --b-focus: var(--g-accent); margin: 0; background: var(--g-bg); color: var(--g-text); font: 16px/1.6 var(--g-font); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+/* Site header: same links as the rest of BrainSNN, all leading into the workspace. */
+/* The same height and spacing as the React site header (public-nav), so every page's header lines up. */
+header.nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; max-width: 1100px; min-height: 78px; margin: 0 auto; padding: 8px 20px; border-bottom: 1px solid var(--g-line); }
+header.nav .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; color: var(--g-text); text-decoration: none; }
+header.nav .brand strong { font-size: 15px; }
+header.nav nav { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+header.nav nav a, header.nav .nav-more summary { color: var(--g-muted); text-decoration: none; font-size: .92rem; cursor: pointer; }
+header.nav nav a:hover, header.nav .nav-more summary:hover { color: var(--g-text); }
+header.nav nav a[aria-current] { color: var(--g-accent); font-weight: 600; }
+.nav-more { position: relative; }
+.nav-more summary { list-style: none; }
+.nav-more summary::-webkit-details-marker { display: none; }
+.nav-more > div { position: absolute; z-index: 10; right: 0; top: calc(100% + 6px); display: grid; gap: 2px; min-width: 200px; padding: 10px; background: var(--g-surface); border: 1px solid var(--g-line); border-radius: 12px; box-shadow: 0 18px 40px -24px rgba(16, 24, 32, .4); }
+.nav-more > div a { padding: 6px 8px; border-radius: 8px; }
+.nav-action { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--g-accent); color: var(--g-on-accent) !important; text-decoration: none; font-weight: 600; font-size: .9rem; }
+
+/* Reading column */
+main { max-width: 1000px; margin: 0 auto; padding: 0 20px 64px; }
+section { padding: 40px 0; border-bottom: 1px solid var(--g-line); }
+h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.08; margin: 8px 0 18px; }
+h1 em { font-style: normal; color: var(--g-accent); }
+h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.2; margin: 6px 0 12px; letter-spacing: -.01em; }
+.eyebrow { margin: 0 0 8px; font: 600 .75rem/1.4 var(--g-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--g-faint); }
+p, li { color: var(--g-muted); }
+strong { color: var(--g-text); }
+main a { color: var(--g-accent); text-decoration: underline; text-underline-offset: 3px; }
+main a:hover { color: var(--g-accent-strong); }
+a.primary, button.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--g-accent); color: var(--g-on-accent) !important; font: 600 .95rem/1 var(--g-font); text-decoration: none !important; cursor: pointer; }
+a.primary:hover, button.primary:hover { background: var(--g-accent-strong); }
+.platform-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.platform-cta span { font-size: .9rem; }
+
+/* Code and tables */
+code { font-family: var(--g-mono); font-size: .86em; color: var(--g-code); background: var(--g-sunk); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+pre { padding: 18px; background: var(--g-sunk); border: 1px solid var(--g-line); border-radius: 12px; overflow: auto; font-size: .82rem; line-height: 1.55; }
+pre code { background: none; padding: 0; }
+.table-scroll { overflow: auto; border: 1px solid var(--g-line); border-radius: 12px; background: var(--g-surface); }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--g-line); }
+th { color: var(--g-text); background: var(--g-sunk); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td { color: var(--g-muted); }
+details { margin: 12px 0; }
+
+/* Waitlist and pilot request form */
+.waitlist { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 36px; align-items: start; }
+.waitlist ul { margin: 14px 0 0; padding-left: 18px; }
+.waitlist li { margin: 6px 0; }
+.waitlist-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 22px; border: 1px solid var(--g-line); border-radius: 14px; background: var(--g-surface); }
+.waitlist-form label { display: grid; gap: 6px; font-size: .85rem; color: var(--g-text); }
+.waitlist-form .wide { grid-column: 1 / -1; }
+.waitlist-form .hint { font-size: .8rem; color: var(--g-faint); }
+.waitlist-form input, .waitlist-form select, .waitlist-form textarea { min-height: 44px; padding: 8px 12px; font: inherit; font-size: .95rem; color: var(--g-text); background: var(--g-bg); border: 1px solid var(--g-line-strong); border-radius: 10px; }
+.waitlist-form textarea { min-height: 88px; resize: vertical; }
+.waitlist-form .consent { grid-template-columns: auto 1fr; align-items: start; gap: 10px; color: var(--g-muted); font-size: .85rem; }
+.waitlist-form .consent input { width: 20px; height: 20px; min-height: 0; margin-top: 2px; accent-color: var(--g-accent); }
+.waitlist-form .wl-submit { justify-self: start; }
+.waitlist-form .wl-submit:disabled { opacity: .6; cursor: default; }
+.waitlist-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.waitlist-status { margin: 0; font-size: .9rem; min-height: 1.4em; }
+.waitlist-status[data-kind=error] { color: var(--g-bad); }
+.waitlist-status[data-kind=done] { color: var(--g-ok); font-weight: 600; }
+
+footer { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; color: var(--g-faint); font-size: .85rem; }
+footer a { color: var(--g-accent); }
+
+@media (max-width: 720px) {
+  header.nav nav { order: 3; flex: 1 1 100%; }
+  .waitlist { grid-template-columns: 1fr; gap: 20px; }
+  .waitlist-form { grid-template-columns: 1fr; }
+}

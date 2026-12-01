@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Bot, Move, Star } from 'lucide-react';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { track } from '../lib/analytics.js';
 import '@fontsource/newsreader/latin-300.css';
@@ -11,7 +11,7 @@ import '../styles/front-door.css';
 const DOORS = [
   {
     id: 'walk',
-    href: '/walk/',
+    href: '/world/?open=walk',
     kicker: 'On your phone',
     title: 'Walk',
     lead: 'Walk a space and tap features as you pass them. Get a map, photos and video, and export GeoPackage, GPX or CSV.',
@@ -23,15 +23,15 @@ const DOORS = [
     id: 'world',
     href: '/world/',
     kicker: 'In the browser',
-    title: 'World Builder',
-    lead: 'Turn a walk video, photos or a scan into an editable 3D world. Move objects, try a robot route and export the scene.',
+    title: 'The workspace',
+    lead: 'One verified 3D model of your space, with renovation and robotics tools on top. Compare it with a building model, try a robot route, or open any BrainSNN tool beside it.',
     limit: 'Scale stays unverified until you check a known length. Robot routes are planning previews, not physical execution.',
-    action: 'Open World Builder',
+    action: 'Open the workspace',
     art: 'world',
   },
   {
     id: 'api',
-    href: '/platform/',
+    href: '/world/?open=developer-platform',
     kicker: 'For developers',
     title: 'API',
     lead: 'Try every call in a sandbox, then use your key: projects, evidence, client review, keys and usage, plus processing for captures.',
@@ -54,12 +54,12 @@ const LOOP = [
 const FORMATS = ['USD', 'glTF', 'IFC4', 'Nav2 map', 'DXF', 'GeoPackage'];
 
 const MORE = [
-  { href: '/agent-lab', label: 'Agent Lab' },
-  { href: '/arena/', label: 'Robot Arena' },
-  { href: '/scan', label: 'Capture studio' },
-  { href: '/office', label: 'Review' },
-  { href: '/evidence', label: 'Evidence' },
-  { href: '/lab', label: 'Lab' },
+  { href: '/world/?open=agent-lab', label: 'Agent Lab' },
+  { href: '/world/?open=move-blocks-with-a-robot-arm', label: 'Robot Arena' },
+  { href: '/world/?open=photo-video-studio', label: 'Capture studio' },
+  { href: '/world/?open=review-office', label: 'Review' },
+  { href: '/world/?open=held-out-evidence', label: 'Evidence' },
+  { href: '/world/?area=labs', label: 'Labs' },
 ];
 
 function DoorArt({ kind }) {
@@ -118,7 +118,7 @@ function AdaptScene() {
 /** The homepage: what BrainSNN does, how the engine keeps a site current, and three ways in. */
 export function FrontDoor() {
   useEffect(() => {
-    document.title = 'BrainSNN | Walk a space, build its world';
+    document.title = 'BrainSNN | Can the robot get through?';
     track('front_door_viewed');
   }, []);
 
@@ -129,17 +129,25 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">Spatial intelligence for robots</p>
-          <h1 id="fd-title">Map a space. Build its world. <span>Test a robot in it.</span></h1>
-          <p className="fd-lead">Start with a phone walk, open it as a 3D world, or call the same pipeline from your own code.</p>
+          <p className="fd-eyebrow">A free game about real rooms</p>
+          <h1 id="fd-title">Can the robot <span>get through?</span></h1>
+          <p className="fd-lead">Move things in a room and help a robot find its way. Short routes win stars. Then try it with a room of your own.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/api.html#site-pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/platform/" onClick={() => track('front_door_opened', { door: 'platform-hero' })}>Try the API</a>
+            <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/companies/" onClick={() => track('front_door_opened', { door: 'companies' })}>For companies</a>
           </div>
         </section>
 
+        <section className="fd-steps" aria-label="How it works">
+          <ol>
+            <li><span className="fd-step-icon" aria-hidden="true"><Move size={30} /></span><strong>1. Move things</strong><span>Pick a box and move it.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Bot size={30} /></span><strong>2. Send the robot</strong><span>Press Go and watch it drive.</span></li>
+            <li><span className="fd-step-icon" aria-hidden="true"><Star size={30} /></span><strong>3. Win stars</strong><span>Then try a room of your own.</span></li>
+          </ol>
+        </section>
+
         <section className="fd-formats" aria-labelledby="fd-formats-title">
-          <p id="fd-formats-title" className="fd-eyebrow">Delivered in the formats your team already uses</p>
+          <p id="fd-formats-title" className="fd-eyebrow">Works with the files builders and robot makers already use</p>
           <ul>{FORMATS.map((format) => <li key={format}>{format}</li>)}</ul>
         </section>
 
@@ -166,7 +174,7 @@ export function FrontDoor() {
             <p className="fd-eyebrow">Spatial intelligence engine</p>
             <h2 id="fd-engine">The map stays true after the site changes.</h2>
             <p>In rendered rooms with known answers — moved crates, plain boxes, thin poles, low steps, overhangs — robots kept their clearance in 20 of 21 scenarios. The one miss was an object no camera saw. A real room is next.</p>
-            <a className="fd-band-link" href="/platform/">Drop a box in the planner <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-band-link" href="/world/?open=developer-platform">Drop a box in the planner <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </section>
 
@@ -194,8 +202,8 @@ export function FrontDoor() {
           <h2 id="fd-closing-title">Bring us one site.</h2>
           <p>A phone walk of one building, checked and delivered as a scene, a map and a route report your robot team can load.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/api.html#site-pilot">Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/platform/">Open the platform</a>
+            <a className="fd-pill fd-pill-primary" href="/world/?open=site-pilot">Request a site pilot <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/world/?open=developer-platform">Open the platform</a>
           </div>
         </section>
 

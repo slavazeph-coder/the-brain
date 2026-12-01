@@ -49,9 +49,9 @@ const CLASSIC_HOME = {
 
 const WORLD = {
   positioning: 'world-builder-v1',
-  title: 'BrainSNN | World Builder',
-  description: 'Explore a practice room in the BrainSNN World Builder Playground. Move objects, try a robot route or bring your own photos and phone walkthrough.',
-  heading: 'World Builder Playground',
+  title: 'BrainSNN | Workspace',
+  description: 'Explore a practice room in the BrainSNN Workspace, built on World Builder: one verified model of a space for renovation and robotics. Move objects, try a robot route or bring your own photos and phone walkthrough.',
+  heading: 'BrainSNN Workspace',
   body: [
     'Open the practice room to move objects and try a robot. Find a tool brings together scans, drawings, robot activities and saved projects.',
     'Single-photo depth and generative previews do not establish metric scale or hidden geometry. Review independent measurements, obstacles and unknown areas before planning.',
@@ -83,13 +83,14 @@ const AGENT_LAB = {
   links: [{ path: '/app', label: 'Creative Engine' }, { path: '/evidence', label: 'Evidence' }],
 };
 
-// The homepage: three doors (Walk, World Builder, API). Unknown paths fall back to it.
+// The homepage: the robot game first, then the three doors (Walk, World Builder, API). Unknown paths fall back to it.
 const HOME = {
-  positioning: 'walk-world-api-v1',
-  title: 'BrainSNN | Walk a space, build its world, test a robot',
-  description: 'Map a space with your phone in BrainSNN Walk, open it as an editable 3D world in World Builder, or call the same pipeline through the API.',
-  heading: 'Map a space. Build its world. Test a robot in it.',
+  positioning: 'robot-game-v1',
+  title: 'BrainSNN | Can the robot get through?',
+  description: 'A free game about real rooms: move things, send the robot, win stars. Companies use BrainSNN to turn a phone video of a building into a checked 3D site for robots, plans and renovations.',
+  heading: 'Can the robot get through?',
   body: [
+    'Game: move things in a room and send a robot through it. Short routes win stars. Routes are worked out by the BrainSNN planner; it is a game about planning, not a test of a real robot.',
     'Walk: walk a space with your phone and tap features as you pass them. Export GeoPackage, GPX or CSV. Map position comes from the phone’s own GPS accuracy; shapes and distances are not measured.',
     'World Builder: turn a walk video, photos or a scan into an editable 3D world, move objects and try a robot route. Scale stays unverified until you check a known length, and robot routes are planning previews, not physical robot execution.',
     'API: try every call of the World Projects API in a browser sandbox, then call it from your own code: projects, evidence, client review, keys and usage, plus processing for captures. Access is by pilot key.',

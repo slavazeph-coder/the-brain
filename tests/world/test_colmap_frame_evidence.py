@@ -104,7 +104,8 @@ def test_video_deduplication_retains_accepted_resampled_indices_without_invented
     assert [frame['resampledOutputIndex'] for frame in capture['frames']] == [0, 1, 3, 4, 5, 6, 7]
     assert [frame['image'] for frame in capture['frames']] == [f'image_{i:04d}.jpg' for i in range(7)]
     for frame in capture['frames']:
-        assert frame['timestamp'] is None and frame['sourceToFramePixelCenter'] is None
+        assert frame['timestamp'] is None
+        assert frame['sourceToFramePixelCenter'] == [[1,0,0],[0,1,0],[0,0,1]]
         assert frame['sourceSha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
         assert frame['preparation']['preparedSha256'] == hashlib.sha256((images / frame['image']).read_bytes()).hexdigest()
     assert 'not a source PTS' in capture['timestamp_evidence']

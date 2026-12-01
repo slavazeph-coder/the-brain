@@ -79,7 +79,7 @@ No email invitation is sent and no verified legal identity is established. A nam
 | `reader` | `project:read`, `processing:read` |
 | `editor` | Reader scopes plus `project:write`, `processing:write` |
 | `reviewer` | Editor scopes plus `review:decide` |
-| `admin` | Reviewer scopes plus `keys:manage` |
+| `admin` | Reviewer scopes plus `keys:manage`, `audit:read` and `project:delete` (keys issued before Dec 2026 have only `keys:manage`: they read the audit log but cannot delete) |
 
 An issued key can have a smaller scope set than its role. It cannot have scopes outside that role. Keys default to a 30-day expiry; the maximum explicit expiry is 366 days. A processing scope alone does not configure a worker or grant an engine.
 
@@ -121,6 +121,8 @@ Project-record mutations use POST, `Content-Type: application/json`, and an `Ide
 | Export manifest and inline sources | `GET /projects/{id}/export` | `project:read` |
 | Inspect usage | `GET /usage` | `project:read` |
 | Manage key metadata/lifecycle | `GET/POST /keys`, `POST /keys/{id}/revoke` | `keys:manage` |
+| Read the audit log (newest first, 100 per page) | `GET /audit`, `GET /audit/pages/{cursor}` | `audit:read` or `keys:manage` |
+| Delete a project and its stored files | `POST /projects/{id}/delete` with `{confirm_title}` | `project:delete` |
 
 The current API lists at most 100 projects and does not accept pagination/query parameters on project routes. The processing bridge has its own native offset query for chunk upload.
 

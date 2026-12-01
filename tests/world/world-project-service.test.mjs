@@ -364,8 +364,10 @@ test('project ledger: monthly usage meter counts each workspace separately and e
 
 test('project ledger: operator bootstrap from a key digest is idempotent and never needs the plaintext key',async()=>{
   const pool=await createProjectTestPool();
-  const token=`bsk_${'A'.repeat(20)}${'b'.repeat(23)}`;
-  const spec={tenant_id:'pilot-owner',tenant_name:'BrainSNN pilot',actor_name:'Owner pilot',role:'admin',
+  // Its own workspace and key, so the first start really bootstraps even on a database an earlier run left behind.
+  const tenantId=`pilot-owner-${randomUUID().slice(0,8)}`;
+  const token=`bsk_${randomUUID().replace(/-/g,'')}${'b'.repeat(11)}`;
+  const spec={tenant_id:tenantId,tenant_name:'BrainSNN pilot',actor_name:'Owner pilot',role:'admin',
     key_sha256:sha(token),expires_at:new Date(stamp+30*86400000).toISOString()};
   const warnings=[],logs=[];const warn=console.warn,log=console.log;
   console.warn=message=>warnings.push(String(message));console.log=message=>logs.push(String(message));
@@ -374,25 +376,70 @@ test('project ledger: operator bootstrap from a key digest is idempotent and nev
     const first=await start({WORLD_PROJECT_BOOTSTRAP_JSON:JSON.stringify(spec)});
     const web=await host(first);
     const me=await fetch(web.base+'/me',{headers:{Authorization:`Bearer ${token}`}}).then(r=>r.json());
-    assert.equal(me.tenant.id,'pilot-owner');assert.equal(me.actor.name,'Owner pilot');assert.equal(me.actor.role,'admin');
+    assert.equal(me.tenant.id,tenantId);assert.equal(me.actor.name,'Owner pilot');assert.equal(me.actor.role,'admin');
     assert.ok(me.scopes.includes('processing:write'));
     await web.close();await first.close();
     // A restart with the same configuration changes nothing.
     const again=await start({WORLD_PROJECT_BOOTSTRAP_JSON:JSON.stringify(spec)});await again.close();
-    const keys=(await pool.query("SELECT count(*) AS n FROM brainsnn_world_keys WHERE tenant_id='pilot-owner'")).rows[0];
+    const keys=(await pool.query('SELECT count(*) AS n FROM brainsnn_world_keys WHERE tenant_id=$1',[tenantId])).rows[0];
     assert.equal(Number(keys.n),1);
     assert.equal(logs.filter(line=>line.includes('bootstrapped')).length,1);
     // The plaintext never reaches the database.
-    const stored=(await pool.query("SELECT digest,created_by FROM brainsnn_world_keys WHERE tenant_id='pilot-owner'")).rows[0];
+    const stored=(await pool.query('SELECT digest,created_by FROM brainsnn_world_keys WHERE tenant_id=$1',[tenantId])).rows[0];
     assert.equal(stored.digest,sha(token));assert.equal(stored.created_by,'operator-bootstrap');
     // Bad values warn and skip; the API still starts for everyone else.
     for(const bad of ['{not json',JSON.stringify({...spec,key_sha256:sha('other'),expires_at:new Date(stamp-1000).toISOString()}),
       JSON.stringify({...spec,key_sha256:'short'}),JSON.stringify({...spec,key_sha256:sha('another'),tenant_name:'Renamed workspace'})]){
       const service=await start({WORLD_PROJECT_BOOTSTRAP_JSON:bad});
-      assert.equal((await service.store.tenant(pool,'pilot-owner')).name,'BrainSNN pilot','an existing workspace is never renamed');
+      assert.equal((await service.store.tenant(pool,tenantId)).name,'BrainSNN pilot','an existing workspace is never renamed');
       await service.close();
     }
     assert.equal(warnings.filter(line=>line.includes('bootstrap skipped')).length,4,warnings.join('\n'));
     assert.ok(warnings.every(line=>!line.includes(token)));
   } finally { console.warn=warn;console.log=log;await pool.end(); }
+});
+
+// Audit log and deletion (src/server/worldProjectGovernance.js; docs/enterprise-readiness.md).
+test('the audit log pages newest first across credential and project events, and records exports', async () => {
+  const f=await fixture();
+  try {
+    const p=await createProject(f,'Audit fixture');
+    for(let i=0;i<120;i++){f.setTime(stamp+1000+i);await source(f,(await f.call(`/projects/${p.id}`)).data.project,`note ${i}`);}
+    f.setTime(stamp+5000);
+    assert.equal((await f.call(`/projects/${p.id}/export`,{token:f.reader.token})).status,200);
+    const first=await f.call('/audit');
+    assert.equal(first.status,200);assert.equal(first.data.entries.length,100);assert.ok(first.data.next);
+    assert.equal(first.data.entries[0].type,'project.exported');assert.equal(first.data.entries[0].actor.name,'Read only');
+    assert.equal(first.data.entries[0].project_id,p.id);
+    const second=await f.call(`/audit/pages/${first.data.next}`);
+    assert.equal(second.status,200);
+    const all=[...first.data.entries,...second.data.entries];
+    assert.equal(new Set(all.map(e=>e.id)).size,all.length,'no entry appears on two pages');
+    for(let i=1;i<all.length;i++)assert.ok(all[i-1].at>=all[i].at,'newest first');
+    // 4 credentials, the project, 120 sources and the export.
+    assert.equal(all.length,126);assert.equal(second.data.next,null);
+    assert.deepEqual(all.filter(e=>e.category==='security').map(e=>e.type).sort(),['key.created','key.created','key.created','key.created','project.exported']);
+    // A credential event names who acted, not the role of the key they issued.
+    const issued=await f.call('/keys',{method:'POST',body:{actor_name:'Visiting reviewer',role:'reviewer'}});assert.equal(issued.status,201);
+    const created=(await f.call('/audit')).data.entries.find(e=>e.type==='key.created'&&e.detail.key_id===issued.data.key.id);
+    assert.deepEqual([created.actor.name,created.actor.role,created.detail.role],['Provisioned administrator','admin','reviewer']);
+    assert.equal((await f.call('/audit/pages/AAAAAAAAAAAA')).data.error.code,'invalid-cursor');
+    assert.equal((await f.call('/audit',{token:f.editor.token})).status,403);
+    assert.equal((await f.call('/audit',{method:'POST',body:{}})).status,405);
+  } finally { await f.close(); }
+});
+
+test('admin keys issued before deletion existed can read the audit log but cannot delete', async () => {
+  const f=await fixture();
+  try {
+    const older=await f.service.provisionKey({tenant_id:f.tenant.id,actor_name:'Earlier administrator',role:'admin',
+      scopes:['project:read','project:write','review:decide','processing:read','processing:write','keys:manage']});
+    const p=await createProject(f,'Keep me');
+    assert.equal((await f.call('/audit',{token:older.token})).status,200);
+    const refused=await f.call(`/projects/${p.id}/delete`,{method:'POST',token:older.token,body:{confirm_title:'Keep me'}});
+    assert.equal(refused.status,403);assert.match(refused.data.error.message,/project:delete/);
+    const unknown=await f.call(`/projects/${p.id}/delete`,{method:'POST',body:{confirm_title:'Keep me',cascade:true}});
+    assert.equal(unknown.status,422,'unknown fields are refused');
+    assert.equal((await f.call(`/projects/${p.id}`)).status,200);
+  } finally { await f.close(); }
 });

@@ -5,6 +5,11 @@ set -eu
 mkdir -p "$WORLD_WORKER_DIR"
 umask 077
 export WORLD_ADAPTERS_FILE="${WORLD_ADAPTERS_FILE:-/app/robotics/world_worker/deploy/railway/adapters.json}"
+# Activation is explicit and fails closed without the build qualification.
+if [ "${WORLD_REGISTERED_MESH_ENABLED:-0}" = "1" ]; then
+  /opt/worker/bin/python /app/robotics/world_worker/deploy/railway/mesh_profile.py --base "$WORLD_ADAPTERS_FILE" > /tmp/mesh-adapters.json
+  export WORLD_ADAPTERS_FILE=/tmp/mesh-adapters.json
+fi
 /opt/worker/bin/python /app/robotics/world_worker/deploy/railway/tenants.py > /tmp/tenants.json
 export WORLD_TENANTS_FILE=/tmp/tenants.json
 # The operator credential is never handed to anyone: a fresh one each start unless the operator sets their own.

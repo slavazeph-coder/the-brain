@@ -9,10 +9,11 @@
   <link rel="stylesheet" href="./splat-lamp.css">
   <link rel="stylesheet" href="./scan-workshop.css">
   <script>if (window.frameElement?.id === "scan-workshop-frame") document.documentElement.classList.add("in-workspace");</script>
+<link rel="stylesheet" href="/brand/brand.css">
 </head>
 <body>
   <a class="skip" href="#asset">Skip to asset controls</a>
-  <header class="nav"><a class="brand" href="./index.html"><strong>Brain<span>SNN</span></strong><small>ASSET VIEWER</small></a><a href="./index.html">← World Builder</a></header>
+  <header class="nav"><a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true">B</span><strong>Brain<span>SNN</span></strong><small>ASSET VIEWER</small></a><a href="./index.html">← Workspace</a></header>
   <main><section class="scan-workshop">
     <h1>Arrange a room</h1>
     <p class="scan-intro">Try moving the coral chair in the practice room. You can also open a scan from your device.</p>
@@ -28,7 +29,7 @@
       <label>Point display size<input id="point-size" type="range" min="0.25" max="3" step="0.05" value="1" disabled></label>
     </div>
     <p class="micro" id="viewer-help">Drag to orbit · pinch or scroll to zoom · two-finger drag or Shift-drag to pan · focus the view and use WASD / arrow keys to move, + / − to zoom, 0 to reset.</p>
-    <div class="viewer-stage"><canvas id="asset-canvas" style="width:100%;height:100%" tabindex="0" aria-label="Interactive 3D visual asset" aria-describedby="viewer-help"></canvas></div>
+    <div class="viewer-stage" style="position:relative"><div class="b3d-empty" id="viewer-empty"><p class="b3d-empty-title">Nothing loaded yet</p><p>Open the practice reading room to see a scanned space, or bring your own PLY, SPLAT or GLB.</p><button type="button" data-empty-example="reading">Open the reading room</button></div><canvas id="asset-canvas" style="width:100%;height:100%" tabindex="0" aria-label="Interactive 3D visual asset" aria-describedby="viewer-help"></canvas></div>
     <p id="viewer-status" role="status" class="statusbar">Choose a practice room or open your own file.</p>
     <div id="mesh-stage" class="viewer-stage" hidden></div>
     <details id="splat-appearance-lamp" hidden>

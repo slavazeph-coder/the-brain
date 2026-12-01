@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "brainsnn-r3f-app/public/world/**"
+      - "brainsnn-r3f-app/public/brand/**"
       - "brainsnn-r3f-app/public/arena/site-core.js"
       - "brainsnn-r3f-app/public/arena/site-renderer.js"
       - "brainsnn-r3f-app/src/arena/site-renderer.js"
@@ -28,6 +29,14 @@ on:
       - "tests/scene_compiler/**"
       - "scripts/world-demo/**"
       - "scripts/world-open4dgs/**"
+      - "scripts/world-site-camera/**"
+      - "scripts/world-factory/**"
+      - "scripts/world-genesis/**"
+      - "scripts/world-mesh-appearance/**"
+      - "scripts/world-mesh-cameras/**"
+      - "scripts/world-mesh-fusion/**"
+      - "scripts/world-mesh-sensors/**"
+      - "robotics/site_camera_detector/**"
       - ".github/workflows/world-builder-checks.yml"
       - ".github/workflows/brainsnn-app-deploy.yml"
   workflow_dispatch:
@@ -43,6 +52,43 @@ permissions:
   contents: read
 
 jobs:
+  mesh-asset-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install local mesh operator dependencies
+        run: python -m pip install -r scripts/world-mesh-appearance/requirements.txt -r scripts/world-mesh-fusion/requirements.txt pytest==9.1.1
+      - name: Check calibrated mesh, photo coverage and aligned views
+        run: python -m pytest -q tests/world/test_mesh_*.py
+  mesh-interchange-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.11"
+      - name: Install native Blender and interchange dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libx11-6 libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgomp1
+          python -m pip install -r scripts/world-mesh-appearance/requirements.txt bpy==4.2.23 pytest==9.1.1
+          sed '1c#!/usr/bin/env python3' robotics/world_worker/deploy/railway/blender > "$RUNNER_TEMP/brainsnn-blender"
+          chmod +x "$RUNNER_TEMP/brainsnn-blender"
+          "$RUNNER_TEMP/brainsnn-blender" --version
+      - name: Require actual FBX and USDZ exports and geometry re-import
+        run: |
+          BRAINSNN_INTERCHANGE_BLENDER="$RUNNER_TEMP/brainsnn-blender" python -m pytest -q tests/world/test_mesh_interchange.py
   world-contracts:
     runs-on: ubuntu-24.04
     # Bound each download phase separately, leaving time for the unchanged tests on a cold runner.
@@ -141,6 +187,11 @@ jobs:
         with:
           path: ~/apt-archives
           key: world-apt-ubuntu-24.04-${{ hashFiles('tests/world/requirements-ci.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Doorway field records, camera measurements and IFC openings
+        run: |
+          python -m pytest -q tests/world/test_doorway_*.py tests/world/test_raster_orientation.py \
+            tests/world/test_camera_scene.py tests/world/test_room_pilot.py tests/world/test_route_memory.py \
+            tests/scene_compiler/test_nav2_floor_support.py
       - name: Held-out appearance membership on authored frames
         run: python -m pytest tests/world/test_appearance_holdout.py -q
       - name: Restore browsers matching the Node review driver
@@ -189,7 +240,7 @@ jobs:
         working-directory: brainsnn-r3f-app
         run: node scripts/build-deformable.mjs --engine-only
       - name: Registered survey and bounded depth worker contracts without model downloads
-        run: python -m pytest tests/world/test_bim_workbench_handoff.py tests/world/test_depth_sequence.py tests/world/test_depth_pro2_backend.py -q
+        run: python -m pytest tests/world/test_bim_workbench_handoff.py tests/world/test_depth_sequence.py tests/world/test_depth_reprojection.py tests/world/test_depth_pro2_backend.py tests/world/test_surface_handoff.py -q
       - name: Robot capability physics, telemetry, arm checks and recorder lifecycle
         timeout-minutes: 5
         run: |
@@ -226,6 +277,11 @@ jobs:
       - name: Build production app
         working-directory: brainsnn-r3f-app
         run: npm run build
+      - name: Doorway intake, worksheets and field report in the built Workspace
+        run: |
+          python tests/world/doorway_field_browser_smoke.py
+          python tests/world/doorway_field_worksheet_browser.py
+          python tests/world/qualification_browser_smoke.py
       - name: Real HTTP desktop and phone-sized Chromium and WebKit flows
         env:
           WORLD_URL: http://127.0.0.1:4180/
@@ -249,9 +305,13 @@ jobs:
           python tests/world/browser_smoke.py
           # Every BrainSNN layer stays reachable: routes, the Creative Engine scan-to-approval flow and its APIs.
           python tests/world/layers_browser_smoke.py
+          # One playground: every BrainSNN tool opens in the workbench beside the world, deep links included.
+          python tests/world/playground_browser_smoke.py
           WORLD_URL=http://127.0.0.1:4180/world/index.html python tests/world/playground_help_browser_smoke.py
           # Robot-first setup: robot and world cards, Let it try, camera buttons, tap-to-choose, undo/redo, contrast, phone sizes.
           WORLD_URL=http://127.0.0.1:4180/world/index.html python tests/world/robot_setup_browser_smoke.py
+          # The robot game: every level played by clicks and taps, arrows follow the screen, challenge link, companies page.
+          WORLD_URL=http://127.0.0.1:4180/world/game.html python tests/world/robot_game_browser_smoke.py
           python tests/world/fleet_learning_browser_smoke.py
           python tests/world/fleet_evaluation_browser_smoke.py
           # Sense -> map -> A* -> MPPI on the sample floor: crate drop and replan, then a short paired trial whose
@@ -330,8 +390,37 @@ jobs:
         env:
           WORLD_BROWSERS: chromium,webkit
         run: python tests/world/facility_browser_smoke.py
-      - name: As-built IFC placements, unit conversion and source-preserving readback
-        run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py -q
+      - name: Scheduled work, doorway holds and source-bound replay on desktop and phone
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/work_schedule_browser_smoke.py
+      - name: Site camera admission, video sampling and pinned detector geometry
+        run: python -m pytest -q tests/world/test_site_camera_detector.py tests/world/test_site_camera_job.py tests/world/test_layer_worker.py tests/world/test_pklot_proxy.py
+      - name: Fixed-camera delivery bay review on desktop and phone
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/site_camera_browser_smoke.py
+      - name: Reviewed delivery bay route comparison on the built map
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/reviewed_bay_route_browser_smoke.py
+      - name: Factory layout and PLC simulation project handoff
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/factory_line_browser_smoke.py
+      - name: Genesis replay admission and comparison
+        run: python -m pytest -q tests/world/test_genesis_tabletop_replay.py
+      - name: Paired tabletop layouts and controller results on phones
+        env:
+          WORLD_BROWSERS: chromium,webkit
+          WORLD_WEB_ROOT: brainsnn-r3f-app/dist
+        run: python tests/world/robot_task_browser_smoke.py --batch-only
+      - name: As-built IFC placements, units and construction schedule readback
+        run: python -m pytest tests/world/test_asbuilt_update.py tests/world/test_asbuilt_jobs.py tests/world/test_work_schedule_ifc.py -q
       - name: MetricTrail camera comparison and offline route evidence
         run: python -m pytest tests/world/test_metrictrail_trial.py tests/world/test_comparison_metrictrail.py tests/world/test_fleet_field_trial.py -q
       - name: As-built linked views, reviewed IFC updates and held-out reference scoring

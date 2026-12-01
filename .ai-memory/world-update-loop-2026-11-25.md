@@ -132,3 +132,18 @@ footprints.
   committed issuance response, retries the form and verifies one credential for that person.
 - Independent service instances collided in the PostgreSQL catalog during first startup. World Projects now
   runs schema initialization in one transaction under a schema-specific advisory lock.
+
+## Shipped (Nov 28): #342 merged as 5ef21fe5, and a post-deploy browser check
+
+- **#342:** sandbox scope, replay and evidence parity; the client review keeps a typed reason across reloads; toy
+  labels; World Projects schema initialization under an advisory lock with a migration receipt; world-contracts CI
+  budget 40 minutes (the runner got about 25% slower and hit the 30-minute cap).
+- **Post-deploy check:** `tests/world/live-site-check.mjs` now runs in `brainsnn-live-verify.yml` after every website
+  deploy. It drives the homepage, `/platform/` (sandbox sample site → confirm → approve, explorer create + replay, docs,
+  phone) with axe and console checks, and runs the JS quickstart exactly as copied against the live status endpoint.
+  It reads public URLs only; every write stays in the in-tab sandbox.
+- **Freshness rule:** prove a build is live with sha256 equality of served `public/` files against the checkout, never
+  with strings picked from one build. Run against #340 production, it flagged exactly the four files #342 changed.
+- **Run it by hand:** `NODE_USE_ENV_PROXY=1 node tests/world/live-site-check.mjs` (`LIVE_URL`, `LIVE_CHECK_OUT`).
+- **Test isolation:** the bootstrap test in `world-project-service.test.mjs` uses its own tenant and token, so it
+  passes on a database an earlier run left behind (it failed on a reused Postgres before).

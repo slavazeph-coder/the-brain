@@ -14,10 +14,13 @@ export function createSoftwareTwinView(container,{parts,onSelect=()=>{},onView=(
   const getView=()=>({yaw,pitch,zoom,target:[...target]}),changed=()=>{draw();onView(getView());};
   function setView(v){if(![v.yaw,v.pitch,v.zoom,...(v.target??centre)].every(Number.isFinite)||v.zoom<=0)return;({yaw,pitch,zoom}=v);target=[...(v.target??centre)];draw();}
   const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]];
+  function projection(width,height){
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),scale=Math.min(width/(span*1.4),height/(span*.85))*zoom;
+    return p=>{const [x,y,z]=p.map((n,i)=>n-target[i]),d=x*sy+z*cy;return [width/2+(x*cy-z*sy)*scale,height/2+(d*sp-y*cp)*scale,d*cp+y*sp];};
+  }
   function draw(){if(disposed)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
     if(disposed)return;const {width,height}=container.getBoundingClientRect();if(!width||!height)return;svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
-    const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),scale=Math.min(width/(span*1.4),height/(span*.85))*zoom;
-    const project=p=>{const [x,y,z]=p.map((n,i)=>n-target[i]),d=x*sy+z*cy;return [width/2+(x*cy-z*sy)*scale,height/2+(d*sp-y*cp)*scale,d*cp+y*sp];},records=[];
+    const project=projection(width,height),records=[];
     geometries.forEach(({p,corners,color})=>{if(isolate&&p.componentId!==selected&&!p.floor)return;const vertices=corners.map(v=>project(point(matrices[p.componentId],v)));
       faces.forEach((indices,i)=>{const pts=indices.map(j=>vertices[j]),node=document.createElementNS(NS,'polygon');node.setAttribute('points',pts.map(v=>v.slice(0,2).join(',')).join(' '));node.setAttribute('fill',shade(p.componentId===selected?'#65b8c6':color,[.69,.81,.55,1.2,.86,1][i]));node.setAttribute('stroke','#cfecff55');node.setAttribute('stroke-width','.6');node.dataset.componentId=p.componentId;records.push({depth:pts.reduce((s,v)=>s+v[2],0)/4,node});});
     });records.sort((a,b)=>a.depth-b.depth);
@@ -32,5 +35,10 @@ export function createSoftwareTwinView(container,{parts,onSelect=()=>{},onView=(
   function key(e){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','0','+','-'].includes(e.key))return;e.preventDefault();if(e.key==='0')reset();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(e.key==='ArrowUp')pitch=Math.min(1.2,pitch+.12);if(e.key==='ArrowDown')pitch=Math.max(-.8,pitch-.12);if(e.key==='+')zoom=Math.min(4,zoom*1.1);if(e.key==='-')zoom=Math.max(.3,zoom/1.1);changed();}
   svg.addEventListener('pointerdown',pointerDown);svg.addEventListener('pointermove',pointerMove);svg.addEventListener('pointerup',pointerUp);svg.addEventListener('pointercancel',pointerUp);svg.addEventListener('wheel',wheel,{passive:false});svg.addEventListener('keydown',key);
   const observer=new ResizeObserver(draw);observer.observe(container);draw();
-  return {select(id,only=false){selected=id;isolate=only;draw();},pose(value){matrices=value;draw();},reset,getView,setView,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();svg.remove();}};
+  return {select(id,only=false){selected=id;isolate=only;draw();},pose(value){matrices=value;draw();},projectPoint(point){
+    const {width,height}=container.getBoundingClientRect();
+    if(!width||!height)return null;
+    const [x,y]=projection(width,height)(point);
+    return {x:x/width,y:y/height};
+  },reset,getView,setView,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();svg.remove();}};
 }

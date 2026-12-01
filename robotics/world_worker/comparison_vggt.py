@@ -436,6 +436,8 @@ def run(images: Path, out: Path, source: Path, checkpoint: Path, use_ba: bool):
     cameras = {'schema': 'brainsnn.comparison-cameras.v1', 'coordinateFrame': 'vggt-arbitrary',
                'metricVerified': False, 'frames': frames}
     (out / 'cameras.json').write_text(json.dumps(cameras, indent=2, allow_nan=False))
+    for artifact in artifacts:
+        artifact['sha256'] = _hash(out / artifact['name'])
     metadata = {**provenance, 'engine': 'vggt_ba' if use_ba else 'vggt', 'frames': len(frames),
                 'predictedFrames': len(frames), 'registeredFrames': None,
                 'frameStatus': 'predicted cameras, not independently registered/validated cameras',

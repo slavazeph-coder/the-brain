@@ -3,7 +3,9 @@ name: Verify BrainSNN live deploy
 # Runs when Railway's GitHub deploy reports a successful production deployment,
 # or on demand. It proves the live site serves this commit's public files byte
 # for byte and still carries the World Builder, Classic, Arena and analysis
-# release markers. It reads only public URLs and needs no secrets.
+# release markers, then drives the homepage and developer platform in Chromium
+# (tests/world/live-site-check.mjs). It reads only public URLs and needs no
+# secrets: every write happens in the platform's in-tab sandbox.
 
 on:
   deployment_status:
@@ -57,7 +59,8 @@ jobs:
     concurrency:
       group: brainsnn-live-verify-${{ github.event.deployment_status.state || 'manual' }}
       cancel-in-progress: true
-    timeout-minutes: 20
+    # Up to 10 minutes waiting for the new files, 10 for the markers, about 5 for the browser check.
+    timeout-minutes: 30
     steps:
       - name: Checkout the deployed commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -70,7 +73,7 @@ jobs:
         run: |
           # Static World Builder and Arena files are served verbatim from public/,
           # so equal bytes prove this exact build is live (not an older container).
-          files="world/index.html world/app.mjs world/sw.js world/world.css world/world-layer-tools.css world/detections.mjs world/reconstruction-map.mjs world/api.html world/robot-capability.mjs world/robot-capability-physics.mjs world/robot-capability-ui.mjs world/robot-capability.css world/bim-workbench.mjs world/bim-workbench-ui.mjs world/bim-workbench.css world/depth-sequence.mjs world/depth-workbench-ui.mjs world/depth-workbench.css arena/site-workspace.js"
+          files="world/index.html world/app.mjs world/sw.js world/world.css world/world-layer-tools.css world/detections.mjs world/reconstruction-map.mjs world/api.html world/robot-capability.mjs world/robot-capability-physics.mjs world/robot-capability-ui.mjs world/robot-capability.css world/bim-workbench.mjs world/bim-workbench-ui.mjs world/bim-workbench.css world/depth-sequence.mjs world/depth-workbench-ui.mjs world/depth-workbench.css arena/site-workspace.js platform/index.html platform/platform.mjs platform/platform-sandbox.mjs platform/platform-explorer.mjs platform/platform-workspace.mjs platform/platform.css brand/brand.css world/projects-client.mjs world/projects-sha256.mjs world/projects-api.openapi.json"
           for attempt in $(seq 1 20); do
             stale=""
             for f in $files; do
@@ -109,7 +112,7 @@ jobs:
             arena="$(curl -L -s -o /tmp/brainsnn-arena.html -w '%{http_code}' "$ARENA_URL" || true)"
             analysis="$(curl -L -s -o /tmp/brainsnn-analysis.json -w '%{http_code}' "$ANALYSIS_CAPABILITIES_URL" || true)"
             analysis_asset="$(curl -L -s -o /tmp/brainsnn-analysis.js -w '%{http_code}' "$ANALYSIS_ASSET_URL" || true)"
-            if [ "$home" = "200" ] && grep -Fq "BrainSNN | Walk a space, build its world" /tmp/brainsnn-home.html && grep -Fq "walk-world-api-v1" /tmp/brainsnn-home.html && [ "$world" = "200" ] && grep -Fq "BrainSNN | World Builder" /tmp/brainsnn-world.html && grep -Fq "world-builder-v1" /tmp/brainsnn-world.html; then
+            if [ "$home" = "200" ] && grep -Fq "BrainSNN | Walk a space, build its world" /tmp/brainsnn-home.html && grep -Fq "walk-world-api-v1" /tmp/brainsnn-home.html && [ "$world" = "200" ] && grep -Fq "BrainSNN | Workspace" /tmp/brainsnn-world.html && grep -Fq "world-builder-v1" /tmp/brainsnn-world.html; then
               home_marker="ok"
             else
               home_marker="missing"
@@ -138,3 +141,28 @@ jobs:
           done
           echo "Service never became healthy on the current build ($HEALTH_URL / $HOME_URL)" >&2
           exit 1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: brainsnn-r3f-app/package-lock.json
+      - name: Install the browser check
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Homepage and developer platform work in a browser
+        env:
+          LIVE_URL: ${{ vars.BRAINSNN_SITE_URL || 'https://www.brainsnn.com' }}
+          LIVE_CHECK_OUT: ${{ runner.temp }}/live-site-check
+        # One retry for a transient network failure; the first attempt's failures stay in the log.
+        run: node tests/world/live-site-check.mjs || { echo "Retrying once in 30 s"; sleep 30; node tests/world/live-site-check.mjs; }
+      - name: Keep the live check screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-site-check
+          path: ${{ runner.temp }}/live-site-check
+          if-no-files-found: ignore
+          retention-days: 14

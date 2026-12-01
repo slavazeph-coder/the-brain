@@ -136,8 +136,8 @@ def comparison_screen(rows, predeclared_physical):
         summary = row['measurementReport']['summary']
         if summary['requestedHeldOutCount'] < screen['minimumSpans'] or not summary['allRequestedHeldOutAvailable']:
             return {**screen, 'reason': f'{engine} has insufficient complete held-out evidence.'}
-    if (rows['colmap'].get('captureConsistency') or {}).get('status') != 'consistent':
-        return {**screen, 'reason': 'The COLMAP film-order check is inconclusive.'}
+        if (row.get('captureConsistency') or {}).get('status') != 'consistent':
+            return {**screen, 'reason': f'The {engine} film-order check is inconclusive.'}
     baseline = min(('colmap', 'vggt'), key=lambda e: rows[e]['measurementReport']['summary']['heldOutMedianAbsoluteErrorMeters'])
     base_error = rows[baseline]['measurementReport']['summary']['heldOutMedianAbsoluteErrorMeters']
     candidate = rows['metrictrail']
