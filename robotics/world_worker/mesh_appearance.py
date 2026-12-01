@@ -50,7 +50,7 @@ def registered_depth(views_path, frame):
     record = frame['depth']
     if (record.get('units'), record.get('convention')) != ('m', 'camera-z'):
         raise ValueError('An aligned depth raster must store optical-axis metres.')
-    size = (frame['height'], frame['width'])
+    size = (record.get('height',frame['height']), record.get('width',frame['width']))
     if size[0] * size[1] > MAX_IMAGE_PIXELS:
         raise ValueError('Registered depth raster exceeds the appearance image budget.')
     source = {key: record[key] for key in ('path', 'sha256')}
@@ -64,6 +64,18 @@ def registered_depth(views_path, frame):
     if len(raw) != 4 * size[0] * size[1]:
         raise ValueError('Aligned depth array bytes do not match its dimensions.')
     return np.frombuffer(raw, dtype='<f4').reshape(size)
+
+
+def sample_depth(depth, frame, u, v):
+    """Map photo pixel centres to the exact lower-resolution depth raster."""
+    h,w = depth.shape
+    u,v = np.asarray(u),np.asarray(v)
+    result = np.full(u.shape,np.nan,dtype=float)
+    valid = np.isfinite(u)&np.isfinite(v)&(u>=-.5)&(u<frame['width']-.5)&(v>=-.5)&(v<frame['height']-.5)
+    cols = np.clip(np.floor((u[valid]+.5)*w/frame['width']).astype(int),0,w-1)
+    rows = np.clip(np.floor((v[valid]+.5)*h/frame['height']).astype(int),0,h-1)
+    result[valid] = depth[rows,cols]
+    return result
 
 
 def project(triangles, normals, frame, raycaster, depth=None):
@@ -95,8 +107,7 @@ def project(triangles, normals, frame, raycaster, depth=None):
             camera = directions @ rotation
             sample_z = camera[:, 2]
             sample_px = camera[:, :2] / sample_z[:, None] * [frame['fx'], frame['fy']] + [frame['cx'], frame['cy']]
-            col, row = np.rint(sample_px).astype(int).T
-            values = depth[row, col]
+            values = sample_depth(depth,frame,sample_px[:,0],sample_px[:,1])
             agrees = np.isfinite(values) & (values > 0) & (np.abs(values - sample_z) <= np.maximum(.04, .025 * sample_z))
             clear &= agrees.reshape(len(selected), -1).all(axis=1)
         visible[sl] = clear
@@ -163,7 +174,7 @@ def texture(image, pixels, faces, frame, raycaster, edge_limit, depth):
         locations, indices, triangles = raycaster.intersects_location(origins, directions, multiple_hits=False)
         hit_ids[rows[indices], cols[indices]] = triangles
         z = (locations - origin) @ rotation[:, 2]
-        measured = depth[np.rint(v[indices]).astype(int), np.rint(u[indices]).astype(int)]
+        measured = sample_depth(depth,frame,u[indices],v[indices])
         depth_valid[rows[indices], cols[indices]] = (np.isfinite(measured) & (measured > 0)
                                                       & (np.abs(measured - z) <= np.maximum(.04, .025 * z)))
     supported = uncontested_faces(raster_points, faces, hit_ids)

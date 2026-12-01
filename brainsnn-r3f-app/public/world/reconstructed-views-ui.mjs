@@ -98,14 +98,15 @@ export function mountReconstructedViews(host) {
     else { marker.hidden=true; probe.textContent=''; }
   }
 
-  file.onchange=async () => {
-    const token=++version, selected=file.files?.[0];
+  async function loadPayload(input) {
+    const token=++version;
     resetView();
-    if (!selected || !source) { status.textContent='Choose a local sensor bundle for the open GLB.'; return; }
+    if (!input || !source) { status.textContent='Choose a sensor bundle for the open GLB.'; return; }
     status.textContent='Checking mesh identity and sensor rasters…';
     try {
-      if (!selected.size || selected.size>MAX_MESH_SENSOR_BYTES) throw Error('Choose a sensor JSON file up to 16 MiB.');
-      const payload=await selected.arrayBuffer();
+      const size=input instanceof ArrayBuffer?input.byteLength:input.size;
+      if (!size || size>MAX_MESH_SENSOR_BYTES) throw Error('Choose a sensor JSON file up to 16 MiB.');
+      const payload=input instanceof ArrayBuffer?input:await input.arrayBuffer();
       if (token!==version) return;
       const checked=await parseMeshSensors(payload,source);
       if (token!==version) return;
@@ -116,10 +117,12 @@ export function mountReconstructedViews(host) {
       const origin=checked.syntheticFixture===true?' The source is declared an authored or simulated fixture.':'';
       status.textContent=`${checked.frames.length} simulated ${checked.frames.length===1?'view':'views'} in a bundle matching the open GLB’s SHA-256 and byte count.${origin} Rays treat triangle surfaces as opaque. Physical scale and robot operation are unverified.`;
       render();
+      panel.open=true;
     } catch (error) {
       if (token===version) { resetView(); file.value=''; status.textContent='Sensor bundle could not be opened. '+error.message; }
     }
-  };
+  }
+  file.onchange=()=>loadPayload(file.files?.[0]);
   frameMenu.onchange=()=>{ pixel=null; render(); };
   layer.onchange=render;
   canvas.onclick=event=>{
@@ -138,5 +141,5 @@ export function mountReconstructedViews(host) {
     showPixel(Math.max(0,Math.min(f.width-1,x+delta[0])),Math.max(0,Math.min(f.height-1,y+delta[1])));
   };
   setSource(null);
-  return {setSource};
+  return {setSource,loadPayload};
 }
