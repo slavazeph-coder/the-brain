@@ -1,0 +1,39 @@
+# Build and review a registered mesh
+
+BrainSNN already accepts phone video for reconstruction, supports separately checked scale and compiles maps, IFC and USD for downstream work. The tools here add a textured visual GLB and pose-aligned views. They use explicit camera registration, retain source hashes and report the basis for scale. Use the existing site-review and collision workflows for a robot deployment.
+
+## Start from retained camera evidence
+
+For a completed BrainSNN reconstruction, use the worker's job directory and its matching compiler handoff JSON. The bridge checks the exact point cloud and retained camera records, rectifies the retained photographs, and compiles the corresponding envelope mesh with Blender.
+
+```sh
+python scripts/world-mesh-cameras/from_ledger.py \
+  --job /path/to/worker-job --handoff /path/to/arena-cloud.json \
+  --out captured-mesh --count 8 --edge 1024
+```
+
+Use `captured-mesh/scene.glb` and `captured-mesh/views.json` as the bake inputs below. The bridge textures the compiler's geometry. Its surfaces are approximations from reconstructed geometry. To fuse a triangle surface from registered optical-axis depth and its paired RGB frames, use the [RGB-D fusion operator](../scripts/world-mesh-fusion/README.md), then use `fused.glb` and `camera-views.json` from that output. The pose sidecar must already match the images, geometry and scale.
+
+## Bake and export aligned views
+
+Install the optional CPU dependencies in an isolated Python 3.12 environment from the repository root. These commands run locally and require new output paths.
+
+```sh
+python -m pip install -r scripts/world-mesh-appearance/requirements.txt
+python -m robotics.world_worker.mesh_appearance \
+  --mesh captured-mesh/scene.glb --views captured-mesh/views.json \
+  --out appearance --texture-edge 2048
+python scripts/world-mesh-sensors/render.py \
+  --mesh appearance/textured.glb --cameras appearance/mesh-camera-views.json \
+  --out mesh-sensors.json --edge 160
+```
+
+The GLB embeds cropped photographs with UV coordinates. Each textured triangle gets one visible source view. The bake checks nearest-surface visibility at the embedded texel centres and leaves a rear face neutral when a foreground triangle occupies its projected interior. If a registered depth raster is supplied, the sampled triangle locations must agree with valid depth. Unsupported triangles stay grey. `appearance.json` records source image hashes and textured coverage. Texture edges can be set up to 4096 pixels. The bake does not enlarge source pixels. This single-view projection can show seams and retain uneven lighting.
+
+In [World Builder's asset viewer](https://www.brainsnn.com/world/splat.html), load `appearance/textured.glb`, then `mesh-sensors.json` under **Surface inspection**. Use the frame and layer controls to inspect depth, normals and sparse returns. The GLB's bytes must match the sensor file exactly. The generated rasters share the selected pinhole camera. Depth is optical-axis Z in metres, camera-facing geometric normals follow the camera axes, and the sparse returns are simulated samples from opaque mesh triangles. The set does not include hardware LiDAR readings or guarantee clearance.
+
+GLB is the visual interchange output. The existing IFC, DXF and USD exports remain the paths for editable building geometry and simulator handoff. Inspect visual geometry and collision geometry separately. The workbench does not relay source images to a third-party service.
+
+## Reference comparison
+
+SpAItial documents a guided capture product with textured GLB and companion FBX, USDZ and OBJ conversions. It provides reconstructed cameras and pixel-to-world floorplans. The splat and textured mesh can have different camera registrations. This BrainSNN implementation requires visible registered evidence, uses a local GLB and displays where texture coverage is missing. It does not claim Echo-3 visual parity or independent metric accuracy. [SpAItial capture API](https://docs.spaitial.ai/api/capture-worlds) · [SpAItial export specifications](https://docs.spaitial.ai/api/exports)
