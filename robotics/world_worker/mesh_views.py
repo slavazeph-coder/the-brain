@@ -84,11 +84,19 @@ def _unique_keys(items):
 def _asset_descriptor(frame, key):
     descriptor = frame[key]
     required = ('path', 'sha256', 'units', 'convention') if key == 'depth' else ('path', 'sha256')
-    cf._exact(descriptor, required, f'{key} descriptor')
+    cf._exact(descriptor, required, f'{key} descriptor', ('width', 'height') if key == 'depth' else ())
     cf._relative(descriptor['path'])
     cf._sha(descriptor['sha256'])
     if key == 'depth' and (descriptor['units'], descriptor['convention']) != ('m', 'camera-z'):
         raise ValueError('Depth assets must declare camera-Z metres.')
+    if key == 'depth' and ('width' in descriptor or 'height' in descriptor):
+        if 'width' not in descriptor or 'height' not in descriptor:
+            raise ValueError('Depth raster must declare both dimensions.')
+        dw = cf._integer(descriptor['width'],1,frame['width'],'Depth width')
+        dh = cf._integer(descriptor['height'],1,frame['height'],'Depth height')
+        expected = scaled_frame(frame,max(dw,dh))
+        if (dw,dh) != (expected['width'],expected['height']):
+            raise ValueError('Depth grid must be the registered pixel-boundary resize of its photo.')
 
 
 def load_views(path, source_sha256):

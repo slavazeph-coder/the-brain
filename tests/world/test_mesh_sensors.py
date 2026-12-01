@@ -272,3 +272,16 @@ def test_explicit_sensor_subset_preserves_original_ledger_identity(tmp_path):
     report = sensor.render(mesh,path,max_views=4)
     assert [f['id'] for f in report['frames']] == ['view-0','view-10','view-21','view-31']
     assert report['viewsSha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_depth_raster_dimensions_must_match_known_photo_resize(tmp_path):
+    mesh = tmp_path/'mesh.glb'
+    mesh.write_bytes(glb([TRI]))
+    f = {**frame(),'width':120,'height':90}
+    f['depth'] = dict(path='depth.npy',sha256='a'*64,units='m',convention='camera-z',width=60,height=45)
+    path = write_json(tmp_path/'views.json',ledger(mesh,[f]))
+    load_views(path,hashlib.sha256(mesh.read_bytes()).hexdigest())
+    f['depth']['height']=30
+    write_json(path,ledger(mesh,[f]))
+    with pytest.raises(ValueError,match='pixel-boundary'):
+        load_views(path,hashlib.sha256(mesh.read_bytes()).hexdigest())

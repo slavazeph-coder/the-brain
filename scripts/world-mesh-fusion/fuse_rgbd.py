@@ -105,7 +105,7 @@ def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
     return integrate(frames,rows,out,voxel,max_depth,basis,poses['poseSource'],identity,fixture)
 
 
-def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity, fixture):
+def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity, fixture, *, photo_views=None, photo_ledger=None):
     """Integrate already validated, exactly registered RGB/depth pairs.
 
     Identity is supplied by the caller after checking its actual registration
@@ -120,6 +120,8 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
     out = Path(out)
     if out.exists() or out.is_symlink():
         raise FileExistsError('Choose a fresh output directory.')
+    if (photo_views is None) != (photo_ledger is None):
+        raise ValueError('High-resolution photo records require their exact source ledger.')
     sources = []
     lo = np.full(3,np.inf)
     hi = -lo
@@ -162,9 +164,29 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
             values[~valid] = np.nan
             zfile = stage/(stem+'.npy')
             np.save(zfile, values, allow_pickle=False)
-            views.append(dict(id=f'frame-{idx}' if type(idx) is int else idx, width=w, height=h, fx=fx, fy=fy, cx=cx, cy=cy, worldFromCamera=pose.tolist(),
-                              rgb=dict(path=stem+'.jpg',sha256=_sha(jpeg)),
-                              depth=dict(path=stem+'.npy',sha256=_sha(zfile.read_bytes()),units='m',convention='camera-z')))
+            view = dict(id=f'frame-{idx}' if type(idx) is int else idx, width=w,height=h,
+                        fx=fx,fy=fy,cx=cx,cy=cy,worldFromCamera=pose.tolist(),
+                        rgb=dict(path=stem+'.jpg',sha256=_sha(jpeg)),
+                        depth=dict(path=stem+'.npy',sha256=_sha(zfile.read_bytes()),units='m',convention='camera-z'))
+            if photo_views is not None:
+                from robotics.world_worker.mesh_views import scaled_frame, read_asset
+                photo = photo_views[idx]
+                expected = scaled_frame(photo,max(w,h))
+                if (expected['width'],expected['height']) != (w,h) or not np.allclose(
+                        [expected[key] for key in ('fx','fy','cx','cy')],k,rtol=1e-9,atol=1e-9) or not np.allclose(
+                        photo['worldFromCamera'],pose,rtol=0,atol=1e-9):
+                    raise ValueError('Full-resolution photo does not correspond to the fused depth camera.')
+                data = read_asset(photo_ledger,photo['rgb'],32*1024**2)
+                # Preserve the actual retained photo bytes; no invented detail.
+                with Image.open(io.BytesIO(data)) as image:
+                    extension = {'PNG':'.png','JPEG':'.jpeg','WEBP':'.webp'}.get(image.format)
+                    if extension is None or image.size != (photo['width'],photo['height']):
+                        raise ValueError('Full-resolution photo dimensions or format changed.')
+                filename = stem+'-photo'+extension
+                (stage/filename).write_bytes(data)
+                view = {**photo,'rgb':{'path':filename,'sha256':_sha(data)},
+                        'depth':{**view['depth'],'width':w,'height':h}}
+            views.append(view)
         mesh = volume.extract_triangle_mesh()
         mesh.compute_vertex_normals()
         glb = _glb(mesh)
@@ -178,7 +200,8 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
                        voxelMeters=voxel,truncationMeters=4*voxel,maxDepthMeters=max_depth,vertices=len(mesh.vertices),
                        triangles=len(mesh.triangles), glbSha256=_sha(glb), viewsSha256=_sha(view_file.read_bytes()),
                        metricVerified=False, collisionReady=False, surveyAccuracyValidated=False,
-                       artifactBasis='integrated-depth-with-vertex-colors', poseSource=pose_source, **fixture)
+                       artifactBasis='integrated-depth-with-vertex-colors', poseSource=pose_source,
+                       originalRegisteredPhotoResolution=photo_views is not None, **fixture)
         _json(stage/'fusion.json',receipt)
         _publish_directory(stage,out)
     return receipt
