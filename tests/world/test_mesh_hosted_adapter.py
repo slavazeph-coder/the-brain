@@ -42,12 +42,15 @@ def test_publishes_flat_bound_artifacts_without_raw_photos(tmp_path,monkeypatch)
     def build(bundle,**kwargs):
         (bundle/'appearance').mkdir(parents=True)
         (bundle/'portable').mkdir()
+        (bundle/'floorplan').mkdir()
         (bundle/'appearance/textured.glb').write_bytes(b'authored mock')
         sha=hashlib.sha256(b'authored mock').hexdigest()
         (bundle/'appearance/appearance.json').write_text('{}')
         (bundle/'appearance/mesh-camera-views.json').write_text('{}')
         (bundle/'mesh-sensors.json').write_text(json.dumps({'source':{'sha256':sha}}))
         (bundle/'quality.json').write_text('{}')
+        (bundle/'floorplan/floorplan-preview.png').write_bytes(b'mock')
+        (bundle/'floorplan/floorplan-preview.json').write_text(json.dumps({'sourceGlb':{'sha256':sha},'image':{'sha256':hashlib.sha256(b'mock').hexdigest()}}))
         (bundle/'portable/scene.obj').write_text('mock')
         return {'visualGlbSha256':sha}
     monkeypatch.setattr(adapter.mesh_pipeline,'build',build)
@@ -56,7 +59,7 @@ def test_publishes_flat_bound_artifacts_without_raw_photos(tmp_path,monkeypatch)
     assert receipt['metricVerified'] is False
     assert receipt['collisionValidated'] is False
     entries=json.loads((out/'manifest.json').read_text())['artifacts']
-    assert len(entries)==7
+    assert len(entries)==9
     assert {a['name'] for a in entries}=={p.name for p in out.iterdir() if p.name!='manifest.json'}
     assert all(p.is_file() for p in out.iterdir())
     with zipfile.ZipFile(out/'textured-obj.zip') as archive:
