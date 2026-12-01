@@ -4,10 +4,24 @@
     "label": "Photo/video depth review in estimated metres (MoGe-2, CPU)",
     "enabled": false,
     "license_reviewed": true,
-    "input_kinds": ["image", "video"],
+    "input_kinds": [
+      "image",
+      "video"
+    ],
     "max_inputs": 1,
     "timeout_seconds": 900,
-    "command": ["/absolute/path/to/colmap-venv/bin/python", "/absolute/path/to/the-brain/robotics/world_worker/depth_sequence.py", "--input-manifest", "{input_manifest}", "--model", "/absolute/path/to/moge-2-vitb-normal.onnx", "--max-frames", "16", "--max-depth-metres", "100"]
+    "command": [
+      "/absolute/path/to/colmap-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/depth_sequence.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--model",
+      "/absolute/path/to/moge-2-vitb-normal.onnx",
+      "--max-frames",
+      "16",
+      "--max-depth-metres",
+      "100"
+    ]
   },
   {
     "id": "depth-small",
@@ -269,6 +283,28 @@
       "/absolute/path/to/the-brain/robotics/world_worker/demo_replay.py",
       "--input-manifest",
       "{input_manifest}"
+    ]
+  },
+  {
+    "id": "registered-visual-mesh",
+    "label": "Photo-textured visual mesh and simulated sensor views (private CPU operator)",
+    "enabled": false,
+    "license_reviewed": true,
+    "input_kinds": [
+      "cloud"
+    ],
+    "max_inputs": 1,
+    "timeout_seconds": 3600,
+    "source_job": true,
+    "command": [
+      "/absolute/path/to/mesh-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/registered_mesh_job.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--blender",
+      "/usr/bin/blender",
+      "--depth-model",
+      "/absolute/path/to/depth-anything-v2-small/onnx/model.onnx"
     ]
   }
 ]

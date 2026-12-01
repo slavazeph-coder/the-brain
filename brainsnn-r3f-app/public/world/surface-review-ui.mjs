@@ -25,5 +25,5 @@ export function createSurfaceReview(stage) {
     link.href=url;link.download='surface-inspection.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   function clear(){sensorViews.setSource(null);viewer?.surfaceMode('original');viewer=null;source=null;report=null;root.hidden=true;mode.value='original';save.disabled=true;status.textContent='Visual inspection only. Sharp BIM corners may be intentional. Meshes cannot certify NURBS G2/G3 continuity or physical accuracy.';}
-  return {clear,set(next,identity){clear();viewer=next;source={...identity};sensorViews.setSource(source);root.hidden=false;}};
+  return {clear,loadSensors:payload=>sensorViews.loadPayload(payload),set(next,identity){clear();viewer=next;source={...identity};sensorViews.setSource(source);root.hidden=false;}};
 }
