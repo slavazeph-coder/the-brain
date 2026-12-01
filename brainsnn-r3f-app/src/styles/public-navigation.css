@@ -59,3 +59,10 @@
 .not-found .bh-kicker { margin-bottom: 14px; }
 .not-found-home { margin-top: 28px; }
 .not-found-home a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The narrowest phones: the bar's links keep to one row without pushing the page sideways. A link with a shorter
+   mobileLabel (navigation.js) shows it below 380 px; the hidden label is display:none, so its name is the visible one. */
+.bh-nav.public-nav .nav-label-short{display:none}
+@media(max-width:430px){.bh-nav.public-nav nav{gap:6px}}
+@media(max-width:380px){.bh-nav.public-nav .nav-label-full{display:none}.bh-nav.public-nav .nav-label-short{display:inline}}
+@media(max-width:340px){.bh-nav.public-nav nav{flex-wrap:wrap;justify-content:flex-start;column-gap:10px;row-gap:0}.bh-nav.public-nav nav a,.bh-nav.public-nav .public-overflow{font-size:.68rem}}

@@ -83,13 +83,14 @@ const AGENT_LAB = {
   links: [{ path: '/app', label: 'Creative Engine' }, { path: '/evidence', label: 'Evidence' }],
 };
 
-// The homepage: three doors (Walk, World Builder, API). Unknown paths fall back to it.
+// The homepage: the robot game first, then the three doors (Walk, World Builder, API). Unknown paths fall back to it.
 const HOME = {
-  positioning: 'walk-world-api-v1',
-  title: 'BrainSNN | Film a room. See it in 3D.',
-  description: 'Film a room with your phone and BrainSNN turns it into a 3D copy you can measure, change and share. Builders plan renovations with it and robot makers test robots in it.',
-  heading: 'Film a room. See it in 3D.',
+  positioning: 'robot-game-v1',
+  title: 'BrainSNN | Can the robot get through?',
+  description: 'A free game about real rooms: move things, send the robot, win stars. Companies use BrainSNN to turn a phone video of a building into a checked 3D site for robots, plans and renovations.',
+  heading: 'Can the robot get through?',
   body: [
+    'Game: move things in a room and send a robot through it. Short routes win stars. Routes are worked out by the BrainSNN planner; it is a game about planning, not a test of a real robot.',
     'Walk: walk a space with your phone and tap features as you pass them. Export GeoPackage, GPX or CSV. Map position comes from the phone’s own GPS accuracy; shapes and distances are not measured.',
     'World Builder: turn a walk video, photos or a scan into an editable 3D world, move objects and try a robot route. Scale stays unverified until you check a known length, and robot routes are planning previews, not physical robot execution.',
     'API: try every call of the World Projects API in a browser sandbox, then call it from your own code: projects, evidence, client review, keys and usage, plus processing for captures. Access is by pilot key.',

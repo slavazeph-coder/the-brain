@@ -1,0 +1,15 @@
+/* For companies (public/companies/index.html): the trust page's look plus a table, three cards and two button styles. */
+.companies .companies-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+.companies .companies-actions a { min-height: 48px; display: inline-flex; align-items: center; padding: 0 1.2rem; border-radius: 999px; text-decoration: none; font-weight: 650; }
+.companies .companies-primary { background: #68eaff; color: #04141a; }
+.companies .companies-primary:hover { background: #9af1ff; }
+.companies .companies-secondary { border: 1px solid rgba(233, 238, 245, .22); color: inherit; }
+.companies .companies-secondary:hover { border-color: #68eaff; }
+.companies .companies-table { overflow-x: auto; margin-top: 1rem; }
+.companies table { width: 100%; border-collapse: collapse; font-size: .95rem; min-width: 640px; }
+.companies th, .companies td { text-align: left; padding: .7rem .8rem; border-bottom: 1px solid rgba(233, 238, 245, .12); vertical-align: top; }
+.companies thead th { font-weight: 650; color: #68eaff; }
+.companies .companies-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.companies .companies-cards article { border: 1px solid rgba(233, 238, 245, .14); border-radius: 14px; padding: 1.1rem; }
+.companies .companies-cards h3 { margin: 0 0 .4rem; }
+.companies .companies-cards a { min-height: 44px; display: inline-flex; align-items: center; }

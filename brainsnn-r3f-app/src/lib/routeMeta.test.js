@@ -58,8 +58,9 @@ describe('per-route social previews', () => {
   it('publishes the three doors at the root with each door\'s limitation', () => {
     const home = resolveRouteMeta('/');
     expect(home.title).toContain('BrainSNN');
-    expect(home.heading).toBe('Film a room. See it in 3D.');
-    expect(home.positioning).toBe('walk-world-api-v1');
+    expect(home.heading).toBe('Can the robot get through?');
+    expect(home.positioning).toBe('robot-game-v1');
+    expect(home.body.join(' ')).toContain('not a test of a real robot');
     expect(home.body.join(' ')).toContain('shapes and distances are not measured');
     expect(home.body.join(' ')).toContain('not physical robot execution');
     expect(home.body.join(' ')).toContain('Access is by pilot key');
@@ -69,7 +70,7 @@ describe('per-route social previews', () => {
     }
     expect(resolveRouteMeta('/').canonicalPath).toBe('/');
     // A path nobody claimed still gets the homepage copy, under its own canonical URL.
-    expect(resolveRouteMeta('/not-a-page').positioning).toBe('walk-world-api-v1');
+    expect(resolveRouteMeta('/not-a-page').positioning).toBe('robot-game-v1');
   });
 
   it('publishes World Builder at /world with source limitations', () => {
@@ -86,7 +87,7 @@ describe('per-route social previews', () => {
     expect(resolveRouteMeta('/', '?classic=1').canonicalPath).toBe('/?classic=1');
     expect(resolveRouteMeta('/world', '?classic=1').title).toBe('BrainSNN | Workspace');
     expect(applyRouteMeta(HTML, '/world')).toContain('name="brainsnn-positioning" content="world-builder-v1"');
-    expect(applyRouteMeta(HTML, '/')).toContain('name="brainsnn-positioning" content="walk-world-api-v1"');
+    expect(applyRouteMeta(HTML, '/')).toContain('name="brainsnn-positioning" content="robot-game-v1"');
     expect(applyRouteMeta(HTML, '/', '?classic=1')).toContain('name="brainsnn-positioning" content="robot-pricing-transparent-v1"');
   });
 
@@ -188,7 +189,7 @@ describe('per-route social previews', () => {
     for (const attribute of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
       expect(tagContent(html, `${attribute} content="([^"]*)"`)).toBe(description);
     }
-    expect(description).toContain('3D copy');
+    expect(description).toContain('checked 3D site');
     expect(tagContent(html, 'property="og:title" content="([^"]*)"')).toBe(title);
     expect(tagContent(html, 'name="twitter:title" content="([^"]*)"')).toBe(title);
   });

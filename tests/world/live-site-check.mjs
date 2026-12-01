@@ -100,8 +100,8 @@ const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 } 
 await check('homepage: title, headline, doors, font, axe', async () => {
   const p = await desk.newPage(); watch(p, 'home');
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  assert.equal(await p.title(), 'BrainSNN | Walk a space, build its world');
-  assert.match(await p.locator('#fd-title').innerText(), /Film a room\.\s+See it in 3D\./);
+  assert.equal(await p.title(), 'BrainSNN | Can the robot get through?');
+  assert.match(await p.locator('#fd-title').innerText(), /Can the robot\s+get through\?/);
   // Every door leads into the workspace, opening its tool there.
   const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
   assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);
@@ -127,6 +127,19 @@ await check('homepage: title, headline, doors, font, axe', async () => {
   const r = await axe(p, 'home');
   await p.close();
   return `${links.length} links, ${pages.size} pages behind them, ${r}`;
+});
+await check('robot game opens on level 1; the page for companies lists five outputs', async () => {
+  const p = await desk.newPage(); watch(p, 'game');
+  await p.goto(`${BASE}/world/game.html`, { waitUntil: 'networkidle' });
+  assert.equal(await p.title(), 'Can the robot get through? | BrainSNN');
+  await p.waitForFunction(() => window.brainsnnGame?.level, null, { timeout: 15000 });
+  assert.match(await p.locator('#level-count').innerText(), /level 1 of 6/i);
+  assert.ok(await p.locator('#go').isVisible(), 'Go button');
+  await p.goto(`${BASE}/companies/`, { waitUntil: 'networkidle' });
+  assert.match(await p.locator('h1').innerText(), /Send a phone video of a building\./);
+  assert.equal(await p.locator('table tbody tr').count(), 5);
+  await p.close();
+  return 'ok';
 });
 await check('API guide links the platform and the pilot', async () => {
   const p = await desk.newPage(); watch(p, 'api.html');

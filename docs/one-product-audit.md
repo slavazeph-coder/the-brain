@@ -59,6 +59,13 @@ Verified in Genesis World 1.5.0; see `docs/genesis-world-export.md`.
 Cost: the bundle is about 200 KB compressed (197 KB gzip). It is cached by the service worker with the rest of the Workspace and
 works offline. Without WebGL, or with `/world/?view=map`, the Workspace keeps the flat map.
 
+## One game and one page for companies (1 December)
+
+The research the owner asked for found the game already existed in pieces. `docs/robot-game.md` describes the result:
+- **The game:** "Can the robot get through?" is now the homepage's first screen and Play is the main button.
+- **For companies:** one page for the API, the pilot, the sandbox, security and status.
+- **Labs:** out of the menus, one footer link away as Research.
+
 ## Next, in order
 
 1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):

@@ -1,9 +1,10 @@
-// The first things anyone reads (the homepage's first screen, the Workspace intro and the guided tour) must be clear
+// The first things anyone reads (the homepage's first screen, the Workspace intro, the guided tour and the robot game) must be clear
 // to a young reader. Flesch-Kincaid grade at most 6, and none of the industry words that lose a first-time visitor.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { TOUR_STEPS } from '../../brainsnn-r3f-app/public/world/tour.mjs';
+import { LEVELS } from '../../brainsnn-r3f-app/public/world/game-core.mjs';
 
 const app = new URL('../../brainsnn-r3f-app/', import.meta.url);
 const JARGON = /\b(digital twin|DXF|IFC|API|metric|spatial|reconstruct\w*|pipeline|USD|glTF|evidence|workflow|deploy\w*)\b/i;
@@ -30,10 +31,11 @@ async function blocks() {
   const intro = world.match(/<p class="intro">([\s\S]*?)<\/p>/)[1];
   const steps = world.match(/<ol class="workspace-steps"[^>]*>([\s\S]*?)<\/ol>/)[1];
   return [
-    ['homepage first screen', strip(hero).replace(/Try it now|For businesses/g, '')],
+    ['homepage first screen', strip(hero).replace(/\bPlay\b|For companies/g, '')],
     ['Workspace intro', strip(intro)],
     ['Workspace steps', strip(steps).replace(/\s*(?=\b(?:Film|See it|Use it)\b)/g, ' ')],
     ...TOUR_STEPS.map(step => [`tour: ${step.title}`, `${step.title}. ${step.say}`]),
+    ...LEVELS.map(level => [`game: ${level.title}`, `${level.title}. ${level.say}`]),
   ];
 }
 

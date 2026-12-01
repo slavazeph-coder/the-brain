@@ -6,7 +6,7 @@ import { BehaviourHome } from './BehaviourHome.jsx';
 import { LabIndex } from './LabIndex.jsx';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
-import { getNavItem, NAV_ITEMS, openSiteLink } from './navigation.js';
+import { getNavItem, NAV_ITEMS, OVERFLOW_ITEMS, openSiteLink } from './navigation.js';
 import { routeSiteLinksIntoWorkspace } from './workspaceLinks.js';
 import { legacyRedirect } from './legacyRoutes.js';
 import { resolveRouteMeta } from '../lib/routeMeta.js';
@@ -33,7 +33,7 @@ function NotFound() {
     document.title = 'Page not found | BrainSNN';
     return () => robots.remove();
   }, []);
-  const doors = NAV_ITEMS.filter((item) => ['walk', 'world', 'renovation', 'robotics', 'developers'].includes(item.id));
+  const doors = [...NAV_ITEMS, ...OVERFLOW_ITEMS].filter((item) => ['game', 'world', 'renovation', 'robotics', 'companies'].includes(item.id));
   return <div className="bh-site"><PublicNav /><main className="lab-index not-found">
     <p className="bh-kicker">404 · Not found</p>
     <h1>This page is not here.</h1>

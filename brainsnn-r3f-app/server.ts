@@ -1278,6 +1278,18 @@ export async function startServer() {
       res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'status', 'index.html'));
     });
+    // For companies: the one page for the API, the pilot, the sandbox, security and status (docs/robot-game.md).
+    app.get(['/companies', '/companies/', '/business', '/business/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/companies/') return res.redirect(301, `/companies/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'companies', 'index.html'));
+    });
+    // The robot game lives in the World shell (public/world/game.html); /game is the short link people share.
+    app.get(['/game', '/game/'], (req, res) => {
+      const search = req.originalUrl.split('?')[1];
+      res.redirect(302, `/world/game.html${search ? `?${search}` : ''}`);
+    });
     app.use(express.static(distPath, { index: false, setHeaders: setStaticCacheHeaders }));
 
     // Every route used to be served the identical index.html, so a shared
