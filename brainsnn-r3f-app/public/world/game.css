@@ -30,6 +30,13 @@ button { font: inherit; }
 .game-stars span.on { color: var(--g-star); }
 @media (prefers-reduced-motion: no-preference) { .game-stars span.pop { transform: scale(1.35); } }
 .game-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.game-picker { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.game-picker legend { margin-bottom: 6px; padding: 0; font-weight: 650; }
+.game-picker > div, .game-practice-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-picker button[aria-pressed="true"] { border-color: var(--g-cyan); box-shadow: inset 0 0 0 1px var(--g-cyan); color: var(--g-cyan); }
+.game-practice-links { margin-top: 16px; border-top: 1px solid var(--g-line); gap: 4px 20px; }
+.game-practice-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.game-practice-links[hidden] { display: none; }
 .game-go, .game-next { min-height: 56px; min-width: 120px; padding: 0 28px; border-radius: 999px; border: 0; background: var(--g-cyan); color: #04141a; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
 .game-go:hover, .game-next:hover { background: #9af1ff; }
 .game-go:disabled { opacity: .5; cursor: wait; }
@@ -73,6 +80,9 @@ button { font: inherit; }
 .game-view button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--g-line); background: rgba(17, 24, 33, .9); color: var(--g-text); cursor: pointer; }
 .game-view button[aria-pressed="true"] { border-color: var(--g-cyan); }
 .game-hint { position: absolute; right: 14px; bottom: 14px; z-index: 1; margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(6, 10, 16, .85); color: var(--g-muted); font-size: .95rem; }
+@media (max-width: 600px) {
+  .game-pad:not([hidden]) ~ .game-hint { bottom: auto; top: 68px; left: 14px; right: auto; }
+}
 .game-shake { animation: game-shake .3s; }
 @keyframes game-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .game-foot { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 12px 20px 24px; color: var(--g-muted); font-size: .9rem; max-width: 1440px; margin: 0 auto; }

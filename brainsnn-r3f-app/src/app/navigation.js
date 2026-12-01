@@ -4,7 +4,7 @@ import { Activity, Bot, Briefcase, Camera, Code2, Footprints, Gamepad2, Layers, 
 // their addresses and the footer links to it as Research.
 export const NAV_ITEMS = [
   { id: 'game', label: 'Play', mobileLabel: 'Play', href: '/world/game.html', icon: Gamepad2, cta: true, ctaLabel: 'Play the robot game', description: 'A free game: move things in a room and send a robot through it.' },
-  { id: 'world', label: 'Workspace', mobileLabel: 'Workspace', href: '/world/', icon: Layers, description: 'One verified 3D model of your space, with every BrainSNN tool beside it.' },
+  { id: 'world', label: 'Workspace', mobileLabel: 'Workspace', href: '/world/', icon: Layers, description: 'Edit a 3D model of your space and check its scale before planning renovations or robot routes.' },
   { id: 'renovation', label: 'Renovation', mobileLabel: 'Renovation', href: '/world/?area=renovation', icon: Building2, description: 'Compare a building model with its scan, review what changed and prepare the project review.' },
   { id: 'robotics', label: 'Robotics', mobileLabel: 'Robotics', href: '/world/?area=robotics', icon: Bot, description: 'Plan routes, test robots in your space and price a test campaign.' },
   { id: 'companies', label: 'For companies', mobileLabel: 'Companies', href: '/companies/', icon: Briefcase, description: 'One API for checked sites: what you get, the pilot, the sandbox, security and status.' },

@@ -11,11 +11,11 @@ export const TOUR_KEY = 'brainsnn-workspace-tour-v1';
 
 export const TOUR_STEPS = [
   { id: 'capture', slug: 'add-photos-or-a-walkthrough', title: 'Film a room',
-    say: 'Walk around a room with your phone camera. That video is all BrainSNN needs. Tap Show me to see where videos go. The next steps use a sample room.' },
+    say: 'Walk slowly and film the room. Measure one length so you can check the size later. Tap Show me to add your files. This tour uses a sample room.' },
   { id: 'twin', slug: 'inspect-points-splats-or-meshes', title: 'See it in 3D',
-    say: 'The video becomes a 3D copy of the room. Spin it and look at it from any side. Try the sample reading room.' },
+    say: 'Open the sample reading room. Turn it to see what the scan picked up. Check the size before you plan work in your own room.' },
   { id: 'plans', slug: 'make-a-building-model', title: 'Get a floor plan',
-    say: 'BrainSNN finds the walls, the floor and the doors and draws a plan for you, like a blueprint.' },
+    say: 'Open the sample plan. Find the walls and doors. In your own room, check the drawing against what you saw and measured.' },
   { id: 'renovation', slug: 'compare-a-model-with-its-source', title: 'Check a renovation',
     say: 'Put the plan on top of the real room. See what is the same, what moved and what is missing.' },
   { id: 'robotics', slug: 'run-a-practice-route', title: 'Send a robot',

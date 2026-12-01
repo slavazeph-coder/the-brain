@@ -14,18 +14,18 @@ const DOORS = [
     href: '/world/?open=walk',
     kicker: 'On your phone',
     title: 'Walk',
-    lead: 'Walk a space and tap features as you pass them. Get a map, photos and video, and export GeoPackage, GPX or CSV.',
-    limit: 'Map position comes from the phone’s own GPS accuracy. Shapes and distances are not measured.',
+    lead: 'Record a walk and tap features as you pass them. Export your map as GeoPackage, GPX or CSV.',
+    limit: 'Your phone’s GPS sets map accuracy. Check shapes and distances separately.',
     action: 'Start a walk',
     art: 'walk',
   },
   {
     id: 'world',
     href: '/world/',
-    kicker: 'In the browser',
-    title: 'The workspace',
-    lead: 'One verified 3D model of your space, with renovation and robotics tools on top. Compare it with a building model, try a robot route, or open any BrainSNN tool beside it.',
-    limit: 'Scale stays unverified until you check a known length. Robot routes are planning previews, not physical execution.',
+    kicker: 'In your browser',
+    title: 'World Builder',
+    lead: 'Build an editable 3D model from a walkthrough, photos or a scan. Compare a renovation plan or try a robot route in the same room.',
+    limit: 'Check a known distance to verify scale. Routes are simulations.',
     action: 'Open the workspace',
     art: 'world',
   },
@@ -34,8 +34,8 @@ const DOORS = [
     href: '/world/?open=developer-platform',
     kicker: 'For developers',
     title: 'API',
-    lead: 'Try every call in a sandbox, then use your key: projects, evidence, client review, keys and usage, plus processing for captures.',
-    limit: 'Real data needs a pilot key. Reconstruction runs on the worker, not on the phone.',
+    lead: 'Try the World Projects API in a browser sandbox. Connect your own app to projects, captures and review decisions.',
+    limit: 'Live project data requires a pilot key.',
     action: 'Open the platform',
     art: 'api',
   },
@@ -129,32 +129,69 @@ export function FrontDoor() {
       <main id="front-door-main" className="fd-main">
         <RouteLine />
         <section className="fd-hero" aria-labelledby="fd-title">
-          <p className="fd-eyebrow">A free game about real rooms</p>
-          <h1 id="fd-title">Can the robot <span>get through?</span></h1>
-          <p className="fd-lead">Move things in a room and help a robot find its way. Short routes win stars. Then try it with a room of your own.</p>
-          <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/companies/" onClick={() => track('front_door_opened', { door: 'companies' })}>For companies</a>
+          <div className="fd-hero-copy">
+            <p className="fd-eyebrow">Free robot game</p>
+            <h1 id="fd-title">Can the robot <span>get through?</span></h1>
+            <p className="fd-lead">A box blocks the way to the kitchen. Change the room and see which way the robot goes. Then try it with a space of your own.</p>
+            <div className="fd-actions">
+              <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
+              <a className="fd-pill" href="/companies/" onClick={() => track('front_door_opened', { door: 'companies' })}>For companies</a>
+            </div>
+            <ol className="fd-steps" aria-label="How to play">
+              <li><Move size={18} aria-hidden="true" />Move a box</li>
+              <li><Bot size={18} aria-hidden="true" />Send the robot</li>
+              <li><Star size={18} aria-hidden="true" />Win stars</li>
+            </ol>
           </div>
+          <a className="fd-game-preview" href="/world/game.html?practice=make-room" aria-labelledby="fd-practice-action" aria-describedby="fd-practice-caption"
+            onClick={() => track('front_door_opened', { door: 'game' })}>
+            <img src="/world/media/make-room-route.webp" width="978" height="719" alt="A white route winds from the living room around boxes and into the kitchen." />
+            <div className="fd-game-caption">
+              <div>
+                <span id="fd-practice-caption">Make room · Practice level</span>
+                <strong id="fd-practice-action">Drop a box in the planner</strong>
+              </div>
+              <ArrowRight size={22} aria-hidden="true" />
+            </div>
+          </a>
         </section>
 
-        <section className="fd-steps" aria-label="How it works">
-          <ol>
-            <li><span className="fd-step-icon" aria-hidden="true"><Move size={30} /></span><strong>1. Move things</strong><span>Pick a box and move it.</span></li>
-            <li><span className="fd-step-icon" aria-hidden="true"><Bot size={30} /></span><strong>2. Send the robot</strong><span>Press Go and watch it drive.</span></li>
-            <li><span className="fd-step-icon" aria-hidden="true"><Star size={30} /></span><strong>3. Win stars</strong><span>Then try a room of your own.</span></li>
-          </ol>
+        <section className="fd-start" aria-labelledby="fd-start-title">
+          <div className="fd-section-heading">
+            <div>
+              <h2 id="fd-start-title">Bring in your own space.</h2>
+              <p>Start on site with your phone, open a room in the workspace, or connect your own app.</p>
+            </div>
+            <a className="fd-tour-link" href="/world/?tour=1" onClick={() => track('front_door_opened', { door: 'world' })}>
+              Take the workspace tour <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </div>
+          <ul className="fd-doors" aria-label="Choose where to start">
+            {DOORS.map((door) => (
+              <li key={door.id}>
+                <a className={`fd-door fd-door-${door.id}`} href={door.href} onClick={() => track('front_door_opened', { door: door.id })}>
+                  <div className="fd-art"><DoorArt kind={door.art} /></div>
+                  <p className="fd-door-kicker">{door.kicker}</p>
+                  <h3>{door.title}</h3>
+                  <p className="fd-door-lead">{door.lead}</p>
+                  <p className="fd-door-limit">{door.limit}</p>
+                  <span className="fd-door-action">{door.action} <ArrowRight size={16} aria-hidden="true" /></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="fd-flow">World Builder can open the video from your walk. You choose when to upload it for processing.</p>
         </section>
 
         <section className="fd-formats" aria-labelledby="fd-formats-title">
-          <p id="fd-formats-title" className="fd-eyebrow">Works with the files builders and robot makers already use</p>
+          <p id="fd-formats-title" className="fd-eyebrow">Supported file formats</p>
           <ul>{FORMATS.map((format) => <li key={format}>{format}</li>)}</ul>
         </section>
 
         <section className="fd-text" aria-labelledby="fd-why">
           <h2 id="fd-why">Every site is different. Every site changes.</h2>
           <p>A robot that worked in one building has to be checked again in the next, and again when someone moves a pallet. Today that takes a site visit or a hand-built model.</p>
-          <p>BrainSNN turns a phone walk into a checked, metric world your robots can plan in, and keeps it current as the site changes.</p>
+          <p>Use a phone walk to update the site model. Check scale and obstacles before using the model to plan a route.</p>
         </section>
 
         <section className="fd-text fd-loop" aria-labelledby="fd-loop-title">
@@ -172,29 +209,10 @@ export function FrontDoor() {
           <div className="fd-band-art"><AdaptScene /></div>
           <div className="fd-band-copy">
             <p className="fd-eyebrow">Spatial intelligence engine</p>
-            <h2 id="fd-engine">The map stays true after the site changes.</h2>
+            <h2 id="fd-engine">How two robots pass a new obstacle.</h2>
             <p>In rendered rooms with known answers — moved crates, plain boxes, thin poles, low steps, overhangs — robots kept their clearance in 20 of 21 scenarios. The one miss was an object no camera saw. A real room is next.</p>
-            <a className="fd-band-link" href="/world/?open=developer-platform">Drop a box in the planner <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-band-link" href="/world/?area=robotics">Explore the robotics tools <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
-        </section>
-
-        <section className="fd-start" aria-labelledby="fd-start-title">
-          <h2 id="fd-start-title">Start where you are.</h2>
-          <ul className="fd-doors" aria-label="Choose where to start">
-            {DOORS.map((door) => (
-              <li key={door.id}>
-                <a className={`fd-door fd-door-${door.id}`} href={door.href} onClick={() => track('front_door_opened', { door: door.id })}>
-                  <div className="fd-art"><DoorArt kind={door.art} /></div>
-                  <p className="fd-door-kicker">{door.kicker}</p>
-                  <h3>{door.title}</h3>
-                  <p className="fd-door-lead">{door.lead}</p>
-                  <p className="fd-door-limit">{door.limit}</p>
-                  <span className="fd-door-action">{door.action} <ArrowRight size={16} aria-hidden="true" /></span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="fd-flow">A walk’s video opens straight in World Builder, which asks before anything is sent to a worker.</p>
         </section>
 
         <section className="fd-closing" aria-labelledby="fd-closing-title">

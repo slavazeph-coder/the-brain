@@ -65,7 +65,7 @@ describe('per-route social previews', () => {
     expect(home.body.join(' ')).toContain('not physical robot execution');
     expect(home.body.join(' ')).toContain('Access is by pilot key');
     const block = renderContentBlock(home, '/');
-    for (const href of ['/walk/', '/world/', '/platform/', '/world/api.html', '/arena/', '/office', '/lab']) {
+    for (const href of ['/world/game.html', '/world/game.html?practice=make-room', '/world/?open=add-photos-or-a-walkthrough', '/companies/', '/walk/', '/world/', '/platform/', '/world/api.html', '/arena/', '/office', '/lab']) {
       expect(block).toContain(`href="${href}"`);
     }
     expect(resolveRouteMeta('/').canonicalPath).toBe('/');
@@ -189,7 +189,8 @@ describe('per-route social previews', () => {
     for (const attribute of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
       expect(tagContent(html, `${attribute} content="([^"]*)"`)).toBe(description);
     }
-    expect(description).toContain('checked 3D site');
+    expect(description).toContain('practice room');
+    expect(description).toContain('check scale');
     expect(tagContent(html, 'property="og:title" content="([^"]*)"')).toBe(title);
     expect(tagContent(html, 'name="twitter:title" content="([^"]*)"')).toBe(title);
   });

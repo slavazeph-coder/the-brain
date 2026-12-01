@@ -1098,26 +1098,18 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // on the site can send people into the one playground instead of a separate copy of the tool.
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
-function openFromLink(params){
+function openFromLink(params,{focus=true}={}){
   const wanted=findToolBySlug(playgroundChapters,params.get('open'));
   const area=areaFromQuery(params.get('area'));
   if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
   workbench.hide({restoreFocus:false});
-  if(area)studioBar.openPanel(area,{focus:true});
+  if(area)studioBar.openPanel(area,{focus});
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
 window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
-// /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
-{
-  const query=new URLSearchParams(location.search);
-  const wanted=findToolBySlug(playgroundChapters,query.get('open'));
-  const area=areaFromQuery(query.get('area'));
-  if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
-  else if(area)studioBar.openPanel(area,{focus:false});
-}
 // The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
 const tour=createTour({open:href=>window.brainsnnWorkspace.open(href),actions:{findTool:()=>$('studio-search-open')?.click(),startFromVideo:()=>$('hero-capture')?.click()}});
 $('hero-tour').onclick=()=>tour.show();
@@ -1139,7 +1131,13 @@ mountMissions({button:$('studio-missions-open'),studio:studioBar,viewport:$('vie
 // Do not start a competing lazy Street activation before the file is received.
 if(handoffId)void receiveCaptureHandoff(handoffId);
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
-else void sandbox.start();
+else {
+  const entry = new URLSearchParams(location.search);
+  void sandbox.start().then(() => {
+    // Start the scene before opening a native tool, so its initial tab cannot replace the requested one.
+    if (entry.has('open') || entry.has('area')) openFromLink(entry, {focus:false});
+  });
+}
 // Arriving from the homepage's install button: show the iOS steps on the page they apply to.
 if(new URLSearchParams(location.search).has('install')&&!standalone())void installApp();
 
