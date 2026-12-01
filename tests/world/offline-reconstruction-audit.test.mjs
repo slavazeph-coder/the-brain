@@ -9,7 +9,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v69/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v70/,'Changes to precache need a new cache version');
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
@@ -17,7 +17,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
     assert.ok(readFileSync(new URL(name,root)).length > 0);
   }
   for (const name of ['work-schedule.mjs', 'work-schedule-events.mjs', 'work-schedule-ui.mjs', 'work-schedule.css', 'work-schedule-markers.mjs', 'work-schedule-geometry.mjs', 'facility.html', 'facility-page.mjs', 'fixtures/work-schedule.scene.json','fixtures/work-schedule.cloud.json','fixtures/work-schedule.csv', 'site-camera-route.mjs', 'site-camera-route-ui.mjs', 'site-camera-route.css', 'site-camera-zones.mjs', 'site-camera-ui.mjs', 'site-camera-processing.mjs', 'site-camera.css', 'fixtures/site-camera-example.json', 'fixtures/site-camera-zone.json', 'doorway-field.html', 'doorway-field.css', 'doorway-field.mjs',
-    'qualification.html', 'qualification.css', 'qualification.mjs', 'depth-appearance.mjs']) {
+    'qualification.html', 'qualification.css', 'qualification.mjs', 'depth-appearance.mjs', 'reconstructed-views-ui.mjs', 'mesh-sensor-data.mjs']) {
     assert.ok(sw.includes(`'./${name}'`), `Missing offline doorway or lighting asset: ${name}`);
   }
   for(const name of ['robot-capability.mjs','robot-capability-controller.mjs','robot-capability-physics.mjs','robot-capability-ui.mjs','robot-capability.css','robot-frames.mjs','robot-arm.mjs','robot-telemetry.mjs','robot-drive-analysis.mjs','bim-workbench.mjs','bim-workbench-ui.mjs','bim-workbench.css','depth-sequence.mjs','depth-workbench-ui.mjs','depth-workbench.css']) {

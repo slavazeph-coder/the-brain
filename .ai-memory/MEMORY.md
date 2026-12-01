@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Registered mesh workflow](../docs/world-registered-mesh.md) adds an optional local camera-ledger bridge, RGB-D fusion, visible-photo texturing and source-bound simulated sensor views. Scale provenance and independent validation remain distinct.
+
 → [Factory simulator handoff](../docs/world-factory-handoff.md) exports reviewed metric envelopes and an independent PLC conveyor example. [Genesis replay](../scripts/world-genesis/README.md) compares the existing tabletop Reach recording across engines, while the tabletop workbench compares both controllers across several layouts. The [moving-scene capture guide](../scripts/world-open4dgs/capture.md) records a second shared timing marker when available.
 
 → [Enterprise readiness](enterprise-readiness-2026-11-30.md) — Nov 30: security headers + security.txt, audit log and project deletion (API, sandbox, console), Team view, `/trust/` page, all inside the Workspace. Owner-only blockers ranked in `docs/enterprise-readiness.md`; backups first.
