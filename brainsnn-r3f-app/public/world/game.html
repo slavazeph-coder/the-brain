@@ -20,22 +20,30 @@
   </header>
   <main id="game-main" class="game-main" data-build-marker="robot-game-v1">
     <section class="game-card" aria-labelledby="level-title">
-      <nav aria-label="Levels"><ol class="game-levels" id="game-levels"></ol></nav>
+      <nav id="level-nav" aria-label="Levels"><ol class="game-levels" id="game-levels"></ol></nav>
       <p class="game-count" id="level-count">Level 1 of 6</p>
       <h1 id="level-title">Can the robot get through?</h1>
       <p class="game-say" id="level-say">Loading the room…</p>
       <p class="game-challenge" id="challenge" hidden></p>
       <div class="game-stars" id="game-stars" role="img" aria-label="No stars yet"></div>
+      <fieldset class="game-picker" id="object-picker" hidden>
+        <legend>Choose an object</legend>
+        <div id="object-choices"></div>
+      </fieldset>
       <div class="game-actions" id="play-actions">
         <button type="button" class="game-go" id="go">Go</button>
         <button type="button" class="game-plain" id="reset">Start again</button>
         <button type="button" class="game-next" id="next" hidden>Next level</button>
       </div>
       <div class="game-result" id="result" role="status" aria-live="polite"></div>
+      <nav class="game-practice-links" id="practice-links" aria-label="Continue from the practice room" hidden>
+        <a href="/world/?open=add-photos-or-a-walkthrough" data-link="capture">Try your own space</a>
+        <a href="./game.html">Play all levels</a>
+      </nav>
       <div class="game-extra" id="extra" hidden></div>
     </section>
     <section class="game-stage" aria-label="The room">
-      <canvas id="game-canvas" tabindex="0" aria-label="The room in 3D. Tap something to pick it, then move it with the arrows."></canvas>
+      <canvas id="game-canvas" tabindex="0" aria-label="Room view. Tap an object or use the Choose an object buttons, then move it with the arrows."></canvas>
       <div class="game-pad" id="pad" hidden>
         <p><span>Moving</span> <strong id="picked-name"></strong></p>
         <div class="game-arrows" role="group" aria-label="Move it">
@@ -50,7 +58,7 @@
         <button type="button" id="turn">Turn</button>
         <button type="button" id="above" aria-pressed="false">From above</button>
       </div>
-      <p class="game-hint" id="hint">Tap a box to move it.</p>
+      <p class="game-hint" id="hint" aria-live="polite"></p>
     </section>
   </main>
   <footer class="game-foot">

@@ -50,7 +50,7 @@ const CLASSIC_HOME = {
 const WORLD = {
   positioning: 'world-builder-v1',
   title: 'BrainSNN | Workspace',
-  description: 'Explore a practice room in the BrainSNN Workspace, built on World Builder: one verified model of a space for renovation and robotics. Move objects, try a robot route or bring your own photos and phone walkthrough.',
+  description: 'Explore an editable practice room or bring your own photos and phone walkthrough into the BrainSNN Workspace. Check its scale against a known distance before using it for renovation or robot route planning.',
   heading: 'BrainSNN Workspace',
   body: [
     'Open the practice room to move objects and try a robot. Find a tool brings together scans, drawings, robot activities and saved projects.',
@@ -87,7 +87,7 @@ const AGENT_LAB = {
 const HOME = {
   positioning: 'robot-game-v1',
   title: 'BrainSNN | Can the robot get through?',
-  description: 'A free game about real rooms: move things, send the robot, win stars. Companies use BrainSNN to turn a phone video of a building into a checked 3D site for robots, plans and renovations.',
+  description: 'Move a box and try a robot route in a practice room. Bring photos or a phone walkthrough into World Builder to check scale, plan a renovation or simulate a route.',
   heading: 'Can the robot get through?',
   body: [
     'Game: move things in a room and send a robot through it. Short routes win stars. Routes are worked out by the BrainSNN planner; it is a game about planning, not a test of a real robot.',
@@ -96,6 +96,10 @@ const HOME = {
     'API: try every call of the World Projects API in a browser sandbox, then call it from your own code: projects, evidence, client review, keys and usage, plus processing for captures. Access is by pilot key.',
   ],
   primaryLinks: [
+    { path: '/world/game.html', label: 'Play the robot game' },
+    { path: '/world/game.html?practice=make-room', label: 'Drop a box in the planner' },
+    { path: '/world/?open=add-photos-or-a-walkthrough', label: 'Try your own space' },
+    { path: '/companies/', label: 'For companies' },
     { path: '/walk/', label: 'Walk' },
     { path: '/world/', label: 'World Builder' },
     { path: '/platform/', label: 'API platform' },

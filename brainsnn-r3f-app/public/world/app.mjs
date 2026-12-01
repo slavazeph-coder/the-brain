@@ -327,7 +327,7 @@ function renderPanel(){
 function renderInspector(){const options=$('objects');options.replaceChildren();for(const o of world?.objects||[]){const op=document.createElement('option');op.value=o.id;op.textContent=o.name;options.append(op);}if(!world?.objects.some(o=>o.id===selected))selected=world?.objects[0]?.id||'';options.value=selected;{const chips=$('object-chips'),list=world?.objects||[];if(chips){chips.innerHTML=list.slice(0,40).map(o=>`<button type="button" class="object-chip" data-object-chip="${esc(o.id)}" aria-pressed="${o.id===selected}">${esc(o.name)}</button>`).join('')+(list.length>40?`<p class="micro">${list.length-40} more in the list below.</p>`:'');}const chooser=$('object-chooser');if(chooser)chooser.hidden=!list.length;}const o=world?.objects.find(o=>o.id===selected);$('object-fields').innerHTML=o?`<label>Object name<input id="object-name" maxlength="160" value="${esc(o.name)}"></label><div class="field-row">${numericField('X · m','object-x',o.x,0,world.width-o.w)}${numericField('Z · m','object-z',o.z,0,world.depth-o.d)}${numericField('Width · m','object-w',o.w,.05,world.width-o.x)}${numericField('Depth · m','object-d',o.d,.05,world.depth-o.z)}</div><label>Object type<select id="object-kind">${['obstacle','unknown','no-go'].map(k=>`<option ${o.kind===k?'selected':''}>${k}</option>`).join('')}</select></label><button class="small" data-action="remove-object">Remove object</button>`:'<p class="micro">Import or create geometry to edit objects.</p>';renderer?.setSelected(selected);}
 function update(){
   updateWorkflow();robotSetup?.refresh();cameraDock?.sync();updateUndo();
-  const capture=activeSource&&(tab==='capture'||!world);$('world-title').textContent=capture?activeSource.name:world?.name||'Your capture';$('provenance').textContent=capture&&activeSource.visual?'VISUAL / SCALE UNVERIFIED':!world?'LOCAL SOURCE':world.provenance==='authored'?'AUTHORED SAMPLE':world.provenance==='generated'?'GENERATED / UNVERIFIED':world.mapReviewed&&world.scaleReviewed?'USER-REVIEWED MAP':'REVIEW REQUIRED';
+  const capture=activeSource&&(tab==='capture'||!world);$('world-title').textContent=capture?activeSource.name:world?.name||'Your capture';$('provenance').textContent=capture?(activeSource.visual?'VISUAL / SCALE UNVERIFIED':'LOCAL SOURCE'):!world?'LOCAL SOURCE':world.provenance==='authored'?'AUTHORED SAMPLE':world.provenance==='generated'?'GENERATED / UNVERIFIED':world.mapReviewed&&world.scaleReviewed?'USER-REVIEWED MAP':'REVIEW REQUIRED';
   const gate=planningGate(world);$('run').textContent=planning?'Stop planning':'Try this robot route →';$('run').title=gate||'Calculate a simulated route on this map';$('run').disabled=!world||!!capture;
   $('replay').disabled=!result;$('scrub').disabled=!result;
   for(const id of ['area','distance','time','cost'])$('metric-'+id).textContent='—';
@@ -1137,26 +1137,18 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // on the site can send people into the one playground instead of a separate copy of the tool.
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
-function openFromLink(params){
+function openFromLink(params,{focus=true}={}){
   const wanted=findToolBySlug(playgroundChapters,params.get('open'));
   const area=areaFromQuery(params.get('area'));
   if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
   workbench.hide({restoreFocus:false});
-  if(area)studioBar.openPanel(area,{focus:true});
+  if(area)studioBar.openPanel(area,{focus});
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
 window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
-// /world/?area=renovation opens that area's tools, so the site nav can lead straight to an application.
-{
-  const query=new URLSearchParams(location.search);
-  const wanted=findToolBySlug(playgroundChapters,query.get('open'));
-  const area=areaFromQuery(query.get('area'));
-  if(wanted&&isWorkbenchPage(wanted.feature.target))workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
-  else if(area)studioBar.openPanel(area,{focus:false});
-}
 // The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
 const tour=createTour({open:href=>window.brainsnnWorkspace.open(href),actions:{findTool:()=>$('studio-search-open')?.click(),startFromVideo:()=>$('hero-capture')?.click()}});
 $('hero-tour').onclick=()=>tour.show();
@@ -1178,7 +1170,12 @@ mountMissions({button:$('studio-missions-open'),studio:studioBar,viewport:$('vie
 // Do not start a competing lazy Street activation before the file is received.
 if(handoffId)void receiveCaptureHandoff(handoffId);
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
-else void sandbox.start();
+else {
+  const entry = new URLSearchParams(location.search);
+  void sandbox.start().then(() => {
+    if (entry.has('open') || entry.has('area')) openFromLink(entry, {focus:false});
+  });
+}
 // Arriving from the homepage's install button: show the iOS steps on the page they apply to.
 if(new URLSearchParams(location.search).has('install')&&!standalone())void installApp();
 

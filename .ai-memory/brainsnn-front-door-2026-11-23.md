@@ -91,3 +91,7 @@ Production runs the app `railway.toml` with the preloads (brand-brain, missions 
   restore overwrites production in place; use the separate-service drill instead.
 - **Exposed key:** the "exposed key" is an Anthropic key pasted in chat, not in the repo; rotation is an owner action.
   `docs/DEMO_SCRIPT.md` has only a fake demo key.
+
+## Play and capture handoff (December 1, 2026)
+
+The homepage links directly to `/world/game.html?practice=make-room`. Practice starts with movable boxes on a fresh visit and keeps its stars separate from campaign progress. In the game, the named object buttons and canvas selection both use the same movement controls. “Try your own space” opens the Workspace capture tool at `/world/?open=add-photos-or-a-walkthrough`.

@@ -171,6 +171,21 @@ def check_front_door(page, base):
     assert page.locator('header .world-nav-cta').get_attribute('href')=='/world/game.html','Play is the main button (docs/robot-game.md)'
     assert page.locator('.fd-hero a.fd-pill-primary').get_attribute('href')=='/world/game.html'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
+    practice = page.get_by_role('link', name='Drop a box in the planner')
+    assert practice.get_attribute('href') == '/world/game.html?practice=make-room'
+    practice.click()
+    page.get_by_role('group', name='Choose an object').get_by_role('button', name='Moving boxes').wait_for()
+    assert page.locator('#level-title').inner_text() == 'Make room'
+    page.get_by_role('link', name='Try your own space').click()
+    capture = page.frame_locator('iframe[src*="/world/index.html"]')
+    capture.locator('#tab-capture[aria-selected="true"]').wait_for(state='attached')
+    chooser_button = capture.get_by_role('button', name='Choose photos, video or map')
+    with page.expect_file_chooser() as chooser:
+        chooser_button.click()
+    chooser.value.set_files(str(ROOT / 'brainsnn-r3f-app/public/world/examples/stereo/left.png'))
+    capture.get_by_role('heading', name='Your photo is ready.').wait_for()
+    assert capture.locator('#provenance').inner_text() == 'LOCAL SOURCE'
+    page.goto(base+'/',wait_until='domcontentloaded')
     doors.nth(1).click();page.wait_for_url(base+'/world/')
     assert open_world(page,base+'/world/',require_response=True) is not page
     for old,src in [('/?sandbox=street&scene=green-gardens','/world/index.html?sandbox=street&scene=green-gardens'),('/#showcase','/world/index.html#showcase')]:

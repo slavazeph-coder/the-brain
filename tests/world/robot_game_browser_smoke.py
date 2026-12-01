@@ -37,6 +37,7 @@ def go(page):
 
 
 def pick(page, object_id, touch):
+    page.locator('#game-canvas').scroll_into_view_if_needed()
     point = page.evaluate("id => window.brainsnnGame.screenOf(id)", object_id)
     assert point, f'{object_id} has a place on screen'
     if touch:
@@ -55,6 +56,38 @@ def nudge(page, path):
 
 def position(page, object_id):
     return page.evaluate("id => { const o = window.brainsnnGame.world.objects.find(x => x.id === id); return [o.x, o.z]; }", object_id)
+
+
+def check_practice(page, base, touch):
+    page.goto(base + '/world/game.html?practice=make-room', wait_until='domcontentloaded')
+    wait_level(page, 'make-room')
+    choice = page.get_by_role('group', name='Choose an object').get_by_role('button', name='Moving boxes')
+    if touch:
+        choice.tap()
+    else:
+        # Reach the object using the real tab order, starting at the top of the page.
+        for _ in range(page.locator('a[href], button, [tabindex]').count() + 1):
+            page.keyboard.press('Tab')
+            if choice.evaluate("button => button === document.activeElement"):
+                break
+        assert choice.evaluate("button => button === document.activeElement"), 'Tab must reach the boxes'
+        page.keyboard.press('Enter')
+    assert choice.get_attribute('aria-pressed') == 'true'
+    before = position(page, 'boxes')
+    if touch:
+        page.get_by_role('button', name='Move right').tap()
+    else:
+        page.keyboard.press('ArrowRight')
+    assert position(page, 'boxes') != before, 'the selected boxes must move'
+    if touch:
+        page.get_by_role('button', name='Done', exact=True).tap()
+    else:
+        page.keyboard.press('Escape')
+    assert choice.get_attribute('aria-pressed') == 'false'
+    assert page.locator('#pad').is_hidden()
+    go(page)
+    assert page.locator('a[href="/world/?open=add-photos-or-a-walkthrough"]').first.is_visible()
+    assert page.evaluate("localStorage.getItem('brainsnn-robot-game-v1')") is None, 'practice must leave a fresh campaign untouched'
 
 
 def check_arrows_follow_the_screen(page, object_id):
@@ -190,6 +223,7 @@ def verify_browser(engine, url, output):
             errors = []
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
+            check_practice(page, base, touch)
             play(page, url, touch)
             page.screenshot(path=str(output / f'robot-game-{engine.name}-{name}.png'))
             check_companies(page, base)

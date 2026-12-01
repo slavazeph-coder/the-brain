@@ -26,7 +26,7 @@ const strip = html => html.replace(/<[^>]+>/g, ' ').replace(/\{[^}]*\}/g, ' ').r
 
 async function blocks() {
   const door = await readFile(new URL('src/app/FrontDoor.jsx', app), 'utf8');
-  const hero = door.slice(door.indexOf('<section className="fd-hero"'), door.indexOf('<section className="fd-formats"'));
+  const hero = door.match(/<section className="fd-hero"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   const world = await readFile(new URL('public/world/index.html', app), 'utf8');
   const intro = world.match(/<p class="intro">([\s\S]*?)<\/p>/)[1];
   const steps = world.match(/<ol class="workspace-steps"[^>]*>([\s\S]*?)<\/ol>/)[1];

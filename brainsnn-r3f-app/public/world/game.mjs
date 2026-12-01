@@ -22,7 +22,10 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 function load() { try { return readProgress(JSON.parse(localStorage.getItem(GAME_KEY) || 'null')); } catch { return readProgress(null); } }
-function save() { try { localStorage.setItem(GAME_KEY, JSON.stringify(progress)); } catch { /* storage may be unavailable */ } }
+function save() {
+  if (practice) return;
+  try { localStorage.setItem(GAME_KEY, JSON.stringify(progress)); } catch { /* storage may be unavailable */ }
+}
 function send(event, properties = {}) {
   try {
     const body = JSON.stringify({ event, properties, path: location.pathname });
@@ -33,7 +36,8 @@ function send(event, properties = {}) {
 const metres = v => `${v.toFixed(1)} m`;
 const reducedMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-let progress = load(), index = 0, level = null, world = null, baseline = null, picked = '', last = null, frame = 0, challenge = null, view = 'iso', playedWorld = null;
+let progress, index = 0, level = null, world = null, baseline = null, picked = '', last = null, frame = 0, challenge = null, view = 'iso', playedWorld = null;
+let practice = false;
 const canvas = $('game-canvas');
 let renderer;
 try {
@@ -43,6 +47,10 @@ try {
 document.documentElement.dataset.renderer = renderer.kind === '3d' ? '3d' : 'map';
 
 function renderLevels() {
+  if (practice) {
+    $('game-total').textContent = `${progress.stars[level.id] || 0} of 3 stars`;
+    return;
+  }
   $('game-levels').replaceChildren(...LEVELS.map((l, i) => {
     const open = i === index || unlocked(progress, i) || challenge?.level.id === l.id, stars = progress.stars[l.id] || 0;
     const label = `Level ${i + 1}: ${l.title}${l.unscored ? '' : `, ${stars} of 3 stars`}${open ? '' : ' (locked)'}`;
@@ -62,12 +70,14 @@ function stopAnimation() { cancelAnimationFrame(frame); frame = 0; }
 function showLevel(i, { moves = {}, quiet = false } = {}) {
   stopAnimation(); drop();
   index = i; level = LEVELS[i]; last = null;
-  $('level-count').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  $('level-count').textContent = practice ? 'Practice room' : `Level ${i + 1} of ${LEVELS.length}`;
   $('level-title').textContent = level.title;
   $('level-say').textContent = level.say;
   $('result').replaceChildren();
   $('challenge').hidden = !(challenge && challenge.level.id === level.id);
   $('next').hidden = true;
+  $('go').disabled = false;
+  $('object-picker').disabled = false;
   const extra = $('extra');
   if (level.unscored) {
     progress.opened[level.id] = true; save();
@@ -82,11 +92,12 @@ function showLevel(i, { moves = {}, quiet = false } = {}) {
     renderer.setRobot(robotFor(level));
     renderer.setWorld(world); renderer.setMarks({ goal: level.goal }); renderer.setResult(null); renderer.setSelected('');
     showStars(progress.stars[level.id] || 0);
-    $('hint').textContent = level.movable.length ? 'Tap a box to move it. Then press Go.' : 'Press Go.';
-    $('next').hidden = !((progress.stars[level.id] || 0) > 0 && i < LEVELS.length - 1);
+    $('hint').textContent = level.movable.length ? 'Choose an object or tap it in the room.' : 'Press Go.';
+    $('next').hidden = practice || !((progress.stars[level.id] || 0) > 0 && i < LEVELS.length - 1);
   }
+  renderObjectChoices();
   renderLevels();
-  if (!challenge || challenge.level.id !== level.id) history.replaceState(null, '', `#level=${level.id}`);
+  if (!practice && challenge?.level.id !== level.id) history.replaceState(null, '', `#level=${level.id}`);
 }
 
 /** Drive the robot along its route, then score. */
@@ -101,6 +112,8 @@ function go() {
     return;
   }
   $('go').disabled = true;
+  $('object-picker').disabled = true;
+  $('hint').textContent = 'Trying the route…';
   renderer.setResult(outcome.result);
   const duration = reducedMotion() ? 0 : Math.min(4200, 700 + outcome.metres * 180), began = performance.now();
   const step = now => {
@@ -112,6 +125,8 @@ function go() {
 }
 function finish(outcome) {
   $('go').disabled = false;
+  $('object-picker').disabled = false;
+  $('hint').textContent = level.movable.length ? 'Choose an object to try a different route.' : 'Route complete.';
   const result = score(level, outcome, baseline), before = progress.stars[level.id] || 0;
   if (result.stars > before) progress.stars[level.id] = result.stars;
   if (outcome.reached && (!progress.best[level.id] || outcome.metres < progress.best[level.id])) progress.best[level.id] = outcome.metres;
@@ -120,7 +135,7 @@ function finish(outcome) {
   showStars(Math.max(result.stars, before), result.stars > 0);
   showResult(outcome, result);
   renderLevels();
-  $('next').hidden = !(Math.max(result.stars, before) > 0 && index < LEVELS.length - 1);
+  $('next').hidden = practice || !(Math.max(result.stars, before) > 0 && index < LEVELS.length - 1);
   send('robot_game_run', { level: level.id, reached: outcome.reached, stars: result.stars, metres: outcome.reached ? Math.round(outcome.metres * 10) / 10 : 0 });
   if (result.stars > 0 && before === 0) send('robot_game_level_completed', { level: level.id, stars: result.stars });
 }
@@ -156,7 +171,9 @@ function forWorkDetails(outcome) {
       el('dt', { text: 'Floor it can reach' }), el('dd', { text: `${outcome.area.toFixed(1)} m²` }),
       el('dt', { text: 'Planner' }), el('dd', { text: outcome.result.algorithm })),
     el('p', { class: 'game-note', text: 'For a real site this room comes out as GLB, OpenUSD, IFC, DXF, a Nav2 map and a Genesis World physics test.' }),
-    el('a', { href: '#level=for-real', class: 'game-link', text: 'See it for work', onclick: event => { event.preventDefault(); showLevel(LEVELS.findIndex(l => l.id === 'for-real')); } }));
+    practice
+      ? el('a', { href: '/companies/', class: 'game-link', text: 'See it for work', 'data-link': 'companies' })
+      : el('a', { href: '#level=for-real', class: 'game-link', text: 'See it for work', onclick: event => { event.preventDefault(); showLevel(LEVELS.findIndex(l => l.id === 'for-real')); } }));
   details.addEventListener('toggle', () => { if (details.open) send('robot_game_for_work_opened', { level: level.id }); });
   return details;
 }
@@ -197,15 +214,38 @@ function forRealPanel() {
 }
 
 // Picking and moving things.
-function pick(id) {
-  if (!level || level.unscored) return;
-  if (!id) { drop(); return; }
-  if (!level.movable.includes(id)) { $('hint').textContent = 'That one stays where it is. Try a box.'; return; }
-  picked = id; renderer.setSelected(id);
-  $('picked-name').textContent = world.objects.find(o => o.id === id)?.name || 'it';
-  $('pad').hidden = false; $('hint').textContent = 'Use the arrows. Then press Go.';
+function renderObjectChoices() {
+  const buttons = (level.movable || []).map(id => {
+    const object = world.objects.find(item => item.id === id);
+    return el('button', { type: 'button', class: 'game-plain', text: object.name, 'data-object': id,
+      'aria-pressed': 'false', onclick: event => {
+        pick(picked === id ? '' : id);
+        if (picked && event.detail > 0 && matchMedia('(max-width: 860px)').matches) {
+          $('pad').scrollIntoView({ block: 'nearest' });
+        }
+      } });
+  });
+  $('object-choices').replaceChildren(...buttons);
+  $('object-picker').hidden = !buttons.length;
 }
-function drop() { picked = ''; renderer?.setSelected(''); $('pad').hidden = true; }
+function syncObjectChoice() {
+  for (const button of $('object-choices').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.object === picked));
+  }
+}
+function pick(id) {
+  if (!level?.movable?.length || frame) return;
+  if (!id) { drop(); $('hint').textContent = 'Choose an object or press Go.'; return; }
+  if (!level.movable.includes(id)) { $('hint').textContent = 'That object stays in place.'; return; }
+  picked = id; renderer.setSelected(id);
+  syncObjectChoice();
+  $('picked-name').textContent = world.objects.find(o => o.id === id)?.name || 'it';
+  $('pad').hidden = false; $('hint').textContent = 'Use the arrow keys or the arrows on screen.';
+}
+function drop() {
+  picked = ''; renderer?.setSelected(''); $('pad').hidden = true;
+  syncObjectChoice();
+}
 const WANT = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 /** The map step that moves the picked thing in the direction the player sees on screen. */
 function stepFor(direction) {
@@ -248,10 +288,15 @@ canvas.addEventListener('pointerup', event => {
 $('pad').addEventListener('click', event => { const direction = event.target.closest('[data-move]')?.dataset.move; if (direction) move(direction); });
 $('drop').onclick = () => { drop(); $('hint').textContent = 'Press Go to try it.'; $('go').focus(); };
 window.addEventListener('keydown', event => {
-  if (!picked || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || '')) return;
+  if (!picked || !(event.target === canvas || $('object-picker').contains(event.target) || $('pad').contains(event.target))) return;
   const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key];
   if (direction) { event.preventDefault(); event.stopPropagation(); move(direction); }
-  else if (event.key === 'Escape') drop();
+  else if (event.key === 'Escape') {
+    const selected = $('object-choices').querySelector('[aria-pressed="true"]');
+    drop();
+    $('hint').textContent = 'Choose an object or press Go.';
+    selected?.focus();
+  }
 }, true);
 $('go').onclick = go;
 $('reset').onclick = () => { send('robot_game_reset', { level: level.id }); showLevel(index); };
@@ -260,17 +305,24 @@ $('turn').onclick = () => { const v = renderer.getView?.(); renderer.setView({ y
 $('above').onclick = () => { view = view === 'top' ? 'iso' : 'top'; renderer.setMode(view); $('above').setAttribute('aria-pressed', String(view === 'top')); };
 document.addEventListener('click', event => { const link = event.target.closest?.('a[data-link]'); if (link) send('robot_game_link_opened', { to: link.dataset.link, level: level?.id || '' }); });
 
-// Start: a challenge link, a level in the address, or the first level not yet done.
+// A shared challenge takes precedence over a practice link or saved level.
 function start() {
   const hash = new URLSearchParams(location.hash.slice(1));
   const shared = hash.get('c') ? decodeChallenge(hash.get('c')) : null;
+  challenge = shared;
+  practice = !challenge && new URLSearchParams(location.search).get('practice') === 'make-room';
+  progress = practice ? readProgress(null) : load();
+  playedWorld = null;
+  $('level-nav').hidden = practice;
+  $('practice-links').hidden = !practice;
   if (shared) {
-    challenge = shared;
     const i = LEVELS.indexOf(shared.level), note = $('challenge');
     note.replaceChildren(el('span', { text: shared.metres ? `A friend got the robot to ${shared.level.goalName} in ${metres(shared.metres)}. Can you beat it?` : 'A friend sent you this room. Can you get the robot through?' }),
       Object.keys(shared.moves).length ? el('button', { type: 'button', class: 'game-plain', text: 'See their room', onclick: () => showLevel(i, { moves: shared.moves }) }) : null);
     showLevel(i, { quiet: true });
     send('robot_game_challenge_opened', { level: shared.level.id });
+  } else if (practice) {
+    showLevel(LEVELS.indexOf(levelById('make-room')), { quiet: true });
   } else {
     const asked = levelById(hash.get('level')), askedIndex = asked ? LEVELS.indexOf(asked) : -1;
     const next = LEVELS.findIndex((l, i) => unlocked(progress, i) && !done(progress, l));
@@ -279,6 +331,10 @@ function start() {
   send('robot_game_viewed', { level: level.id, returning: starsTotal(progress) > 0, renderer: renderer.kind === '3d' ? '3d' : 'map' });
 }
 start();
+window.addEventListener('hashchange', () => {
+  const target = new URLSearchParams(location.hash.slice(1));
+  if (!location.hash || target.has('c') || target.has('level')) start();
+});
 // For tests and support: where an object's middle is on screen, in page coordinates.
 function screenOf(id) {
   const o = world?.objects.find(x => x.id === id), p = o && renderer.screenPoint?.(o.x + o.w / 2, o.h / 2, o.z + o.d / 2);
