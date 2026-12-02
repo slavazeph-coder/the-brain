@@ -7,7 +7,7 @@ export function createSoftwareTwinView(container,{parts,onSelect=()=>{},onView=(
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('role','img');svg.setAttribute('tabindex','0');svg.setAttribute('aria-label','Software component proxy view. Drag or use arrow keys to orbit, scroll to zoom, 0 to reset. Select parts using the component list or view.');container.replaceChildren(svg);
   const geometries=parts.filter(p=>p.centre&&p.size).map((p,index)=>{const rest=componentRestMatrix(p),corners=[];
     for(const [x,y,z] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])corners.push(point(rest,[x*p.size[0]/2,y*p.size[1]/2,z*p.size[2]/2]));
-    return {p,corners,color:p.floor?'#182c3c':palette[index%palette.length]};
+    return {p,corners,color:p.floor?'#182c3c':/^#[a-f0-9]{6}$/i.test(p.color??'')?p.color:palette[index%palette.length]};
   });
   const focus=geometries.filter(g=>!g.p.floor).flatMap(g=>g.corners),all=focus.length?focus:geometries.flatMap(g=>g.corners),lo=[0,1,2].map(i=>Math.min(...all.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...all.map(p=>p[i]))),centre=sharedFrame?.centre??lo.map((v,i)=>(v+hi[i])/2),span=sharedFrame?.span??Math.max(...hi.map((v,i)=>v-lo[i]),1);
   let yaw=.65,pitch=.35,zoom=1,target=[...centre],selected=null,isolate=false,matrices={},down=null,disposed=false,frame=0;

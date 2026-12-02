@@ -285,6 +285,7 @@ export function create(container, options = {}) {
   const inspectionOriginals = new Map();
   let inspectionMaterial = null, inspectionMode = 'original';
   const shadowOriginals = new Map();
+  const sectionOriginals = new Map();
   let visualLight = 'original', sectionAxis = 'y', sectionPercent = 100;
   let scene = { width: 12, depth: 8, start: [1, 1], goal: [10, 6], obstacles: [] };
   let currentRobot = { id: 'g1' }, cameraMode = 'orbit', viewMode = 'geometry';
@@ -501,6 +502,7 @@ export function create(container, options = {}) {
     positionRobot(); requestDraw();
   }
   function restoreSurface() {
+    restoreSectionMaterials();
     inspectionOriginals.forEach((original, mesh) => { mesh.material = original; });
     inspectionOriginals.clear(); inspectionMaterial?.dispose(); inspectionMaterial = null; inspectionMode = 'original';
   }
@@ -508,10 +510,10 @@ export function create(container, options = {}) {
     if (!['original','zebra','normals','wireframe','warm-clay','cool-clay','white-clay'].includes(mode)) throw Error('Unknown surface inspection mode.');
     if (mode === 'zebra' && sectionPercent < 100) throw Error('Restore the full mesh before using zebra inspection.');
     restoreSurface();
-    if (!asset || disposed || mode === 'original') { requestDraw(); return; }
+    if (!asset || disposed || mode === 'original') { applyVisualSection(); requestDraw(); return; }
     let deforming=false;
     asset.traverse(mesh=>{if(mesh.isMesh && (mesh.isSkinnedMesh || mesh.isInstancedMesh || Object.keys(mesh.geometry.morphAttributes).length))deforming=true;});
-    if(deforming){requestDraw();throw Error('Surface inspection requires a static, uninstanced copy without morph targets. Original materials restored.');}
+    if(deforming){applyVisualSection();requestDraw();throw Error('Surface inspection requires a static, uninstanced copy without morph targets. Original materials restored.');}
     if (mode === 'zebra') inspectionMaterial = new THREE.ShaderMaterial({
       uniforms:{frequency:{value:clamp(finite(stripeFrequency,18),4,80)}}, side:THREE.DoubleSide,
       vertexShader:'varying vec3 vN; varying vec3 vP; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vP=p.xyz; gl_Position=projectionMatrix*p; }',
@@ -523,28 +525,60 @@ export function create(container, options = {}) {
       roughness:.86,metalness:0,side:THREE.DoubleSide});
     else inspectionMaterial = new THREE.MeshBasicMaterial({color:CYAN, wireframe:true});
     asset.traverse(mesh=>{ if(mesh.isMesh){inspectionOriginals.set(mesh,mesh.material);mesh.material=inspectionMaterial;} });
-    inspectionMode=mode; requestDraw();
+    inspectionMode=mode; applyVisualSection(); requestDraw();
+  }
+  const visualLightingPresets={
+    original:{sky:0xdbeeff,ground:0x25304d,ambient:2.2,colour:0xffffff,power:3,dir:[.3,1,.4],accent:35,fill:20},
+    daylight:{sky:0xf0f7ff,ground:0x8e8377,ambient:1.25,colour:0xfff3df,power:3.2,dir:[.45,1,.35],accent:0,fill:0},
+    sunset:{sky:0xffd6ba,ground:0x40324c,ambient:.7,colour:0xffa263,power:3.8,dir:[1,.28,.35],accent:0,fill:0},
+    night:{sky:0x8caaff,ground:0x161a2c,ambient:.28,colour:0xa7c4ff,power:1.1,dir:[-.5,.75,.7],accent:0,fill:0}
+  };
+  function fitVisualLighting(bounds) {
+    const p=visualLightingPresets[visualLight],center=bounds.getCenter(new THREE.Vector3());
+    const span=Math.max(bounds.getSize(new THREE.Vector3()).length(),.1);
+    sun.target.position.copy(center);
+    sun.position.copy(center).add(new THREE.Vector3(...p.dir).normalize().multiplyScalar(span*2));
+    sun.shadow.camera.left=-span;sun.shadow.camera.right=span;sun.shadow.camera.top=span;sun.shadow.camera.bottom=-span;
+    sun.shadow.camera.near=Math.max(.001,span*.01);sun.shadow.camera.far=span*4;
+    sun.shadow.normalBias=span*.0005;sun.shadow.camera.updateProjectionMatrix();sun.shadow.needsUpdate=true;
+  }
+  function restoreSectionMaterials() {
+    for(const [material,original] of sectionOriginals){
+      material.clippingPlanes=original.planes;material.clipShadows=original.shadows;material.needsUpdate=true;
+    }
+    sectionOriginals.clear();renderer.localClippingEnabled=false;
+  }
+  function applyVisualSection(bounds) {
+    restoreSectionMaterials();
+    if(!options.visualOnly||disposed||!asset||sectionPercent===100)return;
+    bounds ||= new THREE.Box3().setFromObject(asset);
+    const cut=bounds.min[sectionAxis]+(bounds.max[sectionAxis]-bounds.min[sectionAxis])*sectionPercent/100;
+    const normal=new THREE.Vector3();normal[sectionAxis]=-1;
+    const planes=[new THREE.Plane(normal,cut)];
+    // Global clipping excludes Three's shadow pass. Material-local clipping keeps
+    // hidden walls from casting shadows into the section; all flags are restored.
+    renderer.localClippingEnabled=true;
+    asset.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      for(const material of (Array.isArray(mesh.material)?mesh.material:[mesh.material])){
+        if(sectionOriginals.has(material))continue;
+        sectionOriginals.set(material,{planes:material.clippingPlanes,shadows:material.clipShadows});
+        material.clippingPlanes=planes;material.clipShadows=true;material.needsUpdate=true;
+      }
+    });
+  }
+  function refreshVisualBounds() {
+    if(!options.visualOnly||disposed||!asset)return;
+    const bounds=new THREE.Box3().setFromObject(asset);
+    fitVisualLighting(bounds);applyVisualSection(bounds);
   }
   /** Presentation changes only, available in the standalone visual viewer. */
   function setVisualLighting(preset='original') {
     if (!options.visualOnly || disposed || !asset) throw Error('Open a visual mesh to preview lighting.');
-    const presets={
-      original:{sky:0xdbeeff,ground:0x25304d,ambient:2.2,colour:0xffffff,power:3,dir:[.3,1,.4],accent:35,fill:20},
-      daylight:{sky:0xf0f7ff,ground:0x8e8377,ambient:1.25,colour:0xfff3df,power:3.2,dir:[.45,1,.35],accent:0,fill:0},
-      sunset:{sky:0xffd6ba,ground:0x40324c,ambient:.7,colour:0xffa263,power:3.8,dir:[1,.28,.35],accent:0,fill:0},
-      night:{sky:0x8caaff,ground:0x161a2c,ambient:.28,colour:0xa7c4ff,power:1.1,dir:[-.5,.75,.7],accent:0,fill:0}
-    };
-    if(!Object.hasOwn(presets,preset))throw Error('Unknown lighting preset.');
-    const p=presets[preset];
-    const bounds=new THREE.Box3().setFromObject(asset),center=bounds.getCenter(new THREE.Vector3());
-    const span=Math.max(bounds.getSize(new THREE.Vector3()).length(),.1);
+    if(!Object.hasOwn(visualLightingPresets,preset))throw Error('Unknown lighting preset.');
+    const p=visualLightingPresets[preset];
     hemisphere.color.setHex(p.sky);hemisphere.groundColor.setHex(p.ground);hemisphere.intensity=p.ambient;
-    sun.color.setHex(p.colour);sun.intensity=p.power;sun.target.position.copy(center);
-    sun.position.copy(center).add(new THREE.Vector3(...p.dir).normalize().multiplyScalar(span*2));
-    sun.shadow.camera.left=-span;sun.shadow.camera.right=span;sun.shadow.camera.top=span;sun.shadow.camera.bottom=-span;
-    sun.shadow.camera.near=Math.max(.001,span*.01);sun.shadow.camera.far=span*4;
-    sun.shadow.normalBias=span*.0005;sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.needsUpdate=true;accent.intensity=p.accent;fill.intensity=p.fill;
+    sun.color.setHex(p.colour);sun.intensity=p.power;accent.intensity=p.accent;fill.intensity=p.fill;
     asset.traverse(mesh=>{
       if(!mesh.isMesh)return;
       if(!shadowOriginals.has(mesh))shadowOriginals.set(mesh,[mesh.castShadow,mesh.receiveShadow]);
@@ -552,23 +586,17 @@ export function create(container, options = {}) {
       mesh.castShadow=preset==='original'?original[0]:true;
       mesh.receiveShadow=preset==='original'?original[1]:true;
     });
-    visualLight=preset;requestDraw();
+    visualLight=preset;fitVisualLighting(new THREE.Box3().setFromObject(asset));requestDraw();
   }
   function setVisualSection(axis='y',percent=100) {
     if(!options.visualOnly||disposed||!asset)throw Error('Open a visual mesh to preview a section.');
     if(!['x','y','z'].includes(axis)||typeof percent!=='number'||!Number.isFinite(percent)||percent<0||percent>100)
       throw Error('Choose a section axis and a percentage from 0 to 100.');
     if(percent<100&&inspectionMode==='zebra')throw Error('Zebra inspection requires the full mesh.');
-    if(percent===100)renderer.clippingPlanes=[];
-    else {
-      const bounds=new THREE.Box3().setFromObject(asset);
-      const cut=bounds.min[axis]+(bounds.max[axis]-bounds.min[axis])*percent/100;
-      const normal=new THREE.Vector3();normal[axis]=-1;
-      renderer.clippingPlanes=[new THREE.Plane(normal,cut)];
-    }
-    sectionAxis=axis;sectionPercent=percent;requestDraw();
+    sectionAxis=axis;sectionPercent=percent;applyVisualSection();requestDraw();
   }
   function resetVisualPresentation(){
+    restoreSectionMaterials();
     renderer.clippingPlanes=[];
     sectionPercent=100;sectionAxis='y';visualLight='original';
     for(const [mesh,flags] of shadowOriginals){mesh.castShadow=flags[0];mesh.receiveShadow=flags[1];}
@@ -633,7 +661,7 @@ export function create(container, options = {}) {
     // Arbitrary COLMAP units/orientation remain explicit. Human alignment is required.
     dots.position.sub(bounds.min);
     clearAsset(); asset = new THREE.Group(); asset.add(dots); groups.reference.add(asset); viewMode = 'reality'; applyMode();
-    frameAsset();
+    frameAsset();if(options.visualOnly)setVisualLighting('original');
     return { name: 'Reconstructed sparse cloud', format: 'point-cloud', points: data.points.length,
       dimensions: { width: size.x, height: size.y, depth: size.z }, units: data.units || 'arbitrary',
       coordinateFrame: data.coordinateFrame || 'colmap', visualOnly: true, requiresReview: true,
@@ -682,7 +710,8 @@ export function create(container, options = {}) {
     asset.scale.setScalar(clamp(finite(transform.scale, 1), 0.001, 1000));
     asset.position.set(clamp(finite(transform.x), -1000, 1000), clamp(finite(transform.y), -1000, 1000), clamp(finite(transform.z), -1000, 1000));
     // Radians, matching Three and the UI's explicit degree-to-radian conversion.
-    asset.rotation.set(finite(transform.pitch ?? transform.rotationX), finite(transform.rotation), finite(transform.roll ?? transform.rotationZ)); requestDraw();
+    asset.rotation.set(finite(transform.pitch ?? transform.rotationX), finite(transform.rotation), finite(transform.roll ?? transform.rotationZ));
+    refreshVisualBounds();requestDraw();
   }
   function frameAsset() {
     if (!asset || disposed) return;
