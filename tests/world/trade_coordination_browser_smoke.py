@@ -1,7 +1,8 @@
 """Actual local trade review: edits, proposals, source changes, replay and downloads.
 
 Uses the integrated Workspace and its real module worker. No planner response,
-model output, exchange file or network result is mocked.
+model output, exchange file or network result is mocked. One delayed File read
+is rejected deliberately to verify that superseded imports cannot change status.
 """
 from __future__ import annotations
 
@@ -179,6 +180,10 @@ def smoke(browser, origin, output, width, browser_name):
         expect(action('accept')).to_be_hidden()
         expect(action('json')).to_be_disabled()
         expect(panel.locator('[data-trade-view-label]')).to_have_text(re.compile(r'^Current design(?: · unapplied form edits)?$'))
+        panel.locator('[data-trade-route]').select_option('water-1')
+        expect(status).to_contain_text('Apply or discard this route’s edits before choosing another.')
+        expect(status).to_have_class(re.compile('error'))
+        expect(panel.locator('[data-trade-route]')).to_have_value('duct-1')
         action('discard').click()
         expect(field('name')).to_have_value('Supply duct')
         assert current_session(page, panel)['model'] == costed['model']
@@ -242,6 +247,39 @@ def smoke(browser, origin, output, width, browser_name):
         assert compiled['model']['source']['sha256'] == hashlib.sha256(scene_file.read_bytes()).hexdigest()
         assert compiled['model']['routes'] == [] and len(compiled['journal']) == 1
         expect(panel.locator('[data-trade-editor]')).to_be_hidden()
+
+        # Hold one old file read, replace it through the real example control,
+        # then deliver the rejected read after the newer source has loaded.
+        page.evaluate("""() => {
+          const original = File.prototype.arrayBuffer;
+          const descriptor = Object.getOwnPropertyDescriptor(File.prototype, 'arrayBuffer');
+          const state = window.__tradeDelayedFileRead = {started: false};
+          Object.defineProperty(File.prototype, 'arrayBuffer', {configurable: true, writable: true,
+            value: function() {
+              if (this.name !== 'obsolete-review.json') return original.call(this);
+              state.started = true;
+              return new Promise((resolve, reject) => { state.reject = reject; });
+            }});
+          state.restore = () => descriptor ? Object.defineProperty(File.prototype, 'arrayBuffer', descriptor)
+            : delete File.prototype.arrayBuffer;
+        }""")
+        panel.locator('[data-trade-file]').set_input_files({'name': 'obsolete-review.json', 'mimeType': 'application/json', 'buffer': b'{}'})
+        page.wait_for_function('window.__tradeDelayedFileRead?.started === true')
+        action('example').click()
+        expect(status).to_contain_text('Opened authored example')
+        fresh_status = status.inner_text()
+        expect(panel.locator('[data-trade-binding]')).to_contain_text('AUTHORED EXAMPLE')
+        page.evaluate("""async () => {
+          const state = window.__tradeDelayedFileRead;
+          state.reject(new Error('Obsolete source file failed after replacement.'));
+          // A subsequent task runs after the rejected read and its catch handlers.
+          await new Promise(resolve => setTimeout(resolve, 0));
+          state.restore();
+          delete window.__tradeDelayedFileRead;
+        }""")
+        expect(status).to_have_text(fresh_status)
+        expect(status).not_to_have_class(re.compile('error'))
+        assert current_session(page, panel)['model'] == initial['model'], 'An obsolete file error must retain the newer source model.'
 
         # Import the live workspace snapshot, then edit that map through its actual controls.
         action('world').click()
