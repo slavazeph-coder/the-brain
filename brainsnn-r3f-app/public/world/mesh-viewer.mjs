@@ -22,6 +22,8 @@ export async function createMeshViewer(container, onInfo = () => {}) {
     flip() { pitch += Math.PI; renderer.setAssetTransform({ pitch }); renderer.frameAsset(); },
     surfaceMode(mode, frequency) { renderer.setSurfaceMode(mode, frequency); },
     surfaceAudit() { return renderer.surfaceAudit(); },
+    lighting(preset) { renderer.setVisualLighting(preset); },
+    section(axis,percent) { renderer.setVisualSection(axis,percent); },
     clear() { renderer.clearAsset(); },
     destroy() { canvas.removeEventListener('keydown', resetKey); renderer.dispose(); },
   };

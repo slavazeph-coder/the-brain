@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import mesh_appearance, mesh_interchange
+from . import mesh_appearance, mesh_interchange, mesh_floorplan
 from robotics.scene_compiler.nav2_export import _publish_directory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,13 +52,14 @@ def quality_report(appearance,target):
 
 def build(out, *, job=None, handoff=None, depth=None, poses=None,
           count=32, image_edge=4096, texture_edge=2048, sensor_edge=160,
-          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None):
-    native = job is not None and handoff is not None and depth is None and poses is None
-    registered = depth is not None and poses is not None and job is None and handoff is None
+          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None, floorplan=False, cut_y=None, multi_scan=None, meshopt=False):
+    native = job is not None and handoff is not None and depth is None and poses is None and multi_scan is None
+    registered = depth is not None and poses is not None and job is None and handoff is None and multi_scan is None
+    combined = multi_scan is not None and all(x is None for x in (job,handoff,depth,poses))
     if depth_model is not None and not native:
         raise ValueError('--depth-model is only for native camera-job inputs.')
-    if not (native or registered):
-        raise ValueError('Supply either --job and --handoff, or --depth and --poses.')
+    if not (native or registered or combined):
+        raise ValueError('Supply either --job and --handoff, --depth and --poses, or --multi-scan.')
     if not 0 < coverage_target <= 1 or not math.isfinite(coverage_target):
         raise ValueError('Coverage target must be in (0,1].')
     out = Path(out).absolute()
@@ -78,6 +79,9 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
                 run_script('scripts/world-mesh-fusion/from_ledger.py','--capture',capture,'--handoff',handoff,
                            '--model',depth_model,'--out',fused,'--voxel',voxel)
                 mesh,views = fused/'fused.glb',fused/'camera-views.json'
+        elif combined:
+            run_script('scripts/world-mesh-fusion/merge_scans.py','--manifest',multi_scan,'--out',capture,'--voxel',voxel)
+            mesh,views = capture/'fused.glb',capture/'camera-views.json'
         else:
             run_script('scripts/world-mesh-fusion/fuse_rgbd.py','--depth',depth,'--poses',poses,
                        '--out',capture,'--voxel',voxel)
@@ -94,6 +98,18 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
         sensor_record = json.loads(sensors.read_bytes())
         if sensor_record['source']['sha256'] != receipt['texturedGlbSha256']:
             raise ValueError('Sensor views do not bind the visual GLB.')
+        if meshopt:
+            subprocess.run(['node',str(ROOT/'brainsnn-r3f-app/scripts/compress-registered-glb.mjs'),
+                            '--mesh',str(textured),'--out',str(stage/'delivery')],check=True,timeout=600)
+            delivery=json.loads((stage/'delivery/meshopt-delivery.json').read_text())
+            if delivery['sourceGlbSha256']!=receipt['texturedGlbSha256']:
+                raise ValueError('Compressed delivery receipt does not bind the canonical mesh.')
+            if delivery['status']=='compressed' and digest(stage/'delivery/textured-meshopt.glb')!=delivery['deliveryGlbSha256']:
+                raise ValueError('Compressed delivery bytes differ from their receipt.')
+        if floorplan:
+            plan = mesh_floorplan.export(textured,stage/'floorplan',edge=512,cut_y=cut_y)
+            if plan['sourceGlb']['sha256'] != receipt['texturedGlbSha256']:
+                raise ValueError('Orthographic preview does not bind the visual GLB.')
         if formats:
             portable = mesh_interchange.convert(textured,stage/'portable',formats,blender)
             if portable['sourceGlbSha256'] != receipt['texturedGlbSha256']:
@@ -110,6 +126,9 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
         else:
             capture_receipt = json.loads((capture/'fusion.json').read_text())
             quality['registeredCameraFrames'] = capture_receipt['sampledFrames']
+            if combined:
+                quality['registeredScans']=len(capture_receipt['scans'])
+                quality['multiScanOverlapChecks']=capture_receipt['overlapChecks']
         (stage/'quality.json').write_text(json.dumps(quality,indent=2,allow_nan=False)+'\n')
         artifacts = []
         for path in sorted(stage.rglob('*')):
@@ -119,9 +138,11 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
                 artifacts.append({'path':path.relative_to(stage).as_posix(),'bytes':path.stat().st_size,
                                   'sha256':digest(path)})
         manifest = {'schema':'brainsnn.visual-capture-bundle.v1',
-                    'inputKind':'native-camera-job' if native else 'registered-depth',
+                    'inputKind':'native-camera-job' if native else 'registered-multi-scan' if combined else 'registered-depth',
                     'visualGlb':'appearance/textured.glb','visualGlbSha256':receipt['texturedGlbSha256'],
                     'sensorViews':'mesh-sensors.json','quality':'quality.json',
+                    'floorplanPreview':'floorplan/floorplan-preview.json' if floorplan else None,
+                    'meshoptDelivery':'delivery/meshopt-delivery.json' if meshopt else None,
                     'portableManifest':'portable/manifest.json' if formats else None,
                     'visualOnly':True,'metricVerified':False,'collisionValidated':False,'artifacts':artifacts}
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2,allow_nan=False)+'\n')
@@ -138,7 +159,11 @@ def main():
     p.add_argument('--image-edge',type=int,default=4096)
     p.add_argument('--texture-edge',type=int,default=2048)
     p.add_argument('--sensor-edge',type=int,default=160)
+    p.add_argument('--multi-scan',type=Path,help='Externally aligned registered multi-scan manifest.')
+    p.add_argument('--meshopt',action='store_true',help='Optional lossless delivery derivative; requires web app npm dependencies.')
     p.add_argument('--voxel',type=float,default=.04)
+    p.add_argument('--floorplan',action='store_true',help='Export a geometric top-down preview with pixel-to-world mapping.')
+    p.add_argument('--cut-y',type=float,help='Optional explicit mesh-frame Y cut height for the preview.')
     p.add_argument('--depth-model',type=Path,help='Pinned Depth Anything V2 Small ONNX; infer from exact registered photos.')
     p.add_argument('--formats',nargs='*',choices=mesh_interchange.FORMATS,default=['obj'])
     p.add_argument('--coverage-target',type=float,default=.8)

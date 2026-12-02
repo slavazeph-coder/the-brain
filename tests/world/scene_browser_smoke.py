@@ -153,6 +153,18 @@ def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
         assert page.locator('#panel').get_attribute('aria-labelledby') == 'tab-evidence'
         assert page.locator('[data-scene-artifact]').all_inner_texts() == ['Explore scene.glb in 3D']
         assert page.locator('#scene-status').inner_text() == 'scene.glb from scene-usd · 3 meshes · 72 vertices · SHA-256 checked', page.locator('#scene-status').inner_text()
+        page.locator('#scene-surface-review .mesh-presentation summary').click()
+        page.get_by_label('Preview lighting').select_option('sunset')
+        assert 'Lighting preview applied' in page.locator('[data-presentation-status]').inner_text()
+        page.get_by_label('Scene surface mode').select_option('warm-clay')
+        page.get_by_label('Section visible extent').evaluate("(el) => {el.value='55';el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        assert 'Section preview updated' in page.locator('[data-presentation-status]').inner_text()
+        page.locator('#scene-surface-review [data-surface-check]').click()
+        assert '36 triangles' in page.locator('#scene-surface-review [role=status]').inner_text()
+        page.locator('[data-presentation-reset]').click()
+        assert page.get_by_label('Preview lighting').input_value() == 'original'
+        assert page.get_by_label('Section visible extent').input_value() == '100'
+        page.locator('#scene-surface-review .mesh-presentation summary').click()
         page.get_by_label('Scene surface mode').select_option('zebra')
         page.locator('#scene-surface-review [data-surface-check]').click()
         assert '36 triangles' in page.locator('#scene-surface-review [role=status]').inner_text()

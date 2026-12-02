@@ -83,6 +83,13 @@ export async function run(client,{sourceJob,cloudPath,out,consent=false,timeoutM
   }
   if(job.status!=='complete')throw Error('Mesh job ended as '+job.status+': '+String(job.error||'').slice(0,200));
   const outputs=['textured.glb','mesh-sensors.json','appearance.json','mesh-camera-views.json','mesh-quality.json','visual-mesh.json','textured-obj.zip'];
+  const planNames=['floorplan-preview.json','floorplan-preview.png'];
+  const plans=planNames.filter(name=>job.artifacts?.some(a=>a.name===name));
+  if(plans.length===1)throw Error('Incomplete orthographic preview artifact pair.');
+  outputs.push(...plans);
+  const hasPhoto=job.artifacts?.some(a=>a.name==='orthophoto-preview.png');
+  if(hasPhoto&&!plans.length)throw Error('Texture preview has no matching coordinate receipt.');
+  if(hasPhoto)outputs.push('orthophoto-preview.png');
   const assets={};
   for(const name of outputs){
     const index=job.artifacts?.findIndex(a=>a.name===name)??-1;
@@ -109,6 +116,15 @@ export async function run(client,{sourceJob,cloudPath,out,consent=false,timeoutM
     quality.schema!=='brainsnn.visual-quality.v1'||!Number.isFinite(quality.measuredMeshAreaFraction)||quality.measuredMeshAreaFraction<0||quality.measuredMeshAreaFraction>1||
     quality.metricAccuracyVerified!==false||quality.physicalRobotValidated!==false||quality.roomCompletenessVerified!==false||sensors.synthetic!==true)
     throw Error('Artifact family, source identity or qualification flags do not match.');
+  if(plans.length){
+    const plan=await parse('floorplan-preview.json');
+    if(plan.schema!=='brainsnn.mesh-orthographic.v1'||plan.sourceGlb?.sha256!==meshSha||
+      plan.image?.sha256!==assets['floorplan-preview.png'].sha256||plan.image?.bytes!==assets['floorplan-preview.png'].bytes||
+      plan.metricVerified!==false||plan.collisionValidated!==false)
+      throw Error('Orthographic preview does not match the accepted mesh and PNG.');
+    if(Boolean(plan.orthophoto)!==Boolean(hasPhoto)||hasPhoto&&(plan.orthophoto.sha256!==assets['orthophoto-preview.png'].sha256||plan.orthophoto.bytes!==assets['orthophoto-preview.png'].bytes))
+      throw Error('Mesh-texture preview does not match the coordinate receipt.');
+  }
   const report={schema:'brainsnn.mesh-api-acceptance.v1',jobId:state.jobId,sourceJob,workspace:ready.workspace,assets,
     coverage:quality.measuredMeshAreaFraction,coverageStatus:quality.status,billingBefore:ready.billing,billingAfter:(await client.usage()).billing??null,
     metricVerified:false,physicalRobotValidated:false,durableRetentionRequired:true,retentionSeconds:ready.retentionSeconds};

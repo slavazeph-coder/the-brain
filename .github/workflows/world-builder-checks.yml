@@ -52,6 +52,13 @@ permissions:
   contents: read
 
 jobs:
+  browser-test-syntax:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Parse every Python browser test before long-running checks
+        run: python3 -m compileall -q tests/world
   mesh-asset-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

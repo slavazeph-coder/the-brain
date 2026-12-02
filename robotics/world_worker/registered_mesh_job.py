@@ -45,7 +45,7 @@ def run(request,*,blender,depth_model=None):
         # are never enlarged. More expensive 4K bakes remain available locally.
         manifest = mesh_pipeline.build(bundle,job=job,handoff=handoff,count=16,image_edge=2048,
                                       texture_edge=1024,sensor_edge=128,formats=('obj',),
-                                      blender=blender,depth_model=depth_model)
+                                      blender=blender,depth_model=depth_model,floorplan=True)
         mesh = bundle/'appearance/textured.glb'
         source_sha = manifest['visualGlbSha256']
         if mesh_pipeline.digest(mesh)!=source_sha:
@@ -56,7 +56,18 @@ def run(request,*,blender,depth_model=None):
         copies = {'textured.glb':mesh,'mesh-sensors.json':sensors,
                   'appearance.json':bundle/'appearance/appearance.json',
                   'mesh-camera-views.json':bundle/'appearance/mesh-camera-views.json',
-                  'mesh-quality.json':bundle/'quality.json'}
+                  'mesh-quality.json':bundle/'quality.json',
+                  'floorplan-preview.json':bundle/'floorplan/floorplan-preview.json',
+                  'floorplan-preview.png':bundle/'floorplan/floorplan-preview.png'}
+        plan = json.loads(copies['floorplan-preview.json'].read_bytes())
+        if (plan['sourceGlb']['sha256'] != source_sha or
+            plan['image']['sha256'] != mesh_pipeline.digest(copies['floorplan-preview.png'])):
+            raise ValueError('Floorplan preview identity differs from the visual GLB.')
+        if 'orthophoto' in plan:
+            image=bundle/'floorplan/orthophoto-preview.png'
+            if mesh_pipeline.digest(image)!=plan['orthophoto']['sha256'] or image.stat().st_size!=plan['orthophoto']['bytes']:
+                raise ValueError('Texture projection differs from its receipt.')
+            copies['orthophoto-preview.png']=image
         for name,path in copies.items():
             shutil.copyfile(path,out/name)
         portable = bundle/'portable'

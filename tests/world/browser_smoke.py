@@ -184,6 +184,8 @@ def check_front_door(page, base):
         chooser_button.click()
     chooser.value.set_files(str(ROOT / 'brainsnn-r3f-app/public/world/examples/stereo/left.png'))
     capture.get_by_role('heading', name='Your photo is ready.').wait_for()
+    capture.locator('#workspace[data-sandbox="capture"]').wait_for(state='attached')
+    capture.locator('#provenance:text-is("LOCAL SOURCE")').wait_for(state='attached')
     assert capture.locator('#provenance').inner_text() == 'LOCAL SOURCE'
     page.goto(base+'/',wait_until='domcontentloaded')
     doors.nth(1).click();page.wait_for_url(base+'/world/')

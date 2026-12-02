@@ -274,7 +274,7 @@ export function create(container, options = {}) {
   controls.enablePan = true;
   const groups = { geometry: new THREE.Group(), reference: new THREE.Group(), route: new THREE.Group(), coverage: new THREE.Group(), robot: new THREE.Group() };
   Object.values(groups).forEach(group => world.add(group));
-  world.add(new THREE.HemisphereLight(0xdbeeff, 0x25304d, 2.2));
+  const hemisphere = new THREE.HemisphereLight(0xdbeeff, 0x25304d, 2.2); world.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffffff, 3.0);
   sun.position.set(6, 13, 5); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = 0.025;
@@ -283,7 +283,9 @@ export function create(container, options = {}) {
   const fill = new THREE.PointLight(CYAN, 20, 25, 2); fill.position.set(10, 4, 8); world.add(fill);
   let disposed = false, raf = 0, inView = true, floor, walls, asset = null, assetUrls = [], importGeneration = 0, programmaticView = false;
   const inspectionOriginals = new Map();
-  let inspectionMaterial = null;
+  let inspectionMaterial = null, inspectionMode = 'original';
+  const shadowOriginals = new Map();
+  let visualLight = 'original', sectionAxis = 'y', sectionPercent = 100;
   let scene = { width: 12, depth: 8, start: [1, 1], goal: [10, 6], obstacles: [] };
   let currentRobot = { id: 'g1' }, cameraMode = 'orbit', viewMode = 'geometry';
   let trace = [], traceSource = null, traveledLine = null, cursor = 0, heading = 0, pickStart = null;
@@ -500,10 +502,11 @@ export function create(container, options = {}) {
   }
   function restoreSurface() {
     inspectionOriginals.forEach((original, mesh) => { mesh.material = original; });
-    inspectionOriginals.clear(); inspectionMaterial?.dispose(); inspectionMaterial = null;
+    inspectionOriginals.clear(); inspectionMaterial?.dispose(); inspectionMaterial = null; inspectionMode = 'original';
   }
   function setSurfaceMode(mode = 'original', stripeFrequency = 18) {
-    if (!['original','zebra','normals','wireframe'].includes(mode)) throw Error('Unknown surface inspection mode.');
+    if (!['original','zebra','normals','wireframe','warm-clay','cool-clay','white-clay'].includes(mode)) throw Error('Unknown surface inspection mode.');
+    if (mode === 'zebra' && sectionPercent < 100) throw Error('Restore the full mesh before using zebra inspection.');
     restoreSurface();
     if (!asset || disposed || mode === 'original') { requestDraw(); return; }
     let deforming=false;
@@ -515,9 +518,64 @@ export function create(container, options = {}) {
       fragmentShader:'uniform float frequency; varying vec3 vN; varying vec3 vP; void main(){ vec3 r=reflect(normalize(vP),normalize(vN)); float s=sin(frequency*(r.x+r.y*0.35)); float aa=max(fwidth(s),0.001); float stripe=smoothstep(-aa,aa,s); gl_FragColor=vec4(mix(vec3(0.035,0.05,0.075),vec3(0.87,0.97,1.0),stripe),1.0); }',
     });
     else if (mode === 'normals') inspectionMaterial = new THREE.MeshNormalMaterial({side:THREE.DoubleSide, flatShading:true});
+    else if (mode.endsWith('-clay')) inspectionMaterial = new THREE.MeshStandardMaterial({
+      color:{'warm-clay':0xc9aa89,'cool-clay':0x94abbc,'white-clay':0xe7e2da}[mode],
+      roughness:.86,metalness:0,side:THREE.DoubleSide});
     else inspectionMaterial = new THREE.MeshBasicMaterial({color:CYAN, wireframe:true});
     asset.traverse(mesh=>{ if(mesh.isMesh){inspectionOriginals.set(mesh,mesh.material);mesh.material=inspectionMaterial;} });
-    requestDraw();
+    inspectionMode=mode; requestDraw();
+  }
+  /** Presentation changes only, available in the standalone visual viewer. */
+  function setVisualLighting(preset='original') {
+    if (!options.visualOnly || disposed || !asset) throw Error('Open a visual mesh to preview lighting.');
+    const presets={
+      original:{sky:0xdbeeff,ground:0x25304d,ambient:2.2,colour:0xffffff,power:3,dir:[.3,1,.4],accent:35,fill:20},
+      daylight:{sky:0xf0f7ff,ground:0x8e8377,ambient:1.25,colour:0xfff3df,power:3.2,dir:[.45,1,.35],accent:0,fill:0},
+      sunset:{sky:0xffd6ba,ground:0x40324c,ambient:.7,colour:0xffa263,power:3.8,dir:[1,.28,.35],accent:0,fill:0},
+      night:{sky:0x8caaff,ground:0x161a2c,ambient:.28,colour:0xa7c4ff,power:1.1,dir:[-.5,.75,.7],accent:0,fill:0}
+    };
+    if(!Object.hasOwn(presets,preset))throw Error('Unknown lighting preset.');
+    const p=presets[preset];
+    const bounds=new THREE.Box3().setFromObject(asset),center=bounds.getCenter(new THREE.Vector3());
+    const span=Math.max(bounds.getSize(new THREE.Vector3()).length(),.1);
+    hemisphere.color.setHex(p.sky);hemisphere.groundColor.setHex(p.ground);hemisphere.intensity=p.ambient;
+    sun.color.setHex(p.colour);sun.intensity=p.power;sun.target.position.copy(center);
+    sun.position.copy(center).add(new THREE.Vector3(...p.dir).normalize().multiplyScalar(span*2));
+    sun.shadow.camera.left=-span;sun.shadow.camera.right=span;sun.shadow.camera.top=span;sun.shadow.camera.bottom=-span;
+    sun.shadow.camera.near=Math.max(.001,span*.01);sun.shadow.camera.far=span*4;
+    sun.shadow.normalBias=span*.0005;sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.needsUpdate=true;accent.intensity=p.accent;fill.intensity=p.fill;
+    asset.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      if(!shadowOriginals.has(mesh))shadowOriginals.set(mesh,[mesh.castShadow,mesh.receiveShadow]);
+      const original=shadowOriginals.get(mesh);
+      mesh.castShadow=preset==='original'?original[0]:true;
+      mesh.receiveShadow=preset==='original'?original[1]:true;
+    });
+    visualLight=preset;requestDraw();
+  }
+  function setVisualSection(axis='y',percent=100) {
+    if(!options.visualOnly||disposed||!asset)throw Error('Open a visual mesh to preview a section.');
+    if(!['x','y','z'].includes(axis)||typeof percent!=='number'||!Number.isFinite(percent)||percent<0||percent>100)
+      throw Error('Choose a section axis and a percentage from 0 to 100.');
+    if(percent<100&&inspectionMode==='zebra')throw Error('Zebra inspection requires the full mesh.');
+    if(percent===100)renderer.clippingPlanes=[];
+    else {
+      const bounds=new THREE.Box3().setFromObject(asset);
+      const cut=bounds.min[axis]+(bounds.max[axis]-bounds.min[axis])*percent/100;
+      const normal=new THREE.Vector3();normal[axis]=-1;
+      renderer.clippingPlanes=[new THREE.Plane(normal,cut)];
+    }
+    sectionAxis=axis;sectionPercent=percent;requestDraw();
+  }
+  function resetVisualPresentation(){
+    renderer.clippingPlanes=[];
+    sectionPercent=100;sectionAxis='y';visualLight='original';
+    for(const [mesh,flags] of shadowOriginals){mesh.castShadow=flags[0];mesh.receiveShadow=flags[1];}
+    shadowOriginals.clear();
+    hemisphere.color.setHex(0xdbeeff);hemisphere.groundColor.setHex(0x25304d);hemisphere.intensity=2.2;
+    sun.color.setHex(0xffffff);sun.intensity=3;accent.intensity=35;fill.intensity=20;
+    sun.shadow.normalBias=.025;
   }
   function surfaceAudit() {
     if (!asset || disposed) throw Error('Open a mesh before inspecting surfaces.');
@@ -535,7 +593,7 @@ export function create(container, options = {}) {
   }
   function clearAsset() {
     importGeneration++;
-    restoreSurface();
+    restoreSurface(); resetVisualPresentation();
     release(groups.reference); asset = null; assetUrls.forEach(url => URL.revokeObjectURL(url)); assetUrls = [];
     if (!disposed) applyMode();
   }
@@ -607,9 +665,9 @@ export function create(container, options = {}) {
       // Preserve source orientation and units; only place its lower corner at the map origin.
       imported.position.sub(inspected.bounds.min);
       const wrapper = new THREE.Group(); wrapper.add(imported);
-      restoreSurface(); release(groups.reference); assetUrls.forEach(url => URL.revokeObjectURL(url));
+      restoreSurface(); resetVisualPresentation(); release(groups.reference); assetUrls.forEach(url => URL.revokeObjectURL(url));
       assetUrls = urls; asset = wrapper; groups.reference.add(wrapper);
-      viewMode = 'reality'; applyMode(); frameAsset(); requestDraw();
+      viewMode = 'reality'; applyMode(); frameAsset(); if(options.visualOnly)setVisualLighting('original'); requestDraw();
       return { name: file.name, format: extension, sizeBytes: file.size, meshes: inspected.meshes,
         vertices: inspected.vertices, sourceTranslation: inspected.bounds.min.toArray().map(value => -value), dimensions: { width: inspected.size.x, height: inspected.size.y, depth: inspected.size.z },
         alignedBy: 'bounding-box-origin', visualOnly: true, transform: { scale: 1, x: 0, y: 0, z: 0, rotation: 0 } };
@@ -667,12 +725,12 @@ export function create(container, options = {}) {
     renderer.domElement.removeEventListener('pointerup', pointerUp);
     renderer.domElement.removeEventListener('webglcontextlost', contextLost);
     controls.removeEventListener('change', requestDraw); controls.removeEventListener('start', resumeControls); controls.dispose();
-    restoreSurface(); Object.values(groups).forEach(release); assetUrls.forEach(url => URL.revokeObjectURL(url));
+    restoreSurface(); resetVisualPresentation(); Object.values(groups).forEach(release); assetUrls.forEach(url => URL.revokeObjectURL(url));
     sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
   }
   setScene(scene); setRobot(currentRobot); resize();
   return { setScene, setRobot, setTrace, setMode, setCamera: mode => { setCamera(mode); applyMode(); }, importAsset,
-    clearAsset, setAssetTransform, setPointCloud, setCoverage, frameAsset, resize, dispose, available: true, setSurfaceMode, surfaceAudit, getView, setView, getCanvas: () => disposed ? null : renderer.domElement,
+    clearAsset, setAssetTransform, setPointCloud, setCoverage, frameAsset, resize, dispose, available: true, setSurfaceMode, setVisualLighting, setVisualSection, surfaceAudit, getView, setView, getCanvas: () => disposed ? null : renderer.domElement,
     capture: () => { if (disposed) return null; renderer.render(world, camera); return renderer.domElement.toDataURL('image/png'); } };
 }
 
