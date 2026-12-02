@@ -110,3 +110,18 @@ Map options with its actual link, then requires visible, exact `LOCAL SOURCE`
 provenance. The previous failure and corrected full homepage → game practice →
 local capture → Workspace/legacy-route flow were reproduced on Chromium 149 at
 390 px against the real local development server. No app behavior was changed.
+
+## Live deployment homepage markers (December 2, 2026)
+
+The automatic `brainsnn-live-verify.yml` marker step still expected the retired
+`BrainSNN | Walk a space, build its world` title and `walk-world-api-v1` marker.
+The current root response instead contains `BrainSNN | Can the robot get through?`
+and `robot-game-v1`, as already required by the main release boot check and live
+browser verifier. Keep the workflow's exact pair aligned with `routeMeta.HOME`.
+
+The corrected complete 38-line marker block passed on its first iteration
+against the production build, with all seven URLs directed to localhost.
+Health, homepage, Workspace, Classic, Arena and analysis checks all passed; both
+retired strings were absent from the actual root response. This follow-up only
+changes the live workflow and this note. The application release remains gated
+by the complete checks for merged feature commit `191631f3925f9cd78400fa178c960cf8455ed814`.
