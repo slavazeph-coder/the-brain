@@ -23,7 +23,7 @@ MAX_EDGE=1024
 MAX_PIXEL_TESTS=40_000_000
 
 
-def render(triangles, *, edge=768, cut_y=None):
+def _render(triangles, *, edge=768, cut_y=None, layers=None):
     if type(edge) is not int or not 32<=edge<=MAX_EDGE:
         raise ValueError('Choose an integer map edge from 32 to 1024 pixels.')
     if cut_y is not None and (type(cut_y) not in (int,float) or not math.isfinite(cut_y)):
@@ -41,8 +41,10 @@ def render(triangles, *, edge=768, cut_y=None):
     h=min(edge,max(3,math.ceil(span[2]/step-1e-9)+2))
     x0,z0=float(lo[0]-step/2),float(lo[2]-step/2)
     heights=np.full((h,w),-np.inf,dtype=float)
+    face_ids=np.full((h,w),-1,dtype=np.int32) if layers is not None else None
+    bary=np.zeros((h,w,2),dtype=np.float64) if layers is not None else None
     tested=0
-    for tri in t:
+    for index,tri in enumerate(t):
         x=(tri[:,0]-x0)/step; z=(tri[:,2]-z0)/step
         den=(z[1]-z[2])*(x[0]-x[2])+(x[2]-x[1])*(z[0]-z[2])
         # Vertical faces have no horizontal projected area. Never thicken them
@@ -65,6 +67,11 @@ def render(triangles, *, edge=768, cut_y=None):
         if cut_y is not None:
             inside &= y<=cut_y+1e-9
         region=heights[top:bottom+1,left:right+1]
+        if face_ids is not None:
+            nearer=inside&(y>region)
+            face_ids[top:bottom+1,left:right+1][nearer]=index
+            weights=bary[top:bottom+1,left:right+1]
+            weights[nearer]=np.stack((a[nearer],b[nearer]),axis=-1)
         np.maximum(region,np.where(inside,y,-np.inf),out=region)
     hit=np.isfinite(heights)
     rgba=np.zeros((h,w,4),dtype=np.uint8)
@@ -89,26 +96,127 @@ def render(triangles, *, edge=768, cut_y=None):
             'metricVerified':False,'collisionValidated':False,
             'roomCompletenessVerified':False,
             'interpretation':'Highest triangle surface at each pixel, optionally below explicit cutY. Roofs or ceilings may obscure interior. Unknown is not free space.'}
-    return Image.fromarray(rgba),report
+    photo=None
+    if layers is not None:
+        photo,stats=project_textures(face_ids,bary,layers)
+        report['textureProjection']=stats
+    return Image.fromarray(rgba),report,photo
 
 
-def export(mesh,out,*,edge=768,cut_y=None):
+def render(triangles, *, edge=768, cut_y=None):
+    image,report,_=_render(triangles,edge=edge,cut_y=cut_y)
+    return image,report
+
+
+def texture_layers(mesh, expected, source):
+    """Decode only embedded opaque base-color textures from the exact GLB."""
+    import trimesh
+    from .mesh_interchange import glb_document,canonical
+    from .mesh_views import _bytes
+    raw=_bytes(Path(mesh),50*1024**2)
+    if hashlib.sha256(raw).hexdigest()!=source['sha256']:
+        raise ValueError('Mesh changed during orthographic texture projection.')
+    doc=glb_document(raw)
+    if not doc.get('textures'):
+        return None
+    scene=trimesh.load_scene(io.BytesIO(raw),file_type='glb',process=False)
+    parts=list(scene.dump())
+    triangles=np.concatenate([p.triangles for p in parts])
+    if triangles.shape!=expected.shape or not np.allclose(canonical(triangles),canonical(expected),rtol=1e-6,atol=1e-6):
+        raise ValueError('Texture mesh does not match independently decoded geometry.')
+    coords,owners,images=[],[],[]
+    total=0
+    for part in parts:
+        mat=getattr(part.visual,'material',None)
+        image=getattr(mat,'baseColorTexture',None)
+        if image is None:
+            image=getattr(mat,'image',None)
+        if image is None:
+            coords.append(np.zeros((len(part.faces),3,2),dtype=float))
+            owners.append(np.full(len(part.faces),-1,dtype=np.int32))
+            continue
+        total+=image.width*image.height
+        if image.width*image.height>24_000_000 or total>64_000_000:
+            raise ValueError('Orthographic texture projection exceeds its decoded pixel budget; use geometry-only.')
+        uv=np.asarray(getattr(part.visual,'uv',None),dtype=float)
+        if uv.shape!=(len(part.vertices),2) or not np.isfinite(uv).all():
+            raise ValueError('Textured primitives require finite matching UV coordinates.')
+        if np.any(uv < -1e-6) or np.any(uv > 1+1e-6):
+            raise ValueError('Orthographic preview requires bounded non-repeating UVs.')
+        # BrainSNN's own bake uses opaque photo textures. Do not infer visibility
+        # through partially transparent or blended materials.
+        if getattr(mat,'alphaMode',None) not in (None,'OPAQUE'):
+            raise ValueError('Transparent or blended source material is unsupported.')
+        if 'A' in image.getbands() and image.getchannel('A').getextrema()!=(255,255):
+            raise ValueError('Transparent source textures are unsupported.')
+        factor=getattr(mat,'baseColorFactor',None)
+        if factor is not None:
+            values=np.asarray(factor,dtype=float)
+            # Only the unmodified photo colours are supported by this derivative.
+            if not (np.allclose(values,1) or np.allclose(values,255)):
+                raise ValueError('Tinted photo materials require geometry-only preview.')
+        index=len(images)
+        images.append(image)
+        coords.append(np.clip(uv[part.faces],0,1))
+        owners.append(np.full(len(part.faces),index,dtype=np.int32))
+    return triangles,(np.concatenate(coords),np.concatenate(owners),images)
+
+
+def project_textures(face_ids,bary,layers):
+    uv,owners,images=layers
+    rgba=np.zeros((*face_ids.shape,4),dtype=np.uint8)
+    visible=face_ids>=0
+    rgba[visible]=[100,100,100,255]
+    indices=np.full(face_ids.shape,-1,dtype=np.int32)
+    indices[visible]=owners[face_ids[visible]]
+    for material,image in enumerate(images):
+        pixels=indices==material
+        if not pixels.any():
+            continue
+        weights=bary[pixels]
+        face=uv[face_ids[pixels]]
+        uvs=face[:,0]*weights[:,0:1]+face[:,1]*weights[:,1:2]+face[:,2]*(1-weights.sum(axis=1,keepdims=True))
+        # Trimesh UV is bottom-left origin; PIL rows increase down.
+        x=np.clip(np.floor(uvs[:,0]*image.width).astype(int),0,image.width-1)
+        y=np.clip(np.floor((1-uvs[:,1])*image.height).astype(int),0,image.height-1)
+        rgba[pixels,:3]=np.asarray(image.convert('RGB'))[y,x]
+    textured=int(np.count_nonzero(indices>=0))
+    return Image.fromarray(rgba),{'projectedTexturePixels':textured,
+            'neutralSurfacePixels':int(visible.sum())-textured,
+            'independentPhotographicCoverageVerified':False,
+            'interpretation':'Samples the baked GLB material. Neutral or unsupported texels already present in the bake remain in the image; textured material is not proof of observed photo coverage.'}
+
+
+def export(mesh,out,*,edge=768,cut_y=None,geometry_only=False):
     out=Path(out).absolute()
     if out.exists() or out.is_symlink():
         raise FileExistsError('Choose a fresh orthographic output directory.')
     triangles,source=load_mesh(mesh)
-    image,report=render(triangles,edge=edge,cut_y=cut_y)
+    layers=None
+    if not geometry_only:
+        textured=texture_layers(mesh,triangles,source)
+        if textured is not None:
+            triangles,layers=textured
+    image,report,photo=_render(triangles,edge=edge,cut_y=cut_y,layers=layers)
     report['sourceGlb']=source
     png=io.BytesIO()
     image.save(png,format='PNG')
     raw=png.getvalue()
     report['image']={'name':'floorplan-preview.png','bytes':len(raw),
                      'sha256':hashlib.sha256(raw).hexdigest()}
+    photo_raw=None
+    if photo is not None:
+        buf=io.BytesIO();photo.save(buf,format='PNG');photo_raw=buf.getvalue()
+        report['orthophoto']={'name':'orthophoto-preview.png','bytes':len(photo_raw),
+                             'sha256':hashlib.sha256(photo_raw).hexdigest(),
+                             'basis':'mesh-texture-projection','metricVerified':False}
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as temporary:
         stage=Path(temporary)/'bundle'
         stage.mkdir()
         (stage/'floorplan-preview.png').write_bytes(raw)
+        if photo_raw is not None:
+            (stage/'orthophoto-preview.png').write_bytes(photo_raw)
         (stage/'floorplan-preview.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
         _publish_directory(stage,out)
     return report
@@ -120,9 +228,10 @@ def main():
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--edge',type=int,default=768)
     p.add_argument('--cut-y',type=float)
+    p.add_argument('--geometry-only',action='store_true')
     args=p.parse_args()
     try:
-        print(json.dumps(export(args.mesh,args.out,edge=args.edge,cut_y=args.cut_y),indent=2))
+        print(json.dumps(export(args.mesh,args.out,edge=args.edge,cut_y=args.cut_y,geometry_only=args.geometry_only),indent=2))
     except (ValueError,OSError,RuntimeError) as error:
         p.exit(2,str(error)+'\n')
 

@@ -63,6 +63,11 @@ def run(request,*,blender,depth_model=None):
         if (plan['sourceGlb']['sha256'] != source_sha or
             plan['image']['sha256'] != mesh_pipeline.digest(copies['floorplan-preview.png'])):
             raise ValueError('Floorplan preview identity differs from the visual GLB.')
+        if 'orthophoto' in plan:
+            image=bundle/'floorplan/orthophoto-preview.png'
+            if mesh_pipeline.digest(image)!=plan['orthophoto']['sha256'] or image.stat().st_size!=plan['orthophoto']['bytes']:
+                raise ValueError('Texture projection differs from its receipt.')
+            copies['orthophoto-preview.png']=image
         for name,path in copies.items():
             shutil.copyfile(path,out/name)
         portable = bundle/'portable'

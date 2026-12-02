@@ -49,3 +49,28 @@ def test_bound_glb_png_and_fresh_publication(tmp_path):
         assert png.size==(r['width'],r['height'])
     with pytest.raises(FileExistsError):
         export(mesh,out)
+
+
+def test_baked_texture_orthographic_projection_and_unknown_alpha(tmp_path):
+    trimesh=pytest.importorskip('trimesh')
+    from robotics.world_worker.mesh_appearance import surface_part
+    material=trimesh.visual.material.PBRMaterial(baseColorTexture=Image.new('RGB',(16,16),(27,142,209)),
+                                                metallicFactor=0.,roughnessFactor=1.,doubleSided=True)
+    tris=square(1)
+    uv=tris[:,:,[0,2]]/np.array([2.,1.])
+    part=surface_part(tris,material,uv)
+    mesh=tmp_path/'textured.glb'
+    trimesh.Scene(part).export(mesh)
+    result=export(mesh,tmp_path/'preview',edge=64)
+    assert result['orthophoto']['basis']=='mesh-texture-projection'
+    assert result['textureProjection']['projectedTexturePixels']==result['supportedPixels']
+    path=tmp_path/'preview/orthophoto-preview.png'
+    assert result['orthophoto']['sha256']==hashlib.sha256(path.read_bytes()).hexdigest()
+    with Image.open(path) as image:
+        pixels=np.asarray(image)
+        hit=pixels[...,3]==255
+        assert hit.any() and not hit.all()
+        assert np.all(pixels[hit,:3]==[27,142,209])
+        assert not pixels[0,:,3].any()
+    geometry=export(mesh,tmp_path/'geometry',edge=64,geometry_only=True)
+    assert 'orthophoto' not in geometry
