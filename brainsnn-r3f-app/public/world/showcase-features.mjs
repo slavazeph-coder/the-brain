@@ -244,6 +244,15 @@ export const chapters = [
     description: 'Compare a building model with its capture, check the changes and prepare files for review.',
     features: [
       {
+        slug: 'trade-coordination',
+        label: 'Coordinate building trades',
+        detail: 'Edit ducts, pipes and cable routes in one building view. Check clashes and clearances, review reroutes, and export IFC, BCF and quantities.',
+        access: 'Has an example',
+        target: 'layer:coordination',
+        focus: '[data-trade-action="example"]',
+        core: true,
+      },
+      {
         label: 'Manage scan-to-BIM projects',
         detail: 'Queue registered scans in separate projects, resume real processing jobs, review results and download the building files your worker produced.',
         access: 'Needs processing',

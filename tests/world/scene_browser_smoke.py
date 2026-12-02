@@ -8,6 +8,7 @@ and the provenance shown from scene.json are real. Chromium runs at desktop size
   WORLD_SERVER_PYTHON=/path/to/python-with-fastapi-and-uvicorn python tests/world/scene_browser_smoke.py
   WORLD_BROWSERS=chromium WORLD_PHONE_VIEWPORT=1 python tests/world/scene_browser_smoke.py
 """
+import base64
 import csv
 import hashlib
 import io
@@ -19,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 from observations_browser_smoke import port, processing_options, ready
@@ -120,6 +121,99 @@ def check_sensor_attachment(page, directory, expected_sha):
     sensor.locator(':scope > summary').click()
 
 
+def check_mesh_presentation(pw, name, origin):
+    """Actual rendered pixels must follow display transforms, clips and source replacement."""
+    from scene_fixture_adapter import glb
+    executable = os.environ.get('PLAYWRIGHT_' + name.upper() + '_PATH')
+    browser = getattr(pw, name).launch(headless=True, **({'executable_path': executable} if executable else {}))
+    page = browser.new_page(viewport={'width': 640, 'height': 480}, device_scale_factor=1)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route('**/mesh-presentation-fixture', lambda route: route.fulfill(content_type='text/html',
+        body='<body style="margin:0"><main id="mesh" style="width:640px;height:480px"></main></body>'))
+
+    def pixels(expression='presentation.capture()'):
+        data = page.evaluate(expression)
+        return Image.open(io.BytesIO(base64.b64decode(data.split(',', 1)[1]))).convert('RGB')
+
+    def difference(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+    def same_pixels(label, a, b, tolerance):
+        delta = difference(a, b)
+        if delta >= tolerance:
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            a.save(OUTPUT / f'mesh-{name}-{label}-expected.png')
+            b.save(OUTPUT / f'mesh-{name}-{label}-actual.png')
+        assert delta < tolerance, f'{label}: mean pixel difference {delta:.4f} exceeds {tolerance}'
+
+    try:
+        page.goto(origin + '/mesh-presentation-fixture')
+        page.evaluate("""async bytes => {
+            await import('/arena/site-renderer.js');
+            window.presentation=window.BrainSNNSiteRenderer.create(document.querySelector('#mesh'),{visualOnly:true});
+            window.presentationFile=new File([new Uint8Array(bytes)],'authored.glb');
+            await presentation.importAsset(presentationFile);
+            window.presentationView={eye:[8,6,9],target:[2,1.2,1.5],fov:42};
+            presentation.setView(presentationView);
+        }""", list(glb()))
+        original = pixels()
+        original_totals = page.evaluate('presentation.surfaceAudit().totals')
+        page.evaluate("presentation.setSurfaceMode('normals')")
+        complete = pixels()
+        page.evaluate("presentation.setVisualSection('y',45)")
+        section = pixels()
+        assert difference(complete, section) > 1, 'the section must actually hide rendered mesh pixels'
+        page.evaluate("""() => {
+            presentation.setAssetTransform({x:17,y:13,z:-21});
+            const move=v=>v.map((n,i)=>n+[17,13,-21][i]);
+            presentation.setView({...presentationView,eye:move(presentationView.eye),target:move(presentationView.target)});
+        }""")
+        same_pixels('translated-section', section, pixels(), .2)
+        page.evaluate("presentation.setAssetTransform({pitch:Math.PI});presentation.frameAsset()")
+        flipped = pixels()
+        page.evaluate("presentation.setVisualSection('y',45)")
+        same_pixels('flipped-section', flipped, pixels(), .2)
+        page.evaluate("""() => {
+            presentation.setAssetTransform({});presentation.setVisualSection('y',100);
+            presentation.setSurfaceMode('warm-clay');presentation.setVisualLighting('sunset');
+            presentation.setView(presentationView);
+        }""")
+        lit = pixels()
+        page.evaluate("""() => {
+            presentation.setAssetTransform({x:17,y:13,z:-21});
+            const move=v=>v.map((n,i)=>n+[17,13,-21][i]);
+            presentation.setView({...presentationView,eye:move(presentationView.eye),target:move(presentationView.target)});
+        }""")
+        same_pixels('translated-lighting', lit, pixels(), .3)
+        # A clipped-away roof must not leave its shadow over the retained floor.
+        floor = ('floor', (0, 0, 0), (4, .02, 3), (.7, .7, .7, 1), {})
+        roof = ('roof', (0, 2, 0), (4, 2.2, 3), (.7, .7, .7, 1), {})
+        page.evaluate("""async bytes => {
+            await presentation.importAsset(new File([new Uint8Array(bytes)],'canopy.glb'));
+            presentation.setVisualLighting('daylight');presentation.setVisualSection('y',40);
+            presentation.setView({eye:[2,7,1.5],target:[2,0,1.5],fov:42});
+        }""", list(glb([floor, roof])))
+        clipped_floor = pixels().crop((270, 190, 370, 290))
+        page.evaluate("""async bytes => {
+            await presentation.importAsset(new File([new Uint8Array(bytes)],'floor.glb'));
+            presentation.setVisualLighting('daylight');
+            presentation.setView({eye:[2,7,1.5],target:[2,0,1.5],fov:42});
+        }""", list(glb([floor])))
+        same_pixels('clipped-roof-shadow', clipped_floor, pixels().crop((270, 190, 370, 290)), 2)
+        page.evaluate("""async () => {
+            presentation.setSurfaceMode('cool-clay');presentation.setVisualSection('x',30);
+            presentation.clearAsset();await presentation.importAsset(presentationFile);
+            presentation.setView(presentationView);
+        }""")
+        same_pixels('restored-source', original, pixels(), .2)
+        assert page.evaluate('presentation.surfaceAudit().totals') == original_totals
+        assert not errors, errors
+    finally:
+        page.evaluate('window.presentation?.dispose()')
+        browser.close()
+
+
 def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
     executable = os.environ.get('PLAYWRIGHT_' + name.upper() + '_PATH')
     browser = getattr(pw, name).launch(headless=True, **({'executable_path': executable} if executable else {}))
@@ -164,6 +258,7 @@ def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
         page.locator('[data-presentation-reset]').click()
         assert page.get_by_label('Preview lighting').input_value() == 'original'
         assert page.get_by_label('Section visible extent').input_value() == '100'
+        assert page.get_by_label('Scene surface mode').input_value() == 'original'
         page.locator('#scene-surface-review .mesh-presentation summary').click()
         page.get_by_label('Scene surface mode').select_option('zebra')
         page.locator('#scene-surface-review [data-surface-check]').click()
@@ -194,6 +289,9 @@ def check_browser(pw, name, origin, worker_url, token, photo, phone=False):
         assert page.evaluate("document.querySelector('#scene-dialog').open && !/SHA-256 checked/.test(document.querySelector('#scene-status').textContent)")
         page.wait_for_function("/SHA-256 checked/.test(document.querySelector('#scene-status').textContent)", timeout=60000)
         assert page.locator('#scene-stage canvas').count() == 1
+        assert page.get_by_label('Preview lighting').input_value() == 'original'
+        assert page.get_by_label('Section visible extent').input_value() == '100'
+        assert page.get_by_label('Scene surface mode').input_value() == 'original'
         page.keyboard.press('Escape')
         page.wait_for_function("!document.querySelector('#scene-dialog').open")
         page.locator('[data-action=clear]').click()
@@ -509,6 +607,8 @@ def main():
             with sync_playwright() as pw:
                 for name in os.environ.get('WORLD_BROWSERS', 'chromium,webkit').split(','):
                     name = name.strip()
+                    check_mesh_presentation(pw, name, origin)
+                    print('mesh presentation pixels and transform resets passed in', name, flush=True)
                     for phone in ([False, True] if name == 'chromium' and os.environ.get('WORLD_PHONE_VIEWPORT') == '1' else [False]):
                         label = name + (' phone viewport' if phone else '')
                         check_browser(pw, name, origin, worker_url, token, photo, phone)

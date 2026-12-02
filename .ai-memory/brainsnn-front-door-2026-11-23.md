@@ -95,3 +95,18 @@ Production runs the app `railway.toml` with the preloads (brand-brain, missions 
 ## Play and capture handoff (December 1, 2026)
 
 The homepage links directly to `/world/game.html?practice=make-room`. Practice starts with movable boxes on a fresh visit and keeps its stars separate from campaign progress. In the game, the named object buttons and canvas selection both use the same movement controls. “Try your own space” opens the Workspace capture tool at `/world/?open=add-photos-or-a-walkthrough`.
+
+## Phone capture release check (December 2, 2026)
+
+The front-door capture check must open the existing “Map options” disclosure
+before asserting rendered `#provenance` text. At phone width that disclosure is
+closed: Chromium returns an empty `innerText` even though its `textContent` is
+`LOCAL SOURCE`. The visible `#workspace-project-basis` already says `YOUR SOURCE`.
+Release run 46902328997 stopped here; changing the source/tab state or adding
+more attached-state waits does not address the hidden rendered text.
+
+The regression now checks the visible source badge and uploaded filename, opens
+Map options with its actual link, then requires visible, exact `LOCAL SOURCE`
+provenance. The previous failure and corrected full homepage → game practice →
+local capture → Workspace/legacy-route flow were reproduced on Chromium 149 at
+390 px against the real local development server. No app behavior was changed.

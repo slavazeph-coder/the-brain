@@ -15,7 +15,7 @@ export function create(container,{parts,onSelect=()=>{},onView=()=>{},frame:shar
   // The shared BrainSNN look: brand ground and the shared light rig with soft shadows (src/lib/brand3d.js).
   styleScene(scene,THREE,{span,fog:false});addLightRig(scene,THREE,{span,shadows:true});
   const meshes=new Map(),rest=new Map(),ids=new Set(parts.map(p=>p.componentId)),materials=[],palette=BRAND_3D.parts.map(hexNumber);
-  parts.forEach((p,i)=>{if(!p.centre||!p.size)return;const material=new THREE.MeshStandardMaterial({color:p.floor?hexNumber(BRAND_3D.dark.ground):palette[i%palette.length],roughness:p.floor?.9:.55,metalness:.05});
+  parts.forEach((p,i)=>{if(!p.centre||!p.size)return;const material=new THREE.MeshStandardMaterial({color:p.floor?hexNumber(BRAND_3D.dark.ground):/^#[a-f0-9]{6}$/i.test(p.color??'')?p.color:palette[i%palette.length],roughness:p.floor?.9:.55,metalness:.05});
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(...p.size),material);mesh.matrix.fromArray(rebaseRestMatrix(componentRestMatrix(p),origin));mesh.matrixAutoUpdate=false;mesh.matrixWorldNeedsUpdate=true;
     mesh.castShadow=!p.floor;mesh.receiveShadow=true;mesh.userData={componentId:p.componentId,floor:p.floor};rest.set(p.componentId,mesh.matrix.clone());meshes.set(p.componentId,mesh);group.add(mesh);materials.push(material);
     const edgeMaterial=new THREE.LineBasicMaterial({color:hexNumber(BRAND_3D.dark.edge),transparent:true,opacity:.3});materials.push(edgeMaterial);

@@ -198,7 +198,7 @@ jobs:
         run: |
           python -m pytest -q tests/world/test_doorway_*.py tests/world/test_raster_orientation.py \
             tests/world/test_camera_scene.py tests/world/test_room_pilot.py tests/world/test_route_memory.py \
-            tests/scene_compiler/test_nav2_floor_support.py
+            tests/scene_compiler/test_nav2_floor_support.py tests/world/test_trade_coordination_interchange.py
       - name: Held-out appearance membership on authored frames
         run: python -m pytest tests/world/test_appearance_holdout.py -q
       - name: Restore browsers matching the Node review driver
@@ -284,6 +284,16 @@ jobs:
       - name: Build production app
         working-directory: brainsnn-r3f-app
         run: npm run build
+      - name: Shared trade coordination, reroute review and exchange files
+        timeout-minutes: 4
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: python tests/world/trade_coordination_browser_smoke.py
+      - name: Source-bound service designers, project rules and independent review
+        timeout-minutes: 6
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: python tests/world/trade_design_browser_smoke.py
       - name: Doorway intake, worksheets and field report in the built Workspace
         run: |
           python tests/world/doorway_field_browser_smoke.py

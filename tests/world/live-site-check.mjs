@@ -136,7 +136,7 @@ await check('robot game opens on level 1; the page for companies lists five outp
   assert.match(await p.locator('#level-count').innerText(), /level 1 of 6/i);
   assert.ok(await p.locator('#go').isVisible(), 'Go button');
   await p.goto(`${BASE}/companies/`, { waitUntil: 'networkidle' });
-  assert.match(await p.locator('h1').innerText(), /Send a phone video of a building\./);
+  assert.match(await p.locator('h1').innerText(), /^Real spaces\.\s+One spatial intelligence API\.$/);
   assert.equal(await p.locator('table tbody tr').count(), 5);
   await p.close();
   return 'ok';
