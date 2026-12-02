@@ -110,3 +110,28 @@ Map options with its actual link, then requires visible, exact `LOCAL SOURCE`
 provenance. The previous failure and corrected full homepage → game practice →
 local capture → Workspace/legacy-route flow were reproduced on Chromium 149 at
 390 px against the real local development server. No app behavior was changed.
+
+## Live deployment homepage markers (December 2, 2026)
+
+The automatic `brainsnn-live-verify.yml` marker step still expected the retired
+`BrainSNN | Walk a space, build its world` title and `walk-world-api-v1` marker.
+The current root response instead contains `BrainSNN | Can the robot get through?`
+and `robot-game-v1`, as already required by the main release boot check and live
+browser verifier. Keep the workflow's exact pair aligned with `routeMeta.HOME`.
+
+The corrected complete 38-line marker block passed on its first iteration
+against the production build, with all seven URLs directed to localhost.
+Health, homepage, Workspace, Classic, Arena and analysis checks all passed; both
+retired strings were absent from the actual root response.
+
+The complete PR World job for the identical application tree passed in 34:04.
+The merged `191631f3925f9cd78400fa178c960cf8455ed814` release job then ran for
+40:20 and was cancelled during scene preview, with no failing assertion in its
+log. Both trade gates and the broad browser suite passed; later checks were
+skipped and must not be counted as passed. Setup cost only eight extra seconds;
+passing browser and worker work took longer throughout the release run.
+
+Increase only the `world-contracts` whole-job cap from 40 to 60 minutes, keeping
+every assertion, browser, individual step cap and release trigger. The correction
+changes CI configuration and this note, not application or build inputs. Require
+the corrected main release suite to finish in full before reporting it verified.
