@@ -200,6 +200,8 @@ def check(pw, name, origin, worker, token, tmp):
         page.keyboard.press('ArrowRight')
         expect(page.locator('[data-layer-tab=bimworkbench]')).to_be_focused()
         page.keyboard.press('ArrowRight')
+        expect(page.locator('[data-layer-tab=coordination]')).to_be_focused()
+        page.keyboard.press('ArrowRight')
         expect(page.locator('[data-layer-tab=depth]')).to_be_focused()
         page.keyboard.press('ArrowRight')
         expect(page.locator('[data-layer-tab=repair]')).to_be_focused()

@@ -100,3 +100,7 @@ Source/geometry/brief/role edits invalidate pending acceptance. Guided edits
 retain equipment kinds, original evidence SHA/locator pairs and extra rules.
 Browser and CI results must be reported from actual runs, not inferred from the
 authored provider contracts or successful type checking.
+
+## CI keyboard integration follow-up
+
+- Adding Coordination between BIM workbench and Depth also changes the shared tab-keyboard sequence in the native biomechanics browser gate. Assert Coordination after the first ArrowRight, then Depth after the next, retaining the wrap to Repair. The exact browser block passed Chromium at 1360, 390 and 320 px with large reading mode; native OpenSim remains exercised by CI.
