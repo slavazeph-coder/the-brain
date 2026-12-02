@@ -184,6 +184,296 @@ def check_front_door(page, base):
         chooser_button.click()
     chooser.value.set_files(str(ROOT / 'brainsnn-r3f-app/public/world/examples/stereo/left.png'))
     capture.get_by_role('heading', name='Your photo is ready.').wait_for()
+    # Wait for the capture workspace transition, not just the rendered panel heading.
+    capture.locator('#workspace[data-sandbox="capture"]').wait_for(state='attached')
+    capture.locator('#provenance').filter(has_text=re.compile(r'^LOCAL SOURCE
+    page.goto(base+'/',wait_until='domcontentloaded')
+    doors.nth(1).click();page.wait_for_url(base+'/world/')
+    assert open_world(page,base+'/world/',require_response=True) is not page
+    for old,src in [('/?sandbox=street&scene=green-gardens','/world/index.html?sandbox=street&scene=green-gardens'),('/#showcase','/world/index.html#showcase')]:
+        page.goto(base+old,wait_until='domcontentloaded')
+        page.locator(f'iframe[src="{src}"]').wait_for(state='attached')
+        assert page.locator('#fd-title').count()==0,f'{old} must still open World Builder'
+
+def check_routes(browser, base):
+    """Exercise actual built-site route boundaries and links out of the frame."""
+    ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True)
+    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    check_front_door(page,base)
+    for route in ['/world', '/world/']:
+        frame=open_world(page,base+route,require_response=True)
+        assert frame is not page, 'Production World routes must retain the iframe shell'
+        frame.locator('#hero-capture').click()
+        assert frame.locator('[data-action=files]').is_visible()
+        assert frame.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    page.set_viewport_size({'width':844,'height':390})
+    assert page.evaluate('document.documentElement.scrollHeight <= innerHeight+1'),'Landscape must not add a second outer scrollbar'
+    page.set_viewport_size({'width':390,'height':844})
+    # The classic lobby is a separate site page: it opens in a new tab and leaves the playground intact.
+    for query, path, selector in [('classic', '/?classic=1', '#lobby-title')]:
+        frame.locator('#studio-search-open').click()
+        frame.locator('#studio-search').fill(query)
+        with ctx.expect_page() as opened:
+            frame.locator(f'#studio-panel a[href="{path}"]').click()
+        destination = opened.value
+        destination.wait_for_url(base + path)
+        destination.locator(selector).first.wait_for(state='attached')
+        assert destination.locator('iframe[src="/world/index.html"]').count() == 0
+        destination.close()
+        frame.locator('#studio-search').press('Escape')
+    # Every other BrainSNN tool (here the lab) opens inside the playground's workbench, without its site header.
+    frame.locator('#studio-search-open').click()
+    frame.locator('#studio-search').fill('lab experiments')
+    frame.locator('#studio-panel [data-studio-target="/lab"]').click()
+    lab = frame.locator('#studio-workbench-frame').element_handle().content_frame()
+    lab.locator('h1').first.wait_for()
+    assert lab.url.endswith('/lab') and lab.evaluate("document.documentElement.dataset.embedded") == 'studio'
+    assert not lab.locator('.public-nav').first.is_visible()
+    frame.locator('#studio-workbench-close').click()
+    frame.locator('#studio-search-open').click()
+    frame.locator('#studio-search').fill('move blocks')
+    frame.locator('#studio-panel [data-studio-target="/arena/index.html"]').click()
+    arena = frame.locator('#studio-workbench-frame').element_handle().content_frame()
+    arena.locator('#page-title').wait_for(state='attached')
+    assert '/arena/index.html' in arena.url
+    frame.locator('#studio-workbench-close').click()
+    assert frame.locator('#workspace').is_visible()
+    assert errors==[],errors
+    ctx.close()
+
+def check_measurements(browser):
+    """Authored input fixture exercises self-reported evidence; no physical measurement is claimed."""
+    ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True)
+    view=ctx.new_page();errors=[];view.on('pageerror',lambda e:errors.append(str(e)))
+    page=open_world(view,WORLD_ENTRY)
+    authored={'schema':'brainsnn.world.v1','name':'Measurement contract fixture','width':8,'depth':8,'provenance':'observed','scaleReviewed':True,'mapReviewed':True,'start':{'x':1,'z':1},'objects':[{'id':'unknown-corner','name':'Unobserved corner','kind':'unknown','x':4,'z':4,'w':1,'d':1,'h':1}]}
+    def import_map(value):
+        page.locator('#files').set_input_files({'name':'measurement-fixture.json','mimeType':'application/json','buffer':json.dumps(value).encode()})
+        page.wait_for_function("document.querySelector('#world-title').textContent==='Measurement contract fixture'")
+    def proof(tag):
+        open_map_options(page)
+        with view.expect_download() as event:page.locator('#export').click()
+        path=OUTPUT/(browser.browser_type.name+'-measurement-'+tag+'.json');event.value.save_as(path)
+        return json.loads(path.read_text())
+    def replace_worksheet():
+        view.once('dialog',lambda dialog:dialog.accept())
+        page.locator('#measurement-start').click()
+        page.wait_for_function("document.querySelector('#measurement-state').textContent.startsWith('Current map')")
+    import_map(authored)
+    page.locator('#scale-reviewed').check()
+    original=proof('before')['world']
+    assert original['scaleReviewed'] is True and original['mapReviewed'] is False
+    page.locator('#measurement-worksheet summary').click();page.locator('#measurement-start').click()
+    page.wait_for_function("document.querySelector('#measurement-state').textContent.startsWith('Current map')")
+    literal='<img src=x onerror="window.measurementInjected=true">'
+    page.locator('#measure-label').fill(literal)
+    page.locator('#measure-reviewNote').fill('Fixture floor needs independent site review')
+    page.locator('#measure-decision').select_option('needs-work');page.locator('#measurement-review').click()
+    assert page.locator('#measure-label').input_value()==literal
+    page.locator('[data-tab=understand]').click();page.locator('[data-tab=world]').click()
+    assert page.locator('#measure-label').input_value()==literal
+    pending=proof('draft')
+    assert pending['world']==original and pending['geometryEvidence']['measurements']==[]
+    assert literal not in json.dumps(pending['geometryEvidence'])
+    for key,value in {'fromX':'0','fromZ':'0','toX':'3','toZ':'0','distance':'3.02','uncertainty':'0.02','instrument':'Authored browser fixture, not a real meter','measuredOn':'2026-10-19','note':'Explicit test evidence'}.items():
+        page.locator('#measure-'+key).fill(value)
+    page.locator('#measurement-save').click()
+    assert page.locator('#measurement-records img').count()==0
+    assert literal in page.locator('#measurement-records').inner_text()
+    assert page.evaluate('window.measurementInjected') is None
+    for target in ['start','object:unknown-corner']:
+        page.locator('#measure-target').select_option(target);page.locator('#measure-decision').select_option('checked')
+        page.locator('#measure-reviewNote').fill('Test reviewer decision only');page.locator('#measurement-review').click()
+    current=proof('current');evidence=current['geometryEvidence']
+    assert current['world']==original and evidence['binding']['status']=='current'
+    assert evidence['authority']=='self-reported-unverified' and evidence['metricVerified'] is False and evidence['certified'] is False
+    assert len(evidence['measurements'])==1 and len(evidence['reviews'])==3
+    assert evidence['measurements'][0]['from']==[0,0] and evidence['measurements'][0]['to']==[3,0]
+    assert evidence['measurements'][0]['distanceMeters']==3.02 and evidence['measurements'][0]['uncertaintyMeters']==0.02
+    assert evidence['geometry']['sha256']==evidence['binding']['currentGeometrySha256']
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    page.evaluate("document.documentElement.style.scrollBehavior='auto'")
+    page.locator('#measurement-worksheet summary').focus()
+    page.evaluate("document.querySelector('#measurement-worksheet').scrollIntoView({block:'start',behavior:'instant'})")
+    page.locator('#measurement-worksheet').screenshot(path=str(OUTPUT/(browser.browser_type.name+'-measurement-worksheet.png')))
+    # An imported receipt cannot keep local review authority, even with identical geometry.
+    with view.expect_download() as event:page.locator('#measurement-export').click()
+    receipt=OUTPUT/(browser.browser_type.name+'-measurement-worksheet.json');event.value.save_as(receipt)
+    view.once('dialog',lambda dialog:dialog.accept());page.locator('#measurement-import').set_input_files(receipt)
+    page.wait_for_function("document.querySelector('#measurement-state').textContent.startsWith('Imported reference')")
+    assert page.locator('#measurement-save').is_disabled()
+    imported=proof('imported');assert imported['world']==original
+    assert imported['geometryEvidence']['binding']['status']=='imported'
+    assert imported['geometryEvidence']['measurements']==evidence['measurements']
+    # An actual geometry edit retains the worksheet as stale and preserves unsaved form text.
+    replace_worksheet();page.locator('#measure-label').fill('Unsubmitted draft survives map edit')
+    page.locator('#objects').select_option('unknown-corner')
+    page.locator('#object-x').fill('5');page.locator('#object-x').press('Tab')
+    assert 'Stale worksheet' in page.locator('#measurement-state').inner_text()
+    assert page.locator('#measure-label').input_value()=='Unsubmitted draft survives map edit'
+    assert page.locator('#measurement-save').is_disabled()
+    stale=proof('stale')['geometryEvidence'];assert stale['binding']['status']=='stale'
+    assert stale['geometry']['sha256']!=stale['binding']['currentGeometrySha256']
+    # Importing the same map invalidates local authority too; hashes alone cannot carry approval.
+    replace_worksheet();same=proof('same-map')['world'];import_map(same)
+    assert 'Stale worksheet' in page.locator('#measurement-state').inner_text()
+    replaced=proof('map-reimport')['geometryEvidence']
+    assert replaced['binding']['status']=='stale' and replaced['binding']['reason']=='map-replaced'
+    assert replaced['geometry']['sha256']==replaced['binding']['currentGeometrySha256']
+    assert not page.locator('#scale-reviewed').is_checked() and not page.locator('#map-reviewed').is_checked()
+    page.locator('[data-tab=evidence]').click();view.once('dialog',lambda dialog:dialog.accept());page.locator('[data-action=clear]').click()
+    assert 'geometryEvidence' not in proof('cleared')
+    assert errors==[],errors
+    ctx.close()
+    print(browser.browser_type.name+': measured-evidence drafts, inert labels, proof, edit/import invalidation and clearing verified',flush=True)
+
+def check_inference(browser, photo):
+    """Opt-in real model download and inference; no substituted model responses."""
+    ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True)
+    requests=[];ctx.on('request',lambda request:requests.append({'method':request.method,'url':request.url,'body':request.post_data}))
+    view=ctx.new_page();errors=[];view.on('pageerror',lambda error:errors.append(str(error)))
+    page=open_world(view,WORLD_ENTRY)
+    page.locator('#files').set_input_files(photo)
+    assert page.locator('#run').is_disabled()
+    assert not any('huggingface.co' in item['url'] for item in requests),'No model fetch before consent'
+    # Start and cancel an actual job, including the module worker cleanup path.
+    page.locator('[data-action=depth]').click();page.locator('#depth-start').click()
+    page.locator('[data-action=cancel-depth]').click()
+    page.wait_for_function("document.querySelector('#depth-status').textContent.includes('cancelled')")
+    assert page.locator('#visual-canvas').is_hidden()
+    page.locator('[data-action=depth]').click();page.locator('#depth-start').click()
+    page.wait_for_function("document.querySelector('#status').textContent.startsWith('3D preview ready') || document.querySelector('#depth-status').textContent.startsWith('Could not')",timeout=300000)
+    assert page.locator('#status').inner_text().startswith('3D preview ready'),page.locator('#depth-status').inner_text()
+    assert page.locator('#visual-canvas').is_visible()
+    assert 'SCALE UNVERIFIED' in page.locator('#provenance').text_content()
+    assert page.locator('#run').is_disabled()
+    page.locator('#show-source').click();page.locator('#media-preview img').wait_for(state='visible')
+    page.locator('#show-visual').click();assert page.locator('#visual-canvas').is_visible()
+    page.locator('#visual-canvas').focus();page.locator('#visual-canvas').press('ArrowRight')
+    page.locator('#visual-canvas').screenshot(path=str(OUTPUT/(browser.browser_type.name+'-real-photo-depth.png')))
+    page.locator('[data-tab=evidence]').click()
+    with view.expect_download() as event:page.locator('[data-action=proof]').click()
+    out=OUTPUT/(browser.browser_type.name+'-real-photo-proof.json');event.value.save_as(out)
+    proof=json.loads(out.read_text());derived=proof['sources'][0]['derivation']
+    assert proof['world'] is None and proof['result'] is None
+    assert derived['pointCount']>1000
+    assert derived['metricVerified'] is False
+    assert derived['representation']=='relative-depth-point-cloud'
+    assert derived['model']['id']=='onnx-community/depth-anything-v2-small'
+    assert len(derived['inputSHA256'])==64
+    assert any(derived['model']['revision'] in item['url'] for item in requests)
+    assert all(item['method'] in ('GET','HEAD') and item['body'] is None for item in requests),requests
+    assert errors==[],errors
+    (OUTPUT/(browser.browser_type.name+'-real-photo-requests.json')).write_text(json.dumps(requests,indent=2))
+    print(browser.browser_type.name+': real photo depth, cancellation, source comparison, unverified geometry and download-only network verified',flush=True)
+    ctx.close()
+
+def check_app_shell(browser):
+    """Installable shell + share-sheet export: manifest and icons resolve, SW only on https, touch exports go to
+    navigator.share with every file in one call and fall back to downloads when sharing is unavailable."""
+    # The installed app starts at /world/; the production root embeds that same document in an iframe, so test it directly.
+    url=URL if URL.endswith('/world/index.html') else URL.rstrip('/')+'/world/index.html'
+    base=url.rsplit('/',1)[0]
+    ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True,user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.add_init_script("Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5})")
+    page.goto(url,wait_until='networkidle');page.wait_for_function("document.querySelectorAll('.system-card').length===25")
+    manifest=page.request.get(base+'/manifest.webmanifest');assert manifest.ok;data=manifest.json()
+    assert data['scope']=='/world/' and data['display']=='standalone' and any(i.get('purpose')=='maskable' for i in data['icons'])
+    # In production /world/ is the outer site shell; the installed app must start on the World document itself.
+    assert data['start_url'].startswith('/world/index.html'),data['start_url']
+    for icon in data['icons']:assert page.request.get(icon['src'] if icon['src'].startswith('http') else url.split('/world/')[0]+icon['src']).ok,icon
+    assert page.request.get(base+'/icons/apple-touch-icon.png').ok and page.request.get(base+'/sw.js').ok
+    assert page.locator('link[rel=manifest]').count()==1 and page.locator('meta[name=apple-mobile-web-app-capable]').count()==1
+    # Shell worker: installs on this secure origin, precaches the shell, serves it offline, never caches API or cross-origin.
+    sw=page.evaluate("""async()=>{const reg=await navigator.serviceWorker.ready;const sw=reg.active;const t0=Date.now();while(sw.state!=='activated'&&Date.now()-t0<15000)await new Promise(r=>setTimeout(r,100));
+      const names=(await caches.keys()).filter(n=>n.startsWith('world-shell-'));
+      const keys=(await Promise.all(names.map(n=>caches.open(n).then(c=>c.keys())))).flat().map(r=>new URL(r.url).pathname);
+      return {state:sw.state,names,keys}}""")
+    assert sw['state']=='activated' and len(sw['names'])==1 and '/world/app.mjs' in sw['keys'] and '/world/index.html' in sw['keys'],sw
+    assert '/walk/walk-zip.mjs' in sw['keys'], 'The offline lighting export dependency must be precached'
+    page.reload(wait_until='networkidle');assert page.evaluate('navigator.serviceWorker.controller!==null')
+    ctx.set_offline(True);page.reload(wait_until='domcontentloaded');page.wait_for_function("document.querySelectorAll('.system-card').length===25",timeout=15000)
+    # Launching the installed app offline opens its start URL from the cache.
+    page.goto(url.split('/world/')[0]+data['start_url'],wait_until='domcontentloaded');page.wait_for_function("document.querySelectorAll('.system-card').length===25",timeout=15000)
+    ctx.set_offline(False)
+    page.evaluate("Promise.allSettled([fetch('/v1/site-scans/capabilities'),fetch('https://example.invalid/x')])")
+    assert not any('/v1/' in k for k in page.evaluate("async()=>{const names=(await caches.keys()).filter(n=>n.startsWith('world-shell-'));return (await Promise.all(names.map(n=>caches.open(n).then(c=>c.keys())))).flat().map(r=>r.url)}"))
+    page.locator('[data-tab=capture]').click()
+    assert page.locator('[data-action=install]').count()==1,'iOS Safari gets the Add to Home Screen button'
+    page.locator('[data-action=install]').click();assert 'Add to Home Screen' in page.locator('#status').inner_text()
+    # Share path: a fake share sheet records the call; both proof files must arrive in one share.
+    page.evaluate("""()=>{window.__shared=[];navigator.canShare=d=>Boolean(d?.files?.length);navigator.share=async d=>{window.__shared.push(d.files.map(f=>[f.name,f.type,f.size]));};}""")
+    page.locator('[data-tab=evidence]').click();page.locator('[data-action=proof]').click();page.wait_for_function('window.__shared.length===1')
+    shared=page.evaluate('window.__shared');assert shared[0][0][0]=='brainsnn-proof.json' and shared[0][0][2]>0,shared
+    # Fallback: sharing rejects (no sheet) -> classic downloads, one per file.
+    page.evaluate("()=>{navigator.share=async()=>{throw new TypeError('no share sheet');};}")
+    with page.expect_download() as event:page.locator('[data-action=proof]').click()
+    assert event.value.suggested_filename=='brainsnn-proof.json'
+    # Physics test for Genesis World: a Python file built from this map, robot and route, loaded on first use.
+    with page.expect_download() as event:page.locator('[data-action=genesis-export]').click()
+    assert re.fullmatch(r'brainsnn-[a-z0-9-]+-genesis\.py',event.value.suggested_filename),event.value.suggested_filename
+    script=Path(event.value.path()).read_text(encoding='utf-8')
+    assert script.startswith('#!/usr/bin/env python3\n"""BrainSNN room for Genesis World') and "MAP = json.loads(r'''" in script
+    # Dismissal is not an error and does not download.
+    page.evaluate("()=>{window.__dl=0;document.addEventListener('click',e=>{if(e.target.download)window.__dl++;},true);navigator.share=async()=>{const e=new Error('cancel');e.name='AbortError';throw e;};}")
+    page.locator('[data-action=proof]').click();page.wait_for_timeout(300);assert page.evaluate('window.__dl')==0
+    # At /world the app is framed: Install opens the standalone World document at the top level, where it applies.
+    page.goto(url.split('/world/')[0]+'/world/',wait_until='networkidle')
+    if page.locator('iframe[src="/world/index.html"]').count():
+        frame=page.frame(url=re.compile(r'/world/index\.html$'));frame.wait_for_function("document.querySelectorAll('.system-card').length===25")
+        frame.locator('[data-tab=capture]').click();frame.locator('[data-action=install]').click()
+        page.wait_for_url(re.compile(r'/world/index\.html\?install=1$'));page.wait_for_function("/Add to Home Screen/.test(document.querySelector('#status').textContent)")
+    assert not errors,errors;ctx.close()
+
+def check_capture_keeps_user_map(browser):
+    """Adding a capture replaces only the untouched sample; an edited or imported authored map is the user's work."""
+    from PIL import Image
+    import io
+    url=URL if URL.endswith('/world/index.html') else URL.rstrip('/')+'/world/index.html'
+    ctx=browser.new_context();page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(url,wait_until='networkidle');page.wait_for_function("document.querySelectorAll('.system-card').length===25")
+    page.locator('[data-tab=world]').click();page.locator('#map-name').fill('My measured gym');page.locator('#map-name').press('Enter')
+    b=io.BytesIO();Image.new('RGB',(20,20)).save(b,format='PNG')
+    page.locator('#files').set_input_files({'name':'camera.png','mimeType':'image/png','buffer':b.getvalue()})
+    page.locator('[data-tab=world]').click()
+    assert page.locator('#map-name').input_value()=='My measured gym','edited authored map was discarded'
+    if not page.locator('#world-examples').evaluate('el => el.open'):
+        page.locator('#world-examples > summary').click()
+    page.locator('#hero-sample').click()
+    page.locator('#files').set_input_files({'name':'camera-2.png','mimeType':'image/png','buffer':b.getvalue()})
+    assert page.locator('#provenance').text_content()=='LOCAL SOURCE','the untouched sample is still replaced by a capture'
+    assert not errors,errors;ctx.close()
+
+def check_share_video(browser):
+    """The captioned share video records the real map and run on the device, labelled as the map is (Chromium only:
+    headless WebKit has no MediaRecorder for canvas streams)."""
+    url=URL if URL.endswith('/world/index.html') else URL.rstrip('/')+'/world/index.html'
+    ctx=browser.new_context(accept_downloads=True);page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(url,wait_until='networkidle');page.wait_for_function("document.querySelectorAll('.system-card').length===25")
+    page.locator('#run').click();page.wait_for_function("/Planning preview complete/.test(document.querySelector('#status').textContent)",timeout=60000)
+    page.locator('[data-tab=evidence]').click();button=page.locator('[data-action=share-video]')
+    assert 'this robot run' in page.locator('#share-video-status').inner_text()
+    # Cancelling stops the recording and saves nothing.
+    button.click();page.wait_for_function("document.querySelector('[data-action=share-video]').textContent==='Cancel the share video'")
+    page.locator('[data-action=share-video]').click();page.wait_for_function("document.querySelector('#status').textContent==='Share video cancelled.'",timeout=10000)
+    with page.expect_download(timeout=90000) as event:page.locator('[data-action=share-video]').click()
+    saved=event.value;out=OUTPUT/('share-video'+Path(saved.suggested_filename).suffix);saved.save_as(out)
+    assert saved.suggested_filename.startswith('brainsnn-studio-01-training-floor.') and out.stat().st_size>100_000
+    assert re.match(r'Share video saved \(2\d s, (MP4|WEBM)\)\. It shows this map and this robot run',page.locator('#status').inner_text())
+    assert not errors,errors;ctx.close()
+
+if __name__=='__main__':
+    with sync_playwright() as p:
+        for name in os.environ.get('WORLD_BROWSERS','chromium').split(','):
+            executable=os.environ.get('PLAYWRIGHT_CHROMIUM_PATH')
+            browser=getattr(p,name).launch(headless=True, **({'executable_path':executable} if name=='chromium' and executable else {}))
+            check(browser,False);check(browser,True);check_measurements(browser);check_app_shell(browser);check_capture_keeps_user_map(browser)
+            if name=='chromium':check_share_video(browser)
+            if os.environ.get('WORLD_SITE_URL'):check_routes(browser,os.environ['WORLD_SITE_URL'].rstrip('/'))
+            if os.environ.get('WORLD_PHOTO'):check_inference(browser,os.environ['WORLD_PHOTO'])
+            browser.close()
+            print(name+': desktop and mobile smoke checks passed')
+)).wait_for(state='attached')
     assert capture.locator('#provenance').inner_text() == 'LOCAL SOURCE'
     page.goto(base+'/',wait_until='domcontentloaded')
     doors.nth(1).click();page.wait_for_url(base+'/world/')
