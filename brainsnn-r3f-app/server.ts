@@ -42,6 +42,7 @@ import { legacyRedirect } from "./src/app/legacyRoutes.js";
 import { createArenaRouter } from "./src/server/arenaStatic.js";
 import { createWorldWorkerProxy } from "./src/server/worldWorkerProxy.js";
 import { createProjectReviewService } from "./src/server/projectReview.js";
+import { createTradeReviewService } from "./src/server/tradeReview.js";
 import { createApiWaitlist } from "./src/server/apiWaitlist.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createProjectProcessingBridge } from "./src/server/projectProcessingBridge.js";
@@ -95,6 +96,7 @@ app.use('/api/world/v1', worldProjects.handle);
 // Authenticate and bound review bodies before the general parser. The service
 // is initialized below with the existing server-only model and spend ceiling.
 app.use('/api/world/project-review', (req, res, next) => projectReview.handle(req, res, next));
+app.use('/api/world/trade-review', (req, res, next) => tradeReview.handle(req, res, next));
 app.post('/api/world/robot-task-draft', (req, res) => robotTaskDraft.handle(req, res));
 app.use('/api/world', worldProcessing.handle);
 const readAgentLabFeed = createAgentLabFeed();
@@ -329,11 +331,42 @@ const projectReview = createProjectReviewService({
         temperature: 0.2,
         maxOutputTokens,
         abortSignal: signal,
-        httpOptions: {timeout: 30000},
+        httpOptions: {timeout: 30000, retryOptions: {attempts: 1}},
       },
     }, 0);
     signal.throwIfAborted();
     return {text: response.text || '', model: response.modelVersion || projectReviewModel};
+  },
+});
+
+// Each trade-team stage makes one real, counted model request. Both application
+// and SDK retries are disabled so the receipt's call count matches the attempts.
+const tradeReviewModel = process.env.WORLD_TRADE_REVIEW_MODEL || process.env.WORLD_REVIEW_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+const tradeReview = createTradeReviewService({
+  authorize: (req: express.Request) => worldProcessing.ownerSession(req),
+  enabled: !/^(0|false|off)$/i.test(process.env.WORLD_TRADE_REVIEW_ENABLED || '') && !!ai && worldProcessing.status().passcode,
+  model: tradeReviewModel,
+  provider: 'google-gemini',
+  tryConsume: () => geminiCeiling.tryConsume(),
+  generate: async ({system, prompt, signal, maxOutputTokens}: {
+    role: string; system: string; prompt: string; signal: AbortSignal; maxOutputTokens: number;
+  }) => {
+    if (!ai) throw new Error('The trade review provider is unavailable.');
+    signal.throwIfAborted();
+    const response = await ai.models.generateContent({
+      model: tradeReviewModel,
+      contents: prompt,
+      config: {
+        systemInstruction: system,
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        maxOutputTokens,
+        abortSignal: signal,
+        httpOptions: {timeout: 30000, retryOptions: {attempts: 1}},
+      },
+    });
+    signal.throwIfAborted();
+    return {text: response.text || '', model: response.modelVersion || tradeReviewModel};
   },
 });
 

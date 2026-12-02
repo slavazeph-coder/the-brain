@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [Trade coordination](world-trade-coordination-2026-12-02.md) — Dec 2: shared building/service envelopes, reviewed reroutes, IFC4/BCF2.1 exports and release gate fixes. Native tool at `/world/?open=trade-coordination`.
+→ [Trade coordination](world-trade-coordination-2026-12-02.md) — Dec 2: shared building/service envelopes, sourced equipment and project rules, bounded trade designers and independent reviewers, IFC4/BCF2.1 exports and release gate fixes. Native tool at `/world/?open=trade-coordination`.
 
 → [Source-bound surface handoff](../docs/world-surface-handoff.md) — operator CLI for aligned depth, world normals, supported textured OBJ patches and derived ray ranges. Not a fused mesh, 4K atlas, physical LiDAR or collision-qualified output. Real-room and integration gates remain.
 

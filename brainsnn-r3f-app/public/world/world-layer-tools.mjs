@@ -28,12 +28,12 @@ const titles = {
   robottask: ['Make a robot task', 'Give a robot a goal to try'],
   robotcapability: ['Test your robot', 'Drive, reach and compare a real run'],
   bimworkbench: ['Scan to BIM', 'Manage scan projects and review outputs'],
-  coordination: ['Trade coordination', 'Check service routes, clashes and clearances'],
+  coordination: ['Trade coordination', 'Design service routes and review shared requirements'],
   depth: ['Inspect photo and video depth', 'Read distances and review visible geometry'],
 };
 
 /** Native tools inside the shared workspace. Remote files use their original private client. */
-export function mountWorldLayerTools({root,getConnection,getCapabilities,getResults,getResult,rememberResult,connect,getDraftToken,getWorld,getRobotProfile,getMapSource,onApplyProfile,saveToProject,onOpenResult,onChange=()=>{}}) {
+export function mountWorldLayerTools({root,getConnection,getCapabilities,getResults,getResult,rememberResult,connect,getDraftToken,getOwnerToken,getWorld,getRobotProfile,getMapSource,onApplyProfile,saveToProject,onOpenResult,onChange=()=>{}}) {
   const abort=new AbortController(),signal=abort.signal;
   let disposed=false,epoch=0,active=null,busy=false,repair=null,selection=new Set(),selecting=false,drag=null,repairViewer=null;
   let map=null,mapRaw=null,mapBinding=null,mapPoints=null,recording=null,motion=null,motionViewer=null,mapViewer=null,live=null,lastResults='';
@@ -215,7 +215,7 @@ export function mountWorldLayerTools({root,getConnection,getCapabilities,getResu
   });
   const robotCapability=mountRobotCapability({root:$('#layer-panel-robotcapability'),getWorld,getRobotProfile,getMapSource,onApplyProfile,saveToProject});
   const bimWorkbench=mountBimWorkbench({root:$('#layer-panel-bimworkbench'),getConnection,getResults,getResult,rememberResult,connect,status,onOpenResult,saveToProject});
-  const tradeCoordination=mountTradeCoordination({root:$('#layer-panel-coordination'),getWorld,getResults,getResult,saveToProject});
+  const tradeCoordination=mountTradeCoordination({root:$('#layer-panel-coordination'),getWorld,getResults,getResult,saveToProject,getToken:getOwnerToken});
   const depthWorkbench=mountDepthWorkbench({root:$('#layer-panel-depth'),getConnection,getCapabilities,getResults,getResult,rememberResult,connect,saveToProject,onChange});
   const stereo=mountStereoDepth({root,signal});
   const biomechanics=mountBiomechanicsTool({root,signal,run,status,intent:()=>{epoch++;},version:()=>epoch,isCurrent:token=>token===epoch&&!disposed,show:()=>open('biomechanics'),read});

@@ -1069,6 +1069,7 @@ layerTools=mountWorldLayerTools({root:$('world-layer-tools'),
   getWorld:()=>sandbox?.isStreet()?null:world,getRobotProfile:currentRobotCapability,getMapSource:()=>mapProposal,
   onApplyProfile:applyRobotCapability,saveToProject:handoffProjectSource,
   onOpenResult:async context=>{const retained=workspaceResults.get(context.key)||workspaceResults.remember(context.job,context.sourceClient,{sourceNames:context.sourceNames||[],sourceIds:[]});unifiedWorkspace.refresh();const index=retained.job.artifacts.findIndex(a=>a.name==='scene.glb');if(index>=0)await openSceneArtifact(index,retained);else await openProjectReview(retained.key);},
+  getOwnerToken:()=>client?.site&&client.siteRole==='owner'?client.token:null,
   getDraftToken:()=>{
     if(client?.site && client.siteRole==='owner')return client.token;
     if(siteProcessing?.passcode)$('connection').showModal();

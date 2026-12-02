@@ -52,3 +52,51 @@ Do not weaken the release checks: verify the final PR head after GitHub recovers
 then merge and follow the main release workflow and exact Railway web commit
 through live verification. The then-current healthy website was still commit
 39f2f31a, while main d859928's previous release remained skipped.
+
+## Service design and independent review follow-up
+
+The next reference resolves to Solvaix's original simulated restaurant post:
+https://x.com/Solvaix/status/2127846480975372671 (via Daniel Rodríguez Miguel's
+LinkedIn repost). It describes seven trade designers and three reviewers while
+explicitly retaining licensed engineering and hydraulic/load calculations for a
+real job. The other short link, https://lnkd.in/p/gK9_ZbJm, remained behind a
+LinkedIn sign-in page; do not infer its author or feature claims.
+
+`public/world/trade-design.mjs` adds source-bound equipment/ports/connections,
+sourced maximum-length, gravity-fall, freeze-exposure and protected-volume rules,
+immutable design inputs and replay-validated receipts. Missing evidence stays
+not evaluated. The authored local restaurant shortens hot water from 11 m to 7 m
+against an entered 8 m limit and routes the falling drain outside a recorded −18 °C
+zone. Its sprinkler/beam protected-volume failure remains open: 10 checks pass,
+1 fails, 0 geometric issues. Only water/drainage routes change; 7 rates stay
+unpriced. Local mode records 0 provider calls and no AI reviewers. Moving a
+sprinkler requires explicit port/volume plus matching endpoint edits and a new
+input hash; a designer cannot remove the fixed source beam.
+
+`src/server/tradeReview.js` and `/api/world/trade-review` use existing owner
+sessions, explicit consent, exact input hashes and the shared Gemini call ceiling.
+Nonempty selected designers run sequentially, with at most 1 concrete correction
+before independent geometry/systems/evidence calls against the same final model.
+Maximum 11 calls; defaults 180 s (cap 240 s), 3 runs/session/hour, 10/process/hour,
+concurrency 1. See `docs/world-trade-coordination.md` for byte limits/configuration.
+Cancellation retains uncooperative provider slots until settlement. Provider
+identity and imported acceptance are declarations, not signed proof. No live
+provider run has been established by the authored HTTP/browser fixtures.
+
+The installed Google SDK defaults to 5 transport attempts even when the app's
+retry helper is configured with 0 retries. Both trade-review and project-review
+now explicitly set `httpOptions.retryOptions.attempts:1` so each paid specialist
+stage makes one transport attempt. Backend contract tests passed 16/16; TypeScript
+lint required `NODE_OPTIONS=--max-old-space-size=8192` on this checkout after the
+default heap exhausted. These checks establish software contracts, not provider
+performance or building-code compliance.
+
+Local service planning and receipt replay now run in a terminable background
+worker. Geometry-only sessions retain `trade-session.v1`; `trade-session.v2`
+includes service state, and standalone `trade-design-package.v1` JSON reopens in
+the same coordinator. Keep the latest 4 receipts with an explicit truncation
+flag; combined JSON is capped at 12 MiB and saved-project snapshots at 512 KiB.
+Source/geometry/brief/role edits invalidate pending acceptance. Guided edits
+retain equipment kinds, original evidence SHA/locator pairs and extra rules.
+Browser and CI results must be reported from actual runs, not inferred from the
+authored provider contracts or successful type checking.

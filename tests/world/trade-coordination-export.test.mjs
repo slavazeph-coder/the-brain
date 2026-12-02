@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {coordinationExample,checkCoordination} from '../../brainsnn-r3f-app/public/world/trade-coordination.mjs';
+import {coordinationExample,checkCoordination,normalizeCoordination} from '../../brainsnn-r3f-app/public/world/trade-coordination.mjs';
 import {coordinationModelSha256,reportCSV,reportHTML,coordinationIFC,coordinationBCF} from '../../brainsnn-r3f-app/public/world/trade-coordination-export.mjs';
 import {unzip} from '../../brainsnn-r3f-app/public/walk/walk-zip.mjs';
 
 const createdAt='2026-12-02T17:00:00.000Z';
 const options=model=>({createdAt,modelSha256:coordinationModelSha256(model)});
 const decode=bytes=>new TextDecoder().decode(bytes);
-const files=async bytes=>new Map((await unzip(bytes)).map(e=>[e.name,decode(e.data)]));
+const files=async (bytes,limits)=>new Map((await unzip(bytes,limits)).map(e=>[e.name,decode(e.data)]));
 
 test('all exports bind exact source and complete authored model without changing inputs',async()=>{
   const model=await coordinationExample();model.review.reviewer='Local reviewer';
@@ -23,6 +23,51 @@ test('all exports bind exact source and complete authored model without changing
   assert.equal(JSON.stringify({model,report}),before);
   assert.equal(coordinationIFC(model,report,opts),coordinationIFC(model,report,opts));
   assert.deepEqual(coordinationBCF(model,report,opts),coordinationBCF(model,report,opts));
+});
+
+test('a supported 4,200-clash model exports every issue without relaxing stale or tampered report checks',async()=>{
+  const base=await coordinationExample();
+  // Forty-two separate parallel services each intersect all one hundred thin
+  // divider walls. Their spacing prevents service/service clashes, so the
+  // independently known issue count is 42 * 100, despite a small input model.
+  const routes=Array.from({length:42},(_,i)=>({id:`route-${i}`,name:`Service ${i}`,trade:'water',
+    points:[[1,5,1+i*.2],[99,5,1+i*.2]],width:.05,height:.05,clearance:0,locked:false,unitCost:null}));
+  const obstacles=Array.from({length:100},(_,i)=>({id:`wall-${i}`,name:`Divider ${i}`,
+    min:[2+i*.9,4,.5],max:[2.02+i*.9,6,10]}));
+  const sourceSha256=createHash('sha256').update(JSON.stringify({routes,obstacles})).digest('hex');
+  const model=normalizeCoordination({...base,name:'Dense authored coordination fixture',
+    source:{...base.source,sha256:sourceSha256},bounds:{min:[0,0,0],max:[100,10,12]},routes,obstacles});
+  const report=checkCoordination(model),opts=options(model),before=JSON.stringify({model,report});
+  assert.equal(report.issues.length,4200);
+  assert.ok(report.issues.every(issue=>issue.kind==='hard-clash'&&issue.otherType==='obstacle'));
+  const csv=reportCSV(model,report),html=reportHTML(model,report,opts),ifc=coordinationIFC(model,report,opts);
+  assert.equal(csv.trimEnd().split('\r\n').length,43);
+  assert.equal((html.match(/<tr><th>hard-clash<\/th>/g)||[]).length,4200);
+  assert.equal((ifc.match(/=IFCPIPESEGMENT\(/g)||[]).length,42);
+  assert.equal((ifc.match(/=IFCBUILDINGELEMENTPROXY\(/g)||[]).length,100);
+  for(const text of [csv,html,ifc]) {
+    assert.ok(text.includes(sourceSha256));assert.ok(text.includes(opts.modelSha256));
+  }
+  const archive=await files(coordinationBCF(model,report,opts),{maxEntries:12601});
+  const topics=[...archive.keys()].filter(name=>name.endsWith('/markup.bcf'));
+  assert.equal(topics.length,4200);
+  const selectedPairs=new Set(),expectedPairs=new Set(report.issues.map(issue=>issue.routeId+':'+issue.otherId));
+  const guids=new Set([...ifc.matchAll(/=IFC(?:PIPESEGMENT|BUILDINGELEMENTPROXY)\('([0-3][A-Za-z0-9_$]{21})'/g)].map(m=>m[1]));
+  for(const name of topics) {
+    const markup=archive.get(name),pair=markup.match(/Route: (route-\d+); other: (wall-\d+)\./);
+    assert.ok(pair);selectedPairs.add(pair[1]+':'+pair[2]);
+    assert.ok(markup.includes(sourceSha256)&&markup.includes(opts.modelSha256));
+    const view=archive.get(name.replace('markup.bcf','viewpoint.bcfv'));
+    const selected=[...view.matchAll(/IfcGuid="([^"]+)"/g)].map(m=>m[1]);
+    assert.equal(selected.length,2);assert.ok(selected.every(id=>guids.has(id)));
+  }
+  assert.deepEqual(selectedPairs,expectedPairs);
+  assert.equal(JSON.stringify({model,report}),before);
+
+  const altered=structuredClone(report);altered.issues.at(-1).point[0]+=.01;
+  const inflated=structuredClone(report);inflated.issues.push({...inflated.issues[0],id:'invented-extra-issue'});
+  for(const changed of [altered,inflated]) for(const fn of [reportCSV,reportHTML,coordinationIFC,coordinationBCF])
+    assert.throws(()=>fn(model,changed,opts),/stale or modified|Invalid issues/);
 });
 
 test('stale model hashes, outdated routes, removed conflicts and invented compliance pass are refused',async()=>{

@@ -289,6 +289,11 @@ jobs:
         env:
           WORLD_BROWSERS: chromium,webkit
         run: python tests/world/trade_coordination_browser_smoke.py
+      - name: Source-bound service designers, project rules and independent review
+        timeout-minutes: 6
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: python tests/world/trade_design_browser_smoke.py
       - name: Doorway intake, worksheets and field report in the built Workspace
         run: |
           python tests/world/doorway_field_browser_smoke.py

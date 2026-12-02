@@ -90,7 +90,10 @@ function checked(model, report, options={}) {
     finite(row.bends,'bend count',0,62); if(!Number.isInteger(row.bends)) fail('Invalid bend count.');
     if(route.unitCost===null ? row.totalCost!==null : !Number.isFinite(row.totalCost)||Math.abs(row.totalCost-length*route.unitCost)>.011) fail('Route pricing is stale. Recheck the current model.');
   }
-  const issues = list(report.issues,'issues',4096), checks=list(report.checks,'checks',256);
+  // The bounded checker can produce more than 4,096 genuine conflicts. Use its
+  // actual output as the report limit, so valid geometry never loses every export.
+  const currentReport = checkCoordination(model);
+  const issues = list(report.issues,'issues',currentReport.issues.length), checks=list(report.checks,'checks',256);
   unique(issues.map(i=>i.id),'issue IDs');
   for (const issue of issues) {
     plain(issue.id,'issue ID',240);plain(issue.message,'issue message',8000);vec(issue.point,'issue location');
@@ -103,7 +106,7 @@ function checked(model, report, options={}) {
   }
   // A source hash alone cannot detect moved routes, removed issues or invented passes.
   // Recompute against this exact model before publishing any review or exchange file.
-  if(JSON.stringify(checkCoordination(model))!==JSON.stringify(report)) fail('The coordination review is stale or modified. Recheck the current model.');
+  if(JSON.stringify(currentReport)!==JSON.stringify(report)) fail('The coordination review is stale or modified. Recheck the current model.');
   const createdAt=options.createdAt??new Date().toISOString();
   if(typeof createdAt!=='string'||!Number.isFinite(Date.parse(createdAt))) fail('Invalid export date.');
   return {modelSha256,quantityById,createdAt:new Date(createdAt).toISOString()};
