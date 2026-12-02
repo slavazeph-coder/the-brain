@@ -203,7 +203,7 @@ def play(page, url, touch):
 
 def check_companies(page, base):
     page.goto(base + '/companies/', wait_until='domcontentloaded')
-    assert page.locator('h1').inner_text().startswith('Send a phone video of a building.')
+    assert re.fullmatch(r'Real spaces\.\s+One spatial intelligence API\.', page.locator('h1').inner_text())
     header = page.locator('header.nav').inner_text()
     assert 'For companies' in header and 'Play the robot game' in header and 'Labs' not in header
     assert page.locator('table tbody tr').count() == 5
