@@ -135,3 +135,22 @@ test('native runtime refuses unsupported clips, inconsistent byte ranges, and wr
   const valid = nativeFixture();
   await assert.rejects(openOpen4DGSTrigs(new File([valid.slice(0, valid.size - 1)], valid.name)), /section sizes/);
 });
+
+
+test('4DAnything preview verifies local file hashes without asserting source model identity', async()=>{
+  const {loadFiles}=await import('../../brainsnn-r3f-app/public/world/open4dgs-tool.mjs');
+  const {createHash}=await import('node:crypto');
+  const sha=async file=>createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex');
+  const metadata=new File([JSON.stringify(authoredMeta)],'export_meta.json');
+  const a=ply(11,2),b=ply(12,5);
+  const r={schema:'brainsnn.4danything.preview.v1',metadataSha256:await sha(metadata),space:'object',
+    metricVerified:false,collisionValidated:false,retainedCorrespondenceChecked:true,sourceModelIdentityVerified:false,
+    frames:await Promise.all([a,b].map(async f=>({name:f.name,bytes:f.size,sha256:await sha(f)})))};
+  const receipt=new File([JSON.stringify(r)],'4danything-receipt.json');
+  const result=await loadFiles([b,metadata,receipt,a]);
+  assert.match(result.format,/receipt hashes matched; metric and source model unverified/);
+  assert.equal((await result.sequence.loadFrame(1)).points[0],5);
+  await assert.rejects(loadFiles([metadata,receipt,a,ply(12,6)]),/frame hash mismatch/);
+  const wrong=new File([JSON.stringify({...r,sourceModelIdentityVerified:true})],receipt.name);
+  await assert.rejects(loadFiles([metadata,wrong,a,b]),/does not match/);
+});

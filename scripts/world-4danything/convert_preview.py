@@ -112,6 +112,7 @@ def convert(clip,out,*,fps,space="object",max_points=20_000):
                     "PLY rows differ from canonical track positions.")
             rows.append({"name":name,"sha256":item["preview_sha256"],"bytes":item["preview_bytes"],
                          "sourceSha256":item["source_sha256"],"sourceFrame":names[i]})
+        require(sum(row["bytes"] for row in rows)<=510*MIB,"Preview exceeds browser sequence budget.")
         metadata={"fps":fps,"start_frame":0,"n_frames":count,"per_frame_counts":[chosen]*count}
         raw=(json.dumps(metadata,indent=2)+"\n").encode()
         (stage/"export_meta.json").write_bytes(raw)

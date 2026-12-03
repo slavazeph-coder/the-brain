@@ -82,7 +82,7 @@ async function fetchExampleFile(name, limit, signal) {
   return new File(parts, name);
 }
 
-async function loadFiles(files, authored = false) {
+export async function loadFiles(files, authored = false) {
   if (files.length === 1 && files[0].name.toLowerCase().endsWith('.trigsbin')) {
     return {sequence: await openOpen4DGSTrigs(files[0]), sourceName: files[0].name, format: 'Open4DGS TRiGS runtime binary'};
   }
@@ -102,7 +102,7 @@ async function loadFiles(files, authored = false) {
     const digest=await metadataDigest(bytes);
     if(!digest||r.schema!=='brainsnn.4danything.preview.v1'||r.metadataSha256!==digest||
       !['object','camera'].includes(r.space)||r.metricVerified!==false||r.collisionValidated!==false||
-      r.retainedCorrespondenceChecked!==true||!Array.isArray(r.frames)||r.frames.length!==frames.length||frames.length>32)
+      r.retainedCorrespondenceChecked!==true||r.sourceModelIdentityVerified!==false||!Array.isArray(r.frames)||r.frames.length!==frames.length||frames.length>32)
       throw Error('4DAnything receipt does not match the preview metadata.');
     const byName=new Map(frames.map(f=>[f.name,f]));
     if(new Set(r.frames.map(f=>f.name)).size!==frames.length)throw Error('Duplicate 4DAnything receipt frames.');
