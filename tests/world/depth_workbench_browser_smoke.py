@@ -176,6 +176,47 @@ def smoke(origin, output, server):
         expect(popup.locator('#save-handoff')).to_be_disabled()
         popup.close()
 
+        get('zed-example').click()
+        expect(get('origin')).to_contain_text('AUTHORED EXAMPLE')
+        expect(get('zed-stats')).to_contain_text('Keep scores ≤ 100')
+        get('zed-threshold').fill('30')
+        expect(get('zed-stats')).to_contain_text('Keep scores ≤ 30')
+        with page.expect_download() as pending:
+            get('save-ply').click()
+        assert 'Authored ZED example optical-axis depth' in pending.value.path().read_text()
+
+        sensor_result = {
+            'schema': 'brainsnn.depth-sequence.v1', 'engine': 'zed-sdk-depth',
+            'source': {'kind': 'sensor-frame', 'name': 'sample.npz', 'sha256': 'a' * 64},
+            'model': {'repo': 'StereoLabs ZED SDK', 'license': 'External SDK terms'},
+            'units': 'm', 'coordinateFrame': 'camera-x-right-y-down-z-forward', 'depthConvention': 'camera-z',
+            'scale': {'basis': 'sensor-reported', 'verified': False}, 'registration': {'available': False},
+            'temporal': {'mode': 'external-sensor-frame'}, 'provenance': {'inferenceExecuted': False},
+            'zed': {'calibration': 'sdk-rectified-left', 'captureOrigin': 'simulated', 'originalUnits': 'm', 'samplingStride': 1},
+            'frames': [{'index': 0, 'timestampBasis': 'not-available', 'timeSeconds': None,
+                        'width': 2, 'height': 2, 'inputWidth': 2, 'inputHeight': 2,
+                        'camera': {'fx': 2, 'fy': 2, 'cx': 0.5, 'cy': 0.5},
+                        'depth': [2, 4, None, 1], 'zedConfidence': [18, 90, 42, None]}],
+        }
+        sensor_bytes = json.dumps(sensor_result).encode()
+        get('zed-file').set_input_files({'name': 'sensor-depth.json', 'mimeType': 'application/json', 'buffer': sensor_bytes})
+        expect(get('status')).to_contain_text('ZED depth opened locally')
+        expect(get('basis')).to_contain_text('simulated')
+        expect(get('badge')).to_have_text('Sensor-reported metres')
+        expect(get('valid')).to_have_text('2 / 4')
+        get('zed-threshold').fill('30')
+        expect(get('valid')).to_have_text('1 / 4')
+        depth.click(position={'x': depth.bounding_box()['width'] * 0.75, 'y': depth.bounding_box()['height'] * 0.25})
+        expect(get('probe')).to_contain_text('depth withheld by the confidence filter')
+        expect(get('probe')).to_contain_text('ZED confidence 90 / 100')
+        with page.expect_download() as pending:
+            get('save-ply').click()
+        sensor_ply = pending.value.path().read_text()
+        assert 'zed_confidence_max 30' in sensor_ply and 'element vertex 1' in sensor_ply
+        with page.expect_download() as pending:
+            get('save-json').click()
+        assert pending.value.path().read_bytes() == sensor_bytes
+
         # Full connected service flow: capability gate, explicit source consent,
         # actual chunk upload, job, ticket, checksum validation and result reopening.
         get('connect').click()

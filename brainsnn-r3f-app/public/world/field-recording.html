@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review field recordings | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./field-recording.css">
+  <script type="module" src="./field-recording-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Workspace"><a href="/world/">World Builder</a></nav>
+    <h1>Review field recordings</h1>
+    <p class="intro">Inspect a LiDAR point cloud, a visual-inertial trajectory, or the motion of AprilTag-marked objects. Sources stay on this device.</p>
+    <div class="toolbar">
+      <button type="button" class="primary" id="example">Open the loading bay example</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+    <details id="intake">
+      <summary>Open your recordings</summary>
+      <form id="recording-form">
+        <div class="fields">
+          <label>Recording format<select id="format"></select></label>
+          <label id="frame-label">Up axis in the file<select id="axis">
+            <option value="">Choose the source axis</option><option value="z">Z up</option><option value="y">Y up</option>
+          </select></label>
+          <label>Recording file<input type="file" id="recording-file"></label>
+          <label id="cloud-label" hidden>Companion PCD in the same frame<input type="file" id="cloud-file" accept=".pcd"></label>
+        </div>
+        <label class="check" id="alignment-label" hidden><input type="checkbox" id="alignment"> I checked that both files share an origin, axes and metre units.</label>
+        <p class="note" id="format-note"></p>
+        <button type="submit" id="open">Open recording</button>
+      </form>
+    </details>
+    <p id="status" role="status" aria-live="polite">Open the example or select a recording file.</p>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <section id="review" aria-label="Field recording review" hidden>
+      <div class="review-layout">
+        <div class="preview">
+          <div class="plot-header"><h2>Recording plan</h2><span>X right · −Z up · metres</span></div>
+          <canvas id="plan" role="img" aria-label="Top-down view of the recording"></canvas>
+          <div class="legend" aria-label="Path legend">
+            <span class="points">Scan points</span><span class="estimated">Estimated pose</span>
+            <span class="optical">Optical observation</span><span class="predicted">Prediction</span>
+          </div>
+        </div>
+        <div class="metrics">
+          <label id="track-label">Recorded track<select id="track"></select></label>
+          <div id="scrubber"><label>Sample<input type="range" id="sample" min="0" max="0" value="0" step="1"></label><p id="sample-note" class="note"></p></div>
+          <dl id="metrics"></dl>
+        </div>
+      </div>
+      <p class="note" id="review-note"></p>
+      <details><summary>Source files</summary><ul id="sources"></ul></details>
+      <button type="button" id="export" class="primary">Save source and review ZIP</button>
+    </section>
+  </main>
+</body>
+</html>

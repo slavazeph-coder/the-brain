@@ -44,6 +44,13 @@ export const chapters = [
         focus: '[data-spatial-example]',
       },
       {
+        slug: 'site-timeline',
+        label: 'Replay site observations',
+        detail: 'Scrub through site changes, check when each record became available, and review observed, estimated and simulated evidence.',
+        access: 'Authored example · local',
+        target: '/world/site-timeline.html',
+      },
+      {
         label: 'Compare routes and robots',
         detail: 'Keep a before copy, change a layout or robot size, and compare route distance, time and clearance.',
         access: 'Needs a map',
@@ -122,6 +129,21 @@ export const chapters = [
         access: 'Has an example',
         target: 'layer:depth',
         focus: '[data-depth-source]',
+      },
+      {
+        slug: 'depth-zed',
+        label: 'Inspect ZED sensor depth',
+        detail: 'Open rectified stereo depth, check confidence and missing pixels, and export reviewed points in camera coordinates.',
+        access: 'Authored example · local',
+        target: 'layer:depth',
+        focus: '[data-depth-zed-example]',
+      },
+      {
+        slug: 'field-recording',
+        label: 'Review field recordings',
+        detail: 'Open LiDAR PCD, a TUM pose track or WebXR AprilTag motion. Scrub the recording and save the original files with the review.',
+        access: 'Authored example · local',
+        target: '/world/field-recording.html',
       },
       {
         label: 'Check a doorway across two walks',
@@ -235,6 +257,13 @@ export const chapters = [
         detail: 'Orbit a point cloud or Gaussian scene. Open a GLB mesh to inspect its surfaces and edges.',
         access: 'Needs files',
         target: '/world/splat.html#asset',
+      },
+      {
+        slug: 'mesh-readiness',
+        label: 'Check a simulation mesh',
+        detail: 'Inspect an OBJ surface for degenerate triangles, open or non-manifold edges, and triangle quality before solver setup.',
+        access: 'Authored example · local',
+        target: '/world/mesh-readiness.html',
       },
       {
         label: 'Try different layouts',

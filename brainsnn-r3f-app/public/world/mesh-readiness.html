@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Screen a simulation surface | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./mesh-readiness.css">
+  <script type="module" src="./mesh-readiness-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Site"><a href="/world/" target="_top">World Builder</a></nav>
+    <header>
+      <h1>Screen a simulation surface</h1>
+      <p>Find open edges, inconsistent winding and thin triangles in a triangulated OBJ before preparing it for a solver. Your file stays in this browser.</p>
+    </header>
+    <form id="mesh-form">
+      <div class="fields">
+        <div>
+          <label for="mesh-file">Triangulated OBJ</label>
+          <input id="mesh-file" type="file" accept=".obj" aria-describedby="mesh-limits">
+          <p id="mesh-limits" class="muted">Up to 8 MiB, 150,000 vertices and 100,000 triangle faces.</p>
+        </div>
+        <div>
+          <label for="mesh-floor">Triangle quality floor</label>
+          <input id="mesh-floor" type="number" min="0.01" max="1" step="0.01" value="0.15" required aria-describedby="mesh-floor-help">
+          <p id="mesh-floor-help" class="muted">From 0.01 to 1. Equilateral triangles score 1.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" id="mesh-screen" disabled>Screen selected mesh</button>
+        <button type="submit" id="mesh-example" class="secondary">Try the example</button>
+        <button type="button" id="mesh-cancel" class="secondary" hidden>Cancel</button>
+      </div>
+    </form>
+    <p id="mesh-status" role="status">Choose a triangulated OBJ or try the authored example.</p>
+    <article id="mesh-result" hidden>
+      <div class="result-head">
+        <div>
+          <h2 id="mesh-outcome"></h2>
+          <p id="mesh-source"></p>
+        </div>
+        <button type="button" id="mesh-download">Download report</button>
+      </div>
+      <div class="findings">
+        <figure>
+          <svg viewBox="0 0 480 300" role="img" aria-labelledby="mesh-preview-title">
+            <title id="mesh-preview-title">Sampled surface preview with flagged triangles highlighted</title>
+            <path id="mesh-triangles"></path>
+            <path id="mesh-flags"></path>
+          </svg>
+          <figcaption class="muted">Sampled surface preview. Orange marks the listed face examples.</figcaption>
+        </figure>
+        <dl id="mesh-metrics"></dl>
+      </div>
+      <details id="mesh-face-issues">
+        <summary>Face examples</summary>
+        <p class="muted">Up to 25 examples. OBJ line numbers locate each face in the source file.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Face</th><th scope="col">OBJ line</th><th scope="col">Finding</th><th scope="col">Quality</th><th scope="col">Min angle</th></tr></thead>
+            <tbody id="mesh-face-rows"></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="muted">Open boundaries and sharp edges can be intentional. Solver qualification requires suitable elements, boundary conditions and mesh convergence for the intended physics.</p>
+    </article>
+  </main>
+</body>
+</html>

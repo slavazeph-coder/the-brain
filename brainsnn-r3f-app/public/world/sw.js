@@ -1,10 +1,13 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v79';
+const CACHE = 'world-shell-front-door-workbenches-v80';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
   './gaussian-material-data.mjs', './gaussian-material-ui.mjs', './gaussian-material-worker.mjs', './gaussian-material.css',
+  './field-recording.html', './field-recording.css', './field-recording-ui.mjs', './field-recording-data.mjs', './field-recording-worker.mjs',
+  './site-timeline.html', './site-timeline.css', './site-timeline-ui.mjs', './site-timeline.mjs',
+  './mesh-readiness.html', './mesh-readiness.css', './mesh-readiness-ui.mjs', './mesh-readiness-data.mjs', './mesh-readiness-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
   './factory-line.html', './factory-line.css', './factory-line.mjs', './factory-oip.mjs',
   './recorded-views.mjs', './recorded-views-ui.mjs', './sense-trial.html', './sense-trial-ui.mjs', './sense-trial.css', './sense-trial-worker.mjs', './sense-room.mjs', './sense-policy.mjs',

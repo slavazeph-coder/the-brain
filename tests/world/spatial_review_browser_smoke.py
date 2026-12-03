@@ -79,7 +79,11 @@ def source_map_binding(page):
     save = panel.locator("[data-spatial-download]")
     expect(save).to_be_enabled(timeout=30000)
     downloads = []
-    page.on("download", downloads.append)
+
+    def track_download(download):
+        downloads.append(download)
+
+    page.on("download", track_download)
     page.evaluate("""() => {
       const post=Worker.prototype.postMessage;
       Worker.prototype.postMessage=function(message,...args){
@@ -95,7 +99,7 @@ def source_map_binding(page):
     expect(panel.locator("[data-spatial-stale]")).to_be_visible(timeout=30000)
     expect(save).to_be_disabled()
     assert not downloads, "A map change while the worker bundles the previous review must suppress the download"
-    page.remove_listener("download", downloads.append)
+    page.remove_listener("download", track_download)
     page.evaluate("() => {window.spatialTestCleanup();delete window.spatialTestWorld;delete window.spatialTestController;delete window.spatialTestCleanup;}")
 
 

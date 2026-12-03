@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Field evidence in World Builder](../docs/world-field-review.md) — Dec 3: PCD/TUM/AprilTag review, ZED depth confidence, as-of site records, generated image provenance and simulation mesh diagnostics extend the spatial/material draft. Current qualification uses local authored or imported outputs.
+
 → [Site geometry and Gaussian materials](world-spatial-materials-2026-12-03.md) — Dec 3: bounded polygon operations, explicit projection and height-aware visibility, plus source-bound material review and direct Gaussian relighting. CPU/browser execution; native cuGeo/4090 and unreleased Reason2Relight inference remain unqualified.
 
 → [Dynamic surfaces and correction](world-dynamic-surfaces-2026-12-02.md) — Proteus-inspired local clothed-template review, completed 4DAnything conversion checks, bounded research runner and fixed-task Genesis correction/retest. Actual model/GPU qualification remains distinct.
