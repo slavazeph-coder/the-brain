@@ -73,9 +73,11 @@ jobs:
         with:
           node-version: 22
       - run: python -m pip install numpy==2.2.6 pytest==9.1.1 playwright==1.64.0 Pillow==13.0.0
-      - name: Install the mesh loader used by the actual display export
+      - name: Install the app dependencies and pinned browser physics runtime
         working-directory: brainsnn-r3f-app
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/build-deformable.mjs --engine-only
       - name: Validate canonical motion preview and bounded research runner
         run: python -m pytest -q tests/world/test_4danything_preview.py tests/world/test_4danything_runner.py tests/world/test_genesis_tabletop_replay.py tests/world/test_genesis_correction.py
       - name: Validate correspondence, skinning, real GLB readback and timeline receipt hashes
@@ -95,6 +97,11 @@ jobs:
         run: |
           python tests/world/clothed_template_browser_smoke.py
           python tests/world/fourd_preview_browser_smoke.py
+      - name: Workspace navigation and Home during ready and pending iframe loads
+        timeout-minutes: 3
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: python tests/world/studio_browser_smoke.py --out output/playwright/world/studio-navigation
       - name: Retain dynamic surface browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -103,6 +110,7 @@ jobs:
           path: |
             output/playwright/world/clothed-template/
             output/playwright/world/4danything/
+            output/playwright/world/studio-navigation/
           if-no-files-found: warn
           retention-days: 7
   genesis-correction-native:
@@ -353,7 +361,7 @@ jobs:
         run: python tests/world/world_showcase_browser_smoke.py
       # One studio bar for every tool; separate tool pages open in the workbench beside the world.
       - name: Studio bar, search and in-place workbench
-        run: python tests/world/studio_browser_smoke.py
+        run: python tests/world/studio_browser_smoke.py --out output/playwright/world/studio-navigation
       - name: BrainSNN Walk phone app (fake camera, moving GPS, exports, handoff)
         env:
           WORLD_BROWSERS: chromium,webkit

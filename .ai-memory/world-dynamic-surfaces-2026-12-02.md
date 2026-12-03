@@ -120,3 +120,11 @@ The isolated Ubuntu Genesis job also needs Mesa/EGL libraries. Genesis 1.5
 builds its offscreen rasterizer even with `show_viewer=False`; absent EGL caused
 an explicit scene-initialization failure in hosted CI. Install the documented
 headless libraries without changing simulation or acceptance thresholds.
+
+The full regression also exposed a Studio Home assertion during unsettled
+iframe navigation; the exact click/load race was not locally reproduced.
+Studio now separately checks a fully loaded document and a deliberately held
+real navigation, including Home closing the pending iframe and ignoring its
+late response. Keep the actual pointer interactions, original visibility and
+workspace assertions, and retained pointer/frame/failure diagnostics. Run this
+suite in the early browser job as well as the full release gate.

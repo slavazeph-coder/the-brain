@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
@@ -24,6 +23,69 @@ from workbench_browser_navigation import wait_for_workbench_document
 # Developers, Labs. Ids stay those of the showcase chapters each area starts from.
 CHAPTERS = ('building', 'robot', 'capture', 'scan', 'share', 'developers', 'labs')
 WORKBENCH_SAMPLES = ('/world/autonomy.html#view', '/world/sense-trial.html', '/arena/index.html')
+
+POINTER_DIAGNOSTICS = """(() => {
+  if (window !== window.top) return;
+  const describe = node => node?.nodeType === 1
+    ? node.tagName.toLowerCase() + (node.id ? '#' + node.id : '') +
+      [...node.classList].slice(0, 3).map(name => '.' + name).join('')
+    : String(node?.nodeName || '');
+  const snapshot = () => {
+    const workbench = document.getElementById('studio-workbench');
+    const frame = document.getElementById('studio-workbench-frame');
+    const home = document.getElementById('studio-home');
+    const box = home?.getBoundingClientRect();
+    let frameDocument;
+    try {
+      frameDocument = {url: frame?.contentWindow?.location.href,
+        readyState: frame?.contentDocument?.readyState};
+    } catch (error) { frameDocument = {error: String(error)}; }
+    return {url: location.href, readyState: document.readyState,
+      scroll: {x: scrollX, y: scrollY}, viewport: {width: innerWidth, height: innerHeight},
+      activeElement: describe(document.activeElement),
+      workbench: {hidden: workbench?.hidden, state: workbench?.dataset.state,
+        title: document.getElementById('studio-workbench-title')?.textContent,
+        htmlState: document.documentElement.dataset.workbench || null},
+      frame: {src: frame?.getAttribute('src'), ...frameDocument},
+      home: box ? {box: box.toJSON(), centerTarget: describe(document.elementFromPoint(
+        box.x + box.width / 2, box.y + box.height / 2))} : null};
+  };
+  const events = [];
+  window.__studioTestDiagnostics = {events, snapshot};
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, event => {
+      const entry = {type, time: performance.now(), target: describe(event.target),
+        path: event.composedPath().slice(0, 6).map(describe),
+        x: event.clientX, y: event.clientY, button: event.button,
+        pointerType: event.pointerType || null, trusted: event.isTrusted,
+        before: snapshot()};
+      events.push(entry);
+      if (events.length > 80) events.shift();
+      setTimeout(() => { entry.defaultPrevented = event.defaultPrevented; entry.after = snapshot(); }, 0);
+    }, {capture: true});
+  }
+})();"""
+
+
+def save_failure_diagnostics(page, output, browser_name, stage, error, errors, writes, frame_events):
+    """Keep the failing pointer/navigation state without replacing the original assertion."""
+    report = {'browser': browser_name, 'stage': stage, 'exception': str(error),
+              'pageErrors': errors, 'writes': writes, 'frameEvents': frame_events[-80:]}
+    if page is not None and not page.is_closed():
+        try:
+            report['page'] = page.evaluate("""() => ({
+              ...window.__studioTestDiagnostics?.snapshot(),
+              pointerEvents: window.__studioTestDiagnostics?.events || []
+            })""")
+        except Exception as diagnostic_error:
+            report['snapshotError'] = str(diagnostic_error)
+        try:
+            page.screenshot(path=output/f'{browser_name}-studio-failure.png', timeout=5000)
+        except Exception as screenshot_error:
+            report['screenshotError'] = str(screenshot_error)
+    path = output/f'{browser_name}-studio-failure.json'
+    path.write_text(json.dumps(report, indent=2) + '\n')
+    print(f'{browser_name}: Studio failure at {stage}; diagnostics: {path}', flush=True)
 
 
 def chapter_sizes(page):
@@ -151,10 +213,77 @@ def verify_home(page):
     open_chapter(page, 'robot')
     page.locator('#studio-panel [data-studio-target="/world/autonomy.html#view"]').click()
     expect(page.locator('#studio-workbench')).to_be_visible()
+    wait_for_workbench_document(page, '/world/autonomy.html#view')
     page.locator('#studio-home').click()
     expect(page.locator('#studio-workbench')).to_be_hidden()
     expect(page.locator('#workspace')).to_be_in_viewport()
     expect(page.locator('#studio-world-name')).to_have_text(page.locator('#workspace-project-name').inner_text().strip())
+
+
+def verify_home_while_loading(page):
+    """Home must also close a real pending navigation and ignore its late response."""
+    workbench = page.locator('#studio-workbench')
+    frame = page.locator('#studio-workbench-frame')
+    expect(workbench).to_be_hidden()
+    expect(frame).to_have_attribute('src', 'about:blank')
+    page.wait_for_function("document.getElementById('studio-workbench-frame').contentWindow.location.href === 'about:blank'")
+    held = []
+    navigation = re.compile(r'/world/autonomy\.html(?:\?|$)')
+
+    def hold_navigation(route):
+        # Keep the actual document request pending; the rest of the site still loads normally.
+        assert route.request.is_navigation_request(), route.request.url
+        held.append(route)
+
+    page.route(navigation, hold_navigation)
+    open_chapter(page, 'robot')
+    with page.expect_request(navigation):
+        # Only navigation waiting is disabled: this remains an actionable, trusted pointer click.
+        page.locator('#studio-panel [data-studio-target="/world/autonomy.html#view"]').click(no_wait_after=True)
+    expect(workbench).to_be_visible()
+    expect(workbench).to_have_attribute('data-state', 'loading')
+    expect(page.locator('#studio-workbench-loading')).to_be_visible()
+    assert len(held) == 1, f'Expected one held autonomy navigation, got {len(held)}'
+    page.locator('#studio-home').click()
+    expect(workbench).to_be_hidden()
+    expect(frame).to_have_attribute('src', 'about:blank')
+    page.wait_for_function("document.getElementById('studio-workbench-frame').contentWindow.location.href === 'about:blank'")
+    expect(page.locator('#workspace')).to_be_in_viewport()
+    expect(page.locator('#studio-world-name')).to_have_text(page.locator('#workspace-project-name').inner_text().strip())
+    page.evaluate("""() => {
+      const workbench = document.getElementById('studio-workbench');
+      window.__studioLateNavigation = {reopened: false};
+      const observer = new MutationObserver(records => {
+        if (!workbench.hidden || records.some(record => record.oldValue === null)) {
+          window.__studioLateNavigation.reopened = true;
+        }
+      });
+      observer.observe(workbench, {attributes: true, attributeFilter: ['hidden'], attributeOldValue: true});
+      window.__studioLateNavigation.observer = observer;
+    }""")
+    # Fetch the same real HTML after Home has closed it, then release the delayed response. The
+    # browser may already have cancelled the navigation; it must never reopen or repopulate the frame.
+    response = held[0].fetch(timeout=10000)
+    assert response.ok, response.status
+    response_status = response.status
+    held[0].fulfill(response=response)
+    response.dispose()
+    page.unroute(navigation, hold_navigation)
+    page.evaluate("""async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }""")
+    expect(workbench).to_be_hidden()
+    expect(frame).to_have_attribute('src', 'about:blank')
+    state = frame.evaluate("""frame => ({url: frame.contentWindow.location.href,
+      readyState: frame.contentDocument.readyState, body: frame.contentDocument.body.textContent})""")
+    assert state == {'url': 'about:blank', 'readyState': 'complete', 'body': ''}, state
+    reopened = page.evaluate("""() => {
+      window.__studioLateNavigation.observer.disconnect();
+      return window.__studioLateNavigation.reopened;
+    }""")
+    assert not reopened, 'A late autonomy response reopened the workbench'
+    return {'heldNavigation': True, 'closedWhileLoading': True, 'lateResponseStatus': response_status,
+            'lateResponseReleased': True, 'stayedClosed': True, 'frameUnloaded': True}
 
 
 def verify_flow(page):
@@ -287,12 +416,23 @@ def verify_layout(page, width):
 def verify_browser(engine, url, output, axe_script):
     flags = {'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']} if engine.name == 'chromium' else {}
     browser = engine.launch(headless=True, **flags)
+    page, stage = None, 'open-workspace'
+    errors, writes, frame_events = [], [], []
     try:
         context = browser.new_context(viewport={'width': 1360, 'height': 1000}, reduced_motion='reduce',
                                       has_touch=True, service_workers='block')
-        errors, writes = [], []
         page = context.new_page()
+        page.add_init_script(POINTER_DIAGNOSTICS)
         page.on('pageerror', lambda error: errors.append(str(error)))
+
+        def record_frame_event(event):
+            frame_events.append(event)
+            del frame_events[:-80]
+
+        page.on('framenavigated', lambda frame: record_frame_event(
+            {'event': 'navigated', 'name': frame.name, 'url': frame.url}))
+        page.on('requestfailed', lambda request: record_frame_event(
+            {'event': 'request-failed', 'url': request.url, 'reason': request.failure}))
 
         def safe_route(route):
             if route.request.method in ('GET', 'HEAD', 'OPTIONS'):
@@ -309,25 +449,37 @@ def verify_browser(engine, url, output, axe_script):
         expect(page.locator('#studio-chapter-building')).to_have_text(re.compile('Renovation'))
         expect(page.locator('#studio-chapter-labs')).to_be_visible()
         sizes = chapter_sizes(page)
+        stage = 'workspace-flow'
         flow = verify_flow(page)
         draft = make_map_edit(page)
+        stage = 'chapter-controls'
         verify_chapters(page, sizes)
+        stage = 'tool-search'
         hits = verify_search(page)
+        stage = 'in-page-tools'
         verify_in_page(page)
         for target in WORKBENCH_SAMPLES:
+            stage = 'workbench:' + target
             verify_workbench(page, target)
+        stage = 'home-loaded-page'
         verify_home(page)
+        stage = 'home-pending-navigation'
+        pending_home = verify_home_while_loading(page)
         verify_map_edit(page, draft)
+        stage = 'missions'
         missions = verify_missions(page)
         page.locator('#studio-sticky').screenshot(path=output/f'{engine.name}-bar.png')
         layouts = {}
         for width in (390, 320):
+            stage = f'layout:{width}'
             layouts[width] = verify_layout(page, width)
         page.locator('#playground-text-size').tap()
         expect(page.locator('html')).to_have_attribute('data-reading-size', 'large')
+        stage = 'layout:320-large'
         layouts['320-large'] = verify_layout(page, 320)
         violations = None
         if axe_script:
+            stage = 'accessibility'
             page.set_viewport_size({'width': 1360, 'height': 1000})
             open_chapter(page, 'robot')
             page.add_script_tag(path=str(axe_script))
@@ -337,12 +489,18 @@ def verify_browser(engine, url, output, axe_script):
               return violations.map(issue => ({id: issue.id, targets: issue.nodes.map(node => node.target)}));
             }""")
             assert not violations, violations
+        stage = 'page-errors-and-network-writes'
         assert not errors and not writes, (errors, writes)
         report = {'engine': engine.name, 'flow': flow, 'missions': missions, 'chapters': sizes, 'searchHits': hits, 'workbench': list(WORKBENCH_SAMPLES),
+                  'home': {'loadedPage': True, 'pendingNavigation': pending_home},
                   'layouts': layouts, 'axeViolations': violations, 'pageErrors': errors, 'writes': writes}
         (output/f'{engine.name}-studio.json').write_text(json.dumps(report, indent=2) + '\n')
         print(f'{engine.name}: {sum(total for _, total in sizes.values())} tools ({sum(core for core, _ in sizes.values())} core) in {len(sizes)} chapters, missions {missions["stars"]}, search, in-page tools, '
-              f'{len(WORKBENCH_SAMPLES)} workbench pages, retained map edit, 390/320 px and larger text.', flush=True)
+              f'{len(WORKBENCH_SAMPLES)} workbench pages, Home during loaded and pending navigation, '
+              'retained map edit, 390/320 px and larger text.', flush=True)
+    except Exception as error:
+        save_failure_diagnostics(page, output, engine.name, stage, error, errors, writes, frame_events)
+        raise
     finally:
         browser.close()
 
@@ -361,8 +519,8 @@ def main():
             server = StaticServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(PUBLIC)))
             Thread(target=server.serve_forever, daemon=True).start()
             url = f'http://127.0.0.1:{server.server_port}/world/index.html?nosw=1'
-        with TemporaryDirectory() as scratch, sync_playwright() as playwright:
-            output = args.out or Path(scratch)
+        with sync_playwright() as playwright:
+            output = args.out or Path('output/playwright/world/studio')
             output.mkdir(parents=True, exist_ok=True)
             for name in os.environ.get('WORLD_BROWSERS', 'chromium,webkit').split(','):
                 verify_browser(getattr(playwright, name), url, output, args.axe)
