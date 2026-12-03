@@ -36,6 +36,14 @@ export const chapters = [
         focus: '[data-world="street"]',
       },
       {
+        slug: 'site-geometry',
+        label: 'Review site geometry and visibility',
+        detail: 'Select site features, buffer or clip geometry, merge polygons, and inspect sampled sight lines against supplied building heights.',
+        access: 'Authored example · local',
+        target: 'layer:spatial',
+        focus: '[data-spatial-example]',
+      },
+      {
         label: 'Compare routes and robots',
         detail: 'Keep a before copy, change a layout or robot size, and compare route distance, time and clearance.',
         access: 'Needs a map',
@@ -207,6 +215,13 @@ export const chapters = [
         access: 'Preview · Has an example',
         target: 'layer:scanedit',
         focus: '#portable-object-panel > summary',
+      },
+      {
+        slug: 'gaussian-materials',
+        label: 'Review materials and relight a scene',
+        detail: 'Review supplied Gaussian materials, compare direct lighting, and inspect albedo, normals, roughness and metalness.',
+        access: 'Authored example · local',
+        target: '/world/splat.html#gaussian-material-review',
       },
       {
         label: 'Try a preview lamp',

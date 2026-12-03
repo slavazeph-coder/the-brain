@@ -9,7 +9,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v78/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v79/,'Changes to precache need a new cache version');
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
@@ -43,6 +43,10 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   for(const name of ['projects.html','projects.css','projects-ui.mjs','projects-client.mjs','projects-sha256.mjs','projects-api.openapi.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the saved projects shell`);
   for (const name of ['clothed-template-tool.mjs','clothed-template-data.mjs','clothed-template-glb.mjs','clothed-template-worker.mjs','open4dgs-tool.mjs', 'open4dgs-data.mjs', 'open4dgs-player.mjs', 'open4dgs-trigs.mjs', 'open4d-capture.mjs', 'open4d-capture.css', 'examples/open4dgs/export_meta.json']) {
     assert.ok(sw.includes(`'./${name}'`), `${name} is part of the moving scene shell`);
+  }
+  for(const name of ['spatial-review-ui.mjs','spatial-review-map.mjs','spatial-review-data.mjs','spatial-review-worker.mjs','spatial-kernel.mjs','spatial-kernel-license.txt','gaussian-material-data.mjs','gaussian-material-ui.mjs','gaussian-material-worker.mjs','gaussian-material.css']) {
+    assert.ok(sw.includes(`'./${name}'`),`${name} is part of the spatial and material review shell`);
+    assert.ok(readFileSync(new URL(name,root)).length>0);
   }
   for(const name of ['project-review.mjs','project-review-ui.mjs','project-review.css','review-page.mjs','review.html'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the project review shell`);
   for(const name of ['facility-review.mjs','facility-review-ui.mjs','facility-review.css','playground-help.mjs','playground-icons.mjs','playground-controls.mjs','robot-setup.mjs','world-layer-tools.mjs','world-layer-tools.css','layer-preview.mjs','layer-job-client.mjs','biomechanics-preview.mjs','biomechanics-tool.mjs', 'camera-calibration-tool.mjs', 'camera-calibration-data.mjs', 'examples/camera-calibration/camera-setup.toml', 'examples/camera-calibration/example-walk.trc','examples/biomechanics/authored-pendulum.osim','examples/biomechanics/authored-motion.mot','examples/biomechanics/kinematics-options.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the linked review shell`);
