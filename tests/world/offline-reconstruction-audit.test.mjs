@@ -9,7 +9,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v77/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v78/,'Changes to precache need a new cache version');
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
@@ -41,7 +41,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
     assert.ok(readFileSync(new URL(name,root)).length > 0);
   }
   for(const name of ['projects.html','projects.css','projects-ui.mjs','projects-client.mjs','projects-sha256.mjs','projects-api.openapi.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the saved projects shell`);
-  for (const name of ['open4dgs-tool.mjs', 'open4dgs-data.mjs', 'open4dgs-player.mjs', 'open4dgs-trigs.mjs', 'open4d-capture.mjs', 'open4d-capture.css', 'examples/open4dgs/export_meta.json']) {
+  for (const name of ['clothed-template-tool.mjs','clothed-template-data.mjs','clothed-template-glb.mjs','clothed-template-worker.mjs','open4dgs-tool.mjs', 'open4dgs-data.mjs', 'open4dgs-player.mjs', 'open4dgs-trigs.mjs', 'open4d-capture.mjs', 'open4d-capture.css', 'examples/open4dgs/export_meta.json']) {
     assert.ok(sw.includes(`'./${name}'`), `${name} is part of the moving scene shell`);
   }
   for(const name of ['project-review.mjs','project-review-ui.mjs','project-review.css','review-page.mjs','review.html'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the project review shell`);

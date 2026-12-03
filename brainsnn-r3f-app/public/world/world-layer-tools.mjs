@@ -8,6 +8,7 @@ import {mountScanWorkspace, scanPanel} from './scan-workspace.mjs';
 import {mountOpen4DGSTool,open4dgsPanel} from './open4dgs-tool.mjs';
 import {mountStereoDepth,stereoDepthPanel} from './stereo-depth-tool.mjs';
 import {biomechanicsPanel,mountBiomechanicsTool} from './biomechanics-tool.mjs';
+import {clothedTemplatePanel,mountClothedTemplateTool} from './clothed-template-tool.mjs';
 import {parsePLY,STRIDE,MAX_POINTS} from './visual-geometry.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {createLayerJobRunner} from './layer-job-client.mjs';
@@ -22,6 +23,7 @@ const titles = {
   localization: ['Find my robot', 'See position and tracking'],
   motion: ['Try a movement', 'Compare human and robot motion'],
   biomechanics: ['Understand movement', 'Explore body and muscle geometry'],
+  clothedtemplate: ['Review a clothed template', 'Compare clothing, point identities and poses'],
   open4dgs: ['Watch a moving scene', 'Play and look around in 3D'],
   stereo: ['See depth with two photos', 'Compare two camera views'],
   scanedit: ['Arrange a room', 'Pick up, move and light objects'],
@@ -76,6 +78,7 @@ export function mountWorldLayerTools({root,getConnection,getCapabilities,getResu
       <p class="layer-note">Skeletons are shown side by side for comparison. Source motion is retained. This is a movement reference; physics testing and a tracking controller are separate steps.</p>
     </section>
     ${biomechanicsPanel}
+    ${clothedTemplatePanel}
     ${open4dgsPanel}
     ${stereoDepthPanel}
     ${scanPanel}
@@ -101,6 +104,7 @@ export function mountWorldLayerTools({root,getConnection,getCapabilities,getResu
     picker.open = true;
     active=name;motionViewer?.pause();mapViewer?.pause();biomechanics?.pause();if(name!=='localization')stopLive();
     if(name!=='open4dgs')movingScene.pause();
+    if(name!=='clothedtemplate')clothedTemplate.suspend();
     if(name!=='stereo')stereo.suspend();
     if(name!=='robottask')robotTask.suspend();
     if(name==='robotcapability')robotCapability.open();else robotCapability.suspend();
@@ -203,6 +207,7 @@ export function mountWorldLayerTools({root,getConnection,getCapabilities,getResu
     refresh();if(token!==epoch||disposed){status('Result saved in your files. Your newer view was kept.');return;}await openResult(context);
   }
   const movingScene=mountOpen4DGSTool({root,signal});
+  const clothedTemplate=mountClothedTemplateTool({root,signal});
   const scanWorkspace = mountScanWorkspace($('[data-scan-host]'), (file, reviewed, isCurrent) => {
     if (disposed || active !== 'scanedit') throw Error('Open Arrange a room to use its selection.');
     // Rewrap the child document’s File so the parser receives a local ArrayBuffer.
@@ -299,5 +304,5 @@ export function mountWorldLayerTools({root,getConnection,getCapabilities,getResu
   window.addEventListener('hashchange',followPreviewLink,{signal});
   followPreviewLink();
   refresh();
-  return {refresh,isActive:()=>runner.isActive()||!!bimWorkbench.isActive?.()||depthWorkbench.isActive(),openResult,open,suspend(){epoch++;scanWorkspace.suspend();stopLive();mapViewer?.pause();motionViewer?.pause();biomechanics.pause();movingScene.pause();stereo.suspend();robotTask.suspend();robotCapability.suspend();bimWorkbench.suspend();depthWorkbench.suspend();tradeCoordination.suspend();},async clear(){epoch++;stopLive();await runner.cancel();await depthWorkbench.clear();await bimWorkbench.clear();tradeCoordination.clear();robotCapability.clear();repair=null;selection.clear();setSelecting(false);drag=null;$("[data-repair-box]").hidden=true;map=null;mapRaw=null;mapBinding=null;mapPoints=null;recording=null;motion=null;biomechanics.clear();movingScene.clearSession();stereo.clear();robotTask.clear();scanWorkspace.clear();if(active==='scanedit')scanWorkspace.open();repairViewer?.clear();mapViewer?.clear();motionViewer?.clear();for(const input of root.querySelectorAll('input')){if(input.type==='checkbox')input.checked=false;else if(['file','password'].includes(input.type))input.value='';}$('[data-layer-downloads]').replaceChildren();status('Tool session cleared.');},dispose(){disposed=true;epoch++;robotCapability.dispose();bimWorkbench.dispose();tradeCoordination.dispose();depthWorkbench.dispose();robotTask.dispose();scanWorkspace.clear();stopLive();runner.dispose();abort.abort();biomechanics.dispose();repairViewer?.destroy();motionViewer?.dispose();mapViewer?.dispose();}};
+  return {refresh,isActive:()=>runner.isActive()||!!bimWorkbench.isActive?.()||depthWorkbench.isActive(),openResult,open,suspend(){epoch++;scanWorkspace.suspend();stopLive();mapViewer?.pause();motionViewer?.pause();biomechanics.pause();movingScene.pause();clothedTemplate.suspend();stereo.suspend();robotTask.suspend();robotCapability.suspend();bimWorkbench.suspend();depthWorkbench.suspend();tradeCoordination.suspend();},async clear(){epoch++;stopLive();await runner.cancel();await depthWorkbench.clear();await bimWorkbench.clear();tradeCoordination.clear();robotCapability.clear();repair=null;selection.clear();setSelecting(false);drag=null;$("[data-repair-box]").hidden=true;map=null;mapRaw=null;mapBinding=null;mapPoints=null;recording=null;motion=null;biomechanics.clear();movingScene.clearSession();clothedTemplate.clear();stereo.clear();robotTask.clear();scanWorkspace.clear();if(active==='scanedit')scanWorkspace.open();repairViewer?.clear();mapViewer?.clear();motionViewer?.clear();for(const input of root.querySelectorAll('input')){if(input.type==='checkbox')input.checked=false;else if(['file','password'].includes(input.type))input.value='';}$('[data-layer-downloads]').replaceChildren();status('Tool session cleared.');},dispose(){disposed=true;epoch++;robotCapability.dispose();bimWorkbench.dispose();tradeCoordination.dispose();depthWorkbench.dispose();robotTask.dispose();scanWorkspace.clear();stopLive();runner.dispose();clothedTemplate.dispose();abort.abort();biomechanics.dispose();repairViewer?.destroy();motionViewer?.dispose();mapViewer?.dispose();}};
 }

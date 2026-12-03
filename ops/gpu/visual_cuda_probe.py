@@ -16,9 +16,13 @@ def projected_counts(torch, device, points, phase, size):
     return torch.zeros(size*size,dtype=torch.int64,device=device).scatter_add_(0,idx,torch.ones_like(idx))
 
 def qualify(*,frames=16,points=65536,device_index=0):
-    if not 2<=frames<=64 or not 1024<=points<=262144 or not 0<=device_index<=15:
+    if (type(frames) is not int or type(points) is not int or type(device_index) is not int
+            or not 2<=frames<=64 or not 1024<=points<=262144 or not 0<=device_index<=15):
         raise ValueError("Out of bounded test range.")
-    import torch
+    try:
+        import torch
+    except ImportError as error:
+        raise RuntimeError("CUDA PyTorch unavailable; no qualification or CPU fallback.") from error
     if not torch.cuda.is_available() or device_index>=torch.cuda.device_count():
         raise RuntimeError("Real CUDA device unavailable; no qualification or CPU fallback.")
     device=torch.device("cuda",device_index)
@@ -45,6 +49,8 @@ def qualify(*,frames=16,points=65536,device_index=0):
             "torchVersion":str(torch.__version__),"frames":frames,"pointsPerFrame":points,
             "imageDimensions":[size,size],"frameMs":elapsed,
             "meanFrameMs":sum(elapsed)/len(elapsed),"mismatchedPixels":mismatch,
+            "timingScope":"Synchronized authored CUDA projection including allocations; first frame is cold; not an engine benchmark",
+            "deviceIndex":device_index,
             "peakAllocatedBytes":torch.cuda.max_memory_allocated(device),
             "cudaExecuted":True,"workload":"authored integer moving-point occupancy projection",
             "renderEngineQualified":False,"modelInferenceQualified":False,
