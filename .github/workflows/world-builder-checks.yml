@@ -120,6 +120,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Install the headless OpenGL runtime required by Genesis scene build
+        timeout-minutes: 3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri libglu1-mesa
       - name: Install the pinned CPU simulator in this isolated job
         timeout-minutes: 8
         run: |

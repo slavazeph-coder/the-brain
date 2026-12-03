@@ -4,6 +4,19 @@ In World Builder, open **Make a robot task**. Run **Reach a target** and save it
 
 From the repository root, use Node 22 or later and a Python 3.12 virtual environment. This setup uses the CPU build of PyTorch and keeps simulator packages out of the BrainSNN web service.
 
+On Ubuntu, install the headless OpenGL libraries first. Genesis 1.5.0 still
+initializes an offscreen rasterizer during scene build when `show_viewer=False`,
+even though this trial reads positions and produces no rendered observations.
+The native CI job installs the same dependencies:
+
+```sh
+sudo apt-get update -qq
+sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri libglu1-mesa
+```
+
+[Pinned visualizer build](https://github.com/Genesis-Embodied-AI/genesis-world/blob/v1.5.0/genesis/vis/visualizer.py)
+· [Pinned rasterizer setup](https://github.com/Genesis-Embodied-AI/genesis-world/blob/v1.5.0/genesis/vis/rasterizer.py)
+
 ```sh
 python3.12 -m venv .venv-genesis
 . .venv-genesis/bin/activate

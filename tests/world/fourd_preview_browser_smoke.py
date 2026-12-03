@@ -66,11 +66,9 @@ def verify(browser, origin, folder, output, width):
     errors, writes = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: writes.append(request.method) if request.method not in ("GET", "HEAD", "OPTIONS") else None)
-    page.goto(origin + "/world/index.html?nosw=1", wait_until="domcontentloaded")
-    expect(page.locator("[data-layer-tab=open4dgs]")).to_be_attached()
-    page.locator("#tab-world").click()
-    page.get_by_role("tab", name="Watch a moving scene").click()
+    page.goto(origin + "/world/index.html?nosw=1&open=watch-a-moving-3d-scene", wait_until="domcontentloaded")
     panel = page.locator("#layer-panel-open4dgs")
+    expect(panel).to_be_visible(timeout=15000)
     chooser = panel.locator("[data-open4dgs-files]")
     status = panel.locator("[data-open4dgs-status]")
     result = panel.locator("[data-open4dgs-result]")

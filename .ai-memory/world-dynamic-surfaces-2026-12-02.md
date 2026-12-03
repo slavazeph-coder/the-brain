@@ -108,3 +108,15 @@ binary; official browser download returned 403), so no local browser success
 is implied. Use actual hosted Chromium/WebKit evidence. The memory-sync helper
 is absent; repository memory is synchronized through the same reviewed git
 commit as the implementation.
+
+Initial hosted checks exercised the clothed-template flow successfully in
+Chromium and WebKit at 1360 and 390 pixels, including source round trip, pose,
+tamper rejection and cancellation. Failure injection uses explicit evaluation
+callbacks: returning a class or native method from an assignment can make
+Playwright invoke it. Initial mobile 4D navigation must use the supported
+`?open=watch-a-moving-3d-scene` route; legacy tabs are not exposed on phones.
+
+The isolated Ubuntu Genesis job also needs Mesa/EGL libraries. Genesis 1.5
+builds its offscreen rasterizer even with `show_viewer=False`; absent EGL caused
+an explicit scene-initialization failure in hosted CI. Install the documented
+headless libraries without changing simulation or acceptance thresholds.
