@@ -9,13 +9,13 @@ const EXAMPLE_FRAME_LIMIT = 128 * 1024;
 const FRAME_NAMES = Array.from({length: EXAMPLE_FRAMES}, (_, frame) => `frame_${String(frame).padStart(6, '0')}.ply`);
 
 export const open4dgsPanel = `<section id="layer-panel-open4dgs" role="tabpanel" aria-labelledby="layer-tab-open4dgs" hidden>
-  <p>Play a moving 3D scene and look at it from another side. Try the studio example or open your own Open4DGS export.</p>
+  <p>Play a moving 3D scene and look at it from another side. Try the studio example or open an Open4DGS export or converted 4DAnything research preview.</p>
   <div class="layer-input-row">
     <label>Moving scene files
       <input type="file" multiple accept=".trigsbin,.json,.ply" data-open4dgs-files aria-describedby="open4dgs-import-help">
     </label>
   </div>
-  <p id="open4dgs-import-help" class="layer-note">Choose a single-clip .trigsbin file, or select export_meta.json and its numbered PLY frames together. Your files stay on this device. <a href="https://github.com/slavazeph-coder/the-brain/tree/main/scripts/world-open4dgs#open-a-large-scene" target="_blank" rel="noopener">Help with large scenes</a></p>
+  <p id="open4dgs-import-help" class="layer-note">Choose a single-clip .trigsbin file, or select export_meta.json and its numbered PLY frames together. For a converted 4DAnything preview, include 4danything-receipt.json. Your files stay on this device. <a href="https://github.com/slavazeph-coder/the-brain/tree/main/scripts/world-open4dgs#open-a-large-scene" target="_blank" rel="noopener">Help with large scenes</a></p>
   <div class="layer-toolbar">
     <button type="button" data-open4dgs-import disabled>Open my scene</button>
     <button type="button" class="primary" data-open4dgs-example>Try a moving example</button>
@@ -91,8 +91,28 @@ async function loadFiles(files, authored = false) {
   const [manifest] = metadata;
   if (!manifest.size || manifest.size > MAX_OPEN4DGS_METADATA_BYTES) throw Error('The export_meta.json file must be between 1 byte and 128 KiB.');
   const bytes = await manifest.arrayBuffer();
-  const frames = files.filter(file => file !== manifest && file.name !== 'preview-provenance.json');
+  const receipts=files.filter(file=>file.name==='4danything-receipt.json');
+  if(receipts.length>1)throw Error('Select one 4DAnything receipt.');
+  const frames = files.filter(file => file !== manifest && !['preview-provenance.json','4danything-receipt.json'].includes(file.name));
   const sequence = createOpen4DGSSequence(frames, decodeMetadata(bytes));
+  if(receipts.length){
+    const receipt=receipts[0];
+    if(receipt.size<1||receipt.size>128*1024)throw Error('Invalid 4DAnything receipt size.');
+    const r=JSON.parse(await receipt.text());
+    const digest=await metadataDigest(bytes);
+    if(!digest||r.schema!=='brainsnn.4danything.preview.v1'||r.metadataSha256!==digest||
+      !['object','camera'].includes(r.space)||r.metricVerified!==false||r.collisionValidated!==false||
+      r.retainedCorrespondenceChecked!==true||!Array.isArray(r.frames)||r.frames.length!==frames.length||frames.length>32)
+      throw Error('4DAnything receipt does not match the preview metadata.');
+    const byName=new Map(frames.map(f=>[f.name,f]));
+    if(new Set(r.frames.map(f=>f.name)).size!==frames.length)throw Error('Duplicate 4DAnything receipt frames.');
+    for(const row of r.frames){
+      const f=byName.get(row.name);
+      if(!f||f.size!==row.bytes||!/^[a-f0-9]{64}$/.test(row.sha256)||await metadataDigest(await f.arrayBuffer())!==row.sha256)
+        throw Error('4DAnything preview frame hash mismatch.');
+    }
+    return {sequence,sourceName:'4DAnything research preview',format:r.space+' space · receipt hashes matched; metric and source model unverified',digest};
+  }
   return {sequence, sourceName: authored ? 'Rolling light in a studio' : METADATA_FILE,
     format: 'Open4DGS numbered Gaussian PLY frames', digest: await metadataDigest(bytes)};
 }

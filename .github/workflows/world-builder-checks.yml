@@ -29,6 +29,7 @@ on:
       - "tests/scene_compiler/**"
       - "scripts/world-demo/**"
       - "scripts/world-open4dgs/**"
+      - "scripts/world-4danything/**"
       - "scripts/world-site-camera/**"
       - "scripts/world-factory/**"
       - "scripts/world-genesis/**"
@@ -231,7 +232,7 @@ jobs:
         run: node tests/world/project-review-browser-smoke.mjs
       - name: Open4DGS playback and two-camera capture extraction
         run: |
-          python -m pytest tests/world/test_make_playground_preview.py tests/world/test_open4dgs_runner.py -q
+          python -m pytest tests/world/test_make_playground_preview.py tests/world/test_open4dgs_runner.py tests/world/test_4danything_preview.py -q
           python tests/world/open4dgs_browser_smoke.py
       - name: Rectified stereo depth and Gaussian export review
         run: |
