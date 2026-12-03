@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./world.css">
   <link rel="stylesheet" href="./objectify.css">
   <link rel="stylesheet" href="./splat-lamp.css">
+  <link rel="stylesheet" href="./gaussian-material.css">
   <link rel="stylesheet" href="./scan-workshop.css">
   <script>if (window.frameElement?.id === "scan-workshop-frame") document.documentElement.classList.add("in-workspace");</script>
 <link rel="stylesheet" href="/brand/brand.css">
@@ -54,6 +55,7 @@
       <p class="lamp-note" data-lamp-status role="status">The preview lamp is off.</p>
       <p class="lamp-note">Positions and spread use the size of the displayed scene. Turn the lamp off before recording a labelled camera tour.</p>
     </details>
+    <section id="gaussian-material-review" aria-label="Gaussian material review"></section>
     <section id="surface-panel" hidden aria-labelledby="surface-title">
       <h3 id="surface-title">Inspect the surface</h3>
       <div class="viewer-controls">
@@ -110,7 +112,7 @@
       <p class="micro">Up to 32 views and 60 seconds. Paths bind to the exact asset hash and display orientation. Coordinates use local asset units, not verified metres. Moves can cross surfaces or unseen areas; no collision test is performed. Video uses the actual local renderer and carries origin and scale labels. Generated or completed appearance is excluded from BIM measurements, occupancy and robot routes.</p>
     </section>
 
-    <p class="micro">The viewer and parser run on your device; no third-party renderer is loaded. Up to 100,000 points are displayed, with uniform sampling for larger files. Requires WebGL2. Gaussian assets use base colour only; view-dependent shading is not rendered. GLB must be self-contained, without Draco, Meshopt or KTX compression. Export SPZ / KSPLAT assets as uncompressed PLY or SPLAT first.</p>
+    <p class="micro">The viewer and parser run on your device; no third-party renderer is loaded. Up to 100,000 points are displayed, with uniform sampling for larger files. Requires WebGL2. Original Gaussian appearance uses DC colour without higher-order spherical harmonics. The separate material preview uses supplied normals and linear albedo; it does not recover them from the capture. GLB must be self-contained, without Draco, Meshopt or KTX compression. Export SPZ / KSPLAT assets as uncompressed PLY or SPLAT first.</p>
     <p class="note">A point cloud is not a trained Gaussian splat. Neither establishes metric scale, collision geometry or robot safety. Unobserved surfaces remain unknown.</p>
   </section></main>
   <script type="module" src="./splat.mjs"></script>

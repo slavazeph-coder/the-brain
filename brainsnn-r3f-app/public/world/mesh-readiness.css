@@ -1,0 +1,57 @@
+:root {
+  color-scheme: dark;
+  font: 100%/1.5 Inter, system-ui, sans-serif;
+  color: #e5edf6;
+  background: #080e17;
+}
+body { margin: 0; }
+main { max-width: 67rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+a { color: #83e4f7; }
+h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.1; margin-bottom: .65rem; }
+h2 { font-size: 1.35rem; margin: 0; }
+p { max-width: 75ch; }
+.muted { color: #b1c4d7; margin: .25rem 0; font-size: .9rem; }
+form, article {
+  background: #101b2a;
+  border: 1px solid #33465c;
+  border-radius: .7rem;
+  padding: clamp(1rem, 2.5vw, 1.7rem);
+}
+.fields, .findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 1.3rem;
+}
+label { display: block; margin-bottom: .35rem; font-weight: 650; }
+input { box-sizing: border-box; max-width: 100%; font: inherit; }
+input[type="number"] { width: 7rem; background: #0b1521; border: 1px solid #52708a; color: inherit; border-radius: .4rem; padding: .5rem; }
+button, input::file-selector-button {
+  background: #a9e8f6;
+  color: #10232e;
+  border: 1px solid transparent;
+  border-radius: .4rem;
+  padding: .55rem .85rem;
+  font: inherit;
+  cursor: pointer;
+}
+input::file-selector-button { margin-right: .5rem; }
+button:disabled { opacity: .55; cursor: default; }
+.secondary { background: #15283d; color: inherit; border-color: #44627d; }
+.actions, .result-head { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.actions { margin-top: 1.15rem; }
+.result-head { justify-content: space-between; margin-bottom: 1rem; }
+#mesh-source { margin: .25rem 0; overflow-wrap: anywhere; }
+figure { margin: 0; min-width: 0; }
+svg { width: 100%; height: auto; background: #0b1623; border: 1px solid #33465c; border-radius: .5rem; }
+#mesh-triangles { stroke: #76c6de; stroke-width: .9; fill: #76c6de; fill-opacity: .08; }
+#mesh-flags { stroke: #ffaf75; stroke-width: 2; fill: #ffaf75; fill-opacity: .22; }
+dl { margin: 0; }
+dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .9rem; padding: .35rem 0; border-bottom: 1px solid #33465c; }
+dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+details { margin: 1rem 0; }
+summary { cursor: pointer; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid #33465c; }
+:focus-visible { outline: 2px solid #83e4f7; outline-offset: 3px; }

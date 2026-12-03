@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081219">
+  <meta name="description" content="Replay dated site observations, estimates and simulations with their original sources and freshness limits.">
+  <title>Site observation timeline | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="/brand/brand.css">
+  <link rel="stylesheet" href="./site-timeline.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to timeline</a>
+  <header class="page-nav"><a class="workspace" href="./">BrainSNN <span>World Builder</span></a></header>
+  <main id="main">
+    <header class="page-title">
+      <h1>Site observation timeline</h1>
+      <p>Replay what each source had reported by a given time, including when an observation became stale.</p>
+    </header>
+    <noscript>This workbench needs JavaScript to replay history on your device.</noscript>
+    <section class="panel history" aria-labelledby="site-name">
+      <div class="panel-heading">
+        <div><p class="meta" id="history-mode"></p><h2 id="site-name">Service yard</h2></div>
+        <div class="buttons">
+          <button type="button" id="load-example">Load example</button>
+          <label class="file-control">Import history (JSON)<input type="file" id="timeline-import" accept="application/json,.json"></label>
+        </div>
+      </div>
+      <p id="timeline-status" role="status"></p>
+      <div class="transport">
+        <div class="transport-time"><label for="replay-time">Replay time</label><output id="replay-label" for="replay-time"></output></div>
+        <input type="range" id="replay-time" min="0" max="0" step="1" value="0">
+        <div class="buttons">
+          <button type="button" id="previous-time">Previous</button>
+          <button type="button" id="play-time">Play</button>
+          <button type="button" id="next-time">Next</button>
+        </div>
+      </div>
+      <form id="as-of-form" class="as-of">
+        <label for="as-of-time">Jump to time (UTC)</label><input id="as-of-time" type="text" spellcheck="false" required maxlength="24" placeholder="2026-12-03T14:00:00Z">
+        <button type="submit">Jump</button>
+      </form>
+    </section>
+
+    <section class="panel zones-panel" aria-labelledby="zones-title">
+      <div class="panel-heading">
+        <div><h2 id="zones-title">Site zones</h2><p class="meta">Latest available record in each evidence class.</p></div>
+        <label class="filter" for="filter-kind">Evidence class<select id="filter-kind"><option value="all">All evidence</option><option value="observed">Observed</option><option value="estimated">Estimated</option><option value="simulated">Simulated</option></select></label>
+      </div>
+      <div id="zone-cards" class="zones" aria-label="Evidence by zone"></div>
+    </section>
+
+    <div class="details-grid">
+      <section class="panel" aria-labelledby="record-title">
+        <div class="panel-heading"><div><h2 id="record-title">Available records</h2><p class="meta" id="record-count"></p></div></div>
+        <ol id="record-list" class="records"></ol>
+        <div class="buttons"><button type="button" id="show-older" hidden>Show older records</button></div>
+      </section>
+      <section class="panel" aria-labelledby="source-title">
+        <div class="panel-heading"><div><h2 id="source-title">Source catalog</h2><p class="meta">Age starts at capture time. Records appear at their availability time.</p></div></div>
+        <ul id="source-list" class="sources"></ul>
+      </section>
+    </div>
+
+    <section class="panel generated" aria-labelledby="generated-title">
+      <div class="panel-heading"><div><h2 id="generated-title">Register a generated asset</h2><p class="meta">Record a local scenario asset with its model and SHA-256. Its evidence class is always simulated.</p></div></div>
+      <form id="generated-form">
+        <fieldset id="generated-fields">
+          <div class="form-grid">
+            <label>Zone<select id="generated-zone" name="zone" required></select></label>
+            <label>Model or generator<input id="generated-model" name="model" maxlength="120" required></label>
+            <label>Seed (optional)<input id="generated-seed" name="seed" maxlength="80"></label>
+            <label>Asset file (up to 32 MiB)<input type="file" id="generated-file" name="asset" required></label>
+            <label class="full-width">Scenario description<input id="generated-summary" name="summary" maxlength="240" required></label>
+          </div>
+          <button type="submit" id="register-asset">Register asset</button>
+        </fieldset>
+        <p id="generated-status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="panel exports" aria-labelledby="export-title">
+      <div><h2 id="export-title">Export</h2><p class="meta">History can be imported into this workbench. A snapshot includes only the records available at the selected replay time.</p></div>
+      <div class="buttons"><button type="button" id="export-history">Export history (JSON)</button><button type="button" id="export-snapshot">Export snapshot (JSON)</button></div>
+    </section>
+  </main>
+  <script type="module" src="./site-timeline-ui.mjs"></script>
+</body>
+</html>

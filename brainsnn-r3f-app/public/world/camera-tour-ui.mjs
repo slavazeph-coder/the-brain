@@ -6,7 +6,8 @@ export function mountCameraTour({ root, getViewer }) {
   const $ = id => root.querySelector(`[data-tour-${id}]`);
   let source = null, transform = 'identity', placement = 'identity', translation = [0, 0, 0], frames = [], generation = 0, task = null, clip = null, lockedOrigin = null;
   let previewBlocked = false;
-  const blockedHint = 'Turn off the preview lamp to preview or record a source-bound camera path.';
+  const lampBlockedHint = 'Turn off the preview lamp to preview or record a source-bound camera path.';
+  let blockedHint = lampBlockedHint;
   const status = message => { $('status').textContent = message; };
   const provenance = () => lockedOrigin || $('provenance').value;
   const path = () => createCameraPath({ source, displayTransform: transform, sourcePlacement: placement, sourceTranslation: translation, provenance: provenance(), keyframes: frames });
@@ -128,9 +129,11 @@ export function mountCameraTour({ root, getViewer }) {
   controls();
   return {
     suspend,
-    setPreviewBlocked(value) {
+    setPreviewBlocked(value, reason = lampBlockedHint) {
       const blocked = Boolean(value);
-      if (blocked === previewBlocked) return;
+      const previousHint=blockedHint;
+      if(blocked)blockedHint=typeof reason==='string'&&reason.length<=300?reason:lampBlockedHint;
+      if (blocked === previewBlocked) {if(blocked&&source&&previousHint!==blockedHint)status(blockedHint);return;}
       previewBlocked = blocked;
       if (blocked) {
         if (task) stop();
@@ -139,7 +142,8 @@ export function mountCameraTour({ root, getViewer }) {
       } else {
         controls();
         if ($('status').textContent === blockedHint) {
-          status(clip ? 'Preview lamp off. Your completed video and receipt are ready to download.' : 'Preview lamp off. Your saved camera views are available.');
+          const restored=blockedHint===lampBlockedHint?'Preview lamp off.':'Original appearance restored.';
+          status(clip ? `${restored} Your completed video and receipt are ready to download.` : `${restored} Your saved camera views are available.`);
         }
       }
     },

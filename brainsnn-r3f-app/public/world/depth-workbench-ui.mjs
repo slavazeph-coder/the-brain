@@ -1,6 +1,6 @@
 import {zipParts} from '../walk/walk-zip.mjs';
 import {geometryBytes, LIGHT_PRESETS, relightDepthFrame} from './depth-appearance.mjs';
-import {authoredDepthSequence,parseDepthSequence,verifyDepthSource,depthRange,depthColour,probeDepth,depthFramePoints,exportDepthFramePLY,samePixelChange,depthReviewSummary,MAX_DEPTH_SEQUENCE_BYTES} from './depth-sequence.mjs';
+import {authoredDepthSequence,authoredZedDepthSequence,parseDepthSequence,verifyDepthSource,depthRange,depthColour,probeDepth,depthFramePoints,exportDepthFramePLY,samePixelChange,depthReviewSummary,reviewZedDepthFrame,MAX_DEPTH_SEQUENCE_BYTES,ZED_DEPTH_ENGINE} from './depth-sequence.mjs';
 import {createLayerJobRunner} from './layer-job-client.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {inspectStereoPhoto} from './stereo-photo.mjs';
@@ -32,13 +32,18 @@ export function depthWorkbenchMarkup(){return `<div class="depth-workbench">
   <label class="depth-check"><input type="checkbox" data-depth-consent><span>Process this selected file using my connected processing service.</span></label>
   <div class="depth-actions"><button type="button" class="primary" data-depth-run disabled>Estimate depth</button><button type="button" data-depth-cancel hidden>Cancel processing</button></div>
   <details class="depth-open"><summary>Open a saved depth result</summary><label>Depth-sequence JSON · up to 16 MiB<input type="file" accept=".json,application/json" data-depth-file></label><label>Results in this workspace<select data-depth-results><option value="">Choose a result</option></select></label><button type="button" data-depth-open-result>Open selected result</button></details>
+  <div class="depth-inputs" aria-label="ZED sensor depth">
+    <label>Import ZED sensor depth<input type="file" accept=".json,application/json" data-depth-zed-file></label>
+    <button type="button" data-depth-zed-example>Try a ZED confidence example</button>
+  </div>
+  <p class="depth-note">Use a BrainSNN depth JSON converted from a ZED SDK depth and confidence export. The file stays in this browser.</p>
   <p class="depth-status" data-depth-status role="status">Choose a source, open a saved result, or try the authored example.</p>
   <section data-depth-result hidden aria-label="Depth review">
     <div class="depth-result-head"><div><span class="depth-eyebrow" data-depth-origin></span><h4 data-depth-name></h4></div><span class="depth-badge" data-depth-badge>Estimated metres</span></div>
     <p class="depth-note" data-depth-basis></p>
     <p class="depth-note" data-depth-capture-credit hidden>Freiburg3 Kinect recording from the <a href="${TUM_CREDIT.source}">TUM RGB-D benchmark</a> by Sturm et al. (<a href="${TUM_CREDIT.licenseUrl}">CC BY 4.0</a>). BrainSNN estimated the displayed depth from RGB. The dataset’s separate depth-sensor readings are reserved for comparison.</p>
     <p class="depth-note" data-depth-sensor-check hidden>The RGB model’s depth differed from the Kinect sensor by <strong>0.35 m on average</strong> (mean absolute difference over 64,182 matched samples across six frames, with no fitted scale). <a href="./examples/depth/sensor-comparison.json">Download sensor comparison</a></p>
-    <div class="depth-images"><figure><figcaption data-depth-source-caption>Source frame</figcaption><canvas data-depth-image role="img" aria-label="Source frame used for this depth preview"></canvas></figure><figure><figcaption>Estimated depth</figcaption><div class="depth-map"><canvas data-depth-map tabindex="0" aria-label="Depth map. Use arrow keys to inspect a pixel." aria-describedby="depth-probe-help"></canvas><span data-depth-marker hidden></span></div></figure></div>
+    <div class="depth-images"><figure><figcaption data-depth-source-caption>Source frame</figcaption><canvas data-depth-image role="img" aria-label="Source frame used for this depth preview"></canvas></figure><figure><figcaption data-depth-map-caption>Estimated depth</figcaption><div class="depth-map"><canvas data-depth-map tabindex="0" aria-label="Depth map. Use arrow keys to inspect a pixel." aria-describedby="depth-probe-help"></canvas><span data-depth-marker hidden></span></div></figure></div>
     <div class="depth-colour-key"><span data-depth-near></span><span class="depth-colour-ramp" aria-hidden="true"></span><span data-depth-far></span><span>Dark = unavailable</span></div>
     <p class="depth-note">The same colour range is used for every frame. Colours beyond the displayed range are clipped; the exported values retain their depth.</p>
     <div class="depth-timeline"><button type="button" data-depth-prev aria-label="Previous depth frame">Previous</button><label>Frame<input type="range" min="0" max="0" step="1" value="0" data-depth-seek></label><button type="button" data-depth-next aria-label="Next depth frame">Next</button></div>
@@ -50,7 +55,8 @@ export function depthWorkbenchMarkup(){return `<div class="depth-workbench">
       <p data-depth-light-status class="depth-note" role="status"></p>
       <div class="depth-actions"><button type="button" data-depth-save-light-png disabled>Save preview PNG</button><button type="button" data-depth-save-light disabled>Save preview with evidence (JSON)</button></div>
     </details>
-    <div class="depth-facts"><div><span>Visible samples</span><strong data-depth-valid></strong></div><div><span>Model input</span><strong data-depth-resolution></strong></div><div><span>Review grid</span><strong data-depth-grid></strong></div></div>
+    <section data-depth-zed-quality hidden aria-label="ZED confidence filter"><label>Highest ZED confidence score to keep<input type="range" min="0" max="100" step="1" value="100" data-depth-zed-threshold></label><p class="depth-note">Lower scores indicate higher confidence. A score is not a measured uncertainty.</p><p class="depth-note" data-depth-zed-stats role="status"></p></section>
+    <div class="depth-facts"><div><span>Visible samples</span><strong data-depth-valid></strong></div><div><span data-depth-resolution-label>Model input</span><strong data-depth-resolution></strong></div><div><span>Review grid</span><strong data-depth-grid></strong></div></div>
     <p id="depth-probe-help" class="depth-note">Tap a point on the depth map, or focus it and use the arrow keys. Depth is distance along the camera’s forward axis.</p>
     <p class="depth-probe" data-depth-probe role="status">Pick a pixel to read its estimated depth.</p>
     <details><summary>Compare with a known forward distance</summary><p class="depth-note">Use an independently measured distance along the camera’s forward axis to this same point. This checks one sample and does not rescale the scene.</p><label>Measured forward distance · m<input type="number" inputmode="decimal" step="any" min="0.001" max="1000" data-depth-known></label><p data-depth-check-result class="depth-note"></p></details>
@@ -66,7 +72,7 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   const abort=new AbortController(),signal=abort.signal,$=selector=>root.querySelector(selector);
   const on=(selector,type,callback)=>$(selector).addEventListener(type,callback,{signal});
   let sequence=null,rawBytes=null,range=null,artifactSha=null,sourceMatched=false,index=0,pixel=null,epoch=0,paintEpoch=0,disposed=false,busy=false,preparing=null,viewer=null,shown=false,lastResults='',lastCaps='',lastCapabilities=null,sourceBindings=new WeakMap();
-  let lightSource = null, lightResult = null;
+  let lightSource = null, lightResult = null, visibleFrame = null, maxConfidence = 100;
   const status=(message,error=false)=>{$('[data-depth-status]').textContent=message;$('[data-depth-status]').classList.toggle('error',error);};
   const attempt=fn=>Promise.resolve().then(fn).catch(error=>{if(!disposed&&error.name!=='AbortError')status(error.message,true);});
   const runner=createLayerJobRunner({getConnection,onComplete:rememberResult,onStatus:status,onBusy(value){busy=value;renderControls();onChange();}});
@@ -94,13 +100,20 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     renderControls();
   }
   function download(name,blob){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
+  function summary(){return depthReviewSummary(sequence,{artifactSha256:artifactSha,selectedFrame:index,sourceMatched,zedConfidenceMax:maxConfidence});}
   function updateProbe(){
-    const frame=sequence?.frames[index];if(!frame)return;
+    const frame=visibleFrame;if(!frame)return;
     const marker=$('[data-depth-marker]');marker.hidden=!pixel;
-    if(!pixel){$('[data-depth-probe]').textContent='Pick a pixel to read its estimated depth.';$('[data-depth-check-result]').textContent='';return;}
+    if(!pixel){$('[data-depth-probe]').textContent=sequence.zed?'Pick a pixel to read its depth and confidence score.':'Pick a pixel to read its estimated depth.';$('[data-depth-check-result]').textContent='';return;}
     marker.style.left=`${(pixel.x+.5)/frame.width*100}%`;marker.style.top=`${(pixel.y+.5)/frame.height*100}%`;
     const sample=probeDepth(frame,pixel.x,pixel.y);
-    $('[data-depth-probe]').textContent=sample?`Pixel ${pixel.x}, ${pixel.y} · forward depth ${metres(sample.depthMetres)} · distance along the ray ${metres(sample.rayDistanceMetres)}.`:`Pixel ${pixel.x}, ${pixel.y} · no usable depth for this pixel.`;
+    let reading=sample?`forward depth ${metres(sample.depthMetres)} · distance along the ray ${metres(sample.rayDistanceMetres)}`:'no usable depth for this pixel';
+    if(frame.zedConfidence){
+      const at=pixel.y*frame.width+pixel.x,score=frame.zedConfidence[at];
+      if(!sample&&sequence.frames[index].depth[at]!==null)reading='depth withheld by the confidence filter';
+      reading+=score===null?' · confidence unavailable':` · ZED confidence ${Number(score.toFixed(2))} / 100`;
+    }
+    $('[data-depth-probe]').textContent=`Pixel ${pixel.x}, ${pixel.y} · ${reading}.`;
     const field=$('[data-depth-known]'),known=field.value===''?null:Number(field.value);
     $('[data-depth-check-result]').textContent=known===null?'':!sample?'Pick a pixel with a depth estimate first.':!Number.isFinite(known)||known<=0||known>1000?'Use a positive measured distance up to 1,000 m.':`Estimate minus measurement: ${(sample.depthMetres-known).toFixed(3)} m (${((sample.depthMetres/known-1)*100).toFixed(1)}%). Applies only to this pixel and frame.`;
   }
@@ -108,7 +121,7 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     if(!shown||!sequence||!$('[data-depth-3d]').open)return;
     try{
       viewer??=createVisualViewer($('[data-depth-points]'));
-      const points=depthFramePoints(sequence.frames[index],range);
+      const points=depthFramePoints(visibleFrame,range);
       if(points.length)viewer.setPoints(points,{photo:true,kind:'point-cloud'});else viewer.clear();
     }catch(error){status(error.message,true);}
   }
@@ -121,7 +134,7 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     ctx.putImageData(image,0,0);
   }
   function updateLighting() {
-    const frame = sequence?.frames[index];
+    const frame = visibleFrame;
     const canvas = $('[data-depth-light-preview]');
     canvas.hidden = true;
     lightResult = null;
@@ -147,8 +160,8 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   async function saveLighting() {
     const edit = lightResult;
     if (!edit || !lightSource) return;
-    const frame = sequence.frames[index];
-    const basis = depthReviewSummary(sequence, {artifactSha256: artifactSha, selectedFrame: index, sourceMatched});
+    const frame = visibleFrame;
+    const basis = summary();
     const png = $('[data-depth-light-preview]').toDataURL('image/png');
     const [geometrySha256, originalRgbaSha256, editedRgbaSha256, depthSequenceSha256] = await Promise.all([
       sha256(geometryBytes(frame)), sha256(lightSource), sha256(edit.rgba),
@@ -162,7 +175,7 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
       width: frame.width, height: frame.height, geometrySha256, originalRgbaSha256, editedRgbaSha256,
       normalPixels: edit.normalPixels, changedPixels: edit.changedPixels, imageDataUrl: png,
       ...(sequence.source.sha256 === TUM_SOURCE_SHA ? {attribution: TUM_CREDIT} : {}),
-      scale: basis.scale, registration: basis.registration, measured: false, collisionReady: false,
+      scale: basis.scale, registration: basis.registration, ...(basis.zed?{zed:basis.zed}:{}),measured: false, collisionReady: false,
     };
     download(`appearance-frame-${frame.index}-${edit.preset}.json`, new Blob([JSON.stringify(receipt)], {type:'application/json'}));
   }
@@ -188,11 +201,18 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   }
   function showFrame(next){
     if(!sequence||disposed)return;
-    index=Math.max(0,Math.min(sequence.frames.length-1,Math.trunc(Number(next)||0)));const frame=sequence.frames[index];
+    index=Math.max(0,Math.min(sequence.frames.length-1,Math.trunc(Number(next)||0)));
+    const original=sequence.frames[index];
+    const confidenceReview=sequence.zed?reviewZedDepthFrame(original,maxConfidence):null;
+    const frame=visibleFrame=confidenceReview?.frame||original;
+    if(confidenceReview){
+      const {unavailableDepth,unavailableConfidence,aboveThreshold}=confidenceReview.stats;
+      $('[data-depth-zed-stats]').textContent=`Keep scores ≤ ${maxConfidence} · ${unavailableDepth.toLocaleString()} with missing depth · ${unavailableConfidence.toLocaleString()} with missing scores · ${aboveThreshold.toLocaleString()} above the selected score.`;
+    }
     if(pixel){pixel.x=Math.min(pixel.x,frame.width-1);pixel.y=Math.min(pixel.y,frame.height-1);}
     $('[data-depth-known]').value='';$('[data-depth-seek]').value=String(index);$('[data-depth-seek]').max=String(sequence.frames.length-1);
     $('[data-depth-prev]').disabled=index===0;$('[data-depth-next]').disabled=index===sequence.frames.length-1;
-    const timing=frame.timestampBasis==='still-image'?'still photo':frame.timeSeconds===null?'source time unavailable':sequence.engine==='authored-depth-example'?`authored time ${frame.timeSeconds.toFixed(2)} s`:`${sequence.source.sha256 === TUM_SOURCE_SHA ? 'prepared clip time' : 'source time'} ${frame.timeSeconds.toFixed(3)} s`;
+    const timing=sequence.engine===ZED_DEPTH_ENGINE?'single rectified sensor frame':frame.timestampBasis==='still-image'?'still photo':frame.timeSeconds===null?'source time unavailable':sequence.engine==='authored-depth-example'?`authored time ${frame.timeSeconds.toFixed(2)} s`:`${sequence.source.sha256 === TUM_SOURCE_SHA ? 'prepared clip time' : 'source time'} ${frame.timeSeconds.toFixed(3)} s`;
     $('[data-depth-frame-label]').textContent=`Frame ${index+1} of ${sequence.frames.length} · ${timing}`;
     $('[data-depth-valid]').textContent=`${frame.depth.filter(z=>z!==null).length.toLocaleString()} / ${frame.depth.length.toLocaleString()}`;
     $('[data-depth-resolution]').textContent=`${frame.inputWidth} × ${frame.inputHeight}`;$('[data-depth-grid]').textContent=`${frame.width} × ${frame.height}`;
@@ -207,17 +227,28 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   }
   function adopt(value,hash=null,bytes=null,matched=false){
     sequence=value;rawBytes=bytes;range=depthRange(value);artifactSha=hash;sourceMatched=matched;pixel=null;index=0;
+    maxConfidence=100;$('[data-depth-zed-threshold]').value='100';$('[data-depth-zed-quality]').hidden=!value.zed;
     $('[data-depth-result]').hidden=false;$('[data-depth-name]').textContent=value.source.name;
     const authored=value.engine==='authored-depth-example';
+    const zed=value.engine===ZED_DEPTH_ENGINE;
     const tum = value.source.sha256 === TUM_SOURCE_SHA;
     $('[data-depth-capture-credit]').hidden = !tum;
     $('[data-depth-sensor-check]').hidden = !(tum && hash === TUM_RESULT_SHA);
     $('[data-depth-save-light-png]').textContent = tum ? 'Save preview PNG and credits (ZIP)' : 'Save preview PNG';
-    $('[data-depth-origin]').textContent=authored?'AUTHORED EXAMPLE · NO INFERENCE':matched?'SOURCE FILE MATCHED · DEPTH REVIEW':'IMPORTED DEPTH · DECLARED SOURCE';
-    $('[data-depth-badge]').textContent=authored?'Authored geometry':'Estimated metres';
+    $('[data-depth-origin]').textContent=authored?'AUTHORED EXAMPLE · NO INFERENCE':zed?'ZED SDK EXPORT · DECLARED SOURCE':matched?'SOURCE FILE MATCHED · DEPTH REVIEW':'IMPORTED DEPTH · DECLARED SOURCE';
+    $('[data-depth-badge]').textContent=authored?'Authored geometry':zed?'Sensor-reported metres':'Estimated metres';
+    $('[data-depth-map-caption]').textContent=zed?'ZED depth after confidence filtering':'Estimated depth';
+    $('[data-depth-resolution-label]').textContent=zed?'Original sensor raster':'Model input';
     $('[data-depth-basis]').textContent=authored?'These test frames demonstrate the controls. They are authored geometry, not a camera recording or a model result.':`${value.model.repo} · ${value.temporal.mode==='joint-video'?'Frames processed jointly by the declared video model.':'Frames estimated independently; temporal consistency has not been established.'} Scale is model-estimated and has not been verified.`;
+    if(zed)$('[data-depth-basis]').textContent=`Rectified left depth · producer-declared capture origin: ${value.zed.captureOrigin}. Values use the supplied SDK calibration and remain in the camera frame. Physical dimensions have not been verified.`;
     $('[data-depth-near]').textContent=metres(range.near);$('[data-depth-far]').textContent=metres(range.far);
     const evidence=[['Source SHA-256',value.source.sha256||'Authored example; no source file'],['Source identity',matched?'Checked against the exact file submitted from this tab':authored?'Authored example':'Declared by the producer; original source not independently matched'],['Result SHA-256',hash||'Generated locally for the example'],['Model',value.model.repo],['Model revision',value.model.revision||'Not supplied'],['Model licence',value.model.license],['Depth convention','Camera Z, in estimated metres'],['Registration','No camera trajectory or shared world alignment'],['Inference',authored?'None':value.provenance.inferenceExecuted?'Declared by the producer; not independently attested':'Not declared as executed']];
+    if(zed){
+      evidence[3]=['Producer',value.model.repo];evidence[4]=['SDK version',value.model.revision||'Not supplied'];evidence[5]=['SDK terms',value.model.license];
+      evidence[6]=['Depth convention',`Camera Z, in metres · original export: ${value.zed.originalUnits}`];
+      evidence[8]=['Processing','An external SDK export. BrainSNN did not run a depth model.'];
+      evidence.push(['Declared SDK depth mode',value.model.variant||'Not supplied'],['Calibration','Rectified-left intrinsics declared by the producer'],['Sampling stride',`Every ${value.zed.samplingStride} pixel(s) on each original axis`]);
+    }
     $('[data-depth-evidence]').innerHTML=evidence.map(([name,value])=>`<dt>${esc(name)}</dt><dd>${esc(value)}</dd>`).join('');showFrame(0);
   }
   async function openResult(context){
@@ -249,7 +280,22 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     sourceBindings.set(context,expected);
     refresh();if(token!==epoch||disposed){status('Depth processing finished. The result is in your workspace files.');return;}await openResult(context);
   }
-  function clearReview(){lightSource=null;lightResult=null;epoch++;paintEpoch++;sequence=null;rawBytes=null;range=null;artifactSha=null;sourceMatched=false;pixel=null;viewer?.clear();$('[data-depth-result]').hidden=true;$('[data-depth-file]').value='';$('[data-depth-known]').value='';status('Depth review cleared.');}
+  function clearReview(){lightSource=null;lightResult=null;visibleFrame=null;epoch++;paintEpoch++;sequence=null;rawBytes=null;range=null;artifactSha=null;sourceMatched=false;pixel=null;viewer?.clear();$('[data-depth-result]').hidden=true;$('[data-depth-file]').value='';$('[data-depth-zed-file]').value='';$('[data-depth-known]').value='';status('Depth review cleared.');}
+  async function openLocalFile(file,zedOnly){
+    if(!file)return;
+    const token=++epoch;
+    try{
+      if(file.size<1||file.size>MAX_DEPTH_SEQUENCE_BYTES)throw Error('Choose a depth-sequence JSON file up to 16 MiB.');
+      const bytes=await file.arrayBuffer();
+      if(token!==epoch||disposed)return;
+      const value=parseDepthSequence(bytes);
+      if(zedOnly&&value.engine!==ZED_DEPTH_ENGINE)throw Error('Choose a BrainSNN ZED SDK depth export.');
+      const hash=await sha256(bytes);
+      if(token!==epoch||disposed)return;
+      adopt(value,hash,bytes);
+      status(value.engine===ZED_DEPTH_ENGINE?'ZED depth opened locally. Adjust the confidence filter to review visible points.':'Saved depth opened locally. Model provenance comes from the file.');
+    }catch(error){if(token===epoch&&!disposed)throw error;}
+  }
   async function cancelWork(){preparing?.abort();await runner.cancel();status('Depth processing cancelled.');}
   on('[data-depth-connect]','click',()=>connect?.());
   on('[data-depth-source]','change',()=>{epoch++;$('[data-depth-consent]').checked=false;renderControls();});
@@ -275,7 +321,10 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
     status('Freiburg3 recording opened. Scrub the frames to compare source RGB, estimated depth and preview lighting.');
   }));
   on('[data-depth-example]','click',()=>{epoch++;adopt(authoredDepthSequence());status('Authored example ready. No source was uploaded and no model ran.');});
-  on('[data-depth-file]','change',()=>void attempt(async()=>{const file=$('[data-depth-file]').files[0];if(!file)return;if(file.size<1||file.size>MAX_DEPTH_SEQUENCE_BYTES)throw Error('Choose a depth-sequence JSON file up to 16 MiB.');const token=++epoch,bytes=await file.arrayBuffer(),value=parseDepthSequence(bytes),hash=await sha256(bytes);if(token===epoch&&!disposed){adopt(value,hash,bytes);status('Saved depth opened locally. Model provenance comes from the file.');}}));
+  on('[data-depth-zed-example]','click',()=>{epoch++;adopt(authoredZedDepthSequence());status('Authored confidence example ready. Adjust the filter to see which pixels it keeps.');});
+  on('[data-depth-file]','change',event=>{const file=event.currentTarget.files[0];void attempt(()=>openLocalFile(file,false));});
+  on('[data-depth-zed-file]','change',event=>{const file=event.currentTarget.files[0];void attempt(()=>openLocalFile(file,true));});
+  on('[data-depth-zed-threshold]','input',event=>{if(sequence?.zed){maxConfidence=Number(event.currentTarget.value);showFrame(index);}});
   on('[data-depth-open-result]','click',()=>void attempt(async()=>{const key=$('[data-depth-results]').value;if(!key)throw Error('Choose a saved workspace result.');await openResult(getResult(key));}));
   on('[data-depth-prev]','click',()=>showFrame(index-1));on('[data-depth-next]','click',()=>showFrame(index+1));on('[data-depth-seek]','input',()=>showFrame(Number($('[data-depth-seek]').value)));
   on('[data-depth-map]','click',event=>{if(!sequence)return;const frame=sequence.frames[index],rect=event.currentTarget.getBoundingClientRect();pixel={x:Math.max(0,Math.min(frame.width-1,Math.floor((event.clientX-rect.left)/rect.width*frame.width))),y:Math.max(0,Math.min(frame.height-1,Math.floor((event.clientY-rect.top)/rect.height*frame.height)))};$('[data-depth-known]').value='';updateProbe();});
@@ -303,12 +352,12 @@ export function mountDepthWorkbench({root,getConnection,getCapabilities=()=>null
   on('[data-depth-known]','input',updateProbe);on('[data-depth-3d]','toggle',updatePoints);
   for(const button of root.querySelectorAll('[data-depth-turn]'))button.addEventListener('click',()=>viewer?.rotateYaw(button.dataset.depthTurn==='left'?.2:-.2),{signal});
   on('[data-depth-reset-view]','click',()=>viewer?.reset());
-  on('[data-depth-save-ply]','click',()=>{if(sequence)download(`depth-frame-${sequence.frames[index].index}.ply`,new Blob([exportDepthFramePLY(sequence.frames[index],range,{sourceSha256:sequence.source.sha256})],{type:'text/plain'}));});
+  on('[data-depth-save-ply]','click',()=>{if(sequence)download(`depth-frame-${visibleFrame.index}.ply`,new Blob([exportDepthFramePLY(visibleFrame,range,{sourceSha256:sequence.source.sha256,zedConfidenceMax:sequence.zed?maxConfidence:null})],{type:'text/plain'}));});
   on('[data-depth-save-json]','click',()=>{if(sequence)download('depth-sequence.json',new Blob([rawBytes??JSON.stringify(sequence)],{type:'application/json'}));});
-  on('[data-depth-save-project]','click',()=>void attempt(()=>{if(!sequence)throw Error('Open a depth review first.');if(!saveToProject)throw Error('Project saving is unavailable in this view.');return saveToProject({name:'brainsnn-depth-review.json',content_text:JSON.stringify(depthReviewSummary(sequence,{artifactSha256:artifactSha,selectedFrame:index,sourceMatched}),null,2)});}));
+  on('[data-depth-save-project]','click',()=>void attempt(()=>{if(!sequence)throw Error('Open a depth review first.');if(!saveToProject)throw Error('Project saving is unavailable in this view.');return saveToProject({name:'brainsnn-depth-review.json',content_text:JSON.stringify(summary(),null,2)});}));
   on('[data-depth-clear]','click',clearReview);refresh();
   return {refresh,open(){shown=true;refresh();updatePoints();},suspend(){shown=false;epoch++;preparing?.abort();},openResult,
-    isActive:()=>!!preparing||runner.isActive(),getReport:()=>sequence?depthReviewSummary(sequence,{artifactSha256:artifactSha,selectedFrame:index,sourceMatched}):null,
+    isActive:()=>!!preparing||runner.isActive(),getReport:()=>sequence?summary():null,
     async clear(){await cancelWork();clearReview();sourceBindings=new WeakMap();$('[data-depth-source]').value='';$('[data-depth-consent]').checked=false;renderControls();},
     dispose(){disposed=true;epoch++;paintEpoch++;preparing?.abort();runner.dispose();abort.abort();viewer?.destroy();}};
 }
