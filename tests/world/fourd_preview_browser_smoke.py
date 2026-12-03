@@ -118,7 +118,7 @@ def verify(browser, origin, folder, output, width):
     expect(result).to_be_hidden()
     page.wait_for_function("window.fourdReadState.cancelled === 1")
     assert page.evaluate("window.fourdReadState.frames") == ["frame_000000.ply"]
-    page.evaluate("File.prototype.stream = window.fourdOriginalStream")
+    page.evaluate("() => { File.prototype.stream = window.fourdOriginalStream; }")
     chooser.set_input_files(preview_files(folder / "object"))
     panel.locator("[data-open4dgs-import]").click()
     expect(status).to_contain_text("Local scene opened")

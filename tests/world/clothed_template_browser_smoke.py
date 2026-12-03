@@ -31,11 +31,11 @@ def run(browser, origin, name, width):
     panel = page.locator("#layer-panel-clothedtemplate")
     expect(panel).to_be_visible(timeout=15000)
     # An unavailable local worker must release the controls and leave no export.
-    page.evaluate("window.testTemplateWorker=window.Worker;window.Worker=class{constructor(){throw Error('Authored worker unavailable')}}")
+    page.evaluate("() => { window.testTemplateWorker=window.Worker;window.Worker=class{constructor(){throw Error('Authored worker unavailable')}}; }")
     panel.locator("[data-clothed-example]").click()
     expect(panel.locator("[data-clothed-status]")).to_contain_text("Authored worker unavailable")
     expect(panel.locator("[data-clothed-example]")).to_be_enabled()
-    page.evaluate("window.Worker=window.testTemplateWorker;delete window.testTemplateWorker")
+    page.evaluate("() => { window.Worker=window.testTemplateWorker;delete window.testTemplateWorker; }")
     panel.locator("[data-clothed-example]").click()
     status = panel.locator("[data-clothed-status]")
     expect(status).to_contain_text("Template and clothing opened", timeout=30000)
