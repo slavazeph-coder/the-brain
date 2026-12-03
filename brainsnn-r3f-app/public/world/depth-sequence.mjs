@@ -19,7 +19,9 @@ export function validateDepthSequence(value){
   const sensor=value.engine===ZED_DEPTH_ENGINE;
   const hasConfidence=sensor||example&&value.zed!==undefined;
   const basis=sensor?'sensor-reported':example?'authored-fixture':'model-estimated';
-  assert(value.scale?.verified===false&&value.registration?.available===false,'This preview accepts unregistered depth only. Use the measured reconstruction workflow for registered geometry.');
+  assert(value.scale?.verified===false&&value.registration?.available===false,
+    sensor?'This ZED preview accepts unregistered camera-frame depth only. Use the measured reconstruction workflow for registered geometry.'
+      :'This preview accepts estimated, unregistered depth only. Use the measured reconstruction workflow for registered geometry.');
   assert(value.scale?.basis===basis,'Depth needs its declared scale basis.');
   assert((sensor?value.source?.kind==='sensor-frame':['image','video'].includes(value.source?.kind))&&typeof value.source.name==='string'&&(!sensor||value.source.name.length>0)&&value.source.name.length<=240,'Depth needs its original source identity.');
   assert(example?value.source.sha256===null:typeof value.source.sha256==='string'&&SHA.test(value.source.sha256),'Depth needs a SHA-256 for its original source.');

@@ -120,25 +120,113 @@ class DepthHandler(ShowcaseHandler):
         return self.send_json({'offset': len(self.server.uploaded)})
 
 
+def launch(pw, name):
+    options = {'headless': True}
+    if name == 'chromium':
+        options['args'] = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+        executable = os.environ.get('PLAYWRIGHT_CHROMIUM_PATH') or os.environ.get('BROWSER_EXECUTABLE')
+        if executable:
+            options['executable_path'] = executable
+    return getattr(pw, name).launch(**options)
+
+
+def allow_local(context, origin):
+    external = []
+
+    def local_only(route):
+        if route.request.url.startswith(origin + '/'):
+            route.continue_()
+        else:
+            external.append(route.request.url)
+            route.abort()
+
+    context.route('http**/*', local_only)
+    return external
+
+
+def exercise_zed(page, get):
+    get('zed-example').click()
+    expect(get('origin')).to_contain_text('AUTHORED EXAMPLE')
+    expect(get('zed-stats')).to_contain_text('Keep scores ≤ 100')
+    get('zed-threshold').fill('30')
+    expect(get('zed-stats')).to_contain_text('Keep scores ≤ 30')
+    with page.expect_download() as pending:
+        get('save-ply').click()
+    assert 'Authored ZED example optical-axis depth' in pending.value.path().read_text()
+
+    sensor_result = {
+        'schema': 'brainsnn.depth-sequence.v1', 'engine': 'zed-sdk-depth',
+        'source': {'kind': 'sensor-frame', 'name': 'sample.npz', 'sha256': 'a' * 64},
+        'model': {'repo': 'StereoLabs ZED SDK', 'license': 'External SDK terms'},
+        'units': 'm', 'coordinateFrame': 'camera-x-right-y-down-z-forward', 'depthConvention': 'camera-z',
+        'scale': {'basis': 'sensor-reported', 'verified': False}, 'registration': {'available': False},
+        'temporal': {'mode': 'external-sensor-frame'}, 'provenance': {'inferenceExecuted': False},
+        'zed': {'calibration': 'sdk-rectified-left', 'captureOrigin': 'simulated', 'originalUnits': 'm', 'samplingStride': 1},
+        'frames': [{'index': 0, 'timestampBasis': 'not-available', 'timeSeconds': None,
+                    'width': 2, 'height': 2, 'inputWidth': 2, 'inputHeight': 2,
+                    'camera': {'fx': 2, 'fy': 2, 'cx': 0.5, 'cy': 0.5},
+                    'depth': [2, 4, None, 1], 'zedConfidence': [18, 90, 42, None]}],
+    }
+    sensor_bytes = json.dumps(sensor_result).encode()
+    get('zed-file').set_input_files({'name': 'sensor-depth.json', 'mimeType': 'application/json', 'buffer': sensor_bytes})
+    expect(get('status')).to_contain_text('ZED depth opened locally')
+    expect(get('basis')).to_contain_text('simulated')
+    expect(get('badge')).to_have_text('Sensor-reported metres')
+    expect(get('valid')).to_have_text('2 / 4')
+    get('zed-threshold').fill('30')
+    expect(get('valid')).to_have_text('1 / 4')
+    depth = get('map')
+    bounds = depth.bounding_box()
+    depth.click(position={'x': bounds['width'] * 0.75, 'y': bounds['height'] * 0.25})
+    expect(get('probe')).to_contain_text('depth withheld by the confidence filter')
+    expect(get('probe')).to_contain_text('ZED confidence 90 / 100')
+    with page.expect_download() as pending:
+        get('save-ply').click()
+    sensor_ply = pending.value.path().read_text()
+    assert 'zed_confidence_max 30' in sensor_ply and 'element vertex 1' in sensor_ply
+    with page.expect_download() as pending:
+        get('save-json').click()
+    assert pending.value.path().read_bytes() == sensor_bytes
+
+
+def smoke_zed(origin, output):
+    reports = []
+    engines = os.environ.get('WORLD_BROWSERS', 'chromium,webkit').split(',')
+    with sync_playwright() as pw:
+        for name in engines:
+            browser = launch(pw, name)
+            for width in (1360, 390):
+                context = browser.new_context(viewport={'width': width, 'height': 1000}, reduced_motion='reduce',
+                                              accept_downloads=True)
+                external = allow_local(context, origin)
+                page = context.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(origin + '/world/?nosw=1&open=depth-zed', wait_until='domcontentloaded')
+                panel = page.locator('#layer-panel-depth')
+                expect(panel).to_be_visible(timeout=20000)
+                exercise_zed(page, lambda key: panel.locator('[data-depth-' + key + ']'))
+                assert not errors, errors
+                assert not external, external
+                page.screenshot(path=output / f'zed-{name}-{width}.png')
+                reports.append({'browser': name, 'viewportWidth': width, 'fixture': 'authored-and-simulated',
+                                'confidenceFilter': True, 'pixelProbe': True, 'filteredPly': True,
+                                'originalDepthJson': True})
+                context.close()
+            browser.close()
+    evidence = json.dumps(reports, indent=2)
+    (output / 'zed-summary.json').write_text(evidence + '\n')
+    print(evidence)
+
+
 def smoke(origin, output, server):
     with sync_playwright() as pw:
-        options = {'headless': True, 'args': ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']}
-        if os.environ.get('BROWSER_EXECUTABLE'):
-            options['executable_path'] = os.environ['BROWSER_EXECUTABLE']
-        browser = pw.chromium.launch(**options)
+        browser = launch(pw, 'chromium')
         context = browser.new_context(viewport={'width': 1360, 'height': 1000}, reduced_motion='reduce', accept_downloads=True)
         page = context.new_page()
-        errors, external = [], []
+        errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-
-        def local_only(route):
-            if not route.request.url.startswith(origin + '/'):
-                external.append(route.request.url)
-                route.abort()
-            else:
-                route.continue_()
-
-        context.route('http**/*', local_only)
+        external = allow_local(context, origin)
         page.goto(origin + '/world/index.html?nosw=1#layer-tab-depth', wait_until='domcontentloaded')
         panel = page.locator('#layer-panel-depth')
         expect(panel).to_be_visible(timeout=20000)
@@ -176,46 +264,7 @@ def smoke(origin, output, server):
         expect(popup.locator('#save-handoff')).to_be_disabled()
         popup.close()
 
-        get('zed-example').click()
-        expect(get('origin')).to_contain_text('AUTHORED EXAMPLE')
-        expect(get('zed-stats')).to_contain_text('Keep scores ≤ 100')
-        get('zed-threshold').fill('30')
-        expect(get('zed-stats')).to_contain_text('Keep scores ≤ 30')
-        with page.expect_download() as pending:
-            get('save-ply').click()
-        assert 'Authored ZED example optical-axis depth' in pending.value.path().read_text()
-
-        sensor_result = {
-            'schema': 'brainsnn.depth-sequence.v1', 'engine': 'zed-sdk-depth',
-            'source': {'kind': 'sensor-frame', 'name': 'sample.npz', 'sha256': 'a' * 64},
-            'model': {'repo': 'StereoLabs ZED SDK', 'license': 'External SDK terms'},
-            'units': 'm', 'coordinateFrame': 'camera-x-right-y-down-z-forward', 'depthConvention': 'camera-z',
-            'scale': {'basis': 'sensor-reported', 'verified': False}, 'registration': {'available': False},
-            'temporal': {'mode': 'external-sensor-frame'}, 'provenance': {'inferenceExecuted': False},
-            'zed': {'calibration': 'sdk-rectified-left', 'captureOrigin': 'simulated', 'originalUnits': 'm', 'samplingStride': 1},
-            'frames': [{'index': 0, 'timestampBasis': 'not-available', 'timeSeconds': None,
-                        'width': 2, 'height': 2, 'inputWidth': 2, 'inputHeight': 2,
-                        'camera': {'fx': 2, 'fy': 2, 'cx': 0.5, 'cy': 0.5},
-                        'depth': [2, 4, None, 1], 'zedConfidence': [18, 90, 42, None]}],
-        }
-        sensor_bytes = json.dumps(sensor_result).encode()
-        get('zed-file').set_input_files({'name': 'sensor-depth.json', 'mimeType': 'application/json', 'buffer': sensor_bytes})
-        expect(get('status')).to_contain_text('ZED depth opened locally')
-        expect(get('basis')).to_contain_text('simulated')
-        expect(get('badge')).to_have_text('Sensor-reported metres')
-        expect(get('valid')).to_have_text('2 / 4')
-        get('zed-threshold').fill('30')
-        expect(get('valid')).to_have_text('1 / 4')
-        depth.click(position={'x': depth.bounding_box()['width'] * 0.75, 'y': depth.bounding_box()['height'] * 0.25})
-        expect(get('probe')).to_contain_text('depth withheld by the confidence filter')
-        expect(get('probe')).to_contain_text('ZED confidence 90 / 100')
-        with page.expect_download() as pending:
-            get('save-ply').click()
-        sensor_ply = pending.value.path().read_text()
-        assert 'zed_confidence_max 30' in sensor_ply and 'element vertex 1' in sensor_ply
-        with page.expect_download() as pending:
-            get('save-json').click()
-        assert pending.value.path().read_bytes() == sensor_bytes
+        exercise_zed(page, get)
 
         # Full connected service flow: capability gate, explicit source consent,
         # actual chunk upload, job, ticket, checksum validation and result reopening.
@@ -347,6 +396,7 @@ def smoke(origin, output, server):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--zed-only', action='store_true', help='run ZED review on desktop and phone')
     args = parser.parse_args()
     server = StaticServer(('127.0.0.1', 0), partial(DepthHandler, directory=str(PUBLIC)))
     server.depth_source, server.depth_result = fixture()
@@ -356,7 +406,11 @@ def main():
         with TemporaryDirectory() as temporary:
             output = args.out or Path(temporary)
             output.mkdir(parents=True, exist_ok=True)
-            smoke(f'http://127.0.0.1:{server.server_port}', output, server)
+            origin = f'http://127.0.0.1:{server.server_port}'
+            if args.zed_only:
+                smoke_zed(origin, output)
+            else:
+                smoke(origin, output, server)
     finally:
         server.shutdown()
 

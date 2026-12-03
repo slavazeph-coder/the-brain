@@ -155,12 +155,13 @@ jobs:
         run: |
           python tests/world/spatial_review_browser_smoke.py
           python tests/world/gaussian_material_browser_smoke.py
-      - name: Field recordings, site replay and simulation mesh on desktop and phone
+      - name: Field recordings, ZED depth, site replay and simulation mesh on desktop and phone
         timeout-minutes: 5
         env:
           WORLD_BROWSERS: chromium,webkit
         run: |
           python tests/world/field_recording_browser_smoke.py
+          python tests/world/depth_workbench_browser_smoke.py --zed-only --out output/playwright/world/zed-depth
           python tests/world/site_timeline_browser_smoke.py
           python tests/world/mesh_readiness_browser_smoke.py
       - name: Retain spatial and material browser evidence
@@ -172,6 +173,7 @@ jobs:
             output/playwright/world/spatial-review/
             output/playwright/world/gaussian-materials/
             output/playwright/world/field-recording/
+            output/playwright/world/zed-depth/
             output/playwright/world/site-timeline/
             output/playwright/world/mesh-readiness/
           if-no-files-found: warn

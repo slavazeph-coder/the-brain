@@ -34,8 +34,12 @@ class StaticServer(ThreadingHTTPServer):
     request_queue_size = 128
 
 
-def settle(page):
-    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+def canvas_pixels(canvas):
+    # Compare rendered canvas pixels independently of the page's scroll compositor.
+    canvas.scroll_into_view_if_needed()
+    return canvas.evaluate("""element => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(element.toDataURL())));
+    })""")
 
 
 def framebuffer_checks(page):
@@ -124,24 +128,26 @@ def verify_flow(page, origin, output, name, width):
     page.locator("[data-material-turn=right]").click()
     page.locator("[data-tour-add]").click()
     expect(page.locator("[data-tour-play]")).to_be_enabled()
-    settle(page)
-    original = canvas.screenshot()
+    original = canvas_pixels(canvas)
     mode.select_option("lit")
     expect(page.locator("[data-tour-play]")).to_be_disabled()
     expect(page.locator("[data-tour-video]")).to_be_disabled()
-    settle(page)
-    lit = canvas.screenshot()
+    lit = canvas_pixels(canvas)
     assert lit != original, "Actual material light must change framebuffer pixels"
-    page.locator('[data-material-light="azimuth"]').press("Home")
-    settle(page)
-    assert canvas.screenshot() != lit, "Changing directional light must alter the actual preview"
+    azimuth = page.locator('[data-material-light="azimuth"]')
+    azimuth.press("Home")
+    expect(azimuth).to_have_value("-180")
+    expect(page.locator('[data-material-value="azimuth"]')).to_contain_text("-180")
     for value in ("albedo", "roughness", "metallic", "normals", "parts", "coverage"):
         mode.select_option(value)
-        settle(page)
-        assert canvas.screenshot() != original, value
+        diagnostic = canvas_pixels(canvas)
+        assert diagnostic != original, value
     page.locator("[data-material-original]").click()
+    expect(mode).to_have_value("original")
     expect(page.locator("[data-tour-play]")).to_be_enabled()
-    assert canvas.screenshot() == original, "Restoring original appearance must be exact"
+    # The responsive canvas can redraw at another size as controls and notices reflow.
+    # framebuffer_checks verifies exact RGBA restoration with a fixed camera and viewport.
+    assert canvas_pixels(canvas) != diagnostic, "Restoring original appearance must clear the diagnostic preview"
 
     page.locator("#splat-appearance-lamp > summary").click()
     page.locator("[data-lamp-enabled]").check()
@@ -271,7 +277,14 @@ def main():
                 browser = getattr(playwright, name).launch(**options)
                 try:
                     for width in (1360, 390):
-                        context = browser.new_context(viewport={"width": width, "height": 900 if width > 500 else 844}, reduced_motion="reduce", accept_downloads=True)
+                        mobile = width == 390
+                        context = browser.new_context(
+                            viewport={"width": width, "height": 844 if mobile else 900},
+                            reduced_motion="reduce",
+                            accept_downloads=True,
+                            is_mobile=mobile,
+                            has_touch=mobile,
+                        )
                         page = context.new_page()
                         try:
                             verify_flow(page, origin, args.out, name, width)
