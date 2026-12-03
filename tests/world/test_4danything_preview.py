@@ -42,3 +42,16 @@ def test_reject_track_mismatch_and_no_partial_publish(tmp_path):
     with pytest.raises(ValueError,match="track positions"):
         mod.convert(tmp_path,tmp_path/"bad",fps=12,max_points=2)
     assert not (tmp_path/"bad").exists()
+
+
+def test_research_runner_requires_explicit_consent_and_bounded_extraction(tmp_path,monkeypatch):
+    import sys
+    monkeypatch.syspath_prepend(str(ROOT/"scripts/world-4danything"))
+    import run_research_clip as runner
+    with pytest.raises(ValueError,match="research"):
+        runner.run(tmp_path/"source.mp4",tmp_path,tmp_path/"python",tmp_path/"job")
+    with pytest.raises(ValueError,match="32 frames"):
+        runner.frame_command(tmp_path/"source.mp4",tmp_path,8,33)
+    cmd=runner.frame_command(tmp_path/"source.mp4",tmp_path,8,16)
+    assert cmd[cmd.index("-frames:v")+1]=="16"
+    assert cmd[cmd.index("-vf")+1].startswith("fps=8,scale=")
