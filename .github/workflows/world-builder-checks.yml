@@ -117,12 +117,13 @@ jobs:
           retention-days: 7
   spatial-material-contracts:
     runs-on: ubuntu-24.04
+    container:
+      # Keep system packages and browser revisions together without per-run apt downloads.
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: "3.12"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
@@ -140,14 +141,6 @@ jobs:
         run: |
           node --test tests/world/field-recording-*.test.mjs tests/world/mesh-readiness.test.mjs tests/world/site-timeline.test.mjs tests/world/zed-depth.test.mjs
           python -m pytest -q tests/world/test_zed_depth_export.py tests/world/test_beckmann_handoff.py
-      - name: Restore review browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: ~/.cache/ms-playwright
-          key: world-browsers-ubuntu-24.04-${{ hashFiles('tests/world/requirements-ci.txt') }}
-      - name: Install browser binaries and system dependencies
-        timeout-minutes: 7
-        run: python -m playwright install --with-deps chromium webkit
       - name: Actual workers, WebGL materials, geometry results and source ZIPs on desktop and phone
         timeout-minutes: 5
         env:
