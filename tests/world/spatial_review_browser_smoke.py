@@ -73,6 +73,29 @@ def source_map_binding(page):
     expect(panel.locator("[data-spatial-stale]")).to_be_visible()
     expect(panel.locator("[data-spatial-download]")).to_be_disabled()
     expect(panel.locator("[data-spatial-run]")).to_be_disabled()
+    panel.locator("[data-spatial-world]").click()
+    expect(panel.locator("[data-spatial-status]")).to_contain_text("Layer opened", timeout=30000)
+    panel.locator("[data-spatial-run]").click()
+    save = panel.locator("[data-spatial-download]")
+    expect(save).to_be_enabled(timeout=30000)
+    downloads = []
+    page.on("download", downloads.append)
+    page.evaluate("""() => {
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(message,...args){
+        if(message.operation!=='bundle')return post.call(this,message,...args);
+        Worker.prototype.postMessage=post;
+        const worker=this;
+        window.releaseSpatialBundle=()=>post.call(worker,message,...args);
+      };
+    }""")
+    save.click()
+    page.wait_for_function("() => typeof window.releaseSpatialBundle === 'function'")
+    page.evaluate("() => {window.spatialTestWorld.objects[0].h=8;window.releaseSpatialBundle();delete window.releaseSpatialBundle;}")
+    expect(panel.locator("[data-spatial-stale]")).to_be_visible(timeout=30000)
+    expect(save).to_be_disabled()
+    assert not downloads, "A map change while the worker bundles the previous review must suppress the download"
+    page.remove_listener("download", downloads.append)
     page.evaluate("() => {window.spatialTestCleanup();delete window.spatialTestWorld;delete window.spatialTestController;delete window.spatialTestCleanup;}")
 
 
@@ -103,6 +126,7 @@ def run(browser, origin, name, width):
         assert receipt["stats"]["rayCounts"]["unknown"] > 0
         assert receipt["stats"]["rayCounts"]["unobserved"] > 0
         assert panel.locator("[data-spatial-operation]").input_value() == "visibility"
+        assert panel.locator("[data-spatial-range]").evaluate("e=>e.checkValidity()"), "The authored range must remain valid for a rerun"
         canvas = panel.locator("[data-spatial-canvas]")
         picture = Image.open(io.BytesIO(canvas.screenshot())).convert("RGB")
         assert max(ImageStat.Stat(picture).var) > 20, "The actual geometry preview is blank"

@@ -18,7 +18,7 @@ export const spatialReviewPanel=`<section id="layer-panel-spatial" role="tabpane
       <label>Operation<select data-spatial-operation><option value="buffer">Buffer selected features</option><option value="select">Select features touching a mask</option><option value="clip">Clip polygons to a mask</option><option value="union">Merge selected polygons</option><option value="visibility">Review visibility</option></select></label>
       <label data-spatial-mask-field hidden>Mask polygon<select data-spatial-mask></select></label>
       <div data-spatial-buffer-fields>${field('distance','Buffer distance · m',2,-1000,1000,'.1')}<p class="layer-note">Positive values expand features; negative values erode polygons. Zero produces no buffer.</p></div>
-      <div data-spatial-sensor-fields hidden><h4>Sensor and sight-line settings</h4><div class="spatial-number-grid">${field('east','Sensor X / East · m',0,-10000000,10000000,'any')}${field('north','Sensor Y / North · m',-8,-10000000,10000000,'any')}${field('height','Sensor height · m',1.5,-1000,2000,'.1')}${field('heading','Heading · ° from +Y',0,-360,360,'1')}${field('fov','Horizontal field of view · °',90,1,360,'1')}${field('range','Range · m',30,.1,5000,'.5')}${field('target-height','Ray endpoint height · m',1.5,-1000,2000,'.1')}${field('rays','Sampled rays',91,2,256,'1')}</div><p class="layer-note">Heading turns clockwise from +Y. Range and reported distances are horizontal plan distances. Rays interpolate from sensor height to endpoint height in the same local datum. You can also click the plan to place the sensor.</p></div>
+      <div data-spatial-sensor-fields hidden><h4>Sensor and sight-line settings</h4><div class="spatial-number-grid">${field('east','Sensor X / East · m',0,-10000000,10000000,'any')}${field('north','Sensor Y / North · m',-8,-10000000,10000000,'any')}${field('height','Sensor height · m',1.5,-1000,2000,'.1')}${field('heading','Heading · ° from +Y',0,-360,360,'1')}${field('fov','Horizontal field of view · °',90,1,360,'1')}${field('range','Range · m',30,.1,5000,'any')}${field('target-height','Ray endpoint height · m',1.5,-1000,2000,'.1')}${field('rays','Sampled rays',91,2,256,'1')}</div><p class="layer-note">Heading turns clockwise from +Y. Range and reported distances are horizontal plan distances. Rays interpolate from sensor height to endpoint height in the same local datum. You can also click the plan to place the sensor.</p></div>
       <button type="button" class="primary" data-spatial-run>Run spatial review</button><p class="layer-note" data-spatial-dirty hidden>Settings changed. Run the review again before saving.</p>
     </div></div>
     <div class="spatial-stats" data-spatial-stats aria-label="Spatial review results"></div><p class="layer-note" data-spatial-result-note></p>
@@ -70,7 +70,8 @@ export function mountSpatialReview({root,signal,getWorld=()=>null}){
         else{const file=$('[data-spatial-file]').files[0];bytes=await readFile(file,token);name=file.name;coordinates=$('[data-spatial-coordinates]').value;}
         if(token!==epoch||disposed)return;response=await request('open',{bytes,options:{name,coordinates}},[bytes]);
       }
-      if(token!==epoch||disposed)return;sourceWorld=mapKey;present(response,{newLayer:true});say(kind==='example'?'Authored intersection opened. Choose features and run a spatial review.':'Layer opened. Review the coordinate declaration before analysis.');
+      if(token!==epoch||disposed)return;sourceWorld=mapKey;present(response,{newLayer:true});refresh();if(stale)return;
+      say(kind==='example'?'Authored intersection opened. Choose features and run a spatial review.':'Layer opened. Review the coordinate declaration before analysis.');
     }catch(error){if(token===epoch&&!disposed&&error.name!=='AbortError'){cancel();say(error.message,true);}}
     finally{if(token===epoch&&!disposed){busy=false;lock();}}
   }
@@ -79,7 +80,8 @@ export function mountSpatialReview({root,signal,getWorld=()=>null}){
   function settings(){const operation=$('[data-spatial-operation]').value,selected=selection();if(!selected.length)throw Error('Select at least one feature.');const value={operation,featureIds:selected};if(operation==='buffer'){value.distanceM=number('distance');if(value.distanceM===0)throw Error('Use a non-zero buffer distance.');}if(['select','clip'].includes(operation)){const mask=$('[data-spatial-mask]').value;if(!mask)throw Error('Choose a polygon mask.');value.maskIds=[mask];}if(operation==='visibility')value.sensor={position:[number('east'),number('north'),number('height')],headingDeg:number('heading'),horizontalFovDeg:number('fov'),rangeM:number('range'),targetHeightM:number('target-height'),rayCount:number('rays')};return value;}
   async function operate(operation){
     refresh();if(busy||!current||stale)return;let extra;try{extra=operation==='analyse'?{settings:settings()}:{};if(operation==='project'){const lon=$('[data-spatial-origin-lon]').value,lat=$('[data-spatial-origin-lat]').value;if(lon||lat){if(!lon||!lat)throw Error('Supply both origin coordinates, or leave both empty.');extra.options={origin:[number('origin-lon'),number('origin-lat')]};}}}catch(error){say(error.message,true);return;}const token=++epoch;
-    try{resetResult();busy=true;lock();say(operation==='project'?'Projecting this bounded site into a local metre frame…':'Computing the selected geometry review…');const response=await request(operation,extra);if(token!==epoch||disposed)return;present(response,{newLayer:operation==='project'});say(operation==='project'?'Projection ready. The original geographic source is retained.':'Spatial review complete. Inspect the result and save its source evidence.');}
+    try{resetResult();busy=true;lock();say(operation==='project'?'Projecting this bounded site into a local metre frame…':'Computing the selected geometry review…');const response=await request(operation,extra);if(token!==epoch||disposed)return;
+      refresh();if(stale)return;present(response,{newLayer:operation==='project'});say(operation==='project'?'Projection ready. The original geographic source is retained.':'Spatial review complete. Inspect the result and save its source evidence.');}
     catch(error){if(token===epoch&&!disposed&&error.name!=='AbortError'){cancel();say(error.message,true);}}
     finally{if(token===epoch&&!disposed){busy=false;lock();}}
   }
@@ -129,7 +131,17 @@ export function mountSpatialReview({root,signal,getWorld=()=>null}){
   for(const [selector,value]of[['[data-spatial-select-all]',true],['[data-spatial-select-none]',false]])on(selector,'click',()=>{for(const box of panel.querySelectorAll('[data-spatial-feature]'))box.checked=value;changed();});
   on('[data-spatial-show-original]','change',draw);on('[data-spatial-fit]','click',draw);
   on('[data-spatial-canvas]','click',event=>{if(!transform||!current?.info.metricReady||busy||stale||$('[data-spatial-operation]').value!=='visibility')return;const rect=canvas.getBoundingClientRect(),p=transform.world(event.clientX-rect.left,event.clientY-rect.top);$('[data-spatial-east]').value=p[0].toFixed(3);$('[data-spatial-north]').value=p[1].toFixed(3);changed();});
-  on('[data-spatial-download]','click',async()=>{refresh();if(busy||dirty||stale||!current?.receipt)return;const token=epoch;busy=true;lock();try{const {blob}=await request('bundle');if(token!==epoch||disposed)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='spatial-review.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);say('Saved the original source, operation result and review evidence.');}catch(error){if(token===epoch&&!disposed&&error.name!=='AbortError'){cancel();say(error.message,true);}}finally{if(token===epoch&&!disposed){busy=false;lock();}}});
+  on('[data-spatial-download]','click',async()=>{
+    refresh();if(busy||dirty||stale||!current?.receipt)return;
+    const token=epoch;busy=true;lock();
+    try{
+      const {blob}=await request('bundle');if(token!==epoch||disposed)return;
+      refresh();if(stale)return;
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='spatial-review.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      say('Saved the original source, operation result and review evidence.');
+    }catch(error){if(token===epoch&&!disposed&&error.name!=='AbortError'){cancel();say(error.message,true);}}
+    finally{if(token===epoch&&!disposed){busy=false;lock();}}
+  });
   const observer=new ResizeObserver(draw);observer.observe(canvas);signal.addEventListener('abort',()=>{disposed=true;observer.disconnect();cancel();},{once:true});lock();
   return {open(){refresh();draw();},refresh,clear(){cancel();say('Review cleared. Choose a source to begin.');},suspend(){if(busy){cancel();say('Pending work cancelled when you changed tools. Reopen the layer to continue.');}},dispose(){disposed=true;observer.disconnect();cancel();}};
 }

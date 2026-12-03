@@ -39,6 +39,8 @@ Original colour and material diagnostics are separate. Source/axis/object/staged
 - Material tests independently derive GGX values, validate full/hidden rows, source mismatch, review tampering and conflicts. Renderer tests validate packed attribute rows and bounded display settings.
 - `spatial-material-contracts` is an early required workflow job inherited by the full main release. It checks reproducible kernel bytes and runs actual Chromium/WebKit desktop/phone flows with source ZIP/hash verification, WebGL pixels/sort/restoration, cancellation and capture restrictions.
 - The complete existing World Builder, project platform and production build gates remain in place. Live deploy verification also compares the new public asset bytes against the deployed commit.
+- The first hosted spatial smoke exposed a native number-input step mismatch: a 0.1 m minimum and 0.5 m step reject both the default and example range on rerun. The range now accepts valid decimal metres within the existing bounds. The keyboard smoke checks the newly inserted spatial tab before continuing through existing tabs.
+- Recheck workspace-map identity after each async worker reply before enabling a review or emitting a ZIP. The browser smoke exercises both a map changed before export and one changed while the old bundle is in flight.
 - Local Playwright binary installation was blocked by a 403; actual browser evidence comes from hosted CI, not a substituted static or mocked test.
 - `~/.ai-memory/memory-sync.sh` is absent in this environment. This note/index are synchronized in the same reviewed Git commit as the implementation.
 
