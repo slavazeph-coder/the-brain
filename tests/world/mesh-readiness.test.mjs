@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { EXAMPLE_NAME, EXAMPLE_OBJ, MESH_MAX_BYTES, inspectMeshReadiness } from '../../brainsnn-r3f-app/public/world/mesh-readiness-data.mjs';
+import { EXAMPLE_NAME, EXAMPLE_OBJ, MESH_MAX_BYTES, MESH_MAX_FACES, inspectMeshReadiness } from '../../brainsnn-r3f-app/public/world/mesh-readiness-data.mjs';
 
 const encode = text => new TextEncoder().encode(text);
 const tetrahedron = [
@@ -91,7 +91,24 @@ test('malformed, oversized and lossy inputs fail before a report can be exported
   assert.throws(() => local(tetrahedron, { name: 'wrong.ply' }), /triangulated .obj/);
   const inspect = bytes => inspectMeshReadiness(bytes, { name: 'surface.obj', provenance: 'local-file' });
   assert.throws(() => inspect(Uint8Array.of(0xC0, 0xAF)), /UTF-8/);
-  assert.throws(() => inspect(new Uint8Array(MESH_MAX_BYTES + 1)), /8 MiB/);
+  assert.throws(() => inspect(new Uint8Array(MESH_MAX_BYTES + 1)), /16 MiB/);
+  assert.throws(() => obj(tetrahedron + '\n' + 'f 1 2 3\n'.repeat(MESH_MAX_FACES - 3)), /150,000 triangle faces/);
+  assert.throws(() => obj(tetrahedron + '\n' + '#\n'.repeat(500000)), /500,000-line/);
+});
+
+test('a large textured OBJ binds every source byte and screens faces across material groups', () => {
+  const metadata = 'vn 0.0000000000000 0.0000000000000 1.0000000000000\r\n'.repeat(200000);
+  const source = [
+    tetrahedron, metadata, 'usemtl first', 'f 1 1 1\r'.repeat(100000),
+    'usemtl second', 'f 1 3 2',
+  ].join('\n');
+  const { report } = local(source);
+  assert.ok(report.source.bytes > 8 * 1024 * 1024);
+  assert.equal(report.source.sha256, createHash('sha256').update(source).digest('hex'));
+  assert.equal(report.topology.triangles, 100005);
+  assert.equal(report.topology.degenerateTriangles, 100000);
+  assert.equal(report.topology.duplicateTriangles, 1);
+  assert.equal(report.topology.nonManifoldEdges, 3);
 });
 
 test('all-degenerate and tiny samples produce bounded previews and honest empty shape statistics', () => {

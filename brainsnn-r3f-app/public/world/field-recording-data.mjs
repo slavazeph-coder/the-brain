@@ -237,17 +237,25 @@ function decompressLzf(input, outputLength) {
 }
 
 function readPcdBinary(bytes, layout, collect) {
-  const { mode, xyz, stride, count } = layout;
+  const { mode, xyz, stride, count, dataOffset } = layout;
   const size = stride * count;
   let data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const compressed = mode === 'binary_compressed';
+  let payloadEnd = size;
   if (compressed) {
-    requireValue(bytes.length >= 8 && data.getUint32(0, true) === bytes.length - 8 &&
-      data.getUint32(4, true) === size && size <= MAX_DECOMPRESSED_BYTES, 'The compressed PCD sizes do not match its declared point layout.');
-    data = new DataView(decompressLzf(bytes.subarray(8), size).buffer);
-  } else {
-    requireValue(bytes.length === size, 'The binary PCD size does not match its point count.');
+    requireValue(bytes.length >= 8 && data.getUint32(4, true) === size && size <= MAX_DECOMPRESSED_BYTES,
+      'The compressed PCD sizes do not match its declared point layout.');
+    payloadEnd = 8 + data.getUint32(0, true);
   }
+  // Legacy PCL Linux writers reserved a 4 KiB header page, then wrote the payload
+  // immediately after the actual header. Only its exact, zero-filled tail is padding.
+  if (bytes.length !== payloadEnd) {
+    const paddingLength = 4096 - dataOffset;
+    requireValue(paddingLength > 0 && bytes.length - payloadEnd === paddingLength &&
+      bytes.subarray(payloadEnd).every(byte => byte === 0),
+    compressed ? 'The compressed PCD sizes do not match its declared point layout.' : 'The binary PCD size does not match its point count.');
+  }
+  if (compressed) data = new DataView(decompressLzf(bytes.subarray(8, payloadEnd), size).buffer);
   for (let index = 0; index < count; index++) {
     const position = xyz.map(field => pcdScalar(data, compressed ? field.byteOffset * count + index * field.size : index * stride + field.byteOffset, field));
     collect(position, index);

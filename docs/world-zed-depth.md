@@ -14,7 +14,24 @@ browser, with no SDK, processing connection or upload.
    JSON to retain all supplied values. The project summary records the filter
    and the number of unavailable, withheld and visible samples.
 
-## Create the input on the SDK host
+## Export one frame from a recording
+
+On the GPU host with ZED SDK 5.6, matching `pyzed` and NumPy, choose the local SVO/SVO2 and its zero-based frame index. The playback command opens the recording on SDK GPU 0. For the Neural Max mode, prepare the model on that GPU before export. The command checks the local model status before opening the recording. Alternatively, `--depth-mode PERFORMANCE` uses the SDK's conventional stereo mode.
+
+```sh
+python scripts/world-zed-depth/export_svo_frame.py indoor.svo2 \
+  --frame 20 --capture-origin recorded --depth-mode NEURAL_MAX --out indoor-frame-20.zip
+```
+
+Extract the ZIP and open **review.json** in the depth workbench. **frame.npz** contains the full-resolution SDK depth and confidence arrays and matching rectified-left intrinsics. **receipt.json** identifies the original recording by SHA-256 and filename, preserves its zero-based frame index and SDK image timestamp in nanoseconds when available, and records the SDK version, depth mode, filtering settings and artifact hashes. The timestamp is stored as decimal text to preserve nanosecond precision. Keep the original recording for independent replay.
+
+The command seeks, grabs once, verifies the SDK returned the selected frame, then retrieves both rasters. Depth stabilization and hole filling are disabled. Both confidence thresholds are set to 100, while saturated-area removal stays enabled. Select `--units mm` to request millimetres from the SDK. The default is metres, and the review always uses metres. Declare `simulated` for synthetic inputs or `unspecified` for unknown origins.
+
+The exporter accepts recordings up to 16 GiB and frames up to 24 megapixels. It stages a private copy and prepares the completed ZIP beside the destination, which needs enough free space for the recording plus two copies of the retained frame. The destination filesystem must support hard links. Concurrent exports to the same filename preserve the first finished bundle.
+
+The SDK need only replay a file. [Stereolabs' camera recordings](https://support.stereolabs.com/articles/9966071424) include indoor and outdoor samples. The adapter tests use a fake SDK and the production browser parser. A recorded SDK run is required to qualify an actual capture and inference mode. The expected calls can be inspected in the [SDK recording export](https://github.com/stereolabs/zed-sdk/blob/b3aaef6/recording/export/svo/python/svo_export.py) and [Python 5.6 bindings](https://github.com/stereolabs/zed-python-api/blob/dd38c94bfd0d403978383f944c4ffcdbd82ee2c3/src/pyzed/sl.pyx).
+
+## Convert arrays from an existing SDK application
 
 Capture or replay an SVO/SVO2 in your existing ZED application, with its
 camera and SDK configuration. After a successful grab, retrieve depth and
@@ -60,9 +77,7 @@ confidence scores. Keep the NPZ alongside the generated JSON if you need to
 check the original export. The browser hashes the JSON it opens and treats
 the source hash and capture origin as declarations from the producer.
 
-The current review covers a single camera-local frame. It does not open
-SVO directly, execute Neural Max, identify traversable crop rows, or register
-the sample to a robot or world frame. Confidence values do not quantify
+The browser review covers a single camera-local frame. Playback and Neural Max execution live on the operator’s SDK host. Site registration, crop-row analysis and robot navigation require additional inputs. Confidence values do not quantify
 physical accuracy or establish obstacle clearance.
 
 Sources: [StereoLabs depth API](https://docs.stereolabs.com/docs/development/zed-sdk/modules/depth-sensing/using-the-api)

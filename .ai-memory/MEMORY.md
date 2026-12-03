@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [Field evidence in World Builder](../docs/world-field-review.md) — Dec 3: PCD/TUM/AprilTag review, ZED depth confidence, as-of site records, generated image provenance and simulation mesh diagnostics extend the spatial/material draft. Current qualification uses local authored or imported outputs.
+→ [Field evidence in World Builder](../docs/world-field-review.md) — Dec 3: #365 merged. Field import and whole-scan screening checked against PCL LMS400, TUM Freiburg, Stereolabs Sofa and Stanford Bunny. The [one-frame SVO exporter](../docs/world-zed-depth.md) preserves the original frame arrays and recording hash. Genuine ZED SDK/GPU playback still needs an operator run.
 
 → [Site geometry and Gaussian materials](world-spatial-materials-2026-12-03.md) — Dec 3: bounded polygon operations, explicit projection and height-aware visibility, plus source-bound material review and direct Gaussian relighting. CPU/browser execution; native cuGeo/4090 and unreleased Reason2Relight inference remain unqualified.
 

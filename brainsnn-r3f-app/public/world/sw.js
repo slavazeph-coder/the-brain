@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v80';
+const CACHE = 'world-shell-front-door-workbenches-v81';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
   './gaussian-material-data.mjs', './gaussian-material-ui.mjs', './gaussian-material-worker.mjs', './gaussian-material.css',
@@ -72,6 +72,13 @@ self.addEventListener('fetch', e => {
   }
   // /brand/ holds the shared brand layer the World imports (brand.css, fonts, brand-3d.mjs): served from the cache offline too.
   if (e.request.method !== 'GET' || url.origin !== location.origin || !(url.pathname.startsWith('/world/') || url.pathname.startsWith('/brand/') || SHARED.includes(url.pathname))) return;
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put(e.request, r.clone())); return r; })
+  const network = fetch(e.request);
+  e.waitUntil(network.then(response => {
+    if (!response.ok || response.status === 206) return;
+    // Clone before giving the client the body, even if opening the cache takes time.
+    const copy = response.clone();
+    return caches.open(CACHE).then(cache => cache.put(e.request, copy));
+  }).catch(() => {}));
+  e.respondWith(network
     .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
 });

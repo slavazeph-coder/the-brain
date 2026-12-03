@@ -1,9 +1,10 @@
 import { sha256 } from './projects-sha256.mjs';
 import { auditSurfaces } from './surface-audit.mjs';
 
-export const MESH_MAX_BYTES = 8 * 1024 * 1024;
+export const MESH_MAX_BYTES = 16 * 1024 * 1024;
 export const MESH_MAX_VERTICES = 150000;
-export const MESH_MAX_FACES = 100000;
+export const MESH_MAX_FACES = 150000;
+const MAX_OBJ_LINES = 500000;
 const MAX_ISSUE_EXAMPLES = 25;
 const DEFAULT_QUALITY_FLOOR = 0.15;
 
@@ -32,14 +33,17 @@ function parseTriangleObj(source) {
   const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
   const faceVertex = /^([+-]?[1-9]\d*)(?:\/(?:[+-]?[1-9]\d*)?(?:\/[+-]?[1-9]\d*)?)?$/;
   const supportedMetadata = new Set(['o', 'g', 's', 'vt', 'vn', 'mtllib', 'usemtl']);
-  const maxLines = 300001;
-  const lines = source.split(/\r\n?|\n/, maxLines);
-  if (lines.length === maxLines) throw new Error('OBJ exceeds the 300,000-line inspection limit.');
-
-  for (let offset = 0; offset < lines.length; offset++) {
-    const line = lines[offset].split('#', 1)[0].trim();
+  const lineBreak = /\r\n?|\n/g;
+  let position = 0;
+  let lineNumber = 0;
+  while (position < source.length) {
+    if (++lineNumber > MAX_OBJ_LINES) throw new Error('OBJ exceeds the 500,000-line inspection limit.');
+    const nextBreak = lineBreak.exec(source);
+    const raw = source.slice(position, nextBreak?.index ?? source.length);
+    position = nextBreak ? lineBreak.lastIndex : source.length;
+    const comment = raw.indexOf('#');
+    const line = (comment === -1 ? raw : raw.slice(0, comment)).trim();
     if (!line) continue;
-    const lineNumber = offset + 1;
     if (line.length > 4096) throw new Error('OBJ line ' + lineNumber + ' exceeds 4,096 characters.');
     const [record, ...values] = line.split(/\s+/);
     if (record === 'v') {
@@ -54,7 +58,7 @@ function parseTriangleObj(source) {
       positions.push(...point);
     } else if (record === 'f') {
       if (values.length !== 3) throw new Error('Triangulate the OBJ before screening. Face at line ' + lineNumber + ' needs three vertices.');
-      if (faceLines.length === MESH_MAX_FACES) throw new Error('OBJ exceeds 100,000 triangle faces.');
+      if (faceLines.length === MESH_MAX_FACES) throw new Error('OBJ exceeds 150,000 triangle faces.');
       for (const value of values) {
         const match = faceVertex.exec(value);
         if (!match || value.endsWith('/')) throw new Error('Invalid OBJ face index at line ' + lineNumber + '.');
@@ -119,10 +123,14 @@ function previewPaths(triangles, issues, bounds) {
   };
 }
 
-export function inspectMeshReadiness(sourceBytes, { name, provenance, qualityFloor = DEFAULT_QUALITY_FLOOR }) {
-  if (!(sourceBytes instanceof Uint8Array) || !sourceBytes.byteLength || sourceBytes.byteLength > MESH_MAX_BYTES) {
-    throw new Error('Choose a nonempty OBJ of 8 MiB or less.');
+export function validateMeshSize(bytes) {
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > MESH_MAX_BYTES) {
+    throw new Error('Choose a nonempty OBJ of 16 MiB or less.');
   }
+}
+
+export function inspectMeshReadiness(sourceBytes, { name, provenance, qualityFloor = DEFAULT_QUALITY_FLOOR }) {
+  validateMeshSize(sourceBytes instanceof Uint8Array ? sourceBytes.byteLength : 0);
   if (typeof name !== 'string' || !/\.obj$/i.test(name) || !['authored-example', 'local-file'].includes(provenance)) {
     throw new Error('Choose a triangulated .obj surface.');
   }
