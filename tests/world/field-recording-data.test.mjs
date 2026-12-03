@@ -65,6 +65,26 @@ test('binary-compressed PCD resolves field-major coordinates, including repeated
   assert.throws(() => parseCloud(Buffer.concat([header, prefix, Buffer.from([0, 0, 224, 14, 0])])), /compressed PCD sizes/);
 });
 
+test('legacy PCL binary writers may leave exactly the unused part of a 4 KiB header page as trailing zeros', () => {
+  const point = Buffer.alloc(12);
+  [1, 2, 3].forEach((value, index) => point.writeFloatLE(value, index * 4));
+  const prefix = Buffer.alloc(8);
+  prefix.writeUInt32LE(13);
+  prefix.writeUInt32LE(12, 4);
+  for (const mode of ['binary', 'binary_compressed']) {
+    const header = pcdHeader(mode, { points: 1 });
+    const payload = mode === 'binary' ? point : Buffer.concat([prefix, Buffer.from([11]), point]);
+    const exact = Buffer.concat([header, payload]);
+    const padded = Buffer.concat([exact, Buffer.alloc(4096 - header.length)]);
+    assert.deepEqual(parseCloud(padded).points, [[1, 3, -2]]);
+    assert.throws(() => parseCloud(padded.subarray(0, -1)), /PCD size/);
+    assert.throws(() => parseCloud(exact.subarray(0, -1)), /PCD size/);
+    assert.throws(() => parseCloud(Buffer.concat([padded, Buffer.alloc(1)])), /PCD size/);
+    padded[padded.length - 1] = 1;
+    assert.throws(() => parseCloud(padded), /PCD size/);
+  }
+});
+
 test('the preview thins deterministically, and source counts distinguish missing and retained points', () => {
   const pointCount = 75_001;
   const result = parseCloud(Buffer.concat([pcdHeader('ascii', { points: pointCount }),

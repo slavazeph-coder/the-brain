@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const root=new URL('../../brainsnn-r3f-app/public/world/',import.meta.url);
 test('the installed World Builder shell precaches every reconstruction audit import',()=>{
@@ -9,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v80/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v81/,'Changes to precache need a new cache version');
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
@@ -56,4 +57,48 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   }
   for(const name of ['project-review.mjs','project-review-ui.mjs','project-review.css','review-page.mjs','review.html'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the project review shell`);
   for(const name of ['facility-review.mjs','facility-review-ui.mjs','facility-review.css','playground-help.mjs','playground-icons.mjs','playground-controls.mjs','robot-setup.mjs','world-layer-tools.mjs','world-layer-tools.css','layer-preview.mjs','layer-job-client.mjs','biomechanics-preview.mjs','biomechanics-tool.mjs', 'camera-calibration-tool.mjs', 'camera-calibration-data.mjs', 'examples/camera-calibration/camera-setup.toml', 'examples/camera-calibration/example-walk.trc','examples/biomechanics/authored-pendulum.osim','examples/biomechanics/authored-motion.mot','examples/biomechanics/kinematics-options.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the linked review shell`);
+});
+
+test('a consumed field importer response is still available offline after a delayed cache write', async () => {
+  const location = new URL('https://world.test/world/');
+  const request = new Request(new URL('field-recording-data.mjs', location));
+  const entries = new Map();
+  let allowCache;
+  const cacheReady = new Promise(resolve => { allowCache = resolve; });
+  let online = true;
+  let handleFetch;
+  runInNewContext(readFileSync(new URL('sw.js', root), 'utf8'), {
+    URL, location,
+    self: { addEventListener(name, fn) { if (name === 'fetch') handleFetch = fn; } },
+    async fetch() {
+      if (!online) throw new TypeError('Offline');
+      return new Response('export const importer = 81;');
+    },
+    caches: {
+      open: () => cacheReady,
+      match: async key => entries.get(key.url)?.clone(),
+    },
+  });
+  function dispatch() {
+    let response;
+    const lifetime = [];
+    handleFetch({
+      request,
+      respondWith(promise) { response = promise; },
+      waitUntil(promise) { lifetime.push(promise); },
+    });
+    return { response, lifetime };
+  }
+
+  const first = dispatch();
+  const source = await (await first.response).text();
+  assert.equal(source, 'export const importer = 81;');
+  assert.equal(first.lifetime.length, 1, 'The worker must stay alive to refresh its cache');
+  allowCache({ put: async (key, value) => entries.set(key.url, new Response(await value.text())) });
+  await Promise.all(first.lifetime);
+
+  online = false;
+  const next = dispatch();
+  assert.equal(await (await next.response).text(), source);
+  await Promise.all(next.lifetime);
 });
