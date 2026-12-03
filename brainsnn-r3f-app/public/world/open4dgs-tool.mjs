@@ -1,21 +1,24 @@
-import {MAX_OPEN4DGS_METADATA_BYTES, createOpen4DGSSequence, openOpen4DGSTrigs, parseOpen4DGSMetadata} from './open4dgs-data.mjs';
+import {MAX_OPEN4DGS_METADATA_BYTES, MAX_OPEN4DGS_FRAME_BYTES, MAX_OPEN4DGS_POINTS, createOpen4DGSSequence, openOpen4DGSTrigs, parseOpen4DGSMetadata} from './open4dgs-data.mjs';
 import {createOpen4DGSPlayer} from './open4dgs-player.mjs';
 import {mountOpen4DCapture} from './open4d-capture.mjs';
+import {parsePLY} from './visual-geometry.mjs';
 
 const EXAMPLE_FRAMES = 16;
 const EXAMPLE_FOLDER = new URL('./examples/open4dgs/', import.meta.url);
 const METADATA_FILE = 'export_meta.json';
 const EXAMPLE_FRAME_LIMIT = 128 * 1024;
 const FRAME_NAMES = Array.from({length: EXAMPLE_FRAMES}, (_, frame) => `frame_${String(frame).padStart(6, '0')}.ply`);
+const FOUR_D_REVISION = '991f843e801118d13b226ad2b7a6b761d79027e9';
+const HASH = /^[a-f0-9]{64}$/;
 
 export const open4dgsPanel = `<section id="layer-panel-open4dgs" role="tabpanel" aria-labelledby="layer-tab-open4dgs" hidden>
-  <p>Play a moving 3D scene and look at it from another side. Try the studio example or open your own Open4DGS export.</p>
+  <p>Play a moving 3D scene and look at it from another side. Try the studio example or open an Open4DGS export or converted 4DAnything research preview.</p>
   <div class="layer-input-row">
     <label>Moving scene files
       <input type="file" multiple accept=".trigsbin,.json,.ply" data-open4dgs-files aria-describedby="open4dgs-import-help">
     </label>
   </div>
-  <p id="open4dgs-import-help" class="layer-note">Choose a single-clip .trigsbin file, or select export_meta.json and its numbered PLY frames together. Your files stay on this device. <a href="https://github.com/slavazeph-coder/the-brain/tree/main/scripts/world-open4dgs#open-a-large-scene" target="_blank" rel="noopener">Help with large scenes</a></p>
+  <p id="open4dgs-import-help" class="layer-note">Choose a single-clip .trigsbin file, or select export_meta.json and its numbered PLY frames together. For a converted 4DAnything preview, include 4danything-receipt.json. Your files stay on this device. <a href="https://github.com/slavazeph-coder/the-brain/tree/main/scripts/world-open4dgs#open-a-large-scene" target="_blank" rel="noopener">Help with large scenes</a></p>
   <div class="layer-toolbar">
     <button type="button" data-open4dgs-import disabled>Open my scene</button>
     <button type="button" class="primary" data-open4dgs-example>Try a moving example</button>
@@ -55,10 +58,92 @@ function decodeMetadata(bytes) {
   return parseOpen4DGSMetadata(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
 }
 
-async function metadataDigest(bytes) {
+function checkCancelled(signal) {
+  if (signal?.aborted) throw signal.reason ?? new DOMException('Scene import cancelled.', 'AbortError');
+}
+
+async function metadataDigest(bytes, signal) {
+  checkCancelled(signal);
   if (!globalThis.crypto?.subtle) return '';
   const digest = await crypto.subtle.digest('SHA-256', bytes);
+  checkCancelled(signal);
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function readLocalFile(file, limit, signal) {
+  checkCancelled(signal);
+  if (!Number.isSafeInteger(file?.size) || file.size < 1 || file.size > limit || typeof file.arrayBuffer !== 'function') {
+    throw Error('A selected scene file has an invalid size.');
+  }
+  // Blob streams let clearing/replacing an import stop a frame read. The
+  // fallback is for older File implementations; an in-flight read is checked
+  // before hashing and before starting any further work.
+  if (typeof file.stream !== 'function') {
+    const bytes = await file.arrayBuffer();
+    checkCancelled(signal);
+    if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== file.size) throw Error(`Could not read ${file.name}.`);
+    return bytes;
+  }
+  const reader = file.stream().getReader();
+  const abort = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', abort, {once: true});
+  const parts = [];
+  let size = 0;
+  try {
+    while (true) {
+      checkCancelled(signal);
+      const {value, done} = await reader.read();
+      checkCancelled(signal);
+      if (done) break;
+      if (!(value instanceof Uint8Array) || size + value.byteLength > file.size) throw Error(`Could not read ${file.name}.`);
+      size += value.byteLength;
+      parts.push(value);
+    }
+    if (size !== file.size) throw Error(`Could not read ${file.name}.`);
+    const bytes = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) { bytes.set(part, at); at += part.byteLength; }
+    checkCancelled(signal);
+    return bytes.buffer;
+  } finally {
+    signal?.removeEventListener('abort', abort);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+const objectRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const sourceBasename = value => typeof value === 'string' && value.length > 0 && value.length <= 255 &&
+  !['.', '..'].includes(value) && !/[\\/\x00-\x1f\x7f]/.test(value);
+
+function validate4DReceipt(receipt, metadata, frames) {
+  const fail = () => { throw Error('4DAnything receipt does not match the preview metadata.'); };
+  if (!objectRecord(receipt) || receipt.schema !== 'brainsnn.4danything.preview.v1' ||
+      receipt.sourceFormat !== '4DAnything' || receipt.referenceRevision !== FOUR_D_REVISION ||
+      !['object', 'camera'].includes(receipt.space) || receipt.fps !== metadata.fps || metadata.start_frame !== 0 ||
+      receipt.metricVerified !== false || receipt.collisionValidated !== false || receipt.inferenceExecuted !== false ||
+      receipt.retainedCorrespondenceChecked !== true || receipt.sourceModelIdentityVerified !== false ||
+      !Number.isSafeInteger(receipt.canonicalPointCount) || receipt.canonicalPointCount < 1 || receipt.canonicalPointCount > 200_000 ||
+      !Number.isSafeInteger(receipt.retainedPointCount) || receipt.retainedPointCount < 1 ||
+      receipt.retainedPointCount > Math.min(MAX_OPEN4DGS_POINTS, receipt.canonicalPointCount) ||
+      !metadata.per_frame_counts.every(count => count === receipt.retainedPointCount) ||
+      receipt.retainedRowRule !== 'floor(i * canonicalPointCount / retainedPointCount)' ||
+      receipt.correspondenceComparison !== 'exact retained float32 XYZ' ||
+      !['metadataSha256', 'sourceMetaSha256', 'sourceLayoutSha256', 'sourceTracksSha256', 'retainedRowsSha256']
+        .every(key => typeof receipt[key] === 'string' && HASH.test(receipt[key])) ||
+      !Array.isArray(receipt.frames) || receipt.frames.length !== metadata.n_frames || frames.length > 32) fail();
+  const byName = new Map(frames.map(file => [file.name, file]));
+  const names = new Set(), sources = new Set();
+  for (const [index, row] of receipt.frames.entries()) {
+    if (!objectRecord(row) || row.name !== `frame_${String(index).padStart(6, '0')}.ply` ||
+        names.has(row.name) || !sourceBasename(row.sourceFrame) || sources.has(row.sourceFrame) ||
+        !Number.isSafeInteger(row.bytes) || row.bytes < 1 || row.bytes > MAX_OPEN4DGS_FRAME_BYTES ||
+        byName.get(row.name)?.size !== row.bytes || typeof row.sha256 !== 'string' || !HASH.test(row.sha256) ||
+        typeof row.sourceSha256 !== 'string' || !HASH.test(row.sourceSha256)) fail();
+    names.add(row.name);
+    sources.add(row.sourceFrame);
+  }
+  return byName;
 }
 
 async function fetchExampleFile(name, limit, signal) {
@@ -82,19 +167,51 @@ async function fetchExampleFile(name, limit, signal) {
   return new File(parts, name);
 }
 
-async function loadFiles(files, authored = false) {
+export async function loadFiles(files, authored = false, {signal} = {}) {
+  checkCancelled(signal);
   if (files.length === 1 && files[0].name.toLowerCase().endsWith('.trigsbin')) {
-    return {sequence: await openOpen4DGSTrigs(files[0]), sourceName: files[0].name, format: 'Open4DGS TRiGS runtime binary'};
+    const sequence = await openOpen4DGSTrigs(files[0]);
+    checkCancelled(signal);
+    return {sequence, sourceName: files[0].name, format: 'Open4DGS TRiGS runtime binary'};
   }
   const metadata = files.filter(file => file.name === METADATA_FILE);
   if (metadata.length !== 1) throw Error('Choose one export_meta.json and its numbered PLY frames, or one .trigsbin file.');
   const [manifest] = metadata;
   if (!manifest.size || manifest.size > MAX_OPEN4DGS_METADATA_BYTES) throw Error('The export_meta.json file must be between 1 byte and 128 KiB.');
-  const bytes = await manifest.arrayBuffer();
-  const frames = files.filter(file => file !== manifest && file.name !== 'preview-provenance.json');
-  const sequence = createOpen4DGSSequence(frames, decodeMetadata(bytes));
+  const bytes = await readLocalFile(manifest, MAX_OPEN4DGS_METADATA_BYTES, signal);
+  const receipts=files.filter(file=>file.name==='4danything-receipt.json');
+  if(receipts.length>1)throw Error('Select one 4DAnything receipt.');
+  const frames = files.filter(file => file !== manifest && !['preview-provenance.json','4danything-receipt.json'].includes(file.name));
+  const decoded = decodeMetadata(bytes);
+  const sequence = createOpen4DGSSequence(frames, decoded);
+  if(receipts.length){
+    const receipt=receipts[0];
+    if(receipt.size<1||receipt.size>128*1024)throw Error('Invalid 4DAnything receipt size.');
+    const receiptBytes = await readLocalFile(receipt, MAX_OPEN4DGS_METADATA_BYTES, signal);
+    let r;
+    try { r = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(receiptBytes)); }
+    catch { throw Error('4DAnything receipt is not valid JSON.'); }
+    const byName = validate4DReceipt(r, decoded, frames);
+    const digest = await metadataDigest(bytes, signal);
+    if (!digest) throw Error('A secure browser with SHA-256 support is required to check this 4DAnything receipt.');
+    if (r.metadataSha256 !== digest) throw Error('4DAnything receipt does not match the preview metadata.');
+    const retainedIds = new DataView(new ArrayBuffer(r.retainedPointCount * 4));
+    for (let i = 0; i < r.retainedPointCount; i++) retainedIds.setUint32(i * 4, Math.floor(i * r.canonicalPointCount / r.retainedPointCount), true);
+    if (await metadataDigest(retainedIds.buffer, signal) !== r.retainedRowsSha256) throw Error('4DAnything receipt has inconsistent retained row IDs.');
+    for (const row of r.frames) {
+      const frameBytes = await readLocalFile(byName.get(row.name), MAX_OPEN4DGS_FRAME_BYTES, signal);
+      if (await metadataDigest(frameBytes, signal) !== row.sha256) throw Error('4DAnything preview frame hash mismatch.');
+      const parsed = parsePLY(frameBytes, {maxPoints: MAX_OPEN4DGS_POINTS});
+      if (parsed.kind !== 'gaussian-splat' || parsed.total !== r.retainedPointCount || parsed.skipped !== 0) {
+        throw Error('4DAnything frame data does not match its retained Gaussian count.');
+      }
+      checkCancelled(signal);
+    }
+    return {sequence, sourceName: '4DAnything research preview',
+      format: r.space + ' space · local receipt hashes matched; unsigned receipt, metric scale and source model unverified', digest};
+  }
   return {sequence, sourceName: authored ? 'Rolling light in a studio' : METADATA_FILE,
-    format: 'Open4DGS numbered Gaussian PLY frames', digest: await metadataDigest(bytes)};
+    format: 'Open4DGS numbered Gaussian PLY frames', digest: await metadataDigest(bytes, signal)};
 }
 
 export function mountOpen4DGSTool({root, signal}) {
@@ -215,7 +332,7 @@ export function mountOpen4DGSTool({root, signal}) {
   });
   on('[data-open4dgs-import]', 'click', () => {
     const files = Array.from(chooser.files);
-    if (files.length) void open('Local scene opened', () => loadFiles(files));
+    if (files.length) void open('Local scene opened', requestSignal => loadFiles(files, false, {signal: requestSignal}));
   });
   on('[data-open4dgs-example]', 'click', () => {
     chooser.value = '';
@@ -223,7 +340,7 @@ export function mountOpen4DGSTool({root, signal}) {
     void open('Rolling light in a studio', async requestSignal => {
       const manifest = await fetchExampleFile(METADATA_FILE, MAX_OPEN4DGS_METADATA_BYTES, requestSignal);
       const frames = await Promise.all(FRAME_NAMES.map(name => fetchExampleFile(name, EXAMPLE_FRAME_LIMIT, requestSignal)));
-      return loadFiles([manifest, ...frames], true);
+      return loadFiles([manifest, ...frames], true, {signal: requestSignal});
     });
   });
   on('[data-open4dgs-clear]', 'click', () => {

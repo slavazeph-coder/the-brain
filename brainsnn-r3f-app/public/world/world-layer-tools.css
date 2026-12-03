@@ -19,6 +19,16 @@ html[data-reading-size=large] .world-layer-tools label,html[data-reading-size=la
   overflow-wrap: anywhere;
 }
 
+.clothed-stage{height:clamp(300px,42vw,500px)}
+.clothed-wrap{overflow-wrap:anywhere;white-space:pre-line}
+.clothed-receipt{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}
+.clothed-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+.clothed-metrics>div{padding:14px;border:1px solid #334156;border-radius:10px;background:#0a1420}
+.clothed-metrics span,.clothed-metrics strong{display:block}
+.clothed-metrics span{font-size:13px;color:#afbdd1;margin-bottom:6px}
+.clothed-metrics strong{font-size:20px;color:#c6faf4;font-variant-numeric:tabular-nums}
+.world-layer-tools .clothed-error{color:#ffb3b3}
+
 .open4dgs-stage {
   box-sizing: border-box;
   height: clamp(220px, 38vw, 440px);

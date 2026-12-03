@@ -135,3 +135,102 @@ test('native runtime refuses unsupported clips, inconsistent byte ranges, and wr
   const valid = nativeFixture();
   await assert.rejects(openOpen4DGSTrigs(new File([valid.slice(0, valid.size - 1)], valid.name)), /section sizes/);
 });
+
+
+const {loadFiles} = await import('../../brainsnn-r3f-app/public/world/open4dgs-tool.mjs');
+const {createHash} = await import('node:crypto');
+const sha = async file => createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex');
+const receiptFile = receipt => new File([JSON.stringify(receipt)], '4danything-receipt.json');
+
+async function fourdFixture() {
+  const metadata = new File([JSON.stringify({...authoredMeta, start_frame: 0})], 'export_meta.json');
+  const frames = [ply(0, 2), ply(1, 5)];
+  const receipt = {schema: 'brainsnn.4danything.preview.v1', sourceFormat: '4DAnything',
+    referenceRevision: '991f843e801118d13b226ad2b7a6b761d79027e9',
+    metadataSha256: await sha(metadata), sourceMetaSha256: '1'.repeat(64), sourceLayoutSha256: '2'.repeat(64),
+    sourceTracksSha256: '3'.repeat(64), space: 'object', fps: authoredMeta.fps,
+    canonicalPointCount: 1, retainedPointCount: 1,
+    retainedRowRule: 'floor(i * canonicalPointCount / retainedPointCount)',
+    retainedRowsSha256: createHash('sha256').update(new Uint8Array(4)).digest('hex'),
+    correspondenceComparison: 'exact retained float32 XYZ',
+    metricVerified: false, collisionValidated: false, inferenceExecuted: false,
+    retainedCorrespondenceChecked: true, sourceModelIdentityVerified: false,
+    frames: await Promise.all(frames.map(async (file, index) => ({name: file.name, bytes: file.size,
+      sha256: await sha(file), sourceSha256: '4'.repeat(64), sourceFrame: `${String(index).padStart(4, '0')}.png`})))};
+  return {metadata, frames, receipt};
+}
+
+test('4DAnything preview verifies local file hashes without asserting source model identity', async () => {
+  const {metadata, frames: [a, b], receipt} = await fourdFixture();
+  const result = await loadFiles([b, metadata, receiptFile(receipt), a]);
+  assert.match(result.format, /local receipt hashes matched; unsigned receipt, metric scale and source model unverified/);
+  assert.equal((await result.sequence.loadFrame(1)).points[0], 5);
+  await assert.rejects(loadFiles([metadata, receiptFile(receipt), a, ply(1, 6)]), /frame hash mismatch/);
+  await assert.rejects(loadFiles([metadata, receiptFile({...receipt, sourceModelIdentityVerified: true}), a, b]), /does not match/);
+  const ordinary = await loadFiles([ply(12, 5), new File([JSON.stringify(authoredMeta)], 'export_meta.json'), ply(11, 2)]);
+  assert.match(ordinary.format, /^Open4DGS numbered/);
+  assert.equal((await ordinary.sequence.loadFrame(0)).frameNumber, 11);
+});
+
+test('4DAnything receipt rejects malformed objects and inconsistent metadata before reading frames', async () => {
+  const {metadata, frames, receipt} = await fourdFixture();
+  const invalid = [null, [], {...receipt, frames: [null, receipt.frames[1]]},
+    {...receipt, fps: receipt.fps + 1}, {...receipt, canonicalPointCount: 200001},
+    {...receipt, retainedPointCount: 2}, {...receipt, retainedPointCount: true},
+    {...receipt, sourceTracksSha256: null}, {...receipt, metricVerified: true},
+    {...receipt, inferenceExecuted: true}, {...receipt, frames: [...receipt.frames].reverse()},
+    {...receipt, frames: [{...receipt.frames[0], bytes: String(frames[0].size)}, receipt.frames[1]]},
+    {...receipt, frames: [{...receipt.frames[0], sourceFrame: '../source.png'}, receipt.frames[1]]},
+    {...receipt, frames: [receipt.frames[0], {...receipt.frames[1], sourceFrame: receipt.frames[0].sourceFrame}]}];
+  let reads = 0;
+  const lazy = frames.map(file => ({name: file.name, size: file.size, arrayBuffer() { reads++; return file.arrayBuffer(); }}));
+  for (const malformed of invalid) await assert.rejects(loadFiles([metadata, receiptFile(malformed), ...lazy]), /4DAnything receipt does not match/);
+  assert.equal(reads, 0, 'Malformed receipts must fail before frame reads');
+  await assert.rejects(loadFiles([metadata, new File(['{bad'], '4danything-receipt.json'), ...frames]), /not valid JSON/);
+  await assert.rejects(loadFiles([metadata, new File([new Uint8Array([255])], '4danything-receipt.json'), ...frames]), /not valid JSON/);
+  await assert.rejects(loadFiles([metadata, receiptFile(receipt), receiptFile(receipt), ...frames]), /one 4DAnything receipt/);
+  await assert.rejects(loadFiles([metadata, new File([' '.repeat(128 * 1024 + 1)], '4danything-receipt.json'), ...frames]), /receipt size/);
+});
+
+test('4DAnything import binds metadata, retained row IDs, and every frame Gaussian count', async () => {
+  const {metadata, frames, receipt} = await fourdFixture();
+  await assert.rejects(loadFiles([metadata, receiptFile({...receipt, metadataSha256: '0'.repeat(64)}), ...frames]), /does not match/);
+  await assert.rejects(loadFiles([metadata, receiptFile({...receipt, retainedRowsSha256: '0'.repeat(64)}), ...frames]), /retained row IDs/);
+  const pointOnly = ply(1, 5, false);
+  const amended = structuredClone(receipt);
+  amended.frames[1].bytes = pointOnly.size;
+  amended.frames[1].sha256 = await sha(pointOnly);
+  await assert.rejects(loadFiles([metadata, receiptFile(amended), frames[0], pointOnly]), /retained Gaussian count/);
+  const badCountMeta = new File([JSON.stringify({...authoredMeta, start_frame: 0, per_frame_counts: [1, 2]})], 'export_meta.json');
+  await assert.rejects(loadFiles([badCountMeta, receiptFile({...receipt, metadataSha256: await sha(badCountMeta)}), ...frames]), /does not match/);
+});
+
+test('4DAnything cancellation stops a pending stream and never reads the following frame', async () => {
+  const {metadata, frames, receipt} = await fourdFixture();
+  const controller = new AbortController();
+  let cancelled = 0, laterReads = 0, entered;
+  const reading = new Promise(resolve => { entered = resolve; });
+  const first = {name: frames[0].name, size: frames[0].size, arrayBuffer: () => frames[0].arrayBuffer(),
+    stream: () => new ReadableStream({pull() { entered(); }, cancel() { cancelled++; }})};
+  const second = {name: frames[1].name, size: frames[1].size, arrayBuffer() { laterReads++; return frames[1].arrayBuffer(); }};
+  const pending = loadFiles([metadata, receiptFile(receipt), first, second], false, {signal: controller.signal});
+  await reading;
+  controller.abort();
+  await assert.rejects(pending, error => error.name === 'AbortError');
+  assert.equal(cancelled, 1);
+  assert.equal(laterReads, 0);
+  await assert.rejects(loadFiles([], false, {signal: controller.signal}), error => error.name === 'AbortError');
+});
+
+test('4DAnything fallback reads check cancellation before hashing or reading another frame', async () => {
+  const {metadata, frames, receipt} = await fourdFixture();
+  const controller = new AbortController();
+  let laterReads = 0;
+  const first = {name: frames[0].name, size: frames[0].size, async arrayBuffer() {
+    controller.abort(); return frames[0].arrayBuffer();
+  }};
+  const second = {name: frames[1].name, size: frames[1].size, arrayBuffer() { laterReads++; return frames[1].arrayBuffer(); }};
+  await assert.rejects(loadFiles([metadata, receiptFile(receipt), first, second], false, {signal: controller.signal}),
+    error => error.name === 'AbortError');
+  assert.equal(laterReads, 0);
+});

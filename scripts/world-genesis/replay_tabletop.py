@@ -6,6 +6,7 @@ import hashlib
 from importlib.metadata import version
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -106,10 +107,14 @@ def compare(positions, reference, goal, radius):
 
 
 def run_model(model, rows, start, backend):
+    if backend not in ('cpu', 'cuda'):
+        raise ValueError('Choose the explicit CPU or CUDA backend; no automatic fallback.')
     import genesis as gs
     if version('genesis-world') != ENGINE_VERSION:
         raise ValueError(f'Install genesis-world=={ENGINE_VERSION} for this replay.')
     gs.init(backend=gs.cuda if backend == 'cuda' else gs.cpu, logging_level='warning', seed=42)
+    if gs.backend != (gs.cuda if backend == 'cuda' else gs.cpu) or gs.device.type != backend:
+        raise RuntimeError('Genesis did not initialize the requested device; no automatic fallback.')
     clock = time.perf_counter()
     scene = gs.Scene(sim_options=gs.options.SimOptions(dt=STEP, substeps=1), show_viewer=False)
     robot = scene.add_entity(gs.morphs.MJCF(file=str(model)))
@@ -126,7 +131,11 @@ def run_model(model, rows, start, backend):
         positions.append(pusher.get_pos().tolist())
     for p in positions:
         vector(p, 3, 'Genesis pusher position')
-    return positions, {'sceneBuildSeconds': build_seconds, 'replaySeconds': time.perf_counter() - clock}
+    return positions, {'sceneBuildSeconds': build_seconds, 'replaySeconds': time.perf_counter() - clock,
+                       'backend': backend, 'tensorDevice': str(gs.device),
+                       'physicsEngineExecuted': True, 'cudaExecuted': backend == 'cuda',
+                       'compileThreadSetting': os.environ.get('QD_NUM_THREADS'),
+                       'runtimeVersions': {name: version(name) for name in ('torch', 'numpy', 'quadrants')}}
 
 
 def main():

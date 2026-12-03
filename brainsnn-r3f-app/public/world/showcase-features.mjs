@@ -319,6 +319,14 @@ export const chapters = [
         focus: '[data-open4dgs-example]',
       },
       {
+        slug: 'clothed-template',
+        label: 'Review a clothed template',
+        detail: 'Compare body and clothing surfaces, follow corresponding points through a pose, and export a local review.',
+        access: 'Authored example · local',
+        target: 'layer:clothedtemplate',
+        focus: '[data-clothed-example]',
+      },
+      {
         label: 'Line up your camera clips',
         detail: 'Mark a shared moment across your videos and save their timing. Use FFmpeg outside the browser to extract aligned frames.',
         access: 'Needs files',
