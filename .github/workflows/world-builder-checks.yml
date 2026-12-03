@@ -133,7 +133,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node scripts/build-spatial-kernel.mjs
-          git diff --exit-code -- public/world/spatial-kernel.mjs
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code -- public/world/spatial-kernel.mjs
           node scripts/build-deformable.mjs --engine-only
       - name: Geometry topology, height-aware visibility, source binding and independent BRDF values
         run: node --test tests/world/spatial-review-*.test.mjs tests/world/gaussian-material-*.test.mjs tests/world/offline-reconstruction-audit.test.mjs tests/world/showcase-features.test.mjs
