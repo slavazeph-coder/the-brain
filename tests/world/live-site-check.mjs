@@ -150,6 +150,10 @@ await check('API guide links the platform and the pilot', async () => {
   await intake.getByRole('button', { name: 'Request a site pilot' }).waitFor();
   assert.equal(await intake.locator('[name=source]').inputValue(), 'site-pilot');
   assert.equal(await intake.locator('[name=use_case]').inputValue(), 'scan-to-sim');
+  await p.locator('.platform-cta').getByRole('link', { name: 'Join the API beta' }).click();
+  await intake.getByRole('button', { name: 'Join the API beta' }).waitFor();
+  await p.locator('#site-pilot').getByRole('link', { name: 'Request a site pilot' }).click();
+  await intake.getByRole('button', { name: 'Request a site pilot' }).waitFor();
   await p.goto(`${BASE}/world/api.html`, { waitUntil: 'networkidle' });
   await intake.getByRole('button', { name: 'Join the API beta' }).waitFor();
   assert.equal(await intake.locator('[name=source]').inputValue(), 'api');

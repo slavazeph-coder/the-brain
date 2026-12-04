@@ -66,6 +66,14 @@ if (typeof document !== 'undefined') {
     const selected = params.get('use_case') || (pilot ? 'scan-to-sim' : '');
     const useCase = form.elements.namedItem('use_case');
     if (Array.from(useCase.options).some(option => option.value === selected)) useCase.value = selected;
+    for (const link of document.querySelectorAll('[data-intake-source]')) {
+      link.addEventListener('click', () => {
+        if (!request) return;
+        request.value = link.dataset.intakeSource;
+        if (request.value === 'site-pilot' && !useCase.value) useCase.value = 'scan-to-sim';
+        request.dispatchEvent(new Event('change'));
+      });
+    }
   }
   mountWaitlist(form);
 }
