@@ -388,7 +388,7 @@ Public self-service signup does not exist yet. `/world/api.html#waitlist` collec
 - `GET /api/world/waitlist/entries` returns the list to the site owner's World passcode session only.
 - `node scripts/api-waitlist-admin.mjs count|csv|remove --email ADDRESS` reads, exports or deletes entries. Run it with the site database URL, for example through `railway run` on the site service. The CSV holds personal contact details. It neutralizes spreadsheet formulas, but keep it out of the repository and shared drives.
 
-The form promises one thing only: an email about API access. Use the list for that, and delete an entry when its owner asks.
+The export records site pilot requests as `source: site-pilot`. Use each entry to respond about the access or pilot the person requested, and delete an entry when its owner asks.
 
 ## Next product milestones
 

@@ -33,7 +33,8 @@ await mkdir(OUT, { recursive: true });
 // Served verbatim from public/, so equal bytes mean this build is live.
 const VERBATIM = ['platform/platform.mjs', 'platform/platform-sandbox.mjs', 'platform/platform-catalog.mjs', 'platform/platform-explorer.mjs',
   'platform/platform-workspace.mjs', 'platform/platform-organization.mjs', 'platform/platform-planner.mjs', 'platform/platform-snippets.mjs', 'platform/platform-dom.mjs',
-  'platform/platform.css', 'brand/brand.css', 'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json'];
+  'platform/platform.css', 'brand/brand.css', 'companies/index.html', 'world/api.html', 'world/api-waitlist.mjs',
+  'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json'];
 
 const results = [];
 const check = async (name, fn) => {
@@ -143,7 +144,15 @@ await check('robot game opens on level 1; the page for companies lists five outp
 });
 await check('API guide links the platform and the pilot', async () => {
   const p = await desk.newPage(); watch(p, 'api.html');
+  await p.goto(`${BASE}/companies/`, { waitUntil: 'networkidle' });
+  await p.locator('.companies-actions').first().getByRole('link', { name: 'Request a site pilot' }).click();
+  const intake = p.locator('#waitlist-form');
+  await intake.getByRole('button', { name: 'Request a site pilot' }).waitFor();
+  assert.equal(await intake.locator('[name=source]').inputValue(), 'site-pilot');
+  assert.equal(await intake.locator('[name=use_case]').inputValue(), 'scan-to-sim');
   await p.goto(`${BASE}/world/api.html`, { waitUntil: 'networkidle' });
+  await intake.getByRole('button', { name: 'Join the API beta' }).waitFor();
+  assert.equal(await intake.locator('[name=source]').inputValue(), 'api');
   assert.ok(await p.locator('.platform-cta a[href*="developer-platform"]').count(), 'platform call to action');
   assert.ok(await p.locator('#site-pilot').count(), 'pilot section');
   await p.close();

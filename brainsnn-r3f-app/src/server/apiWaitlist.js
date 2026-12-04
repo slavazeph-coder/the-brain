@@ -17,7 +17,7 @@ export const WAITLIST_USE_CASES = Object.freeze([
   'scan-to-sim', 'saved-projects', 'processing-api', 'bim-export', 'robot-testing', 'other',
 ]);
 export const WAITLIST_VOLUMES = Object.freeze(['', 'under-10', '10-100', '100-1000', 'over-1000']);
-export const WAITLIST_SOURCES = Object.freeze(['', 'api', 'projects', 'world', 'home']);
+export const WAITLIST_SOURCES = Object.freeze(['', 'api', 'projects', 'world', 'home', 'site-pilot']);
 export const WAITLIST_LIMITS = Object.freeze({ name: 120, company: 160, details: 1000, email: 254 });
 
 const FIELDS = new Set(['email', 'name', 'company', 'use_case', 'monthly_volume', 'details', 'source', 'consent', 'website']);
@@ -48,7 +48,7 @@ export function validateWaitlistEntry(body) {
   if (!WAITLIST_VOLUMES.includes(volume)) bad('Choose a supported monthly volume.');
   const source = body.source ?? '';
   if (!WAITLIST_SOURCES.includes(source)) bad('Unsupported sign-up source.');
-  if (body.consent !== true) bad('Agree to be contacted about API access.');
+  if (body.consent !== true) bad('Agree to be contacted about your request.');
   return {
     email,
     name: text(body.name, 'a name', WAITLIST_LIMITS.name),
@@ -78,6 +78,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS brainsnn_api_waitlist (
 const WAITLIST_LOCK = 7316402;
 
 export const WAITLIST_MESSAGE = 'Thanks. You are on the API access waitlist. We will email you when access opens; nothing else is sent to this address.';
+const PILOT_MESSAGE = 'Thanks. We received your site pilot request. We will review it and email you about next steps.';
 
 /**
  * @param {{pool?: any, env?: Record<string,string|undefined>, now?: () => number, maxEntries?: number, hourlyCeiling?: number}} options
@@ -102,7 +103,8 @@ export function createApiWaitlist({ pool: suppliedPool, env = process.env, now =
 
   async function join(body) {
     const entry = validateWaitlistEntry(body);
-    if (!entry) return { ok: true, message: WAITLIST_MESSAGE };
+    const reply = { ok: true, message: body.source === 'site-pilot' ? PILOT_MESSAGE : WAITLIST_MESSAGE };
+    if (!entry) return reply;
     await initialize();
     const at = now();
     if (at - windowStart >= 3600000) { windowStart = at; accepted = 0; }
@@ -139,7 +141,7 @@ export function createApiWaitlist({ pool: suppliedPool, env = process.env, now =
       // A refused or failed sign-up gives its reservation back, unless the hour has already rolled over.
       if (!stored && windowStart === window && accepted > 0) accepted--;
     }
-    return { ok: true, message: WAITLIST_MESSAGE };
+    return reply;
   }
 
   async function list() {
