@@ -25,7 +25,11 @@ class QuietHandler(SimpleHTTPRequestHandler):
 def open_workbench(page, origin, slug, heading):
     response = page.goto(f'{origin}/world/?open={slug}', wait_until='domcontentloaded')
     assert response is not None and response.ok
-    frame = page.frame_locator('#studio-workbench-frame')
+    wrapper = 'iframe[title^="BrainSNN World Builder:"]'
+    workbench = '#studio-workbench-frame'
+    page.wait_for_selector(f'{wrapper}, {workbench}', state='attached')
+    studio = page.frame_locator(wrapper) if page.locator(wrapper).count() else page
+    frame = studio.frame_locator(workbench)
     expect(frame.get_by_role('heading', name=heading, exact=True)).to_be_visible(timeout=30000)
     assert frame.locator('body').evaluate('body => body.scrollWidth <= body.clientWidth + 1')
     return frame
