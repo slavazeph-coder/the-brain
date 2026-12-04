@@ -168,7 +168,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
         }
         // Site links lead into the workspace (/world/?open=<tool>, ?area=<area>): open them here, never nested.
         if ((url.pathname === '/world/' || url.pathname === '/world/index.html') && onOpenLink &&
-            (url.searchParams.has('open') || url.searchParams.has('area'))) {
+            (url.searchParams.has('open') || url.searchParams.has('area') || url.searchParams.has('cabinetPlacement'))) {
           event.preventDefault();
           onOpenLink(url.searchParams);
           return;

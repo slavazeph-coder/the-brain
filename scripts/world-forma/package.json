@@ -1,0 +1,17 @@
+{
+  "name": "brainsnn-forma-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "mcp": "forma-3d-mcp"
+  },
+  "dependencies": {
+    "forma-3d": "0.4.5"
+  },
+  "devDependencies": {
+    "three": "0.182.0"
+  }
+}

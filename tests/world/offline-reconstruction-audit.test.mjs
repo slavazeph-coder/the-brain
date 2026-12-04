@@ -10,7 +10,14 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v82/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v83/,'Changes to precache need a new cache version');
+  for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
+    'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
+    'forma/service-cabinet.glb', 'forma/service-cabinet.png',
+    ...['landscape-cradle', 'accessory-bay'].flatMap(name => ['glb', '3mf', 'png'].map(ext => `forma/${name}.${ext}`))]) {
+    assert.ok(sw.includes(`'./${asset}'`), `Missing offline fixture file: ${asset}`);
+    assert.ok(readFileSync(new URL(asset, root)).length > 0);
+  }
   for (const workbench of ['impact-review', 'skill-training']) {
     for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
       const asset = workbench + suffix;

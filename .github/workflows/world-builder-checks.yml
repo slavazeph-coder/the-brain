@@ -28,6 +28,7 @@ on:
       - "tests/world/**"
       - "tests/scene_compiler/**"
       - "scripts/world-demo/**"
+      - "scripts/world-forma/**"
       - "scripts/world-open4dgs/**"
       - "scripts/world-4danything/**"
       - "scripts/world-site-camera/**"
@@ -329,7 +330,7 @@ jobs:
           sudo apt-get update
           # Download FFmpeg and Playwright's system packages first: a download can be stopped safely, an install cannot.
           # If the mirror stalls, fetch the rest from archive.ubuntu.com; completed .debs are kept either way.
-          packages="ffmpeg $(python -m playwright install-deps --dry-run chromium webkit | sed -n 's/^  \([a-z0-9][^ ]*\)$/\1/p' | tr '\n' ' ')"
+          packages="ffmpeg poppler-utils $(python -m playwright install-deps --dry-run chromium webkit | sed -n 's/^  \([a-z0-9][^ ]*\)$/\1/p' | tr '\n' ' ')"
           fetch() { sudo timeout 180 apt-get install -y --download-only --no-install-recommends $packages; }
           if ! fetch; then
             echo "::warning::The Ubuntu mirror stalled; fetching the remaining packages from archive.ubuntu.com."
@@ -337,7 +338,7 @@ jobs:
             sudo apt-get update
             fetch
           fi
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils
           python -m playwright install-deps chromium webkit
           sudo apt-get autoclean -y
       - name: Hand downloaded Ubuntu packages to the runner user
@@ -349,6 +350,13 @@ jobs:
         with:
           path: ~/apt-archives
           key: world-apt-ubuntu-24.04-${{ hashFiles('tests/world/requirements-ci.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Rebuild the Forma fixtures and read back the print target and rig
+        run: |
+          npm ci --prefix scripts/world-forma --ignore-scripts --no-audit --no-fund
+          npm --prefix scripts/world-forma run check
+          python -m pip install reportlab==4.4.9
+          python scripts/world-forma/make-room-target.py --check
+          python scripts/world-forma/check-rig.py
       - name: Doorway field records, camera measurements and IFC openings
         run: |
           python -m pytest -q tests/world/test_doorway_*.py tests/world/test_raster_orientation.py \
@@ -474,6 +482,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4180/healthz >/dev/null
+          python tests/world/forma_fixtures_browser_smoke.py
           python tests/world/browser_smoke.py
           # Every BrainSNN layer stays reachable: routes, the Creative Engine scan-to-approval flow and its APIs.
           python tests/world/layers_browser_smoke.py
