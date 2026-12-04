@@ -3,3 +3,4 @@
 # separately using docs/world-reconstruction-comparison.md. No model download.
 -r requirements-colmap.txt
 av==19.0.1
+opencv-python-headless==4.14.0.94

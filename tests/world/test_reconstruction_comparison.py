@@ -140,6 +140,10 @@ def test_video_preparation_retains_actual_decoded_indices_and_pts(tmp_path):
     assert rc.validate_capture(case) == receipt
     assert 'Applied once' in receipt['preparation']['displayRotation']
     assert all(row['displayOrientation'] == 1 for row in receipt['frames'])
+    reordered = {**receipt, 'frames': list(reversed(receipt['frames']))}
+    rewrite_receipt(case, reordered)
+    with pytest.raises(ValueError, match='increasing decoded frame order'):
+        rc.validate_capture(case)
 
 
 @pytest.mark.parametrize('change,match', [
@@ -369,12 +373,13 @@ def test_missing_candidate_has_no_invented_result():
 
 
 @pytest.mark.parametrize('which', [0, 1])
-def test_folded_baseline_or_candidate_cannot_pass_dimension_screen(which):
+@pytest.mark.parametrize('status', ['folded', 'unconfirmed'])
+def test_rotation_contradiction_cannot_pass_dimension_screen(which, status):
     rows = gate_rows()
-    rows[which]['captureConsistency'] = {'status': 'folded'}
+    rows[which]['captureConsistency'] = {'status': status}
     rc.dimension_timing_gate(rows, predeclared=True, physical=True)
     assert not rows[1]['dimensionAndTimingGate']['passed']
-    assert 'folded' in rows[1]['dimensionAndTimingGate']['reason']
+    assert status in rows[1]['dimensionAndTimingGate']['reason']
 
 
 def test_exact_twenty_percent_and_twofold_boundary_is_accepted():
@@ -442,3 +447,78 @@ def test_real_cpu_video_baseline_keeps_current_fold_detector(tmp_path, monkeypat
     assert result['registeredFrames'] >= 3 and result['points'] >= 30
     assert (out / 'cameras.json').is_file() and (out / 'points.ply').is_file()
     assert not result['metricVerified']
+
+
+def comparison_turn_fixture(tmp_path, rasters, poses, intrinsic):
+    import numpy as np
+    case = tmp_path / 'case'
+    frame_dir = case / 'frames'
+    frame_dir.mkdir(parents=True)
+    rows, cameras = [], []
+    for index, (raster, pose) in enumerate(zip(rasters, poses, strict=True)):
+        path = frame_dir / f'frame_{index:04d}.jpg'
+        Image.fromarray(raster).save(path, quality=96)
+        row = rc.frame_record(path, sourceFrameIndex=index)
+        rows.append(row)
+        cameras.append({**{key: row[key] for key in ('image', 'width', 'height')},
+                        'camera': {'model': 'PINHOLE', 'pixelConvention': 'integer-centres',
+                                   'params': [intrinsic[0, 0], intrinsic[1, 1], intrinsic[0, 2], intrinsic[1, 2]]},
+                        'cam_from_world': np.linalg.inv(pose)[:3].tolist()})
+    capture = {'frames': rows, 'sources': [{'kind': 'video'}]}
+    cameras = {'schema': rc.CAMERA_SCHEMA, 'coordinateFrame': 'vggt-arbitrary', 'metricVerified': False, 'frames': cameras}
+    return case, capture, cameras
+
+
+@pytest.mark.parametrize('bridged,disagreement,expected', [(False, 25, 'unconfirmed'), (True, 25, 'folded'),
+                                                         (False, 55, 'folded')])
+def test_learned_turns_share_lone_pair_policy_and_keep_missing_pair_counts(tmp_path, monkeypatch,
+                                                                      bridged, disagreement, expected):
+    pytest.importorskip('cv2')
+    import numpy as np
+    from tests.world.test_lingbot_map import intrinsics, yaw
+    from robotics.world_worker import lingbot_map_stream as stream
+
+    rasters = [np.full((256, 320, 3), index * 40, np.uint8) for index in range(4)]
+    case, capture, cameras = comparison_turn_fixture(tmp_path, rasters, [np.eye(4)] * 4, intrinsics())
+    calls = []
+
+    def matches(first, second):
+        return int(first[0, 0, 0]) // 40, int(second[0, 0, 0]) // 40
+
+    def observed(first, second, *_):
+        pair = first, second
+        calls.append(pair)
+        if pair in ((0, 1), (0, 2)):
+            return None, 'too few matches'
+        angle = disagreement if pair == (1, 2) or (bridged and pair == (1, 3)) else 0
+        return yaw(angle, [0, 0, 0])[:3, :3], 40
+
+    monkeypatch.setattr(stream, 'matches', matches)
+    monkeypatch.setattr(stream, 'two_view_turn', observed)
+    check = rc.learned_turn_check(case, capture, cameras)
+    assert check['status'] == expected
+    assert check['pairsChecked'] == 2 and check['pairsSkipped'] == 1
+    assert check['pairsDisagreeing'] == 1
+    assert check['skippedReasons'] == {'too few matches': 1}
+    assert {(0, 2), (1, 3)} <= set(calls)
+    assert check['disagreeing'][0]['bridges'][0]['disagreementDegrees'] == (disagreement if bridged else 0)
+
+
+def test_learned_turns_screen_real_sift_matches_on_an_authored_room(tmp_path):
+    pytest.importorskip('cv2')
+    from tests.world.test_lingbot_map import intrinsics, render, walk, yaw
+
+    poses, intrinsic = walk(), intrinsics()
+    case, capture, cameras = comparison_turn_fixture(tmp_path, render(poses, intrinsic)[0], poses, intrinsic)
+    check = rc.learned_turn_check(case, capture, cameras)
+    assert check['status'] == 'consistent' and check['pairsChecked'] >= 7
+    assert check['worstDisagreementDegrees'] < 2
+
+    import numpy as np
+    for index in range(6, len(poses)):
+        flipped = poses[index] @ yaw(40, [0, 0, 0])
+        cameras['frames'][index]['cam_from_world'] = np.linalg.inv(flipped)[:3].tolist()
+    check = rc.learned_turn_check(case, capture, cameras)
+    assert check['status'] == 'folded' and check['pairsDisagreeing'] == 1
+    assert check['disagreeing'][0]['disagreementDegrees'] > 35
+    assert any(bridge['disagreementDegrees'] > 15 for bridge in check['disagreeing'][0]['bridges'])

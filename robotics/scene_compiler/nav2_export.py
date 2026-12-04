@@ -333,6 +333,14 @@ def _publish_directory(source, target):
         raise OSError(code, os.strerror(code), str(target))
 
 
+def map_yaml(image, resolution, origin):
+    """Serialize the map-server configuration for a trinary PGM in the same directory."""
+    x, y = origin
+    return (f'image: {image}\nmode: trinary\nresolution: {resolution:.12g}\n'
+            f'origin: [{x:.12g}, {y:.12g}, 0.0]\nnegate: 0\n'
+            'occupied_thresh: 0.65\nfree_thresh: 0.196\n').encode('ascii')
+
+
 def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
            resolution=.05, floor_tolerance=.05, minimum_headroom=2.0, floor_support='four-quadrants'):
     """Write a fresh, atomic PGM/YAML/manifest bundle. Return relative artifact names.
@@ -427,9 +435,7 @@ def export(scene, out_dir, *, cloud=None, scene_bytes=None, cloud_bytes=None,
     # PGM starts at the highest ROS y. OccupancyGrid starts at the lowest ROS y.
     pixels = b''.join(bytes(grid[row * width:(row + 1) * width]) for row in range(height - 1, -1, -1))
     pgm = f'P5\n{width} {height}\n255\n'.encode('ascii') + pixels
-    yaml = (f'image: {FILES[0]}\nmode: trinary\nresolution: {resolution:.12g}\n'
-            f'origin: [{origin_x:.12g}, {origin_y:.12g}, 0.0]\nnegate: 0\n'
-            'occupied_thresh: 0.65\nfree_thresh: 0.196\n').encode('ascii')
+    yaml = map_yaml(FILES[0], resolution, origin)
     counts = {'occupied': grid.count(OCCUPIED), 'free': grid.count(FREE), 'unknown': grid.count(UNKNOWN)}
     source = {'sceneSha256': hashlib.sha256(raw_scene).hexdigest(), 'sceneDigestBasis': scene_basis,
               'cloudSha256': hashlib.sha256(raw_cloud).hexdigest() if raw_cloud is not None else None,

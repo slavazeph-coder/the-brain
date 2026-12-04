@@ -115,8 +115,13 @@ trial across all three conditions and at least three repetitions has:
 - Every withheld span for both arms within the predeclared demo-review tolerance
   `max(0.05 m, 0.02 * reference distance)`. This additional absolute screen prevents
   a relative improvement over an unusable baseline from being treated as usable.
-- No detected folded COLMAP reconstruction. Passing that detector does not prove
-  that other layout errors are absent. VGGT has no equivalent fold qualification.
+- No detected rotation contradiction for either arm. The CPU baseline uses its
+  native verified matches. VGGT checks SIFT matches against the prepared image
+  calibration and follows the same 15° threshold, 45° lone-pair limit and
+  neighboring-pair confirmation rule. An unconfirmed contradiction requires
+  review before qualification. A skipped pair has no rotation evidence.
+  The detector measures rotations. Translation drift, scale drift and opening
+  geometry require separate checks.
 
 One case or one repetition is supported for initial debugging and remains an
 incomplete experiment design. Explicit `--allow-synthetic` plans and runs retain

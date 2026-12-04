@@ -7,6 +7,8 @@ It does not change the production World Builder reconstruction default.
 
 For the optional MetricTrail research arm, follow [the same-frame phone trial](#same-frame-phone-trial-with-metrictrail).
 
+Evaluate compatible outputs from other local tools with the [external camera review](#external-camera-review).
+
 For fresh shared SIFT correspondences, view-graph screening and a CPU replay from
 one frozen database, see the [DeepBA preparation experiment](world-deepba-experiment.md).
 DeepBA inference remains unavailable; this does not add another engine to the three-arm test.
@@ -231,6 +233,22 @@ First comparison effort is estimated at 3–5 engineer days including integratio
 source annotation and review. The test needs no new GPU purchase if the 4090 is
 available. Actual memory, elapsed time and energy cost must come from the run;
 GB10 execution is a separate qualification.
+
+## External camera review
+
+Run the external method separately on the exact `case-room/frames/` images. Export `brainsnn.comparison-cameras.v1` JSON with the `captureSha256` from `capture.json`, a `coordinateFrame` description, `metricVerified: false`, and the registered `frames`. Use one right-handed world frame with a 3 × 4 `cam_from_world` rigid transform for each registered camera. Bring over each `image` name and `imageSha256` from the prepared image row. Set `width`, `height` and `camera` to the model's actual raster and calibration. The `camera` object takes `model: "PINHOLE"` with `[fx, fy, cx, cy]` or `model: "SIMPLE_RADIAL"` with `[f, cx, cy, k]`, plus `pixelConvention: "integer-centres"` or `"colmap-half-pixel"`. If preprocessing resizes, crops, or otherwise remaps pixels, include the 3 × 3 `preparedToCameraPixelCenter` affine matrix from the original prepared integer pixel centres to the camera raster integer pixel centres. Leave missing cameras out of the rows. They stay visible in coverage and the scoring denominator.
+
+```sh
+python -m robotics.world_worker.comparison_candidate \
+  --case case-room --annotations case-room/annotations.json \
+  --cameras candidate-cameras.json --method 'Candidate name' \
+  --source-revision "$CANDIDATE_COMMIT" --scale-basis arbitrary-units \
+  --out candidate-review.json
+```
+
+Set `CANDIDATE_COMMIT` to the complete source commit or the SHA-256 of the source package. Pass `--scale-basis model-estimated --checkpoint-sha256 "$CHECKPOINT_SHA256"` in place of `--scale-basis arbitrary-units` only when the original model predicts metre-scale **camera translations**. Repeat `--checkpoint-sha256` for additional weight files. A metric depth head alone does not establish metric camera translation. The report shows native held-out errors before rescaling and then scores the same landmarks after applying the single reference span. It hashes the camera and annotation records, checks the retained JPEGs, and reports trajectory coverage and a turn check where supported. The source revision, checkpoint IDs, and inferred camera units are operator declarations. The review cannot attest that a given model used only the bound JPEGs, or that the readings preceded inference. This is an offline review of camera landmark distances and produces no mesh, BIM approval, survey claim or robot validation.
+
+As of December 4, 2026, the [SLAM3R-V2 authors' repository](https://github.com/PKU-VCL-3DV/SLAM3R-V2) contained a README only, and the [U4DR paper](https://arxiv.org/abs/2612.01487) supplied no verified code or weights release. This intake supplies a way to score genuine later exports on the existing frozen capture. Keep clip-local U4DR poses in separate reviews until a globally registered export exists. Verify the released source and checkpoint terms before running either method.
 
 ## Executed qualification, 25 October 2026
 
