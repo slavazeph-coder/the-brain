@@ -153,10 +153,17 @@ test('waitlist routes: public sign-up and owner-only export over HTTP', async ()
   const base = `http://127.0.0.1:${server.address().port}/api/world/waitlist`;
   const post = body => fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
-    const ok = await post(entry());
+    const pilot = entry({ source: 'site-pilot' });
+    const ok = await post(pilot);
     assert.equal(ok.status, 202);
     assert.equal(ok.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await ok.json(), { ok: true, message: WAITLIST_MESSAGE });
+    const receipt = await ok.json();
+    assert.equal(receipt.ok, true);
+    assert.match(receipt.message, /received your site pilot request/);
+    const repeated = await post(pilot);
+    assert.deepEqual(await repeated.json(), receipt);
+    const discarded = await post({ ...pilot, email: 'bot@example.com', website: 'example.com' });
+    assert.deepEqual(await discarded.json(), receipt);
     const invalid = await post(entry({ email: 'nope' }));
     assert.equal(invalid.status, 400);
     assert.equal((await invalid.json()).code, 'invalid-request');
@@ -169,6 +176,7 @@ test('waitlist routes: public sign-up and owner-only export over HTTP', async ()
     const data = await owner.json();
     assert.equal(data.count, 1);
     assert.equal(data.entries[0].email, 'builder@example.com');
+    assert.equal(data.entries[0].source, 'site-pilot');
   } finally {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
@@ -190,6 +198,8 @@ test('one beta intake form serves the company page and the developer platform', 
   assert.equal((guide.match(/id="waitlist-form"/g)||[]).length,1);
   assert.match(guide,/Join the BrainSNN API beta/);
   assert.match(guide,/action="\/api\/world\/waitlist"/);
+  assert.match(guide,/<option value="site-pilot">A site pilot<\/option>/);
+  assert.match(companies,/href="\/world\/api\.html\?request=site-pilot#waitlist"[^>]*>Request a site pilot</);
   for(const page of [companies,platform,home]){
     assert.match(page,/\/world\/api\.html#waitlist/);
     assert.doesNotMatch(page,/id="waitlist-form"/);

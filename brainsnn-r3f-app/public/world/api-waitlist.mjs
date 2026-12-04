@@ -1,4 +1,4 @@
-// API access waitlist form. Progressive: without this module the form posts
+// API access and site pilot form. Without this module the form posts
 // nowhere useful, so the page also names the email fallback in plain text.
 const FALLBACK = 'hello@brainsnn.com';
 
@@ -12,6 +12,12 @@ export function mountWaitlist(form, { fetchImpl = globalThis.fetch } = {}) {
   if (!form) return;
   const status = form.querySelector('[data-waitlist-status]');
   const button = form.querySelector('button[type=submit]');
+  const request = form.elements.namedItem('source');
+  const updateButton = () => {
+    button.textContent = request?.value === 'site-pilot' ? 'Request a site pilot' : 'Join the API beta';
+  };
+  request?.addEventListener('change', updateButton);
+  updateButton();
   const say = (text, kind) => { status.textContent = text; status.dataset.kind = kind; };
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -24,7 +30,7 @@ export function mountWaitlist(form, { fetchImpl = globalThis.fetch } = {}) {
       use_case: String(values.get('use_case') || ''),
       monthly_volume: String(values.get('monthly_volume') || ''),
       details: String(values.get('details') || '').trim(),
-      source: 'api',
+      source: String(values.get('source') || 'api'),
       consent: values.get('consent') === 'yes',
       website: String(values.get('website') || ''),
     };
@@ -39,7 +45,7 @@ export function mountWaitlist(form, { fetchImpl = globalThis.fetch } = {}) {
       if (response.status === 202) {
         form.classList.add('is-done');
         for (const field of form.querySelectorAll('input,select,textarea,button')) field.disabled = true;
-        say(data?.message || 'Thanks. You are on the API access waitlist.', 'done');
+        say(data?.message || 'Thanks. We received your request.', 'done');
         return;
       }
       say(message(response.status, data), 'error');
@@ -52,15 +58,22 @@ export function mountWaitlist(form, { fetchImpl = globalThis.fetch } = {}) {
 
 if (typeof document !== 'undefined') {
   const form = document.getElementById('waitlist-form');
-  mountWaitlist(form);
-  const selected = new URLSearchParams(location.search).get('use_case');
-  const useCase = form?.querySelector('select[name="use_case"]');
-  if (useCase && Array.from(useCase.options).some(option => option.value === selected)) useCase.value = selected;
-  // "Request a site pilot" lands on the same form with the scan-to-sim use case chosen.
-  for (const link of document.querySelectorAll('[data-pilot-request]')) {
-    link.addEventListener('click', () => {
-      const select = document.querySelector('#waitlist-form select[name="use_case"]');
-      if (select && !select.value) select.value = 'scan-to-sim';
-    });
+  if (form) {
+    const params = new URLSearchParams(location.search);
+    const pilot = params.get('request') === 'site-pilot';
+    const request = form.elements.namedItem('source');
+    if (pilot && request) request.value = 'site-pilot';
+    const selected = params.get('use_case') || (pilot ? 'scan-to-sim' : '');
+    const useCase = form.elements.namedItem('use_case');
+    if (Array.from(useCase.options).some(option => option.value === selected)) useCase.value = selected;
+    for (const link of document.querySelectorAll('[data-intake-source]')) {
+      link.addEventListener('click', () => {
+        if (!request) return;
+        request.value = link.dataset.intakeSource;
+        if (request.value === 'site-pilot' && !useCase.value) useCase.value = 'scan-to-sim';
+        request.dispatchEvent(new Event('change'));
+      });
+    }
   }
+  mountWaitlist(form);
 }
