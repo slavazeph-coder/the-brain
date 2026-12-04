@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04
 
 ## Purpose
 
@@ -23,6 +23,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+→ [Impact and skill comparison](../docs/world-simulation-comparison.md) — Dec 4: exact matched nodal solver-result playback, repeatable simulation-only docking training and cross-body held-out evaluation.
 
 → [Field evidence in World Builder](../docs/world-field-review.md) — Dec 3: #365 merged. Field import and whole-scan screening checked against PCL LMS400, TUM Freiburg, Stereolabs Sofa and Stanford Bunny. The [one-frame SVO exporter](../docs/world-zed-depth.md) preserves the original frame arrays and recording hash. Genuine ZED SDK/GPU playback still needs an operator run.
 

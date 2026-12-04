@@ -10,7 +10,14 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v81/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v82/,'Changes to precache need a new cache version');
+  for (const workbench of ['impact-review', 'skill-training']) {
+    for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
+      const asset = workbench + suffix;
+      assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+      assert.ok(readFileSync(new URL(asset, root)).length > 0);
+    }
+  }
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
   for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {

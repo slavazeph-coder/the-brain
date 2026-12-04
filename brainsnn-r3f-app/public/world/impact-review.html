@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Compare impact deformation | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./impact-review.css">
+  <script type="module" src="./impact-review-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Workspace"><a href="/world/" target="_top">World Builder</a></nav>
+    <header>
+      <h1>Compare impact deformation</h1>
+      <p>Compare predicted node motion with a reference simulation at the same recorded times. Both files stay on this device.</p>
+    </header>
+    <div class="intake-actions">
+      <button id="impact-example" type="button">Open the authored example</button>
+      <button id="impact-clear" class="secondary" type="button" disabled>Clear</button>
+    </div>
+    <details id="impact-intake">
+      <summary>Open two local result files</summary>
+      <form id="impact-form">
+        <div class="file-pair">
+          <label>Reference simulation JSON<input id="impact-reference" type="file" accept=".json,application/json" required></label>
+          <label>Candidate result JSON<input id="impact-candidate" type="file" accept=".json,application/json" required></label>
+        </div>
+        <p class="hint">Use BrainSNN impact-run JSON with the same case, coordinate frame, rest mesh and sample times. Each file may be up to 16 MiB. To see the format, download the authored example.</p>
+        <button id="impact-open" type="submit" disabled>Compare files</button>
+      </form>
+    </details>
+    <div class="status-row">
+      <p id="impact-status" role="status">Open the example or choose your result files.</p>
+      <button id="impact-cancel" type="button" class="secondary" hidden>Cancel</button>
+    </div>
+
+    <section id="impact-review" aria-label="Impact deformation comparison" hidden>
+      <div class="review-head">
+        <div><h2 id="impact-case"></h2><p class="hint" id="impact-summary"></p></div>
+        <button id="impact-export" type="button" class="secondary">Download comparison ZIP</button>
+      </div>
+      <div class="viewer">
+        <div class="viewer-toolbar">
+          <h3>Deformed geometry</h3>
+          <label>View <select id="impact-view">
+            <option value="iso">Isometric</option><option value="xy">XY plane</option>
+            <option value="xz">XZ plane</option><option value="yz">YZ plane</option>
+          </select></label>
+        </div>
+        <canvas id="impact-canvas" role="img" aria-label="Projected reference and candidate geometry at the selected time"></canvas>
+        <div class="legend" aria-label="Plot legend">
+          <span class="reference">Reference</span><span class="candidate">Candidate</span><span class="hotspot">Largest difference</span>
+        </div>
+        <p class="hint" id="impact-preview-note"></p>
+        <div class="playback">
+          <label for="impact-frame">Matched frame</label>
+          <output for="impact-frame" id="impact-frame-label"></output>
+          <input id="impact-frame" type="range" min="0" max="0" value="0" step="1">
+          <div class="intake-actions"><button id="impact-play" type="button" class="secondary">Play frames</button><span class="hint">4 frames/s</span></div>
+        </div>
+      </div>
+      <section aria-labelledby="impact-errors">
+        <h3 id="impact-errors">Displacement error at this frame</h3>
+        <dl class="metrics">
+          <div><dt>RMS error</dt><dd id="impact-rms"></dd></div>
+          <div><dt>95th percentile</dt><dd id="impact-p95"></dd></div>
+          <div><dt>Maximum error</dt><dd id="impact-max"></dd></div>
+          <div><dt>Node at maximum</dt><dd id="impact-hotspot"></dd></div>
+        </dl>
+        <p class="hint" id="impact-peak"></p>
+        <button id="impact-goto-peak" class="secondary" type="button">Go to peak error</button>
+      </section>
+      <details>
+        <summary>Sources and limits</summary>
+        <dl class="sources" id="impact-sources"></dl>
+        <ul id="impact-limits"></ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

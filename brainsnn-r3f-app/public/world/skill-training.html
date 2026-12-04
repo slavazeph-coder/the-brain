@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Train a robot skill | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./skill-training.css">
+  <script type="module" src="./skill-training-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Site"><a href="/world/" target="_top">World Builder</a></nav>
+    <header>
+      <h1>Train a robot skill</h1>
+      <p>Train a docking policy in a simulated arena. Compare it with a fixed baseline on paired held-out trials across two robot profiles.</p>
+    </header>
+    <form id="skill-training-form">
+      <div class="skill-fields">
+        <label>Training seed<input id="skill-seed" type="number" min="0" max="4294967295" step="1" required></label>
+        <label>Training episodes<input id="skill-episodes" type="number" min="1" step="1" required></label>
+        <label>Training body<select id="skill-source-body"></select></label>
+        <label>Held-out transfer body<output id="skill-transfer-body"></output></label>
+      </div>
+      <div class="skill-actions">
+        <button type="submit" id="skill-start" disabled>Train and evaluate</button>
+        <button type="button" class="secondary" id="skill-cancel" hidden>Cancel</button>
+      </div>
+      <div id="skill-progress-panel" hidden>
+        <label for="skill-progress" id="skill-progress-label">Training progress</label>
+        <progress id="skill-progress" value="0" max="1"></progress>
+      </div>
+    </form>
+    <p id="skill-status" role="status">Setting up the local training workbench…</p>
+    <section id="skill-results" aria-labelledby="skill-results-title" hidden>
+      <div class="skill-result-head">
+        <div>
+          <h2 id="skill-results-title">Held-out evaluation</h2>
+          <p id="skill-summary"></p>
+        </div>
+        <button type="button" id="skill-download">Download simulation report</button>
+      </div>
+      <div class="skill-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Robot body</th>
+              <th scope="col">Baseline successes</th>
+              <th scope="col">Trained successes</th>
+              <th scope="col">Baseline blocked moves</th>
+              <th scope="col">Trained blocked moves</th>
+            </tr>
+          </thead>
+          <tbody id="skill-body-results"></tbody>
+        </table>
+      </div>
+      <p id="skill-qualification" class="skill-note"></p>
+      <section id="skill-replay" aria-labelledby="skill-replay-title" hidden>
+        <h3 id="skill-replay-title">Replay a paired trial</h3>
+        <div class="skill-replay-controls">
+          <label for="skill-case">Held-out trial<select id="skill-case"></select></label>
+          <button type="button" class="secondary" id="skill-play">Play comparison</button>
+        </div>
+        <div class="skill-legend" aria-hidden="true">
+          <span class="skill-baseline">Fixed baseline</span>
+          <span class="skill-trained">Trained policy</span>
+          <span class="skill-goal">Dock</span>
+        </div>
+        <canvas id="skill-trace" width="640" height="380" role="img" aria-label="Paired simulated robot paths in the docking arena"></canvas>
+        <p id="skill-trace-result" class="skill-note"></p>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

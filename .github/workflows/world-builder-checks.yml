@@ -38,6 +38,7 @@ on:
       - "scripts/world-mesh-cameras/**"
       - "scripts/world-mesh-fusion/**"
       - "scripts/world-mesh-sensors/**"
+      - "scripts/world-impact/**"
       - "scripts/world-beckmann/**"
       - "scripts/world-zed-depth/**"
       - "robotics/site_camera_detector/**"
@@ -133,6 +134,14 @@ jobs:
         run: |
           node --test tests/world/field-recording-*.test.mjs tests/world/mesh-readiness.test.mjs tests/world/site-timeline.test.mjs tests/world/zed-depth.test.mjs
           python -m pytest -q tests/world/test_zed_depth_export.py tests/world/test_beckmann_handoff.py
+      - name: Matched solver output, operator exchange and held-out skill evaluation
+        run: |
+          node --test tests/world/impact-review-data.test.mjs tests/world/skill-training-data.test.mjs
+          python -m pip install -r scripts/world-impact/requirements.txt
+          python -m pytest -q tests/world/test_impact_exchange.py
+      - name: Impact replay and skill training in the desktop and phone workspace
+        timeout-minutes: 5
+        run: python tests/world/simulation_comparison_browser_smoke.py
       - name: Actual workers, WebGL materials, geometry results and source ZIPs on desktop and phone
         timeout-minutes: 5
         env:
@@ -161,6 +170,7 @@ jobs:
             output/playwright/world/zed-depth/
             output/playwright/world/site-timeline/
             output/playwright/world/mesh-readiness/
+            output/playwright/world/simulation-comparison/
           if-no-files-found: warn
           retention-days: 7
   genesis-correction-native:
