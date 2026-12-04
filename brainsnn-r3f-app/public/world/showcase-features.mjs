@@ -97,6 +97,13 @@ export const chapters = [
         focus: '[data-robot-task-run]',
       },
       {
+        slug: 'skill-training',
+        label: 'Train a robot docking skill',
+        detail: 'Train a simulated docking policy, compare it with a baseline and replay held-out trials on two robot profiles.',
+        access: 'Simulated · local',
+        target: '/world/skill-training.html',
+      },
+      {
         label: 'Cook a pancake',
         detail: 'Stir the batter, heat it and flip it. Press the pancake to see how firm it gets.',
         access: 'Preview · on this device',
@@ -264,6 +271,13 @@ export const chapters = [
         detail: 'Inspect an OBJ surface for degenerate triangles, open or non-manifold edges, and triangle quality before solver setup.',
         access: 'Authored example · local',
         target: '/world/mesh-readiness.html',
+      },
+      {
+        slug: 'impact-review',
+        label: 'Compare impact simulations',
+        detail: 'Replay two matched solver outputs and inspect where their predicted displacement differs.',
+        access: 'Example and local files',
+        target: '/world/impact-review.html',
       },
       {
         label: 'Try different layouts',

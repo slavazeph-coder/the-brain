@@ -25,6 +25,7 @@ on:
       - "scripts/world-mesh-cameras/**"
       - "scripts/world-mesh-fusion/**"
       - "scripts/world-mesh-sensors/**"
+      - "scripts/world-impact/**"
       - "tests/world/**"
       - "Dockerfile"
       - "railway.toml"
