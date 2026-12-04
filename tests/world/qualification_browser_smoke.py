@@ -134,6 +134,48 @@ def smoke(page, base_url, reports):
     opened(incomplete)
     assert 'Two-walk camera check: inconclusive' in result.inner_text()
 
+    controlled = deepcopy(pair_report)
+    controlled.update(mode='camera-bim-route', acceptanceProtocol='native-ifc-and-controlled-route-v1',
+                      status='inconclusive', unassistedStatus='inconclusive')
+    for run in controlled['runs']:
+        run.update(status='inconclusive', bimStatus='inconclusive', bimApproachStatus='passed',
+                   mapStatus='passed', unassistedBimStatus='inconclusive')
+        run['bim'] = {'approach': {'spanId': 'check_3', 'basis': 'exported-ifc-opposing-solids', 'exportedMeters': 1.31,
+                                  'referenceMeters': 1.30, 'absoluteErrorMeters': .01, 'toleranceMeters': .03,
+                                  'status': 'within-tolerance'}}
+        run['route'] = {'trace': {'success': True}}
+        run['routeControlEvidence'] = {'schema': 'brainsnn.doorway-route-controls.v1', 'status': 'passed',
+                                      'nav2Executed': False, 'physicsExecuted': False, 'physicalRobotValidated': False,
+                                      'map': {'pgmSha256': HASH}, 'cases': [
+            {'name': name, 'planStatus': plan, 'status': 'passed', 'mapPgmSha256': key * 64,
+             'sweptCells': dict(zip(('free', 'occupied', 'unknown'), counts))}
+            for name, plan, key, counts in (('observed-clear', 'planned', 'a', (6, 0, 0)),
+                    ('blocked-control', 'unavailable', 'b', (4, 2, 0)),
+                    ('unknown-control', 'unavailable', 'c', (4, 0, 2)))]}
+    opened(controlled)
+    assert result.get_by_role('table', name='Exported IFC approach readback').locator('tbody tr').count() == 2
+    assert result.get_by_role('table', name='Simulated doorway route controls').locator('tbody tr').count() == 6
+    changed = deepcopy(controlled)
+    changed['runs'][0]['routeControlEvidence']['cases'][2]['sweptCells']['unknown'] = 0
+    rejected(json.dumps({**FLAGS, **changed}).encode())
+    changed = deepcopy(controlled)
+    changed['runs'][0]['bim']['approach']['exportedMeters'] = 1.7
+    rejected(json.dumps({**FLAGS, **changed}).encode())
+
+    external = {'schema': 'brainsnn.external-camera-candidate.v1', 'captureSha256': HASH,
+                'candidate': {'provenance': 'operator-declared', 'method': 'Authored external camera fixture',
+                              'nativeScaleBasis': 'model-estimated', 'sourceRevision': 'a' * 40, 'checkpointSha256': [HASH]},
+                **dict.fromkeys(('inferenceExecutedByBrainSNN', 'inputUseAttested', 'annotationsPredeclared',
+                                'promotionEligible', 'metricVerified'), False),
+                'poseCoverage': {'withPose': 19, 'selected': 32},
+                'measurementReport': {'nativeScale': {'basis': 'model-estimated'}, 'spans': [
+                    {'label': 'Approach', 'role': 'held-out', 'distanceMeters': 1.4, 'nativeEstimatedMeters': 1.12,
+                     'nativeAbsoluteErrorMeters': .28, 'triangulatedDistanceMeters': 1.38, 'absoluteErrorMeters': .02}]}}
+    opened(external)
+    expect(result.get_by_role('table', name='Native and calibrated distances')).to_contain_text('1.12')
+    expect(result.get_by_role('table', name='Camera candidate')).to_contain_text('19 / 32')
+    rejected(json.dumps({**FLAGS, **external, 'promotionEligible': True}).encode())
+
     trace = {'id': 'door', 'goals': ['cross'], 'plan': {'status': 'unavailable', 'reason': 'Unknown floor'},
              'trace': {'status': 'missing', 'success': False, 'spl': 0}}
     opened({'schema': 'brainsnn.repeat-route-evaluation.v1', 'map': {'scaleBasis': 'model-estimated'},

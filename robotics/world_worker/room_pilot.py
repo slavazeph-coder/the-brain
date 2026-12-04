@@ -5,7 +5,8 @@ from . import reconstruction_comparison as rc
 from .measurement_check import comparison_evidence
 
 
-def opening_checks(path, evidence, point_hash, marks, bindings, *, scale_basis='model-estimated', absolute_tolerance_m=None):
+def opening_checks(path, evidence, point_hash, marks, bindings, *, scale_basis='model-estimated',
+                   absolute_tolerance_m=None, approach_section=None):
     """Score the native IFC Body in element-local coordinates and SI metres."""
     import ifcopenshell
     import ifcopenshell.geom
@@ -71,8 +72,31 @@ def opening_checks(path, evidence, point_hash, marks, bindings, *, scale_basis='
             except (RuntimeError, ValueError) as error:
                 row.update(status='unavailable', reason=str(error)[:300])
         rows.append(row)
+    approach = None
+    if approach_section is not None:
+        from . import ifc_approach
+        span_id = approach_section['spanId']
+        if span_id not in readings or span_id in bindings:
+            raise ValueError('The approach needs a separate held-out reference.')
+        span = readings[span_id]
+        tolerance = absolute_tolerance_m if absolute_tolerance_m is not None else max(.05, .02 * span['distanceMeters'])
+        approach = {'spanId': span_id, 'basis': 'exported-ifc-opposing-solids',
+                    'referenceMeters': span['distanceMeters'], 'toleranceMeters': tolerance,
+                    'uncertaintyMeters': span['uncertaintyMeters']}
+        try:
+            geometry = ifc_approach.width(model, approach_section['endpoints'])
+        except (RuntimeError, ValueError) as error:
+            approach.update(status='unavailable', reason=str(error)[:300])
+        else:
+            error = abs(geometry['exportedMeters'] - span['distanceMeters'])
+            approach.update(geometry, absoluteErrorMeters=error,
+                            status='within-tolerance' if error <= tolerance + 1e-10 else 'outside-tolerance')
     if rc.sha(path) != ifc_hash:
         raise ValueError('IFC changed during readback.')
-    return {'status': 'assessed', 'ifcSha256': ifc_hash, 'scaleBasis': 'native-' + scale_basis, 'checks': rows,
-            'unmappedHeldOutSpanIds': sorted(readings.keys() - bindings.keys()),
-            'referenceIndependenceVerified': False, 'surveyAccuracyValidated': False}
+    mapped = {*bindings, *([approach['spanId']] if approach is not None else [])}
+    result = {'status': 'assessed', 'ifcSha256': ifc_hash, 'scaleBasis': 'native-' + scale_basis, 'checks': rows,
+              'unmappedHeldOutSpanIds': sorted(readings.keys() - mapped),
+              'referenceIndependenceVerified': False, 'surveyAccuracyValidated': False}
+    if approach is not None:
+        result['approach'] = approach
+    return result

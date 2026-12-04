@@ -118,6 +118,17 @@ def swept_disc_clear(bundle: MapBundle, start: tuple[float,float], end: tuple[fl
         return False
     if not world_point_clear(bundle,ax,ay,radius_m) or not world_point_clear(bundle,bx,by,radius_m):
         return False
+    return next(swept_disc_cells(bundle, start, end, radius_m, blocked_only=True), None) is None
+
+
+def swept_disc_cells(bundle: MapBundle, start: tuple[float,float], end: tuple[float,float], radius_m: float,
+                     *, blocked_only: bool = False):
+    """Visit the in-grid cells touched by a finite segment swept by a disc.
+
+    This enumerates pixel rectangles, including boundary contact. Callers that
+    need a clearance verdict must also check footprint containment in the map.
+    """
+    ax,ay=start;bx,by=end
     s=bundle.scene.cell_size_m
     left,top=bundle.top_left_m
     c0=max(0,math.floor((min(ax,bx)-radius_m-left)/s)-1)
@@ -146,17 +157,19 @@ def swept_disc_clear(bundle: MapBundle, start: tuple[float,float], end: tuple[fl
 
     for row in range(r0,r1+1):
         for col in range(c0,c1+1):
-            if bundle.scene.rows[row][col]=='.':continue
+            if blocked_only and bundle.scene.rows[row][col]=='.':continue
             xlo=left+col*s;xhi=xlo+s;yhi=top-row*s;ylo=yhi-s
-            if intersect_rect(xlo,ylo,xhi,yhi):return False
+            if intersect_rect(xlo,ylo,xhi,yhi):
+                yield col, row
+                continue
             d2=min(
                 max(xlo-ax,0.,ax-xhi)**2+max(ylo-ay,0.,ay-yhi)**2,
                 max(xlo-bx,0.,bx-xhi)**2+max(ylo-by,0.,by-yhi)**2,
                 *(point_segment_distance_sq(x,y,ax,ay,bx,by)
                   for x in (xlo,xhi) for y in (ylo,yhi)),
             )
-            if d2<=radius_m*radius_m:return False
-    return True
+            if d2<=radius_m*radius_m:
+                yield col, row
 
 
 def load_nav2_map(folder: Path) -> MapBundle:

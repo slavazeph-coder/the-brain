@@ -25,7 +25,7 @@ CONDITIONS = ('ordinary-interior', 'low-texture', 'reflective')
 ID = re.compile(r'^[a-z][a-z0-9-]{0,47}$')
 SOURCES = ('reconstruction_qualification.py', 'reconstruction_comparison.py',
            'comparison_measurements.py', 'comparison_vggt.py', 'sparse_colmap.py',
-           'geometry.py', 'requirements-comparison.txt', 'requirements-colmap.txt')
+           'lingbot_map_stream.py', 'geometry.py', 'requirements-comparison.txt', 'requirements-colmap.txt')
 SCREEN = {'minimumRepeats': 3, 'requiredConditions': list(CONDITIONS),
           'minimumHeldOutSpans': 7, 'medianErrorReduction': .20, 'speedup': 2.,
           'maximumErrorMustNotIncrease': True,

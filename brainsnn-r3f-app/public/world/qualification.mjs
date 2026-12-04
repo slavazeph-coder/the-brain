@@ -72,6 +72,8 @@ function openings(result, measurements) {
 
 const doorwaySpans = ['check_1', 'check_2', 'check_3'];
 const doorwayTarget = 0.03;
+const controlledProtocol = 'native-ifc-and-controlled-route-v1';
+const routeControlNames = ['observed-clear', 'blocked-control', 'unknown-control'];
 const sha256 = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const positive = value => Number.isFinite(value) && value > 0;
 const fieldPrecision = value => Number.isFinite(value) && value >= 0 && value <= doorwayTarget;
@@ -123,6 +125,38 @@ function verifyPassingCamera(report, run, spans) {
   }
 }
 
+function routeControlRows(run, label, sources) {
+  const proof = run.routeControlEvidence;
+  if (!proof) {
+    if (run.mapStatus !== 'inconclusive') throw new Error('Missing doorway route control evidence.');
+    return [];
+  }
+  if (proof.schema !== 'brainsnn.doorway-route-controls.v1' || proof.status !== run.mapStatus ||
+      proof.nav2Executed !== false || proof.physicsExecuted !== false || proof.physicalRobotValidated !== false ||
+      !sha256(proof.map?.pgmSha256)) throw new Error('Invalid static doorway control evidence.');
+  const cases = rows(proof.cases, 'doorway route controls', 3);
+  if (cases.map(c => c.name).join(',') !== routeControlNames.join(',')) throw new Error('Expected the three doorway route controls.');
+  const states = ['free', 'occupied', 'unknown'];
+  const data = cases.map((test, index) => {
+    const swept = test.sweptCells;
+    const validCounts = states.every(state => Number.isSafeInteger(swept?.[state]) && swept[state] >= 0);
+    if (swept != null && !validCounts) throw new Error('Invalid swept footprint counts.');
+    if (!['passed', 'failed', 'not-evaluated'].includes(test.status)) throw new Error('Invalid route control outcome.');
+    if (test.status === 'passed' && (!validCounts || !sha256(test.mapPgmSha256) || (index === 0 ?
+      test.planStatus !== 'planned' || swept.free < 1 || swept.occupied !== 0 || swept.unknown !== 0 ||
+        test.mapPgmSha256 !== proof.map.pgmSha256 || run.route?.trace?.success !== true :
+      test.planStatus !== 'unavailable' || swept[states[index]] < 1 || test.mapPgmSha256 === proof.map.pgmSha256))) {
+      throw new Error('The route control outcome disagrees with the footprint or plan.');
+    }
+    sources.push(...hashRows(test, label + ' · ' + test.name + ' · '));
+    return [label, test.name, test.planStatus, swept?.free, swept?.occupied, swept?.unknown, test.status, test.reason];
+  });
+  if ((run.mapStatus === 'passed') !== cases.every(test => test.status === 'passed')) {
+    throw new Error('The doorway map outcome disagrees with its controls.');
+  }
+  return data;
+}
+
 function doorway(result, report, sources) {
   const runs = rows(report.runs, 'doorway runs', 16);
   if (!['passed', 'failed', 'inconclusive'].includes(report.status)) throw new Error('Invalid doorway trial outcome.');
@@ -130,6 +164,10 @@ function doorway(result, report, sources) {
     throw new Error('Unknown doorway trial mode.');
   }
   const cameraOnly = report.mode === 'camera-only';
+  const controlled = report.acceptanceProtocol === controlledProtocol;
+  if (report.acceptanceProtocol !== undefined && (!controlled || report.mode !== 'camera-bim-route')) {
+    throw new Error('Unknown doorway acceptance protocol.');
+  }
   if (cameraOnly) {
     const takes = runs.map(r => r.take).sort();
     if (report.targetMeters !== 0.03 || takes.join(',') !== 'forward,reverse' ||
@@ -142,7 +180,8 @@ function doorway(result, report, sources) {
     const required = ['forward', 'reverse'].flatMap(take =>
       ['control/colmap', 'control/vggt', 'tagged/vggt'].map(arm => take + '/' + arm));
     if (arms.join(',') !== required.join(',') || runs.some(r =>
-      r.camera?.status !== 'passed' || r.bimStatus !== 'passed' || r.mapStatus !== 'passed')) {
+      r.camera?.status !== 'passed' || r.bimStatus !== 'passed' || r.mapStatus !== 'passed' ||
+      (controlled && (r.bimApproachStatus !== 'passed' || r.routeControlEvidence?.status !== 'passed')))) {
       throw new Error('A passing full trial needs successful camera, IFC and map checks for all six distinct runs.');
     }
   }
@@ -165,6 +204,8 @@ function doorway(result, report, sources) {
   }
   const spans = [];
   const checks = [];
+  const approaches = [];
+  const routeControls = [];
   for (const r of runs) {
     const id = [r.take, r.variant, r.engine].map(scalar).join(' / ');
     sources.push(...hashRows(r, id + ' · '), ...hashRows(r.bim, id + ' · '));
@@ -173,12 +214,30 @@ function doorway(result, report, sources) {
       verifyPassingCamera(report, r, heldOut);
     }
     for (const s of heldOut) {
-      spans.push([id, s.id, r.camera.nativeScale?.basis, r.camera.calibration?.basis, s.method, s.distanceMeters, s.uncertaintyMeters, s.triangulatedDistanceMeters, s.absoluteErrorMeters, s.toleranceMeters, s.doorwayStatus ?? s.status]);
+      spans.push([id, s.id, r.camera.nativeScale?.basis, s.nativeEstimatedMeters, r.camera.calibration?.basis, s.method, s.distanceMeters, s.uncertaintyMeters, s.triangulatedDistanceMeters, s.absoluteErrorMeters, s.toleranceMeters, s.doorwayStatus ?? s.status]);
     }
     for (const c of rows(r.bim?.checks ?? [], 'IFC checks', 16)) checks.push([id, c]);
+    if (controlled) {
+      const gates = [r.camera.status, r.bimStatus, r.bimApproachStatus, r.mapStatus];
+      const outcome = gates.includes('failed') ? 'failed' : gates.every(g => g === 'passed') ? 'passed' : 'inconclusive';
+      if (outcome !== r.status) throw new Error('The doorway run disagrees with its acceptance checks.');
+      const approach = r.bim?.approach;
+      const expectedStatus = approach?.status === 'within-tolerance' ? 'passed' :
+        approach?.status === 'outside-tolerance' ? 'failed' : 'inconclusive';
+      if (r.bimApproachStatus !== expectedStatus || (approach && (approach.spanId !== 'check_3' ||
+        approach.basis !== 'exported-ifc-opposing-solids' || approach.toleranceMeters !== doorwayTarget ||
+        (expectedStatus !== 'inconclusive' && (!positive(approach.exportedMeters) || !positive(approach.referenceMeters) ||
+          !matches(Math.abs(approach.exportedMeters - approach.referenceMeters), approach.absoluteErrorMeters) ||
+          (approach.absoluteErrorMeters <= doorwayTarget + 1e-10) !== (expectedStatus === 'passed')))))) {
+        throw new Error('The IFC approach distance disagrees with its outcome.');
+      }
+      if (approach) approaches.push([id, approach.exportedMeters, approach.referenceMeters, approach.absoluteErrorMeters,
+        approach.toleranceMeters, r.bimApproachStatus, approach.reason]);
+      routeControls.push(...routeControlRows(r, id, sources));
+    }
   }
   for (const [take, data] of Object.entries(report.sources || {})) sources.push(...hashRows(data, take + ' · '));
-  if (spans.length) section(result, 'Held-out camera distances', ['Run', 'Span', 'Native scale', 'Calibrated scale', 'Instrument method', 'Worksheet (m)', 'Uncertainty (m)', 'Triangulated (m)', 'Absolute error (m)', 'Tolerance (m)', 'Measurement status'], spans);
+  if (spans.length) section(result, 'Held-out camera distances', ['Run', 'Span', 'Native scale', 'Native estimate (m)', 'Calibrated scale', 'Instrument method', 'Worksheet (m)', 'Uncertainty (m)', 'Triangulated (m)', 'Absolute error (m)', 'Tolerance (m)', 'Measurement status'], spans);
   if (cameraOnly) {
     const calibrations = runs.map(r => r.camera.calibration).filter(Boolean);
     if (calibrations.length === 2 && !matches(calibrations[0].calibrationDistanceMeters, calibrations[1].calibrationDistanceMeters)) {
@@ -202,6 +261,36 @@ function doorway(result, report, sources) {
     section(result, 'Agreement between walks', ['Held-out span', 'Absolute difference (m)'], comparison);
   }
   openings(result, checks);
+  if (controlled) {
+    section(result, 'Exported IFC approach readback', ['Run', 'Gap between solids (m)', 'Worksheet (m)', 'Error (m)', 'Tolerance (m)', 'Outcome', 'Reason'], approaches);
+    section(result, 'Simulated doorway route controls', ['Run', 'Map case', 'Plan', 'Free cells', 'Occupied cells', 'Unknown cells', 'Outcome', 'Reason'], routeControls);
+    result.append(element('p', 'These are offline static-grid checks. The blocked and unknown controls are generated from the same map.'));
+  }
+}
+
+function externalCamera(result, report, sources) {
+  const candidate = report.candidate;
+  const measurement = report.measurementReport;
+  if (candidate?.provenance !== 'operator-declared' || !sha256(report.captureSha256) ||
+      !['arbitrary-units', 'model-estimated'].includes(candidate.nativeScaleBasis) ||
+      measurement?.nativeScale?.basis !== candidate.nativeScaleBasis ||
+      ['inferenceExecutedByBrainSNN', 'inputUseAttested', 'annotationsPredeclared', 'promotionEligible', 'metricVerified']
+        .some(flag => report[flag] !== false)) throw new Error('Invalid external camera evidence declarations.');
+  result.append(element('p', 'Operator-supplied camera poses scored against the selected frames and landmarks. BrainSNN did not run the model.'));
+  section(result, 'Camera candidate', ['Method', 'Source revision', 'Registered / selected', 'Capture consistency', 'Native scale'],
+    [[candidate.method, candidate.sourceRevision, pair(report.poseCoverage?.withPose, report.poseCoverage?.selected),
+      report.captureConsistency?.status, candidate.nativeScaleBasis]]);
+  const spans = rows(measurement.spans, 'camera measurement spans', 64);
+  section(result, 'Native and calibrated distances', ['Span', 'Role', 'Worksheet (m)', 'Native estimate (m)', 'Native error (m)', 'One-anchor estimate (m)', 'One-anchor error (m)'],
+    spans.map(span => [span.label, span.role, span.distanceMeters, span.nativeEstimatedMeters, span.nativeAbsoluteErrorMeters,
+      span.triangulatedDistanceMeters, span.absoluteErrorMeters]));
+  sources.push(...hashRows(measurement.sources));
+  if (!Array.isArray(candidate.checkpointSha256) || candidate.checkpointSha256.length > 16 ||
+      candidate.checkpointSha256.some(h => !sha256(h)) ||
+      (candidate.nativeScaleBasis === 'model-estimated' && !candidate.checkpointSha256.length)) {
+    throw new Error('Invalid checkpoint identities.');
+  }
+  sources.push(...candidate.checkpointSha256.map((digest, index) => ['Checkpoint ' + (index + 1), digest]));
 }
 
 function repeatRoute(result, report, sources) {
@@ -308,6 +397,7 @@ function doorwayAssembly(result, report, sources) {
 const readers = new Map([
   ['brainsnn.doorway-assembly.v1', ['Doorway opening assembly', doorwayAssembly]],
   ['brainsnn.doorway-trial-result.v1', ['Doorway trial', doorway]],
+  ['brainsnn.external-camera-candidate.v1', ['External camera candidate', externalCamera]],
   ['brainsnn.repeat-route-evaluation.v1', ['Repeat-route evaluation', repeatRoute]],
   ['brainsnn.spatialarena-subset.v1', ['SpatialArena RGB subset', spatialArena]],
   ['brainsnn.room-pilot.v1', ['Room pilot', roomPilot]],

@@ -4,7 +4,7 @@ const SPANS = [
   ['calibration', 'Calibration span', 'Endpoints of a separate measured feature'],
   ['check_1', 'Clear opening width', 'Left and right jamb at the same height'],
   ['check_2', 'Clear opening height', 'Finished floor and underside of the head jamb'],
-  ['check_3', 'Clear approach width', 'Two fixed points across the approach'],
+  ['check_3', 'Clear approach width', 'Two opposing surfaces at the same height across the narrowest approach'],
 ];
 const form = document.querySelector('#field-form');
 const field = name => form.elements.namedItem(name);
