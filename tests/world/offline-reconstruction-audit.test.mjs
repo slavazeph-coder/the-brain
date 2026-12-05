@@ -10,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v85-shelf-capture-review/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v87-refill-exchange/,'Changes to precache need a new cache version');
   for (const workbench of ['impact-review', 'skill-training']) {
     for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
       const asset = workbench + suffix;
@@ -69,11 +69,14 @@ test('the installed World Builder shell precaches every reconstruction audit imp
 test('the offline shell includes the handshake lab and directed tour modules', () => {
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
   const shell = runInNewContext(sw + '\nnew Set(SHELL)', { self: { addEventListener() {} } });
-  const page = new URL('robot-handshake.html', root);
-  const html = readFileSync(page, 'utf8');
-  const assets = new Set([page.href, ...['camera-tour-ui.mjs', 'camera-tour-review.mjs', 'camera-tour-director.css'].map(file => new URL(file, root).href)]);
-  for (const match of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)=["'](\.\/[^"']+)["']/g)) {
-    assets.add(new URL(match[1], page).href);
+  const assets = new Set([...['camera-tour-ui.mjs', 'camera-tour-review.mjs', 'camera-tour-director.css'].map(file => new URL(file, root).href)]);
+  for (const filename of ['robot-handshake.html', 'refill-bay.html']) {
+    const page = new URL(filename, root);
+    assets.add(page.href);
+    const html = readFileSync(page, 'utf8');
+    for (const match of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)=["'](\.\/[^"']+)["']/g)) {
+      assets.add(new URL(match[1], page).href);
+    }
   }
   assert.ok(assets.has(new URL('robot-handshake/app.js', root).href), 'Expected the lab entry module');
   for (const href of assets) {

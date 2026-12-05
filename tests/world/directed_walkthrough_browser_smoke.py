@@ -1,4 +1,4 @@
-"""Follow one simulated encounter into a source-bound shot and its recorded video."""
+"""Follow simulated handshake and refill encounters into source-bound shots and their video."""
 import argparse
 from functools import partial
 from hashlib import sha256
@@ -106,7 +106,7 @@ def record_and_check(page, folder, path, require_video):
       CanvasRenderingContext2D.prototype.fillText = function(text, x, baseline, ...args) {
         const result = original.call(this, text, x, baseline, ...args);
         if (this.canvas.width === 1280 && this.canvas.height === 720 &&
-            /Loading bay handoff|Simulated handshake · PASS|Inspection detail/.test(text) && !window.tourCueMasks[text]) {
+            /Loading bay handoff|Simulated handshake · PASS|Inspection detail|Simulated refill · RETRY/.test(text) && !window.tourCueMasks[text]) {
           const width = Math.ceil(this.measureText(text).width) + 4;
           x = Math.floor(this.textAlign === 'right' ? x - width + 2 : x - 2);
           const y = Math.floor(baseline) - 27, height = 35;
@@ -135,16 +135,19 @@ def record_and_check(page, folder, path, require_video):
     assert receipt['source'] == path['source'] and receipt['keyframes'] == path['keyframes']
     cue = next(c for c in receipt['recording']['shotCues'] if c['name'] == SHOT)
     assert cue['handshake']['outcome'] == 'PASS' and cue['note'] == NOTE, cue
+    refill = next(c['refill'] for c in receipt['recording']['shotCues'] if c.get('refill'))
+    assert refill['origin'] == 'simulated' and refill['status'] == 'retry'
     review = page.locator('#tour-file-review')
     review.locator('summary').click()
     review.get_by_label('Recording receipt JSON').set_input_files(folder / 'video-receipt.json')
     media = review.get_by_label('Exported video')
     media.set_input_files(folder / f'walkthrough.{ext}')
     decoded = ' '.join(decoded_cues(media))
-    assert all(cue in decoded for cue in (SHOT, 'Simulated handshake · PASS', 'Inspection detail')), decoded
+    assert all(cue in decoded for cue in (SHOT, 'Simulated handshake · PASS', 'Inspection detail', 'Simulated refill · RETRY')), decoded
     review.get_by_role('button', name='Check files').click()
     expect(review.get_by_role('status')).to_contain_text('Video matches the receipt')
     expect(review.get_by_role('listitem').filter(has_text=SHOT)).to_contain_text('Simulated PASS')
+    expect(review.get_by_role('listitem').filter(has_text='Inspection detail')).to_contain_text('Simulated refill · RETRY')
     modified = bytearray(encoded)
     modified[-1] ^= 1
     media.set_input_files({'name': f'changed.{ext}', 'mimeType': 'video/' + ext, 'buffer': bytes(modified)})
@@ -222,11 +225,23 @@ def exercise(browser, origin, folder, width, engine):
         expect(page.locator('[data-tour-evidence-state]')).to_contain_text('PASS')
         page.locator('[data-tour-jump]').click()
         assert page.locator('#camera-tour').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+        shots.select_option('2')
+        refill = {'schema': 'brainsnn-refill-run/v1', 'origin': 'simulated', 'targetBay': 'Bay 2', 'atMs': 1000,
+                  'references': {'vocMaxDelta': 30, 'fillMin': 100, 'fillMax': 150, 'referenceTempC': 22, 'tempToleranceC': 2},
+                  'observations': [{'id': 'contact', 'source': 'dock', 'sense': 'touch', 'bay': 'Bay 2', 'atMs': 990,
+                                    'value': {'seated': False}}]}
+        page.locator('[data-tour-evidence]').set_input_files(
+            {'name': 'refill.json', 'mimeType': 'application/json', 'buffer': json.dumps(refill).encode()})
+        expect(page.locator('[data-tour-evidence-state]')).to_contain_text('Simulated refill · RETRY')
+        expect(page.locator('[data-tour-checks]')).to_contain_text('Incomplete contact')
+        assert json.loads(download_bytes(page, page.locator('[data-tour-save-evidence]'), folder / 'attached-refill.json')) == refill
+        shots.select_option('1')
         path_file = folder / 'camera-path.json'
         path = json.loads(download_bytes(page, page.locator('[data-tour-export]'), path_file))
         assert path['provenance'] == 'authored' and path['physicalRobotValidated'] is False
         assert path['keyframes'][1]['shot'] == {'name': SHOT, 'note': NOTE, 'handshake': evidence}
 
+        assert path['keyframes'][2]['shot']['refill'] == refill
         check_capture_ledger(page, folder, path)
 
         page.locator('[data-tour-detach]').click()

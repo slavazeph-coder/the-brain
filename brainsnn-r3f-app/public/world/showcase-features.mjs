@@ -97,6 +97,13 @@ export const chapters = [
         target: '/world/robot-handshake.html',
       },
       {
+        slug: 'refill-bay',
+        label: 'Check a robot refill bay',
+        detail: 'Review a scrubber handoff with five senses, compare paired trials, or replay a dock recording.',
+        access: 'Simulated or recorded',
+        target: '/world/refill-bay.html',
+      },
+      {
         label: 'Make a robot task',
         detail: 'Have a robot reach a spot, push a puck or pick up a rolling pin. Watch the run and save it.',
         access: 'Preview · on this device',

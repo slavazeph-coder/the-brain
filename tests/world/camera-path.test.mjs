@@ -239,3 +239,31 @@ test('receipt retains exact camera evidence and cannot mutate the live path', ()
   const sample = sampleCameraPath(p, 0); sample.eye[0] = 777;
   assert.notEqual(p.keyframes[0].eye[0], 777);
 });
+
+
+test('refill evidence stays detached and recalculates decisions in its original time and frame', () => {
+  const refill = {
+    schema:'brainsnn-refill-run/v1', origin:'recorded', site:'Test bench', referenceId:'Fixture', targetBay:'Bay 2', atMs:1000,
+    references:{fillMin:80, fillMax:120, referenceTempC:20, tempToleranceC:2, vocMaxDelta:30},
+    observations:[{id:'sample', instrument:'switch', calibration:'Fixture', source:'dock', sense:'touch', bay:'Bay 2', atMs:998, value:{seated:false}}],
+    pose:{frame:'surveyed-test-frame', position:[0,1,2]},
+    decision:{status:'ready'},
+  };
+  const recorded = path({keyframes:[{...view(0),shot:{refill}}, view(3)]});
+  const detached = parseCameraPath(serializeCameraPath(recorded));
+  assert.deepEqual(detached.keyframes[0].shot.refill, refill);
+  assert.equal(detached.physicalRobotValidated, false);
+  assert.ok(cameraPathReceipt(detached).limitations.some(text => text.includes('sample coordinates')));
+  refill.observations[0].value.seated = true;
+  assert.equal(detached.keyframes[0].shot.refill.observations[0].value.seated, false);
+  const cue = createCameraPathPlayback(detached).shotAt(0).refill;
+  assert.equal(cue.status, 'retry');
+  assert.equal(cue.origin, 'recorded');
+  assert.equal(cue.atMs, 1000);
+  assert.equal(cue.count, 1);
+  assert.ok(cue.requests.length);
+  assert.ok(!Object.hasOwn(createCameraPathPlayback(detached).shotAt(3), 'refill'));
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill,handshake:{}}}]}), /one encounter/);
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill:{...refill,origin:'validated'}}}]}), /origin/i);
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill:{...refill,log:'x'.repeat(MAX_CAMERA_PATH_BYTES)}}}]}), /1 MiB/);
+});
