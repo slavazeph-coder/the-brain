@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 from fractions import Fraction
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -267,6 +268,10 @@ def validate_capture(case):
     actual = {p.name for p in (case / 'frames').iterdir()}
     if actual != names:
         raise ValueError('Shared frame directory contains unrecorded files.')
+    if len(sources) == 1 and sources[0]['kind'] == 'video':
+        indices = [row['sourceFrameIndex'] for row in rows]
+        if any(first >= second for first, second in zip(indices, indices[1:])):
+            raise ValueError('Shared video frames must be in strictly increasing decoded frame order.')
     return receipt
 
 
@@ -302,7 +307,7 @@ def run_colmap(images, out):
         opened = pycolmap.Database.open(str(database))
         try:
             consistency = sparse_colmap.fold_check(*sparse_colmap.consecutive_turns(
-                opened, model, sorted(path.name for path in images.glob('*.jpg'))))
+                opened, model, [row['image'] for row in capture['frames']]))
         finally:
             opened.close()
     model.extract_colors_for_all_images(images, num_threads=2)
@@ -361,8 +366,8 @@ def hardware_record():
 
 
 def learned_turn_check(case, receipt, cameras):
-    """Compare learned poses to SIFT turns in the original prepared pixel coordinates."""
-    from . import comparison_measurements as measures, lingbot_map_stream as stream
+    """Screen rotation disagreements on original prepared images, with the COLMAP decision policy."""
+    from . import comparison_measurements as measures, lingbot_map_stream as stream, sparse_colmap
     import numpy as np
     from PIL import Image
     if len(receipt['sources']) != 1 or receipt['sources'][0]['kind'] != 'video':
@@ -387,15 +392,33 @@ def learned_turn_check(case, receipt, cameras):
             return {'status': 'not-checked', 'reason': 'Unsupported prepared-image calibration.'}
         records.append({'K': k, 'camera_to_world': view['pose'][:, :3].T})
 
-    def rasters():
-        for name in names:
-            with Image.open(Path(case) / 'frames' / name) as image:
-                yield np.asarray(image.convert('RGB'))
+    @lru_cache(maxsize=4)
+    def raster(index):
+        with Image.open(Path(case) / 'frames' / names[index]) as image:
+            return np.asarray(image.convert('RGB'))
+
+    skipped = {}
+
+    def check_pair(first, second):
+        a, b = stream.matches(raster(first), raster(second))
+        observed, detail = stream.two_view_turn(a, b, records[first]['K'], records[second]['K'])
+        if observed is None:
+            if second == first + 1:  # Bridge checks are additional evidence, outside the main denominator.
+                skipped[detail] = skipped.get(detail, 0) + 1
+            return None
+        expected = stream.relative_turn(records[first], records[second])
+        return {'from': names[first], 'to': names[second], 'matches': detail,
+                'disagreementDegrees': round(stream.angle_between(observed, expected), 2)}
 
     try:
-        return stream.turn_check(records, rasters(), names)
+        turns, unchecked = sparse_colmap.neighboring_turn_evidence(len(names), check_pair)
     except cv2.error as exc:
         return {'status': 'not-checked', 'reason': 'OpenCV turn estimation failed: ' + str(exc)[:240]}
+    outcome = sparse_colmap.fold_check(turns, unchecked)
+    # Keep the comparison report's existing summary field and its distinct observation method.
+    ordered = sorted(turn['disagreementDegrees'] for turn in turns)
+    return {**outcome, 'method': 'model turn against two-view turn from SIFT matches, consecutive registered frames',
+            'skippedReasons': skipped, 'medianDisagreementDegrees': ordered[len(ordered) // 2] if ordered else None}
 
 
 def pose_coverage(receipt, cameras):
@@ -680,6 +703,8 @@ def dimension_timing_gate(rows, *, predeclared, physical):
             gate['reason'] = 'Both baseline and candidate must complete.'
         elif any(r.get('captureConsistency', {}).get('status') == 'folded' for r in (baseline, row)):
             gate['reason'] = 'A reconstruction contradicts its own video frames; folded geometry cannot qualify.'
+        elif any(r.get('captureConsistency', {}).get('status') == 'unconfirmed' for r in (baseline, row)):
+            gate['reason'] = 'An unconfirmed rotation disagreement requires review before qualification.'
         elif not a.get('eligibleForPhysicalDimensionComparison') or not b.get('eligibleForPhysicalDimensionComparison'):
             gate['reason'] = 'Both arms need every requested withheld span available, with at least seven.'
         elif any(isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t <= 0 for t in times):

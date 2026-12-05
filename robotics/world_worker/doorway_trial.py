@@ -18,6 +18,7 @@ TAKES = ('forward', 'reverse')
 ARMS = {'control': ('colmap', 'vggt'), 'tagged': ('vggt',)}
 MODES = {'camera-bim-route': ARMS, 'camera-only': {'control': ('colmap',)}}
 TARGET_METERS = 0.03
+ACCEPTANCE_PROTOCOL = 'native-ifc-and-controlled-route-v1'
 SPAN_IDS = ('check_1', 'check_2', 'check_3')  # opening width, opening height, approach width
 PLAN = 'brainsnn.doorway-trial.v1'
 FIELD_RECORD = 'field-record.json'
@@ -305,9 +306,9 @@ def compile_arms(cases, run_dir, out, reviews=None, floor_support=None):
         _publish_directory(stage, out)
 
 
-def _scene_checks(root, camera, engine, run_path, record, take, plan, marks):
+def _scene_checks(root, camera, engine, run_path, record, take, plan, marks, *, camera_result=None):
     from . import camera_scene
-    from . import room_pilot, route_memory
+    from . import doorway_route_controls, room_pilot
     from .measurement_check import points_sha256
     build = rc.read_json(root/'build.json')
     cloud = rc.read_json(root/'arena-cloud.json', 16*1024**2)
@@ -334,13 +335,22 @@ def _scene_checks(root, camera, engine, run_path, record, take, plan, marks):
     lineage = {'captureReceiptSha256':expected['captureSha256'], 'sourceVideoSha256':expected['sourceVideoSha256'],
                'fusionPlySha256':build['sourcePlySha256']}
     k = plan['openingKey']
+    approach = None
+    if camera_result is not None:
+        from .ifc_approach import from_camera
+        span = next(s for s in marks['spans'] if s['id'] == 'check_3')
+        endpoints = from_camera(camera_result.get('landmarks', []), span, cloud.get('fromSource'))
+        approach = {'spanId': span['id'], 'endpoints': endpoints}
     bim = room_pilot.opening_checks(ifc, lineage, expected['pointsSha256'], marks,
                                     {'check_1':{'openingKey':k,'axis':'width'}, 'check_2':{'openingKey':k,'axis':'height'}},
-                                    scale_basis='user-measured', absolute_tolerance_m=TARGET_METERS)
+                                    scale_basis='user-measured', absolute_tolerance_m=TARGET_METERS,
+                                    approach_section=approach)
     statuses = [{'within-tolerance':'passed','outside-tolerance':'failed'}.get(r['status'],'inconclusive')
                 if r.get('reason') != 'No exported opening with this key.' else 'failed' for r in bim['checks']]
     result = {'bim':bim, 'bimStatus':_overall(statuses), 'mapStatus':'inconclusive',
               'sceneBuildSha256':rc.sha(root/'build.json')}
+    result['bimApproachStatus'] = {'within-tolerance':'passed', 'outside-tolerance':'failed'}.get(
+        (bim.get('approach') or {}).get('status'), 'inconclusive')
     if type(build.get('reviewSupplied')) is not bool:
         raise ValueError('Camera scene lacks the opening review declaration.')
     result['operatorReviewedOpeningSupplied'] = build['reviewSupplied']
@@ -352,22 +362,12 @@ def _scene_checks(root, camera, engine, run_path, record, take, plan, marks):
     result['artifactSha256'] = {key:expected[key] for key in (
         'engineResultSha256','sourcePlySha256','pointsSha256','cloudSha256','sceneSha256','ifcSha256','mapSha256')}
     goal = {'id':'cross','openingKey':k,'approachM':plan['approachM'],'direction':1 if take=='forward' else -1}
-    try:
-        start = route_memory.goal_approach_cell(scene, nav, goal, plan['robot'])
-    except ValueError as error:
-        result.update(mapStatus='failed', route={'reason':str(error)})
-        return result
-    spec = {'schema':route_memory.SPEC,'sceneSha256':expected['sceneSha256'],'robot':plan['robot'],
-            'episodes':[{'id':'crossing','startCell':start,'goals':['cross']}], 'goals':[goal]}
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp)/'frozen'
-        route_memory.freeze(scene, nav, spec, p)
-        report = route_memory.evaluate(nav, p/'memory.json')
-    if report['map']['sceneSha256'] != expected['sceneSha256'] or report['map']['cloudSha256'] != expected['cloudSha256']:
+    route, controls = doorway_route_controls.assess(scene, nav, goal, plan['robot'])
+    if (controls['map']['sceneSha256'] != expected['sceneSha256']
+            or controls['map']['cloudSha256'] != expected['cloudSha256']
+            or controls['map']['revisionSha256'] != expected['mapSha256']):
         raise ValueError('Nav2 sources differ from the camera-derived scene.')
-    route = report['episodes'][0]
-    result['route'] = route
-    result['mapStatus'] = 'passed' if route['plan']['status']=='planned' else 'failed'
+    result.update(route=route, routeControlEvidence=controls, mapStatus=controls['status'])
     return result
 
 
@@ -406,7 +406,8 @@ def assess(cases, run_dir, *, builds=None):
             arm = next((r for r in (comparison or {}).get('runs',[]) if r['engine']==engine),None)
             check = camera_check(arm, marks)
             row = {'take':take,'variant':variant,'engine':engine,'camera':check,
-                   'bimStatus':'inconclusive','unassistedBimStatus':'inconclusive','mapStatus':'inconclusive'}
+                   'bimStatus':'inconclusive','unassistedBimStatus':'inconclusive','bimApproachStatus':'inconclusive',
+                   'mapStatus':'inconclusive'}
             if failure.is_file():
                 row['executionFailure'] = rc.read_json(failure)
             elif arm and arm['status'] != 'completed':
@@ -414,11 +415,12 @@ def assess(cases, run_dir, *, builds=None):
                 row['executionFailure'] = {k:raw[k] for k in ('status','error','exitCode','log') if k in raw}
             root = builds/take/variant/engine if builds else None
             if root and (root/'build.json').is_file() and arm and arm['status']=='completed':
-                row.update(_scene_checks(root, rc.validate_capture(case),engine,path,comparison,take,plan,marks))
+                row.update(_scene_checks(root, rc.validate_capture(case),engine,path,comparison,take,plan,marks,
+                                         camera_result=check))
             elif root and (root.parent/f'{engine}-failure.json').is_file():
                 row['compileFailure'] = rc.read_json(root.parent/f'{engine}-failure.json')
             row['status'] = (check['status'] if camera_only else
-                             _overall([check['status'],row['bimStatus'],row['mapStatus']]))
+                             _overall([check['status'],row['bimStatus'],row['bimApproachStatus'],row['mapStatus']]))
             rows.append(row)
     for take in TAKES:
         vg = [r for r in rows if r['take']==take and r['engine']=='vggt']
@@ -434,14 +436,15 @@ def assess(cases, run_dir, *, builds=None):
         differences[span_id] = abs(a - b) if a is not None and b is not None else None
     return {'schema':'brainsnn.doorway-trial-result.v1','status':_overall([r['status'] for r in rows]),
             'mode':mode, 'targetMeters':TARGET_METERS, 'betweenTakes':differences,
+            **({} if camera_only else {'acceptanceProtocol':ACCEPTANCE_PROTOCOL}),
             'unassistedStatus':'inconclusive' if camera_only else
-                _overall([_overall([r['camera']['status'],r['unassistedBimStatus'],r['mapStatus']]) for r in rows]),
+                _overall([_overall([r['camera']['status'],r['unassistedBimStatus'],r['bimApproachStatus'],r['mapStatus']]) for r in rows]),
             'runs':rows,'planSha256':rc.sha(run_dir/'plan.json'),'sources':sources,
             'robot':plan['robot'],'openingKey':plan['openingKey'],'approachM':plan['approachM'],
             'physicalReadingsSelfReported':True,'captureDirectionsSelfReported':True,'physicalRobotValidated':False,
             'surveyAccuracyValidated':False,'referenceIndependenceVerified':False,
             'scope': ('Two camera tracks and three held-out distances at one operator-identified doorway.'
-                      if camera_only else 'One doorway, two operator-identified directions. Static map and modeled IFC checks. Opening authoring may be manual.')}
+                      if camera_only else 'One doorway, two operator-identified directions. Native IFC dimensions and static map controls. Opening authoring may be manual.')}
 
 
 def main(argv=None):

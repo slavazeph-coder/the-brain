@@ -133,24 +133,31 @@ def model_against_matches(database, model, a, b):
             'disagreementDegrees': round(math.degrees(math.acos(max(-1.0, min(1.0, cosine)))), 2)}
 
 
-def consecutive_turns(database, model, names):
-    """For each two registered frames filmed one after the other, model_against_matches. A pair over FOLD_DEGREES also
-    gets its bridges: the same check from the frame before it to its second frame and from its first frame to the frame
-    after it, where those were matched. database is an open pycolmap.Database; names are all frames in filming order.
-    Returns the checked pairs and how many consecutive pairs could not be checked."""
-    by_name = {model.image(image_id).name: model.image(image_id) for image_id in model.reg_image_ids()}
-    order = [by_name[name] for name in names if name in by_name]
+def neighboring_turn_evidence(count, check_pair):
+    """Collect consecutive rotation checks and bridge checks for suspect pairs."""
     turns, skipped = [], 0
-    for index, (a, b) in enumerate(zip(order, order[1:])):
-        turn = model_against_matches(database, model, a, b)
+    for index in range(count - 1):
+        turn = check_pair(index, index + 1)
         if turn is None:
-            skipped += 1; continue
+            skipped += 1
+            continue
         if turn['disagreementDegrees'] > FOLD_DEGREES:
             ends = [(index - 1, index + 1), (index, index + 2)]
-            bridges = (model_against_matches(database, model, order[x], order[y]) for x, y in ends if x >= 0 and y < len(order))
+            bridges = (check_pair(x, y) for x, y in ends if x >= 0 and y < count)
             turn['bridges'] = [bridge for bridge in bridges if bridge]
         turns.append(turn)
     return turns, skipped
+
+
+def consecutive_turns(database, model, names):
+    """Check the native mapper's verified matches for registered frames in filming order."""
+    by_name = {model.image(image_id).name: model.image(image_id) for image_id in model.reg_image_ids()}
+    order = [by_name[name] for name in names if name in by_name]
+
+    def check_pair(first, second):
+        return model_against_matches(database, model, order[first], order[second])
+
+    return neighboring_turn_evidence(len(order), check_pair)
 
 
 def fold_check(turns, skipped):

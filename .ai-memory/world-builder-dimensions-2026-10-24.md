@@ -93,3 +93,7 @@ calls or deployment occurred. The runtime has no exposed NVIDIA device. Real
 experiment still needs matched physical readings, approved weights and a qualified
 idle target GPU. Estimated operator effort one day after inputs are ready;
 estimated compute budget up to US$10 excluding labour, not a measured bill.
+
+## Measured doorway acceptance, December 4
+
+The existing two-walk trial now reopens IFC solids for the approach gap as well as the opening dimensions. Its static crossing requires a clear swept footprint and refusal on independently exported occupied and unknown controls. External camera candidates can be scored against the same frozen frames, with native predicted metres kept separate from the one-anchor calibration. The [doorway guide](../docs/world-doorway-trial.md) documents the native IFC and matched Nav2 map handoff. GPUs, field dimensions, and physical navigation remain unqualified.

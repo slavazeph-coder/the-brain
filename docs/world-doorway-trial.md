@@ -5,7 +5,7 @@ Open [Check a doorway across two walks](https://www.brainsnn.com/world/?open=che
 ## Collect the field evidence
 
 1. Keep the doorway open at a fixed position. Record two separate MOV or MP4 originals on the same phone. Walk in, stop recording, turn around and start a second recording. Move sideways near the opening to see both jambs, finished floor, soffit and approach from several distinct positions. Save the unchanged originals. Avoid playback reversals or re-encodes of one recording.
-2. Choose four spans whose endpoints can be identified on **both** walks. Use one identifiable span for calibration. Withhold the clear width between the jambs, the height between the finished floor and soffit, and the approach width between two fixed markers on the same side. Mark the same physical endpoints on both takes, even when left and right change on screen. Use tape or a laser to record the four distances in metres, instrument, date and uncertainty. Keep the three check values out of geometry editing and camera reconstruction.
+2. Choose four spans whose endpoints can be identified on **both** walks. Use one identifiable span for calibration. Withhold the clear width between the jambs, the height between the finished floor and soffit, and the narrowest approach width between two opposing surfaces at the same height. The approach endpoints must lie on geometry expected in the BIM, such as walls or cabinet faces. Mark the same physical endpoints on both takes, even when left and right change on screen. Use tape or a laser to record the four distances in metres, instrument, date and uncertainty. Keep the three check values out of geometry editing and camera reconstruction.
 3. In the field form, select both originals, enter the readings, and save the field record. Transfer both originals and the JSON. The record binds their file sizes and SHA-256 hashes. Independent recording, endpoint correspondence and the field readings remain operator declarations.
 
 ## Run the camera-only trial
@@ -46,9 +46,20 @@ python -m "$trial" assess --cases trial/cases --run-dir trial/full-runs \
   --builds trial/automatic --out trial/full-assessment
 ```
 
-The BIM check reopens IFC solids and reads the width and height of the named opening. The approach width remains a landmark measurement. Keep the first automatic assessment, including missing openings and blocked crossings. For an assisted result, have a reviewer identify each host and derive its opening from geometry with the held-out numbers withheld. Save a [source-bound review](world-bim-review.md) at `trial/reviews/<take>/<control|tagged>/<colmap|vggt>.json`. Compile again with `--reviews trial/reviews` to a fresh destination and assess separately.
+The BIM check reopens IFC solids for three checks. It reads the width and height of the named opening and measures the approach at the section identified by the two triangulated approach marks. The measured gap comes from opposing IFC surfaces. The marks select those surfaces, and the held-out tape or laser result is used only for scoring. A missing boundary, a solid containing the section midpoint, or a boundary more than 15 cm from its mark leaves approach width unavailable. The dimensional pass target remains 3 cm for each reading. Keep the first automatic assessment, including missing openings and blocked crossings. For an assisted result, have a reviewer identify each host and derive its opening from geometry with the held-out numbers withheld. Save a [source-bound review](world-bim-review.md) at `trial/reviews/<take>/<control|tagged>/<colmap|vggt>.json`. Compile again with `--reviews trial/reviews` to a fresh destination and assess separately.
 
-The default map requires observed near-floor samples in every quadrant of each free cell. To evaluate a level patch spanning nine sampled cells, select `--floor-support sample-neighborhood` during a separate compile. The saved report identifies which policy was used. Unknown floor blocks the simulated crossing under either policy. A route through the exported map remains a simulation result.
+The default map requires observed near-floor samples in every quadrant of each free cell. To evaluate a level patch spanning nine sampled cells, select `--floor-support sample-neighborhood` during a separate compile. The saved report identifies which policy was used. The offline crossing must sweep only free cells on the observed map. It must refuse the same directed crossing twice more, first with the observed aperture cells made occupied and then with those cells made unknown. The report retains the changed cells and PGM digests, and leaves the original map alone. A live ROS 2/Nav2 planner, a dynamics simulator and a physical robot require separate trials.
+
+To hand the same three maps to a ROS 2 operator, export them from a passing static check. Use `--direction -1` for the reverse walk.
+
+```bash
+arm=trial/automatic/forward/control/colmap
+python -m robotics.world_worker.doorway_route_controls \
+  --scene "$arm/scene/scene.json" --map "$arm/nav2" --robot /data/measured-cart.json \
+  --opening entry --approach .50 --direction 1 --out trial/nav2-controls
+```
+
+The export includes PGM/YAML pairs and `route-controls.json`. Configure the Nav2 costmap to preserve unknown space and the planner to refuse unknown cells before replaying the same start, goal and footprint. The command itself does not start ROS 2.
 
 ## Review a split wall
 
