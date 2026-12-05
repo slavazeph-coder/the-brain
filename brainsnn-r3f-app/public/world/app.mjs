@@ -773,6 +773,20 @@ async function openSceneArtifact(index,context=currentResultContext()){
 function renderSystems(){const q=$('system-search').value.toLowerCase().trim();const list=SYSTEMS.filter(s=>(filter==='all'||s.state===filter)&&[s.name,s.description,s.gate].join(' ').toLowerCase().includes(q));$('systems-grid').innerHTML=list.length?list.map(s=>`<article class="system-card" data-state="${s.state}"><div class="system-top"><span>${s.id} / SYSTEM</span><span>${s.state==='local'?'LOCAL TOOL':s.state==='adapter'?'WORKER / LOADER INTERFACE':s.state==='gated'?'GATED CANDIDATE':'PLANNED'}</span></div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p><p class="system-gate">${esc(s.gate)}</p>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Primary source ↗</a>`:''}</article>`).join(''):'<p class="micro">No matching systems.</p>';
   // The full catalog folds to its first rows until asked for; a search or filter always shows every match.
   const browsing=filter==='all'&&!q,more=$('systems-more');$('systems-grid').toggleAttribute('data-collapsed',browsing&&!systemsOpen);more.hidden=!browsing;more.setAttribute('aria-expanded',String(systemsOpen));more.textContent=systemsOpen?'Show fewer systems':`Show all ${list.length} systems`;}
+async function openCabinetPlacement(placement) {
+  const revision = viewRevision, intent = epoch;
+  const {cabinetExampleWorlds, cabinetCapability, cabinetGoal} = await import('./cabinet-placement.mjs');
+  const next = (await cabinetExampleWorlds())[placement];
+  if (revision !== viewRevision || intent !== epoch) return;
+  selected = 'service-cabinet';
+  goalSpot = {...cabinetGoal};
+  baseline = null;
+  apply(next);
+  applyRobotCapability(cabinetCapability);
+  await sandbox.select('map', 'simulate');
+  await action('route-spot');
+}
+
 async function showBayRoute(initialReceipt = null) {
   const gate = planningGate(world);
   if (gate) throw Error(gate);
@@ -823,8 +837,13 @@ async function action(name,value){try{
     openReviewedMapRun(world,{x,z},mapProposal,document.querySelector('[data-action="record-map-route"]'),currentRobotCapability());return;
   }
   if(name==='route-spot'&&world){const goal={x:Number($('goal-x').value),z:Number($('goal-z').value)};if(!Number.isFinite(goal.x)||!Number.isFinite(goal.z)){status('Enter the goal as x and z in metres.',true);return;}const gate=planningGate(world);if(gate){status(gate,true);setTab('world');return;}
-    let route;try{route=routeWorld(world,robot,goal);}catch(error){renderer?.setMarks({goal});status(error.message,true);return;}goalSpot=goal;invalidate();result=route;receipt=routeReceipt(world,robot,goal,route);renderer?.setResult(result);renderer?.setMarks({goal});renderer?.setCursor(.015);renderPanel();
-    status(`Route to the spot: ${route.distance.toFixed(1)} m, about ${Math.max(1,Math.round(route.travelSeconds/60))} min for this robot. A simulation on the reviewed map; no robot was moved.`);event('goal_routed',{metres:route.distance,goal,policyExecuted:false});replay();return;}
+    goalSpot=goal;
+    invalidate();
+    renderer?.setMarks({goal});
+    try{result=routeWorld(world,robot,goal);}catch(error){renderPanel();status(error.message,true);return;}
+    receipt=routeReceipt(world,robot,goal,result);renderer?.setResult(result);renderer?.setCursor(.015);renderPanel();update();
+    const duration=result.travelSeconds<60?`${Math.round(result.travelSeconds)} s`:`${(result.travelSeconds/60).toFixed(1)} min`;
+    status(`Route to the spot: ${result.distance.toFixed(1)} m, about ${duration} for this robot. A simulation on the reviewed map; no robot was moved.`);event('goal_routed',{metres:result.distance,goal,policyExecuted:false});replay();return;}
   if(name==='path-step'&&activeSource?.reconstruction){stopPathPlay();const s=$('path-scrub');s.value=String(Math.max(0,Math.min(Number(s.max),Math.round(Number(s.value))+Number(value))));pathView(activeSource,Number(s.value));renderCapturePath(activeSource);return;}
   if(name==='path-play'&&activeSource?.reconstruction){if(pathPlay){stopPathPlay();renderCapturePath(activeSource);return;}const s=$('path-scrub'),max=Number(s.max),source=activeSource;let t=Number(s.value)>=max-.01?0:Number(s.value),last=performance.now();
     const tick=now=>{if(activeSource!==source||$('visual-canvas').hidden){stopPathPlay();return;}t+=(now-last)/1000*0.8;last=now;if(t>=max){t=max;pathView(source,t);stopPathPlay();renderCapturePath(source);return;}pathView(source,t);const scrub=$('path-scrub');if(scrub)scrub.value=String(t);pathPlay.raf=requestAnimationFrame(tick);};
@@ -1139,6 +1158,13 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
 function openFromLink(params,{focus=true}={}){
+  const placement = params.get('cabinetPlacement');
+  if (['wall','aisle'].includes(placement)) {
+    if (world && JSON.stringify(world) !== JSON.stringify(sampleWorld()) && !confirm('Replace the current planning map and robot with the authored service bay and cart?')) return;
+    workbench.hide({restoreFocus:false});
+    void openCabinetPlacement(placement).catch(error => status(error.message,true));
+    return;
+  }
   const wanted=findToolBySlug(playgroundChapters,params.get('open'));
   const area=areaFromQuery(params.get('area'));
   if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
@@ -1170,6 +1196,8 @@ mountMissions({button:$('studio-missions-open'),studio:studioBar,viewport:$('vie
 // A local handoff opens Capture even when a shared Street route is also present.
 // Do not start a competing lazy Street activation before the file is received.
 if(handoffId)void receiveCaptureHandoff(handoffId);
+else if(['wall','aisle'].includes(new URLSearchParams(location.search).get('cabinetPlacement')))
+  void openCabinetPlacement(new URLSearchParams(location.search).get('cabinetPlacement')).catch(error => status(error.message,true));
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
 else {
   const entry = new URLSearchParams(location.search);

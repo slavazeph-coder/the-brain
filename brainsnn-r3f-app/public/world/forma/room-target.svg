@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" preserveAspectRatio="xMinYMin meet" viewBox="0 0 210 297" version="1.0" fill-rule="evenodd">
+	<title>BrainSNN stationary room target</title>
+	<desc>Four encoded ArUco markers and a print-scale check on A4.</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="210" height="297" />
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-297)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="0" width="210" height="297" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<text x="20" y="278" style="font-family: Helvetica; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,556) scale(1,-1)">BrainSNN  /  World Builder</text>
+			<text x="20" y="266" style="font-family: Helvetica-Bold; font-size: 8px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,532) scale(1,-1)">Stationary room target</text>
+			<rect x="20" y="191" width="60" height="60" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(0%,0%,0%); fill-rule: evenodd;" />
+			<rect x="30.0" y="231.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="40.0" y="231.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="40.0" y="221.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="30.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="40.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="50.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="60.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="50.0" y="201.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<text x="20" y="184" style="font-family: Helvetica; font-size: 3.6px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,368) scale(1,-1)">ArUco 4x4_50  /  ID 7</text>
+			<rect x="130" y="191" width="60" height="60" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(0%,0%,0%); fill-rule: evenodd;" />
+			<rect x="150.0" y="231.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="160.0" y="231.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="170.0" y="231.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="150.0" y="221.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="160.0" y="221.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="140.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="160.0" y="211.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="140.0" y="201.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="150.0" y="201.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="160.0" y="201.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="170.0" y="201.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<text x="130" y="184" style="font-family: Helvetica; font-size: 3.6px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,368) scale(1,-1)">ArUco 4x4_50  /  ID 19</text>
+			<rect x="20" y="100" width="60" height="60" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(0%,0%,0%); fill-rule: evenodd;" />
+			<rect x="60.0" y="140.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="30.0" y="130.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="40.0" y="120.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="50.0" y="120.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="60.0" y="120.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="40.0" y="110.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="60.0" y="110.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<text x="20" y="93" style="font-family: Helvetica; font-size: 3.6px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,186) scale(1,-1)">ArUco 4x4_50  /  ID 36</text>
+			<rect x="130" y="100" width="60" height="60" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(0%,0%,0%); fill-rule: evenodd;" />
+			<rect x="160.0" y="140.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="170.0" y="140.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="160.0" y="130.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="140.0" y="120.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="140.0" y="110.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<rect x="150.0" y="110.0" width="10.0" height="10.0" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;" />
+			<text x="130" y="93" style="font-family: Helvetica; font-size: 3.6px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,186) scale(1,-1)">ArUco 4x4_50  /  ID 42</text>
+			<text x="20" y="81" style="font-family: Helvetica-Bold; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,162) scale(1,-1)">150 mm between tick centres</text>
+			<path d="M 30,71 L 180,71 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 0.45;" />
+			<path d="M 30,74.5 L 30,67.5 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 0.45;" />
+			<path d="M 180,74.5 L 180,67.5 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 0.45;" />
+			<text x="20" y="52" style="font-family: Helvetica; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,104) scale(1,-1)">Print at 100% on A4. Measure the tick spacing and a 60 mm marker side.</text>
+			<text x="20" y="43" style="font-family: Helvetica; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,86) scale(1,-1)">Fix the sheet to a flat surface in the room before filming.</text>
+			<text x="20" y="34" style="font-family: Helvetica; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,68) scale(1,-1)">Record one measured room span to set scale and three other distances</text>
+			<text x="20" y="27" style="font-family: Helvetica; font-size: 4px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,54) scale(1,-1)">to check the reconstruction. Keep those checks out of the scale fit.</text>
+		</g>
+	</g>
+</svg>

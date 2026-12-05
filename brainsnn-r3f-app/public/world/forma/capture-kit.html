@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phone capture kit | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="../api-guide.css">
+  <link rel="stylesheet" href="./capture-kit.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+</head>
+<body class="api-guide">
+  <header class="nav">
+    <a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <nav aria-label="Main"><a href="/world/">World Builder</a><a href="../api.html#site-pilot">Site pilot</a></nav>
+  </header>
+  <main>
+    <section aria-labelledby="kit-title">
+      <h1 id="kit-title">Phone capture kit</h1>
+      <p class="intro">Print a landscape cradle for your phone and a target for the room. Keep the target fixed while you walk.</p>
+      <div class="parts">
+        <article>
+          <img src="./landscape-cradle.png" width="512" height="512" alt="Isometric view of the landscape cradle">
+          <div class="part-info">
+            <h2>Landscape cradle</h2>
+            <p>The channel has 180 mm between the end guides and 15 mm for phone thickness. Measure your phone with its case and pads. Retain it with two 10–12 mm hook-and-loop straps.</p>
+            <a class="primary" href="./landscape-cradle.3mf" download>Download cradle 3MF</a>
+            <div class="file-links"><a href="../splat.html?fixture=landscape-cradle">Preview cradle in 3D</a><a href="./landscape-cradle.glb" download>Download GLB</a></div>
+          </div>
+        </article>
+        <article>
+          <img src="./accessory-bay.png" width="512" height="512" alt="Isometric view of the removable accessory bay">
+          <div class="part-info">
+            <h2>Accessory bay</h2>
+            <p>The optional bay attaches to the rear ledge with two M4 fasteners. Its mounting pattern has the Raspberry Pi 4 hole spacing of 58 × 49 mm.</p>
+            <a class="primary" href="./accessory-bay.3mf" download>Download bay 3MF</a>
+            <div class="file-links"><a href="../splat.html?fixture=accessory-bay">Preview bay in 3D</a><a href="./accessory-bay.glb" download>Download GLB</a></div>
+          </div>
+        </article>
+      </div>
+      <p class="fit-note">Open the 3MF files in millimetres at 100%. Before walking, check the printed assembly, camera sightline, straps and fasteners with your phone on a bench.</p>
+    </section>
+    <section aria-labelledby="target-title">
+      <h2 id="target-title">Stationary room target</h2>
+      <p>Print the PDF at 100% on A4. Check that the two ticks are 150 mm apart and each square marker is 60 mm wide. Mount the sheet flat on a wall and record it from several positions during the walk.</p>
+      <a class="primary" href="./room-target.pdf" download>Download target PDF</a>
+    </section>
+    <section aria-labelledby="measure-title">
+      <h2 id="measure-title">Set and check the room scale</h2>
+      <ol>
+        <li>Mark both ends of a visible span across the room and measure it with a tape or laser. Record the endpoints, units and reading. Use this pair to set scale in World Builder.</li>
+        <li>Measure at least three other spans, such as a door opening, a wall height and the distance between opposite walls. Save them for the independent check.</li>
+        <li>Capture sharp, overlapping views using the same phone lens. Include the target, the scale span and all check endpoints. Compare the three held-out readings to the reconstructed distances.</li>
+      </ol>
+      <div class="file-links"><a href="/world/?open=photo-video-studio">Open the capture studio</a><a href="../api.html#dimension-checks">Check reconstructed dimensions</a></div>
+    </section>
+  </main>
+</body>
+</html>

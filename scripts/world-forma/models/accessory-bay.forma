@@ -1,0 +1,15 @@
+units("mm")
+# Cable windows on +X and both long walls. Board rests 6 mm above the floor.
+bay = box(100, 76, 14, z0=0)
+  | cut(box(94, 70, 16, z0=4))
+  | cut(box(12, 48, 16, at=(49, 0, 12)))
+  | cut(box(66, 12, 16, at=(0, 37, 12)))
+  | cut(box(64, 12, 16, at=(-9, -37, 12)))
+  | add(cyl(3.75, 7), at=[(-39, -24.5, 6.5), (19, -24.5, 6.5), (-39, 24.5, 6.5), (19, 24.5, 6.5)])
+  # Raspberry Pi 4 Model B pattern, M2.5 clearance and underside captive nuts.
+  | cut(cyl(1.4, 16), at=[(-39, -24.5, 6), (19, -24.5, 6), (-39, 24.5, 6), (19, 24.5, 6)])
+  | cut(cyl(3.1, 4, segs=6), at=[(-39, -24.5, 0.3), (19, -24.5, 0.3), (-39, 24.5, 0.3), (19, 24.5, 0.3)])
+  # Align these holes with the cradle's +Y ledge and secure with two M4 screws.
+  | cut(cyl(2.3, 16), at=[(-32, -28, 5), (32, -28, 5)])
+  # A small accessory or cable loop can use the two pairs of tie slots.
+  | cut(box(3.5, 10, 10), at=[(-17, -11, 3), (6, -11, 3), (-17, 11, 3), (6, 11, 3)])

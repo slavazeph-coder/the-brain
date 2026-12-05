@@ -1,0 +1,14 @@
+units("mm")
+# Camera faces -Y. The handset stands in a 15 mm channel on the 8 mm deck.
+cradle = box(194, 78, 8, z0=0)
+  | add(box(156, 4, 12, at=(0, -23, 12)))
+  | add(box(24, 6, 33), at=[(-42, -3, 23.5), (42, -3, 23.5)])
+  | add(box(4, 18, 14), at=[(-92, -13.5, 14), (92, -13.5, 14)])
+  # Strap slots straddle the phone so the back camera corners stay open.
+  | cut(box(15, 4, 16), at=[(-58, -31, 4), (58, -31, 4), (-58, 7, 4), (58, 7, 4)])
+  # Bay attachment pair and auxiliary pair, all M4 clearance.
+  | cut(cyl(2.3, 16), at=[(-32, 32, 4), (32, 32, 4), (-80, 16, 4), (80, 16, 4)])
+  | cut(box(20, 8, 16, at=(0, 16, 4)))
+  # The tripod stud engages a separate metal 1/4-20 nut from below.
+  | cut(cyl(3.45, 16, at=(0, 0, 4)))
+  | cut(cyl(6.7, 8, segs=6, z0=2.3))
