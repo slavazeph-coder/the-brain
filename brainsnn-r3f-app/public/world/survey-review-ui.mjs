@@ -1,4 +1,5 @@
 import {zipParts} from '../walk/walk-zip.mjs';
+import {mountSemanticPanel} from './survey-semantic-panel.mjs';
 import {mountSurveyControl} from './survey-control-panel.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {STRIDE} from './visual-geometry.mjs';
@@ -46,7 +47,8 @@ function reset() {
   filtered = false; measures = []; picksRevision++; byId('indices').value = '';
   byId('measurements').replaceChildren(); byId('review').hidden = true;
   byId('measure').disabled = byId('section').disabled = byId('support').disabled = false;
-  forgetSection(); forgetSupport(); viewer?.clear(); denoise.clear();
+  forgetSection(); forgetSupport(); viewer?.clear(); denoise.clear(); semantic.clear();
+  byId('tap-action').value='object';byId('tap-action-label').hidden=true;
 }
 function request(action, payload = {}) {
   const id = ++sequence;
@@ -72,20 +74,32 @@ function displayCloud(rows) {
   const origin = bounds.min.map((lo,i) => (bounds.max[i]+lo)/2);
   const extent = Math.max(...bounds.min.map((lo,i) => bounds.max[i]-lo),.01);
   const pointSize = Math.max(.0001,extent/450);
+  const colorFor = filtered ? null : semantic.colors();
   for (let i=0;i<rows.length;i++) {
     const p = rows[i], offset=i*STRIDE;
-    buffer.set([p[0]-origin[0],p[1]-origin[1],p[2]-origin[2],pointSize,pointSize,pointSize,p[3]/255,p[4]/255,p[5]/255,1,0,0,0,1],offset);
+    const [r,g,b]=colorFor ? colorFor(p,i) : [p[3],p[4],p[5]];
+    buffer.set([p[0]-origin[0],p[1]-origin[1],p[2]-origin[2],pointSize,pointSize,pointSize,r/255,g/255,b/255,1,0,0,0,1],offset);
   }
   try {
     viewer ||= createVisualViewer(canvas);
     viewer.setPoints(buffer,{preserveView:viewer.getBounds()!==null});
-    byId('view-hint').textContent = filtered ? 'Filtered preview. Return to the original cloud to pick points.' : 'Tap original points or enter retained row numbers. Drag to orbit, scroll or pinch to zoom.';
+    byId('view-hint').textContent = filtered ? 'Filtered preview. Return to the original cloud to pick points.' :
+      semantic.hasObjects() && byId('tap-action').value==='object' ? 'Tap a colored point to inspect its object. Drag to orbit or pinch to zoom.' :
+      'Tap original points or enter retained row numbers. Drag to orbit, scroll or pinch to zoom.';
   } catch {
     byId('view-hint').textContent = '3D graphics are unavailable on this device. Enter point row numbers or use the section and floor plan tools.';
   }
 }
+const semantic=mountSemanticPanel(byId('semantic'),{
+  getContext:()=>raw && source ? {source,points:raw.points} : null,
+  onPaint:()=>{
+    byId('tap-action-label').hidden=!semantic.hasObjects();
+    if(raw && !filtered) {displayCloud(raw.points);updateMarkers();}
+  },
+  download,signal
+});
 const denoise = mountSurveyDenoise(byId('denoise'),{onPreview(candidate) {
-  filtered = Boolean(candidate); byId('pick-controls').disabled = filtered;
+  filtered = Boolean(candidate); semantic.setFiltered(filtered); byId('pick-controls').disabled = filtered;
   if (raw) {displayCloud((candidate || raw).points); updateMarkers();}
 }});
 function picking() {
@@ -112,7 +126,7 @@ function canOpen() {
   byId('up').disabled = byId('units').disabled = Boolean(offeredFile);
   byId('open').disabled = !file || (ply && (!byId('units').value || !byId('up').value));
 }
-async function loadFile(file, record = null) {
+async function loadFile(file, record = null, semanticFile = null, sampleFrames = null, maskFile = null) {
   reset(); const entry = generation;
   say('Reading the source and binding its ordered points…');
   try {
@@ -121,18 +135,20 @@ async function loadFile(file, record = null) {
     if (entry !== generation) return;
     raw=response.cloud;source=response.source;sourceIndices=response.sourceIndices;bounds=response.bounds;preparation=response.preparation;binding=record;
     byId('name').textContent=file.name;
-    const scaleLabel = binding ? (binding.depthBasis==='model-estimated' ? 'Model-estimated fusion in nominal metres' : 'Registered fusion in nominal metres') : {'authored-example':'Authored example','scan-file':'Declared file units','user-measured':'Operator-measured scale'}[source.scaleSource];
+    const scaleLabel = binding && binding.kind!=='semantic-room' ? (binding.depthBasis==='model-estimated' ? 'Model-estimated fusion in nominal metres' : 'Registered fusion in nominal metres') : {'authored-example':'Authored example','scan-file':'Declared file units','user-measured':'Operator-measured scale'}[source.scaleSource];
     const count=preparation.originalRows>raw.points.length ? `${raw.points.length.toLocaleString()} retained from ${preparation.originalRows.toLocaleString()} rows` : `${raw.points.length.toLocaleString()} retained rows`;
     byId('basis').textContent=`${scaleLabel} · ${count} · metres, Y up.${binding?.depthBasis ? ' Depth basis: '+binding.depthBasis+'.' : ''} Physical accuracy unverified.`;
     byId('source').textContent=JSON.stringify({source,preparation,workerResult:binding},null,2);
     byId('review').hidden=false; byId('pick-controls').disabled=false;
     byId('floor').value=Number(bounds.min[1].toFixed(5)); initialOffset();
     displayCloud(raw.points); denoise.setSource(raw,source.sourceSha256,sourceIndices); say('Cloud ready for survey review.');
+    if(semanticFile) await semantic.load(semanticFile,sampleFrames,record?.semanticSha256);
+    if(entry===generation && maskFile) await semantic.loadMasks(maskFile);
   } catch (error) {if (entry === generation) {stopWorker();say(error.message);}}
 }
 listen('file','change',() => {offeredFile=null;reset();canOpen();say('Confirm this file and its units, then open the cloud.');});
 for(const id of ['up','units']) listen(id,'change',()=>{reset();canOpen();say('Open the cloud to apply the updated settings.');});
-listen('open','click',()=> loadFile(offeredFile?.file ?? byId('file').files[0],offeredFile?.binding));
+listen('open','click',()=> loadFile(offeredFile?.file ?? byId('file').files[0],offeredFile?.binding,offeredFile?.semanticFile,null,offeredFile?.maskFile));
 listen('example','click',async()=>{
   offeredFile=null;byId('file').value='';reset();canOpen();const entry=generation;say('Opening the authored room…');
   try {
@@ -140,6 +156,23 @@ listen('example','click',async()=>{
     const blob=await res.blob();if (generation===entry) await loadFile(new File([blob],'authored-room.json',{type:'application/json'}));
   } catch(error){if(entry===generation)say(error.message);}
 });
+listen('semantic-example','click',async()=>{
+  offeredFile=null;byId('file').value='';reset();canOpen();const entry=generation;
+  say('Opening the labeled RGB-D capture…');
+  const base='./examples/semantic-room/';
+  try {
+    const [cloud,labels,views,masks]=await Promise.all(['cloud.json','instances.json','views.json','frame-masks.json'].map(async name=>{
+      const result=await fetch(base+name,{signal});
+      if(!result.ok) throw Error('The RGB-D example could not be opened.');
+      return result;
+    }));
+    const [cloudBlob,labelBlob,index,maskBlob]=await Promise.all([cloud.blob(),labels.blob(),views.json(),masks.blob()]);
+    const frames=new Map(index.frames.filter(v=>/^view-[0-9]+\.jpg$/.test(v.file)).map(v=>[v.frameId,base+v.file]));
+    if(entry!==generation)return;
+    await loadFile(new File([cloudBlob],'TUM-desk.cloud.json'),null,new File([labelBlob],'instances.json'),frames,new File([maskBlob],'frame-masks.json'));
+  } catch(error) {if(entry===generation) say(error.message);}
+});
+listen('tap-action','change',()=>{if(raw && !filtered) {displayCloud(raw.points);updateMarkers();}});
 listen('kind','change',()=>{clearPicks();byId('tol-label').hidden=byId('kind').value!=='area';});
 listen('indices','input',()=>{picksRevision++;updateMarkers();});listen('tolerance','input',()=>{picksRevision++;});
 listen('reset-picks','click',clearPicks);
@@ -149,6 +182,12 @@ canvas.addEventListener('pointercancel',()=>{down=null;},{signal});
 canvas.addEventListener('pointerup',e=>{
   const at=down;down=null;if(!at||!viewer||!raw||filtered||Math.hypot(at[0]-e.clientX,at[1]-e.clientY)>5)return;
   const index=viewer.pick(e.clientX,e.clientY);if(index<0){say('No point at this location. Zoom in or enter retained row numbers.');return;}
+  if(semantic.hasObjects() && byId('tap-action').value==='object'){
+    const objectIndex=semantic.sourcePointObject(index);
+    if(objectIndex<0) say(`Row ${index} has no cross-view object assignment.`);
+    else {semantic.choose(objectIndex);say(`Inspecting the object supported by original row ${index}.`);}
+    return;
+  }
   let indices;try{indices=picking();}catch{indices=[];}
   if(indices.includes(index)){say('This point is already selected.');return;}
   const limit=byId('kind').value==='distance'?2:64;
@@ -221,7 +260,7 @@ listen('support','click',async()=>{
 
 function reviewRecord() {
   return {schema:'brainsnn.survey-review.v1',source,preparation,workerResult:binding,coordinateFrame:'right-handed-y-up',
-    units:'m',metricVerified:false,measurements:measures,section,floorSupport:support};
+    units:'m',metricVerified:false,measurements:measures,section,floorSupport:support,semanticReview:semantic.summary()};
 }
 listen('json','click',()=>download('survey-review.json',JSON.stringify(reviewRecord(),null,2),'application/json'));
 listen('dxf','click',async()=>{
@@ -259,12 +298,12 @@ function receiveOffer(){
   if(!offer)return;
   reset(); offeredFile=offer; byId('file').value='';
   byId('up').value='y';byId('units').value='1';canOpen();
-  say(`${offer.file.name} is ready from the registered mesh result. Confirm its Y-up metre frame with Open selected cloud.`);
+  say(offer.binding?.kind==='semantic-room'?'Registered object labels and their metric cloud are ready. Open the selected cloud to inspect them.':`${offer.file.name} is ready from the registered mesh result. Confirm its Y-up metre frame with Open selected cloud.`);
   byId('open').focus({preventScroll:true});
 }
 window.addEventListener('brainsnn-survey-offer',receiveOffer,{signal});
 window.addEventListener('pagehide',event=>{
   if(event.persisted)return;
-  generation++;controller.abort();stopWorker();denoise.destroy();gridControl?.destroy?.();viewer?.destroy();
+  generation++;controller.abort();stopWorker();semantic.clear();denoise.destroy();gridControl?.destroy?.();viewer?.destroy();
 });
 canOpen();receiveOffer();

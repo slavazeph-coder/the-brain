@@ -29,3 +29,19 @@ details {margin:.5rem 0} summary {cursor:pointer} pre {white-space:pre-wrap;over
 #survey-measurements {padding-left:1.4rem;overflow-wrap:anywhere}
 @media(max-width:820px) {.workspace {display:block}}
 @media(max-width:450px) {.row label {flex-basis:100%} .row button {flex-grow:1}.fields {column-gap:7px} main {padding:12px}}
+
+#survey-semantic {padding-bottom:1.3rem;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+#semantic-state {color:var(--accent);font-size:.9rem;margin:.6rem 0}
+#semantic-objects {gap:.45rem}
+#semantic-objects button {display:inline-flex;align-items:center;gap:.52rem}
+#semantic-objects button::before {content:'';width:11px;height:11px;border-radius:3px;background:var(--instance-color)}
+#semantic-objects button[aria-pressed="true"] {border-color:var(--instance-color);background:#101a27}
+#semantic-info {border-left:2px solid var(--accent);padding-left:.8rem;margin-top:.8rem}
+#semantic-info h3 {text-transform:none;margin-bottom:.12rem}
+#semantic-detail {color:var(--muted);font-size:.87rem}
+#semantic-photo-wrap {position:relative;width:fit-content;max-width:100%;margin:.65rem auto}
+#semantic-photo {display:block;height:auto;width:auto;max-width:100%;max-height:320px;border-radius:6px}
+#semantic-mask {position:absolute;inset:0;height:100%;width:100%;background:transparent;pointer-events:none}
+#semantic-mask-toggle-wrap {flex-direction:row;align-items:center;gap:.5rem}
+
+#semantic-producer {overflow-wrap:anywhere}

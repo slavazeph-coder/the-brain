@@ -6,14 +6,14 @@
   <script type="module" src="./survey-review-ui.mjs"></script>
 </head><body><main>
   <nav aria-label="Workspace"><a href="/world/" target="_top">World Builder</a></nav>
-  <header><h1>Measure a walkthrough</h1><p>Inspect retained 3D points, cut a section for CAD, and check where a floor plan has scan support.</p></header>
+  <header><h1>Measure a walkthrough</h1><p>Inspect objects across camera views, measure original 3D points and cut sections for CAD.</p></header>
   <section aria-label="Open survey cloud" class="intake">
     <label>Local metric cloud (.json or .ply)<input id="survey-file" type="file" accept=".json,.ply"></label>
     <div class="row" id="survey-ply" hidden>
       <label>PLY source units<select id="survey-units"><option value="">Choose units</option><option value="1">Metres</option><option value=".001">Millimetres</option><option value=".01">Centimetres</option><option value=".3048">Feet</option><option value=".0254">Inches</option></select></label>
       <label>PLY up axis<select id="survey-up"><option value="">Choose axis</option><option value="y">Y up</option><option value="z">Z up</option></select></label>
     </div>
-    <div class="row"><button id="survey-open" disabled>Open selected cloud</button><button id="survey-example" type="button" class="secondary">Try the authored room</button></div>
+    <div class="row"><button id="survey-open" disabled>Open selected cloud</button><button id="survey-example" type="button" class="secondary">Try the authored room</button><button id="survey-semantic-example" class="secondary">Try the labeled RGB-D capture</button></div>
     <p class="hint">Metric JSON uses its declared scale. For observed-points.ply from BrainSNN’s registered mesh worker, choose metres and Y up. Its optical depth is model-estimated. PLY files retain up to 100,000 source vertices, with original vertex IDs recorded.</p>
   </section>
   <p id="survey-status" role="status" aria-live="polite">Choose a cloud to begin.</p>
@@ -21,6 +21,7 @@
     <div class="source"><h2 id="survey-name"></h2><p id="survey-basis"></p><details><summary>Source and coordinate record</summary><pre id="survey-source"></pre></details></div>
     <div class="workspace"><section class="view-panel" aria-label="Point cloud and measurements">
       <h2>3D measurements</h2>
+      <label id="survey-tap-action-label" hidden>Tap action<select id="survey-tap-action"><option value="object">Inspect object</option><option value="point">Pick measurement point</option></select></label>
       <canvas id="survey-canvas" tabindex="0" aria-label="3D cloud. Tap points to measure, drag to orbit and scroll to zoom."></canvas>
       <p id="survey-view-hint" class="hint">Tap an original point to select it. Drag to orbit, scroll or pinch to zoom. You can also enter retained row numbers below.</p>
       <fieldset id="survey-pick-controls"><div class="row"><label>Measurement<select id="survey-kind"><option value="distance">3D distance</option><option value="area">Planar polygon area</option></select></label><label>Retained row numbers (zero-based)<input id="survey-indices" type="text" maxlength="700" autocomplete="off" placeholder="0, 8"></label></div>
@@ -30,7 +31,28 @@
       <ol id="survey-measurements" aria-label="Saved measurements" aria-live="polite"></ol>
     </section>
     <section class="drawing-panel" aria-label="Survey drawings">
-      <h2>Section drawing</h2>
+      <div id="survey-semantic">
+        <h2>Object instances</h2>
+        <label>Instance receipt or saved review (.json or .zip)<input id="semantic-file" type="file" accept=".json,.zip"></label>
+        <p id="semantic-state" aria-live="polite"></p><p id="semantic-filtered" class="hint" hidden>Return to the original cloud to inspect object labels.</p>
+        <div id="semantic-loaded" hidden>
+          <fieldset id="semantic-controls">
+            <label>Point colors<select id="semantic-display"><option value="all">All objects</option><option value="selected">Highlight selected object</option><option value="rgb">Original RGB</option></select></label>
+            <div id="semantic-objects" class="row" aria-label="Objects with multi-view evidence"></div>
+            <div id="semantic-info" hidden><h3 id="semantic-label"></h3><p id="semantic-detail"></p>
+              <div class="fields"><label>Object review<select id="semantic-decision"><option value="candidate">Candidate</option><option value="accepted">Accepted by reviewer</option><option value="dismissed">Dismissed by reviewer</option></select></label>
+              <label>Camera evidence<select id="semantic-frame"></select></label></div>
+              <button type="button" class="secondary" id="semantic-sample-photo" hidden>Show verified camera image</button>
+              <div id="semantic-photo-wrap" hidden><img id="semantic-photo" alt="Verified source camera frame"><canvas id="semantic-mask" aria-label="Selected source mask over the camera image" hidden></canvas></div>
+              <label id="semantic-mask-toggle-wrap" hidden><input type="checkbox" id="semantic-mask-toggle" checked>Show source mask</label><p id="semantic-photo-note" class="hint" aria-live="polite"></p>
+              <details><summary>Frame and point evidence</summary><pre id="semantic-evidence"></pre><label>Original frame masks JSON<input id="semantic-mask-file" type="file" accept=".json"></label><label>Check an original JPEG or PNG<input id="semantic-photo-file" type="file" accept="image/jpeg,image/png"></label></details>
+            </div>
+          </fieldset>
+          <p id="semantic-producer" class="hint"></p>
+          <p id="semantic-credit" class="hint" hidden>Freiburg1 desk RGB-D capture by J. Sturm and colleagues. Images are rectified and resized. <a href="https://cvg.cit.tum.de/data/datasets/rgbd-dataset" target="_blank" rel="noopener">TUM dataset</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+          <button type="button" id="semantic-export" class="secondary">Export object review (.zip)</button>
+        </div>
+      </div><h2>Section drawing</h2>
       <div class="fields"><label>Cut normal<select id="survey-axis"><option value="y">Y · horizontal plan</option><option value="x">X · vertical section</option><option value="z">Z · vertical section</option></select></label><label>Cut coordinate (m)<input id="survey-offset" type="number" step="any"></label><label>Slice thickness (m)<input id="survey-thickness" type="number" value="0.12" step="any" min="0.001"></label><label>Pixel size (m)<input id="survey-resolution" type="number" value="0.02" step="any" min="0.001"></label></div>
       <button id="survey-section">Build section</button>
       <figure id="survey-section-figure" hidden><canvas id="survey-section-canvas" aria-label="Orthographic section showing retained points"></canvas><figcaption id="survey-section-summary"></figcaption></figure>

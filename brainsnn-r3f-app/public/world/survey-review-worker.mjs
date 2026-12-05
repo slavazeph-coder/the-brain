@@ -11,7 +11,9 @@ async function openSource({file, up, metresPerUnit, binding}) {
   const sourceSha256 = await bimHash(bytes);
   if (binding) {
     if (sourceSha256 !== binding.sha256) throw Error('The file changed after the worker produced its manifest.');
-    if (file.name !== 'observed-points.ply' || up !== 'y' || metresPerUnit !== 1) throw Error('The registered fusion result declares metres and a Y-up frame.');
+    if (binding.kind==='semantic-room') {
+      if (file.name !== 'arena-cloud.json' || !/^[a-f0-9]{64}$/.test(binding.semanticSha256)) throw Error('Expected the registered metric handoff and its semantic receipt.');
+    } else if (file.name !== 'observed-points.ply' || up !== 'y' || metresPerUnit !== 1) throw Error('The registered fusion result declares metres and a Y-up frame.');
   }
   let cloud, sourceIndices, preparation;
   if (/\.json$/i.test(file.name)) {
@@ -38,7 +40,7 @@ async function openSource({file, up, metresPerUnit, binding}) {
   } else throw Error('Choose a metric cloud JSON or XYZ PLY file.');
   if (cloud?.denoise || cloud?.kind === 'survey-denoised-preview') throw Error('Use the original cloud for survey measurements and sections.');
   const survey = await prepareSurveyCloud(cloud,{name:file.name,sourceSha256,sourceIndices});
-  if (!binding) return {survey,cloud,preparation};
+  if (!binding || binding.kind==='semantic-room') return {survey,cloud,preparation};
   const source = Object.freeze({...survey.source, depthBasis:binding.depthBasis, scaleBasis:binding.scaleBasis,
     jobId:binding.jobId, qualitySha256:binding.qualitySha256, metricVerified:false});
   return {survey:Object.freeze({...survey,source}),cloud,preparation:{...preparation,declaredBy:'registered-fusion-receipt'}};
