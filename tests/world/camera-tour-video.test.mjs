@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCameraPath } from '../../brainsnn-r3f-app/public/world/camera-path.mjs';
 import { CAMERA_TOUR_VIDEO, cameraTourLayout, recordCameraTour } from '../../brainsnn-r3f-app/public/world/camera-tour-video.mjs';
+import { run } from '../../brainsnn-r3f-app/public/world/robot-handshake/handshake.js';
+import { createHandshakeEvidence } from '../../brainsnn-r3f-app/public/world/robot-handshake/evidence.js';
 
 const path=()=>createCameraPath({source:{name:'authored-renderer-fixture.ply',bytes:17,sha256:'a'.repeat(64)},provenance:'authored',keyframes:[
   {time:0,eye:[0,1,3],target:[0,0,0],fov:60},
@@ -16,9 +18,32 @@ async function withRecorder(options,run) {
   const pending=new Set(),drawn=[],texts=[],views=[];
   const source=Object.assign(new EventTarget(),{width:640,height:480});
   const doc=Object.assign(new EventTarget(),{hidden:false});
-  const g={fillRect(){},drawImage(canvas,...box){drawn.push({canvas,box});},measureText(text){return{width:text.length*10};},fillText(text){texts.push(text);}};
+  const encodedMarkers=[], cells=[];
+  const g={fillRect(x,y){if(y!==683)return;const index=(x-1152)/9;cells[index]=this.fillStyle==='#dbe4e9'?225:21;
+    if(index===8)encodedMarkers.push(cells.slice());},drawImage(canvas,...box){drawn.push({canvas,box});},
+    measureText(text){return{width:text.length*10};},fillText(text){texts.push(text);}};
   const stream={getTracks:()=>[{stop(){stoppedTracks++;}}],getVideoTracks:()=>[{requestFrame(){}}]};
-  doc.createElement=()=>({getContext:()=>g,captureStream:()=>stream});
+  doc.body={append(){}};
+  let sampled;
+  const decodeContext={drawImage(video){sampled=video.sample;},getImageData(){
+    return {data:Uint8ClampedArray.from({length:81*4},(_,i)=>sampled[Math.floor(i/36)])};
+  }};
+  doc.createElement=type=>{
+    if(type!=='video')return {getContext(){return this.width===81?decodeContext:g;},captureStream:()=>stream};
+    return {style:{},readyState:2,setAttribute(){},removeAttribute(){},remove(){},load(){},pause(){this.paused=true;},
+      requestVideoFrameCallback(fn){this.callback=fn;return 1;},cancelVideoFrameCallback(){this.callback=null;},
+      async play(){
+        options.beforeDecode?.();
+        let i=0;
+        const samples=options.onlyOpeningEncoded?encodedMarkers.slice(0,1):encodedMarkers;
+        const next=()=>{
+          if(this.paused)return;
+          if(i>=samples.length){this.onended?.();return;}
+          this.sample=samples[i++];this.callback?.();queueMicrotask(next);
+        };
+        queueMicrotask(next);
+      }};
+  };
   const initial={eye:[9,8,7],target:[0,0,0],fov:42};
   const viewer={getCanvas:()=>source,getView:()=>structuredClone(initial),setView(view){views.push(structuredClone(view));if(options.firstPaintError)throw Error('authored first paint failure');}};
   class FakeRecorder {
@@ -68,7 +93,8 @@ test('records actual viewer frames, captions and detached provenance; restores v
     assert.equal(result.receipt.recording.sourceCanvasWidth,640);assert.equal(result.receipt.recording.sourceCanvasHeight,480);
     assert.equal(result.receipt.recording.encodedDurationVerified,false);
     assert.equal(result.receipt.recording.constantFrameRateVerified,false);
-    assert.equal(result.receipt.recording.audio,false);assert.equal(result.receipt.recording.elapsedSeconds,.5);
+    assert.equal(result.receipt.recording.audio,false);assert.equal(result.receipt.recording.elapsedSeconds,1.25);
+    assert.equal(result.receipt.recording.decodedShotCoverageVerified,true);
     assert.ok(env.texts.includes('Authored asset (declared)'));
     assert.ok(env.texts.includes('Appearance only · Scale unverified'));
     assert.ok(env.texts.includes('Source SHA-256 '+'a'.repeat(64)));
@@ -82,6 +108,32 @@ test('generated provenance remains readable in each composited frame',async()=>{
     const generated=path();generated.provenance='generated';
     await recordCameraTour({path:generated,viewer:env.viewer});
     assert.equal(env.texts.filter(text=>text==='GENERATED APPEARANCE (declared)').length,env.drawn.length);
+  });
+});
+
+test('an annotated recording paints timed shot captions and retains each full review in the receipt',async()=>{
+  await withRecorder({},async env=>{
+    const raw=createHandshakeEvidence(run({scenario:'jitter'}));
+    const requested=path();
+    const note='Walk around the cart. '.repeat(10).trim();
+    requested.keyframes[0].shot={name:'Dispatch counter',note,handshake:raw};
+    requested.keyframes[1].shot={name:'Return to dock'};
+    const {receipt}=await recordCameraTour({path:requested,viewer:env.viewer});
+    const simulated='Simulated handshake · FAIL';
+    assert.ok(env.texts.includes('Shot 1 · Dispatch counter'));
+    assert.ok(env.texts.includes('Shot 2 · Return to dock'));
+    assert.ok(env.texts.includes(simulated));
+    assert.ok(env.texts.indexOf(simulated)<env.texts.indexOf('Shot 2 · Return to dock'));
+    assert.ok(env.texts.some(text=>text.includes('Failed · timing')&&text.includes('Median delay')&&text.includes('Jitter')));
+    const captionLines=env.texts.filter(text=>text.startsWith('Walk')||text.startsWith('the cart'));
+    assert.ok(captionLines.length>0&&captionLines.every(line=>line.length*10<=1224));
+    assert.ok(env.drawn.every(({box})=>box[1]+box[3]<=486+1e-9));
+    assert.equal(receipt.keyframes[0].shot.note,note);
+    assert.deepEqual(receipt.keyframes[0].shot.handshake,raw);
+    assert.equal(receipt.recording.shotCues[0].handshake.outcome,'FAIL');
+    assert.equal(receipt.recording.shotCues[1].time,.5);
+    assert.equal(receipt.recording.shotCues[1].handshake,null);
+    assert.ok(env.texts.includes('Appearance only · Scale unverified'));
   });
 });
 
@@ -172,11 +224,79 @@ test('a stalled page slows the tour instead of skipping from the first view to t
     assert.ok(fovs.length>=13,`at least 12 path frames after the first paint, got ${fovs.length - 1}`);
     for(let i=1;i<fovs.length;i++)assert.ok(fovs[i-1]-fovs[i]<=2.5+1e-9,'no frame skips more than a quarter second of the path');
     assert.equal(fovs.at(-1),30,'the tour still reaches its last view');
-    assert.equal(result.receipt.recording.elapsedSeconds,10+11*.25,'elapsed time stays honest wall-clock time');
+    assert.equal(result.receipt.recording.elapsedSeconds,10+11*.25+.75,'elapsed time includes the terminal encoder hold');
   });
   // A normal frame rate is unchanged: two 0.25 s frames cover a 0.5 s path.
   await withRecorder({},async env=>{
     const result=await recordCameraTour({path:path(),viewer:env.viewer});
-    assert.equal(result.receipt.recording.elapsedSeconds,.5);
+    assert.equal(result.receipt.recording.elapsedSeconds,.5+.75);
+  });
+});
+
+test('an encoder that produces bytes but omits later camera views cannot report a complete recording',async()=>{
+  await withRecorder({onlyOpeningEncoded:true},async env=>{
+    await assert.rejects(recordCameraTour({path:path(),viewer:env.viewer}),/did not contain every shot/);
+    assert.equal(env.stoppedTracks,1);
+  });
+});
+
+test('timestamped VP8 includes every off-grid shot boundary and rejects an omitted encoded frame',async()=>{
+  const {encodeTourFrames}=await import('../../brainsnn-r3f-app/public/world/camera-tour-encoder.mjs');
+  const originalEncoder=Object.getOwnPropertyDescriptor(globalThis,'VideoEncoder');
+  const originalFrame=Object.getOwnPropertyDescriptor(globalThis,'VideoFrame');
+  let omit=false,closed=0;
+  class Encoder {
+    constructor({output}){this.output=output;this.state='configured';}
+    configure(){}
+    encode(frame,{keyFrame}){
+      if(omit&&frame.timestamp===240000)return;
+      this.output({timestamp:frame.timestamp,type:keyFrame?'key':'delta',byteLength:1,copyTo(data){data[0]=0;}});
+    }
+    async flush(){}
+    close(){this.state='closed';closed++;}
+  }
+  class Frame {
+    constructor(canvas,{timestamp}){this.timestamp=timestamp;}
+    close(){}
+  }
+  Object.defineProperty(globalThis,'VideoEncoder',{value:Encoder,configurable:true});
+  Object.defineProperty(globalThis,'VideoFrame',{value:Frame,configurable:true});
+  try{
+    const times=[];
+    const options={config:{},duration:.5,keyframes:[{time:0},{time:.24},{time:.5}],canvas:{width:1280,height:720},
+      paint:time=>times.push(time),assertActive(){},maxBytes:100000};
+    const result=await encodeTourFrames(options);
+    assert.equal(result.frames,times.length);
+    assert.ok(times.includes(.24));
+    assert.equal(times.at(-1),.5);
+    assert.equal(result.blob.type,'video/webm');
+    assert.deepEqual([...new Uint8Array(await result.blob.slice(0,4).arrayBuffer())],[0x1a,0x45,0xdf,0xa3]);
+    omit=true;
+    await assert.rejects(encodeTourFrames(options),/omitted or reordered/);
+    assert.equal(closed,2);
+  }finally{
+    if(originalEncoder)Object.defineProperty(globalThis,'VideoEncoder',originalEncoder);else delete globalThis.VideoEncoder;
+    if(originalFrame)Object.defineProperty(globalThis,'VideoFrame',originalFrame);else delete globalThis.VideoFrame;
+  }
+});
+
+test('releases the recording watchdog before the independent decoder starts',async t=>{
+  const schedule=globalThis.setTimeout, cancel=globalThis.clearTimeout;
+  let captureTimer, cleared=false;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    const id=schedule(fn,ms,...args);
+    if(ms===21000)captureTimer=id;
+    return id;
+  });
+  t.mock.method(globalThis,'clearTimeout',id=>{
+    if(captureTimer!==undefined&&id===captureTimer)cleared=true;
+    return cancel(id);
+  });
+  await withRecorder({beforeDecode:()=>{
+    assert.notEqual(captureTimer,undefined);
+    assert.equal(cleared,true,'capture watchdog must not abort independent verification');
+  }},async env=>{
+    const result=await recordCameraTour({path:path(),viewer:env.viewer});
+    assert.equal(result.receipt.recording.decodedShotCoverageVerified,true);
   });
 });

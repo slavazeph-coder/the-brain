@@ -44,13 +44,17 @@ async function drawSettled(page) { await page.evaluate(()=>new Promise(resolve=>
 async function checkTourRecording(page,label,cameraPath) {
   const capability=await page.evaluate(async()=>{
     const {pickMime}=await import('./share-video.mjs');
+    const {CAMERA_TOUR_VIDEO}=await import('./camera-tour-video.mjs');
+    const {tourEncoderConfig}=await import('./camera-tour-encoder.mjs');
+    const {width,height,bitrate}=CAMERA_TOUR_VIDEO;
+    const frameEncoder=await tourEncoderConfig(width,height,bitrate);
     const recorder=globalThis.MediaRecorder;
     const formats=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
     const support=formats.map(type=>({type,supported:!!recorder?.isTypeSupported?.(type)}));
-    return {mediaRecorder:typeof recorder==='function',captureStream:typeof document.createElement('canvas').captureStream==='function',
+    return {frameCodec:frameEncoder?.codec??null,mediaRecorder:typeof recorder==='function',captureStream:typeof document.createElement('canvas').captureStream==='function',
       mime:pickMime(type=>support.find(row=>row.type===type)?.supported||false),support};
   });
-  const advertised=capability.mediaRecorder&&capability.captureStream&&!!capability.mime;
+  const advertised=!!capability.frameCodec||(capability.mediaRecorder&&capability.captureStream&&!!capability.mime);
   const downloads=[],onDownload=download=>downloads.push(download.suggestedFilename());
   page.on('download',onDownload);
   try {
@@ -77,6 +81,11 @@ async function checkTourRecording(page,label,cameraPath) {
     const videoPath=await videoDownload.path(),videoBytes=await readFile(videoPath),receipt=JSON.parse(await readFile(await receiptDownload.path()));
     assert.equal(receipt.video.sha256,createHash('sha256').update(videoBytes).digest('hex'));
     assert.equal(receipt.source.sha256,cameraPath.source.sha256);
+    assert.equal(receipt.recording.decodedShotCoverageVerified,true);
+    if(capability.frameCodec) {
+      assert.equal(receipt.recording.encoding,'timestamped-vp8');
+      assert.equal(receipt.video.type,'video/webm');
+    }
     assert.equal(receipt.physicalRobotValidated,false);
     const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',videoPath],{encoding:'utf8'}));
     assert.equal(probe.streams[0].width,1280);assert.equal(probe.streams[0].height,720);assert.ok(videoBytes.length>2000);

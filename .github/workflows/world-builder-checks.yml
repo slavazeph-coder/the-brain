@@ -142,6 +142,18 @@ jobs:
       - name: Impact replay and skill training in the desktop and phone workspace
         timeout-minutes: 5
         run: python tests/world/simulation_comparison_browser_smoke.py
+      - name: Robot encounters and evidence in directed camera shots
+        timeout-minutes: 5
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: |
+          python tests/world/robot_handshake_browser_smoke.py
+          python tests/world/directed_walkthrough_browser_smoke.py --out output/playwright/world/directed-walkthrough
+      - name: Shelf evidence, aisle planning and camera coverage
+        timeout-minutes: 4
+        run: |
+          node --test tests/world/shelf-*.test.mjs tests/world/camera-capture-support.test.mjs tests/world/dimension-review.test.mjs
+          python tests/world/shelf_inventory_browser_smoke.py
       - name: Actual workers, WebGL materials, geometry results and source ZIPs on desktop and phone
         timeout-minutes: 5
         env:
@@ -171,6 +183,7 @@ jobs:
             output/playwright/world/site-timeline/
             output/playwright/world/mesh-readiness/
             output/playwright/world/simulation-comparison/
+            output/playwright/world/directed-walkthrough/
           if-no-files-found: warn
           retention-days: 7
   genesis-correction-native:
