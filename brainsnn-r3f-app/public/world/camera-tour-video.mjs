@@ -248,6 +248,8 @@ async function recordWithType({path,viewer,onProgress,signal,type:preferredType}
       }catch(error){fail(error);}
     });
     await stopRecorder();
+    // Capture is finished; decoding has its own bounded timeout.
+    clearTimeout(watchdog);watchdog=0;
     if(failure)throw failure;
     if(signal?.aborted)throw abortError('Camera tour recording cancelled.');
     if(totalBytes>CAMERA_TOUR_VIDEO.maxBytes)throw Error('Recording exceeded the 64 MiB limit.');
