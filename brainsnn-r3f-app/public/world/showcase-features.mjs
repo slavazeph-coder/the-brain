@@ -487,7 +487,7 @@ export const chapters = [
       },
       {
         label: 'Record a walk through the scene',
-        detail: 'Direct a walkthrough with named shots, attach robot run evidence and record a local video. Reopen the original path or check the exported clip.',
+        detail: 'Check planned shots against the original capture cameras, attach robot handoff evidence and record the walkthrough.',
         access: 'Has an example',
         target: '/world/splat.html#camera-tour',
       },

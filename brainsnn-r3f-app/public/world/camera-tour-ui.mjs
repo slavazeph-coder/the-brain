@@ -1,5 +1,6 @@
 import { createCameraPath, parseCameraPath, serializeCameraPath, createCameraPathPlayback, refillCueLabel, MAX_CAMERA_PATH_BYTES } from './camera-path.mjs';
 import { draftInspectionShots } from './camera-tour-director.mjs';
+import { mountCaptureSupport } from './camera-capture-support-ui.mjs';
 import { compileShotScript } from './camera-tour-script.mjs';
 import { evaluateRefill } from './robot-handshake/refill-policy.mjs';
 import { summarizeHandshakeEvidence, MAX_HANDSHAKE_EVIDENCE_BYTES } from './robot-handshake/evidence.js';
@@ -52,6 +53,19 @@ export function mountCameraTour({ root, getViewer }) {
     const frame = frames[index];
     return `${index + 1}. ${frame.shot?.name || 'Untitled view'} · ${frame.time.toFixed(1)} s`;
   }
+  const captureSupport = mountCaptureSupport(root.querySelector('[data-tour-support]'), {
+    getPath: () => frames.length ? path() : null,
+    showSample(index, time) {
+      if (task || !frames[index]) return;
+      selected = index;
+      updateEditor();
+      controls();
+      const playback = createCameraPathPlayback(path());
+      getViewer().setView(playback.sample(time));
+      showCue(`${frames[index].shot?.name || 'Shot ' + (index + 1)} · coverage sample at ${time.toFixed(2)} s`, true);
+    },
+    download,
+  });
   function updateEditor() {
     const frame = frames[selected];
     $('editor').hidden = !frame;
@@ -95,6 +109,7 @@ export function mountCameraTour({ root, getViewer }) {
   }
   function controls() {
     const busy = !!task, ready = !!source;
+    captureSupport.setBusy(busy);
     for (const id of ['add', 'undo', 'clear', 'import', 'provenance', 'interval']) $(id).disabled = !ready || busy;
     $('provenance').disabled ||= !!lockedOrigin;
     $('example').hidden = ready;
@@ -140,6 +155,7 @@ export function mountCameraTour({ root, getViewer }) {
     const checked = next.length ? makePath(next).keyframes : [];
     generation++;
     frames = checked;
+    captureSupport.refresh();
     selected = Math.min(index, frames.length - 1);
     clip = null;
     updateEditor();
@@ -187,6 +203,7 @@ export function mountCameraTour({ root, getViewer }) {
       const checked = makePath(next);
       generation++;
       frames = checked.keyframes;
+      captureSupport.refresh();
       clip = null;
       cue.hidden = true;
       $('shot').options[selected].textContent = labelFor(selected);
@@ -262,7 +279,7 @@ export function mountCameraTour({ root, getViewer }) {
       if (token !== generation || !source) return;
       const checked = parseCameraPath(text, { source, displayTransform: transform, sourcePlacement: placement, sourceTranslation: translation });
       if (lockedOrigin && checked.provenance !== lockedOrigin) throw Error('This derived object variant must retain its authored origin.');
-      frames = checked.keyframes; selected = 0; clip = null; $('provenance').value = checked.provenance; updateEditor();
+      frames = checked.keyframes; captureSupport.refresh(); selected = 0; clip = null; $('provenance').value = checked.provenance; updateEditor();
       controls(); status('Matching source and display transform verified. Declared origin is not independently verified.');
     } catch (error) { if (token === generation) status(`Path rejected: ${error.message}`); }
   };
@@ -344,11 +361,12 @@ export function mountCameraTour({ root, getViewer }) {
     },
     setSource(value, displayTransform = 'identity', sourcePlacement = 'identity', sourceTranslation = [0, 0, 0], declaredOrigin = 'unknown') {
       stop(); source = value ? { ...value } : null; transform = displayTransform; placement = sourcePlacement; translation = sourceTranslation.slice();
+      captureSupport.setSource(source);
       lockedOrigin = source && declaredOrigin === 'authored' ? 'authored' : null;
       $('provenance').value = ['unknown', 'camera-reconstruction', 'generated', 'authored'].includes(declaredOrigin) ? declaredOrigin : 'unknown'; clearViews(source ? lockedOrigin ? 'Authored asset. Draft inspection shots or save two camera views.' : 'Choose the asset origin, then draft shots or save your first view.' : 'Open a local asset to author a camera path.');
     },
-    invalidate(displayTransform) { stop(); transform = displayTransform; clearViews('Display axis changed. Save new camera views for this orientation.'); },
+    invalidate(displayTransform) { stop(); transform = displayTransform; captureSupport.setSource(source); clearViews('Display axis changed. Save new camera views for this orientation.'); },
     cancel() { const hadClip = !!clip; stop(); clip = null; controls(); if (hadClip) status('View settings changed. Record a new video for this presentation.'); },
-    destroy() { stop(); clip = null; document.removeEventListener('visibilitychange', hidden); },
+    destroy() { stop(); captureSupport.setSource(null); clip = null; document.removeEventListener('visibilitychange', hidden); },
   };
 }

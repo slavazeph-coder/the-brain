@@ -156,6 +156,53 @@ def record_and_check(page, folder, path, require_video):
     expect(review.get_by_role('listitem')).to_have_count(0)
 
 
+def check_capture_ledger(page, folder, path):
+    # Authored native-format ledger. These records exercise file and pose handling.
+    source = path['source']
+    fixture_hash = sha256(b'camera-test-fixture').hexdigest()
+    camera = {'model': 'PINHOLE', 'params': [100, 100, 10, 10]}
+    matrix = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+    canonical = json.dumps([fixture_hash, fixture_hash, camera, matrix], separators=(',', ':'), sort_keys=True).encode()
+    frame_id = sha256(b'brainsnn.camera-frame.v1\0' + canonical).hexdigest()
+    ledger = {
+        'schema': 'brainsnn.camera-frames.v1', 'metric_verified': False,
+        'sources': [{'kind': 'image', 'name': 'fixture.jpg', 'sha256': fixture_hash}],
+        'clouds': [{'name': 'output/' + source['name'], 'sha256': source['sha256'], 'bytes': source['bytes'],
+                    'coordinate_frame': 'right-handed-y-up'}],
+        'reconstruction': {'name': 'output/reconstruction.json', 'sha256': fixture_hash, 'bytes': 23},
+        'frames': [{'frame_id': frame_id, 'camera': camera, 'cam_from_world': matrix, 'timestamp': None,
+                    'origin': {'sourceIndex': 0, 'sourceWidth': 20, 'sourceHeight': 20,
+                               'exifOrientation': 1, 'sourceToFramePixelCenter': None},
+                    'image': {'name': 'fixture.jpg', 'sha256': fixture_hash, 'bytes': 24, 'width': 20, 'height': 20}}],
+    }
+    panel = page.locator('[data-tour-support]')
+    panel.locator('summary').click()
+    summary = panel.locator('[data-support-summary]')
+    expect(summary).to_contain_text('unknown')
+    file = panel.locator('[data-support-file]')
+    raw = json.dumps(ledger).encode()
+    file.set_input_files({'name': 'camera-frames.json', 'mimeType': 'application/json', 'buffer': raw})
+    expect(panel.locator('[data-support-ledger]')).to_contain_text('matches the current asset')
+    panel.locator('[data-support-distance]').fill('0.0001')
+    expect(summary).to_contain_text('Capture gap')
+    panel.locator('[data-support-angle]').fill('180')
+    panel.locator('[data-support-distance]').fill('1000000')
+    expect(summary).to_contain_text('Within tolerance')
+    page.locator('[data-tour-name]').fill('Reframed view')
+    expect(panel.locator('[data-support-shots]')).to_contain_text('Reframed view')
+    report = json.loads(download_bytes(page, panel.get_by_role('button', name='Download coverage report'),
+                                       folder / 'coverage.json'))
+    assert report['ledgerFile']['sha256'] == sha256(raw).hexdigest()
+    assert report['result']['supportedSamples'] == report['result']['sampleCount'] > 0
+    page.locator('[data-tour-name]').fill(SHOT)
+    ledger['clouds'][0]['sha256'] = fixture_hash
+    file.set_input_files({'name': 'other.json', 'mimeType': 'application/json', 'buffer': json.dumps(ledger).encode()})
+    expect(panel.locator('[data-support-ledger]')).to_contain_text('rejected')
+    expect(summary).to_contain_text('unknown')
+    expect(panel.locator('[data-support-export]')).to_be_disabled()
+    panel.locator('summary').click()
+
+
 def exercise(browser, origin, folder, width, engine):
     folder.mkdir(parents=True, exist_ok=True)
     page = browser.new_page(viewport={'width': width, 'height': 850}, has_touch=width < 500,
@@ -195,6 +242,8 @@ def exercise(browser, origin, folder, width, engine):
         assert path['keyframes'][1]['shot'] == {'name': SHOT, 'note': NOTE, 'handshake': evidence}
 
         assert path['keyframes'][2]['shot']['refill'] == refill
+        check_capture_ledger(page, folder, path)
+
         page.locator('[data-tour-detach]').click()
         detached = json.loads(download_bytes(page, page.locator('[data-tour-export]'), folder / 'detached.json'))
         assert not detached['keyframes'][1]['shot'].get('handshake')

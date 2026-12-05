@@ -138,6 +138,23 @@ Hold 1s | Review</textarea>
           </div>
         </section>
       </div>
+      <details class="tour-capture-support" data-tour-support>
+        <summary>Check shots against capture cameras</summary>
+        <p>Find parts of the move that stray from the recorded camera positions or face a different direction. Surface visibility and image sharpness need a separate visual check.</p>
+        <label>Registered camera file<input data-support-file type="file" accept=".json,application/json" disabled></label>
+        <p class="micro">For a worker point cloud, use its camera-frames.json. For a registered GLB, use its matching mesh camera views JSON with source image or depth records.</p>
+        <p data-support-ledger role="status"></p>
+        <div class="viewer-controls">
+          <label>Position tolerance (asset units)<input data-support-distance type="number" min="0.000001" max="1000000" step="any" value="1" disabled></label>
+          <label>Direction tolerance (degrees)<input data-support-angle type="number" min="0.000001" max="180" step="any" value="35" disabled></label>
+        </div>
+        <p data-support-summary role="status"></p>
+        <ol data-support-shots aria-label="Capture support by shot"></ol>
+        <div class="tour-actions">
+          <button type="button" data-support-export disabled>Download coverage report</button>
+          <button type="button" data-support-remove disabled>Remove camera file</button>
+        </div>
+      </details>
       <div class="viewer-controls">
         <button data-tour-play disabled>Preview path</button><button data-tour-stop disabled>Stop</button>
         <button data-tour-video disabled>Record labelled video</button><button data-tour-export disabled>Download camera path</button>
