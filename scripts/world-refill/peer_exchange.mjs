@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A read-only sensing exchange for a supervised encounter on a shared filesystem.
 import {randomUUID} from 'node:crypto';
-import {link, lstat, mkdir, open, unlink, writeFile} from 'node:fs/promises';
+import {chmod, link, lstat, mkdir, open, unlink, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import {parseArgs} from 'node:util';
@@ -45,6 +45,23 @@ async function publish(path, value) {
   }
 }
 
+// New directories must be writable by the configured shared group even under a
+// restrictive umask. Never widen permissions on a pre-existing directory.
+async function ensureMailboxDirectory(path, gid) {
+  try {
+    await mkdir(path, {mode:0o2770});
+    await chmod(path, 0o2770);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+  const info = await lstat(path);
+  if (!info.isDirectory() || (info.mode & 0o2070) !== 0o2070 ||
+      (gid !== undefined && info.gid !== gid)) {
+    throw new Error('Mailbox directories must be real setgid directories with group rwx and a shared group: ' + path);
+  }
+  return info;
+}
+
 async function exchange() {
   if (!args.run || !args.output || !args.mailbox || !args.source || !args.sense) throw new Error(usage);
   try {
@@ -59,10 +76,13 @@ async function exchange() {
   const index = needed.findIndex(r => r.source === args.source && r.sense === args.sense);
   if (index < 0) throw new Error('The current decision has no such follow-up request.');
   const request = await createRefillRequest(run, index, issued, randomUUID());
-  const roleDirectory = join(resolve(args.mailbox), request.source);
+  const root = resolve(args.mailbox);
+  const {gid} = await ensureMailboxDirectory(root);
+  const roleDirectory = join(root, request.source);
+  await ensureMailboxDirectory(roleDirectory, gid);
   const inbox = join(roleDirectory, 'requests');
   const outbox = join(roleDirectory, 'replies');
-  await Promise.all([mkdir(inbox, {recursive:true}), mkdir(outbox, {recursive:true})]);
+  await Promise.all([ensureMailboxDirectory(inbox, gid), ensureMailboxDirectory(outbox, gid)]);
   const filename = request.id + '.json';
   const requestFile = join(inbox, filename);
   const replyFile = join(outbox, filename);

@@ -1,5 +1,6 @@
 """Exercise the live local coordinator and worker process with instrument-shaped test inputs."""
 import json
+import stat
 from pathlib import Path
 from queue import Queue, Empty
 import subprocess
@@ -34,7 +35,7 @@ class RefillExchangeTest(unittest.TestCase):
             result = folder / 'updated.json'
             cmd = ['node', str(TOOLS/'peer_exchange.mjs'), '--run', str(original), '--source', 'dock',
                    '--sense', 'taste', '--mailbox', str(folder/'mail'), '--output', str(result)]
-            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, umask=0o022) as process:
                 try:
                     inbox = Queue()
                     Thread(target=lambda: inbox.put(process.stdout.readline()), daemon=True).start()
@@ -44,6 +45,10 @@ class RefillExchangeTest(unittest.TestCase):
                         self.fail('Coordinator did not publish a request')
                     self.assertTrue(line, 'Coordinator exited before publishing a request')
                     notice = json.loads(line)
+                    mailbox = folder / 'mail'
+                    for directory in (mailbox, mailbox/'dock', mailbox/'dock'/'requests', mailbox/'dock'/'replies'):
+                        self.assertEqual(stat.S_IMODE(directory.stat().st_mode) & 0o2070, 0o2070)
+                        self.assertEqual(directory.stat().st_gid, mailbox.stat().st_gid)
                     acquired = time.time_ns() // 1_000_000
                     measured = event('taste', dict(conductivityUsCm=250, tempC=20), acquired)
                     worker = [sys.executable, str(TOOLS/'peer_reply.py'), '--request', notice['requestFile'],

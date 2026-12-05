@@ -33,6 +33,7 @@ async function withRecorder(options,run) {
     return {style:{},readyState:2,setAttribute(){},removeAttribute(){},remove(){},load(){},pause(){this.paused=true;},
       requestVideoFrameCallback(fn){this.callback=fn;return 1;},cancelVideoFrameCallback(){this.callback=null;},
       async play(){
+        options.beforeDecode?.();
         let i=0;
         const samples=options.onlyOpeningEncoded?encodedMarkers.slice(0,1):encodedMarkers;
         const next=()=>{
@@ -293,5 +294,26 @@ test('recording paints the refill origin and derives the cue from its sample val
     assert.equal(receipt.recording.shotCues[0].refill.origin, 'recorded');
     assert.equal(receipt.recording.shotCues[0].refill.status, 'retry');
     assert.equal(receipt.keyframes[0].shot.refill.observations[0].atMs, 1499);
+  });
+});
+
+test('releases the recording watchdog before the independent decoder starts',async t=>{
+  const schedule=globalThis.setTimeout, cancel=globalThis.clearTimeout;
+  let captureTimer, cleared=false;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    const id=schedule(fn,ms,...args);
+    if(ms===21000)captureTimer=id;
+    return id;
+  });
+  t.mock.method(globalThis,'clearTimeout',id=>{
+    if(captureTimer!==undefined&&id===captureTimer)cleared=true;
+    return cancel(id);
+  });
+  await withRecorder({beforeDecode:()=>{
+    assert.notEqual(captureTimer,undefined);
+    assert.equal(cleared,true,'capture watchdog must not abort independent verification');
+  }},async env=>{
+    const result=await recordCameraTour({path:path(),viewer:env.viewer});
+    assert.equal(result.receipt.recording.decodedShotCoverageVerified,true);
   });
 });

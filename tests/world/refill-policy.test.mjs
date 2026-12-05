@@ -166,3 +166,17 @@ test('recorded observations carry an instrument and traceable reference for the 
   captured.referenceId = '';
   assert.throws(() => validateRefillRun(captured), /reference ID/);
 });
+
+test('an unreadable fresh sight at another bay blocks older target-bay evidence', () => {
+  const moved = sample('unreadable-elsewhere', 'sight', {tag: ''}, {atMs: now, bay: 'Bay 1'});
+  for (const observations of [[...full(), moved], [moved, ...full()]]) {
+    const d = evaluateRefill(run(observations));
+    assert.equal(d.status, 'hold');
+    assert.equal(check(d, 'identity'), 'hold');
+  }
+  // A newer observation at the target replaces the old sight; a target-bay notch can still confirm identity.
+  const returned = sample('unreadable-back', 'sight', {tag: ''}, {atMs: now, bay: 'Bay 2'});
+  const earlier = {...moved, atMs: now-1};
+  assert.equal(evaluateRefill(run([...full(), earlier, returned])).status, 'ready');
+  assert.equal(evaluateRefill(run([...full(), moved, returned])).status, 'hold');
+});

@@ -88,6 +88,10 @@ function currentReadings(run) {
 }
 
 function identityCheck(readings, target) {
+  // A failed decode does not erase the location of the mobile scrubber.
+  if (readings.some(o => o.source === 'scrubber' && o.sense === 'sight' && o.bay !== target)) {
+    return {key: 'identity', status: 'hold', detail: 'The scrubber reports sight at another bay. Recheck its location.'};
+  }
   const tags = readings.filter(o => (o.sense === 'sight' || o.sense === 'hearing') &&
     (o.bay === target || o.source === 'scrubber') && o.value.tag !== '');
   if (tags.some(o => o.bay !== target || o.value.tag !== target)) {

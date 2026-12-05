@@ -64,7 +64,7 @@ Open the refill-bay page from the Robot Handshake Lab and import `trial07.json`.
 
 ## Ask another node for a fresh measurement
 
-On a Linux bench, mount the same directory on the coordinator and peer, with support for hard links, atomic rename and filesystem locks. Give the coordinator and peer accounts a shared group with directory access and group-read permission. Use one mailbox root per site and synchronize both host clocks. With a recent recorded run, select the pending peer observation on the browser page and export its request. Alternatively the coordinator can publish and await a request in one command. For example, when the missing check is dock seating, run:
+On a Linux bench, mount the same directory on the coordinator and peer, with support for hard links, atomic rename and filesystem locks. Give the coordinator and peer accounts a dedicated shared group, pre-provision the mailbox root with that group and mode `2770` (setgid and group read/write/execute), and ensure both accounts have access. The coordinator creates the role, requests and replies directories with mode `2770` even under umask `022`; existing directories must already be group-writable setgid directories with the same group. The coordinator rejects misconfigured paths rather than widening existing permissions. Use one mailbox root per site and synchronize both host clocks. With a recent recorded run, select the pending peer observation on the browser page and export its request. Alternatively the coordinator can publish and await a request in one command. For example, when the missing check is dock seating, run:
 
 ```sh
 node scripts/world-refill/peer_exchange.mjs --run current-run.json --source dock --sense touch \
