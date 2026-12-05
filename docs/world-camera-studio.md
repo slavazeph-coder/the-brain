@@ -10,7 +10,29 @@ Open https://www.brainsnn.com/world/splat.html. Load an owned local PLY, SPLAT o
 - Local MP4 or WebM recording, selected from the browser's actual encoder support. The 1280 by 720 output letterboxes the real preview and permanently labels declared origin, scale and source hash. A separate receipt includes the video hash, dimensions, requested path duration, elapsed recording time and rendered frame count.
 - Cancellation on asset reset, hidden tab, graphics context loss, resize and Stop. No partial recording is downloaded. The recorder caps output at 64 MiB and releases stream tracks and listeners on failure.
 
-Recording uses real time and requires a supported browser encoder. If none is available, the viewer reports that limitation and offers no video; path JSON and replay remain available. Encoder frame rate and container duration are not certified by the product receipt. Browser regression tests separately probe emitted containers with FFprobe whenever the browser advertises encoding support, and check the explicit unavailable state otherwise. A source hash establishes file identity, not the truth of its declared origin or scale. Origin defaults to unknown; choosing “camera reconstruction” is a user declaration.
+Where supported, a WebCodecs VP8 encoder renders each requested camera frame into a local WebM file with explicit timestamps. Other capable browsers record the local canvas in real time. Before offering the download, the studio decodes the video to check that all named shots and the endpoint appear. If none is available, the viewer reports that limitation and offers no video; path JSON and replay remain available. Encoder frame rate and container duration are not certified by the product receipt. Browser regression tests separately probe emitted containers with FFprobe whenever the browser advertises encoding support, and check the explicit unavailable state otherwise. A source hash establishes file identity, not the truth of its declared origin or scale. Origin defaults to unknown; choosing “camera reconstruction” is a user declaration.
+
+## Direct and review a robot handoff
+
+Open **Record a walk through the scene** in World Builder. Choose the bundled reading room or open a local scan, then use **Draft inspection shots**. To set your own sequence, enter one instruction per line under the shot list and choose **Draft from shot list**.
+
+```text
+Wide 2s | Reading room
+Approach 2s | Cart bay
+Detail 3s | Handoff check
+Hold 1s | Review
+```
+
+Each line moves from the previous camera pose toward the requested framing over its duration. A hold stays at the same pose. Edit the shot name and reviewer note, or move the camera and choose **Use current camera view**.
+
+1. Open **Robot handshake lab**. Run **Irregular reply timing**. Under **Replay & compare policies**, choose the 80 ms jitter budget to compare verdicts using the same eight pulses and sensor traces.
+2. Use **Download run evidence**. In the camera studio, select the detail shot and attach the JSON. The shot editor recomputes the result using the recorded policy and shows the individual checks.
+3. Preview the camera path, then record. Download the video, its receipt and the camera path. The path preserves the evidence and can be reopened against the original asset. On the bundled reading-room example, reopen the same example first.
+4. Under **Check an exported video**, select the original video and recording receipt. The browser recomputes the video hash and the shot results. An optional copy of the original asset also checks its hash. Re-encoded or edited videos have different bytes.
+
+The author chooses the shot where the evidence appears. The lab generates the sensor readings, timing and device registration. The receipt identifies the selected files and supports replay. Physical robot location, hardware identity and site performance require independent observations.
+
+Michael Rubloff’s [Splat Walkthrough](https://github.com/michaelrubloff/splat-walkthrough) inspired the shot direction and review workflow. BrainSNN uses its existing local renderer and adds a connection to its simulated robot evidence.
 
 ## Coordinate contract
 
@@ -28,7 +50,7 @@ The existing Gaussian preview samples up to 100,000 points and renders DC colour
 
 ## Validation and remaining work
 
-Run the contracts with `cd brainsnn-r3f-app && npm run test:world`. Run the actual renderer/encoding checks against a running server with `WORLD_URL=http://127.0.0.1:4180/world/index.html node tests/world/visual-browser-smoke.mjs` from the repository root. Install the matching Playwright Chromium/WebKit and FFmpeg first. The normal World Builder CI executes both desktop and phone-sized flows. Browser fixtures are explicitly authored, not real reconstructed or physical-reference evidence.
+Run the contracts with `cd brainsnn-r3f-app && npm run test:world`. Run the actual renderer/encoding checks against a running server with `WORLD_URL=http://127.0.0.1:4180/world/index.html node tests/world/visual-browser-smoke.mjs` from the repository root. Install the matching Playwright Chromium/WebKit and FFmpeg first. The directed walkthrough test runs the lab-to-shot handoff in Chromium and WebKit at desktop and phone widths. Use `python tests/world/directed_walkthrough_browser_smoke.py` from the repository root. The browser regression uses authored fixtures. A separate Chromium check opened Stanford’s original `bun_zipper.ply` (3,033,195 bytes, SHA-256 `b1acc63bece78444aa2e15bdcc72371a201279b98c6f5d4b74c993d02f0566fe`). The point viewer displayed its 35,947 vertices. A four-second directed path with an attached simulated encounter replayed against the same file. [Stanford 3D Scanning Repository](https://graphics.stanford.edu/data/3Dscanrep/)
 
 Target-device performance, actual iPhone recording, independent metric/survey accuracy and physical robot validation remain separate unexecuted qualifications for this layer. A camera move can pass through a wall. A generated visual surface cannot become measured BIM or a collision map through this studio.
 

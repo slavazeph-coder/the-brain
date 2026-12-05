@@ -1,5 +1,6 @@
 /* Controls and evidence viewer for the local handshake experiment. */
 import * as engine from "./handshake.js";
+import { mountEvidenceReview } from "./evidence-ui.js";
 
 const gateLabels = {
   tag: 'Tag comparison',
@@ -146,8 +147,10 @@ function mount(root, getTag) {
           <dl class="rh-record" data-ui="record"></dl>
         </div>
       </details>
+      <details class="rh-policy rh-comparison" data-ui="comparison"></details>
     </div>`;
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-ui]'), item => [item.dataset.ui, item]));
+  const captureEvidence = mountEvidenceReview(ui.comparison);
   engine.scenarios.forEach(scenario => addOption(ui.scenario, scenario.id, scenario.label));
   addOption(ui.channel, 'timing', 'Call & response');
   engine.channels.forEach(channel => addOption(ui.channel, channel.id, channel.label));
@@ -334,6 +337,7 @@ function mount(root, getTag) {
     result = engine.run({tag, enrolledTag, scenario: ui.scenario.value, settings: current, sampleSeed: 42});
     runCount++;
     renderRun();
+    captureEvidence(result, runCount);
     root.dispatchEvent(new CustomEvent('handshake-result', {detail:{outcome:result.outcome, scenario:result.scenario}}));
   }
   ui.run.addEventListener('click', run);

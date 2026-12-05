@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./splat-lamp.css">
   <link rel="stylesheet" href="./gaussian-material.css">
   <link rel="stylesheet" href="./scan-workshop.css">
+  <link rel="stylesheet" href="./camera-tour-director.css">
   <script>if (window.frameElement?.id === "scan-workshop-frame") document.documentElement.classList.add("in-workspace");</script>
 <link rel="stylesheet" href="/brand/brand.css">
 </head>
@@ -94,14 +95,49 @@
     <section id="objectify-panel" hidden aria-label="Appearance object workshop"></section>
     <p id="object-camera-binding" class="micro" hidden></p>
     <section id="camera-tour" aria-labelledby="tour-title">
-      <p class="eyebrow">LOCAL CAMERA STUDIO</p><h3 id="tour-title">Make a clear walkthrough.</h3>
-      <p>Frame a view, save it, then move and save the next. Preview the move before recording. Your original asset stays unchanged.</p>
+      <h3 id="tour-title" class="tour-heading">Direct a walkthrough</h3>
+      <p>Frame your subject, then draft an overview, approach and detail shot. Or build a path one camera view at a time.</p>
+      <button type="button" data-tour-example>Open the practice reading room</button>
       <div class="viewer-controls">
         <label>Asset origin, declared by you<select data-tour-provenance disabled><option value="unknown">Unknown or unverified</option><option value="camera-reconstruction">Camera reconstruction</option><option value="generated">Generated or completed</option><option value="authored">Authored model</option></select></label>
         <label>Seconds to next view<input data-tour-interval type="number" min="0.5" max="15" step="0.5" value="3" disabled></label>
+        <button type="button" class="primary" data-tour-draft disabled>Draft inspection shots</button>
         <button data-tour-add disabled>Save current view</button><button data-tour-undo disabled>Remove last view</button><button data-tour-clear disabled>Clear views</button>
       </div>
+      <details class="tour-shot-list">
+        <summary>Write a shot list</summary>
+        <label>One shot per line. Use wide, approach, detail or hold, with optional seconds and a title after the vertical bar.
+          <textarea data-tour-script rows="4" maxlength="8192" spellcheck="false" disabled>Wide 2s | Room overview
+Approach 2s | Approach the subject
+Detail 3s | Handoff check
+Hold 1s | Review</textarea>
+        </label>
+        <button type="button" data-tour-apply-script disabled>Draft from shot list</button>
+      </details>
       <p data-tour-frames class="micro">No camera views saved.</p>
+      <div class="tour-grid" data-tour-editor hidden>
+        <section class="tour-editor" aria-labelledby="tour-shot-title">
+          <h4 id="tour-shot-title">Shot editor</h4>
+          <label>Selected shot<select data-tour-shot></select></label>
+          <div class="tour-actions">
+            <button type="button" data-tour-jump>Go to shot</button>
+            <button type="button" data-tour-reframe>Use current camera view</button>
+          </div>
+          <label>Shot name<input data-tour-name maxlength="72"></label>
+          <label>Review note<textarea data-tour-note rows="2" maxlength="240" placeholder="What should the reviewer look for?"></textarea></label>
+        </section>
+        <section class="tour-editor" aria-labelledby="tour-encounter-title">
+          <h4 id="tour-encounter-title">Robot encounter</h4>
+          <p>Attach a run from the <a href="./robot-handshake.html" target="_blank" rel="noopener">Robot Handshake Lab</a> to this shot. You choose its placement. The simulation supplies no robot location.</p>
+          <label>Attach encounter JSON<input data-tour-evidence type="file" accept=".json,application/json"></label>
+          <p class="tour-detail" data-tour-evidence-state role="status">No encounter attached.</p>
+          <ul class="tour-checks" data-tour-checks hidden aria-label="Recorded policy checks"></ul>
+          <div class="tour-actions">
+            <button type="button" data-tour-save-evidence disabled>Download attached encounter</button>
+            <button type="button" data-tour-detach disabled>Remove encounter</button>
+          </div>
+        </section>
+      </div>
       <div class="viewer-controls">
         <button data-tour-play disabled>Preview path</button><button data-tour-stop disabled>Stop</button>
         <button data-tour-video disabled>Record labelled video</button><button data-tour-export disabled>Download camera path</button>
@@ -109,12 +145,25 @@
       </div>
       <div class="viewer-controls"><button data-tour-save-video disabled>Download video</button><button data-tour-save-receipt disabled>Download receipt</button></div>
       <p data-tour-status role="status">Open a local asset to author a camera path.</p>
-      <p class="micro">Up to 32 views and 60 seconds. Paths bind to the exact asset hash and display orientation. Coordinates use local asset units, not verified metres. Moves can cross surfaces or unseen areas; no collision test is performed. Video uses the actual local renderer and carries origin and scale labels. Generated or completed appearance is excluded from BIM measurements, occupancy and robot routes.</p>
+      <p class="micro">Up to 32 views and 60 seconds. Paths reopen against the same asset and orientation. Coordinates use local asset units. Preview the path for clipping and unseen areas. The recording includes asset origin, scale status and shot cues. Camera moves and attached encounters are for review only.</p>
     </section>
+
+    <details id="tour-file-review">
+      <summary>Check an exported video</summary>
+      <p>Compare the original files with their recorded SHA-256 hashes and recalculate each attached simulation result. The author selects the shot for each encounter.</p>
+      <div class="viewer-controls">
+        <label>Recording receipt JSON<input type="file" accept=".json,application/json"></label>
+        <label>Exported video<input type="file" accept=".mp4,.webm,video/mp4,video/webm"></label>
+        <label>Original asset (optional)<input type="file" accept=".ply,.splat,.glb"></label>
+        <button type="button" disabled>Check files</button>
+      </div>
+      <p role="status"></p><ol aria-label="Checked shot list"></ol>
+    </details>
 
     <p class="micro">The viewer and parser run on your device; no third-party renderer is loaded. Up to 100,000 points are displayed, with uniform sampling for larger files. Requires WebGL2. Original Gaussian appearance uses DC colour without higher-order spherical harmonics. The separate material preview uses supplied normals and linear albedo; it does not recover them from the capture. GLB must be self-contained, without Draco, Meshopt or KTX compression. Export SPZ / KSPLAT assets as uncompressed PLY or SPLAT first.</p>
     <p class="note">A point cloud is not a trained Gaussian splat. Neither establishes metric scale, collision geometry or robot safety. Unobserved surfaces remain unknown.</p>
   </section></main>
   <script type="module" src="./splat.mjs"></script>
+  <script type="module" src="./camera-tour-review.mjs"></script>
 </body>
 </html>

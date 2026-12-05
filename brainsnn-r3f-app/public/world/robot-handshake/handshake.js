@@ -90,7 +90,12 @@ function simulateChannel(channel,index,seed,scenario,settings) {
       b.push(0.05+0.90*signal+peerNoise);
     }
   }
-  const r = correlation(a,b);
+  return scoreChannel(channel, a, b, settings);
+}
+
+function scoreChannel(channel, a, b, settings) {
+  const available = settings.enabledChannels.includes(channel.id);
+  const r = available ? correlation(a,b) : null;
   let result = "DISABLED";
   if (available) {
     if (!b.length) result = "MISSING";
@@ -124,7 +129,7 @@ function simulateTag(presented,enrolled,scenario,seed) {
   let sample = descriptor(presented?.descriptor);
   const result = {
     enrolledSeed:enrolled?.seed ?? null, presentedSeed:presented?.seed ?? null,
-    similarity:null, threshold:tagThreshold, source:"Simulated reread of generated branch occupancy",
+    reference:base, observed:null, similarity:null, threshold:tagThreshold, source:"Simulated reread of generated branch occupancy",
   };
   if (!sample || !base) {
     return {...result, check:status("INCONCLUSIVE","A readable tag and an enrolled reference are required.")};
@@ -141,15 +146,25 @@ function simulateTag(presented,enrolled,scenario,seed) {
     }
   }
   const rng = generator(seed ^ 0x892b7d);
-  let intersection=0, union=0;
-  for (let i=0; i<256; i++) {
-    const observed = bound(sample[i]*(0.94+0.12*rng()),0,1);
-    intersection += Math.min(observed, base[i]);
-    union += Math.max(observed, base[i]);
+  result.observed = sample.map(value => bound(value * (0.94 + 0.12 * rng()), 0, 1));
+  result.similarity = tagOverlap(base, result.observed);
+  return {...result, check: tagDecision(result.similarity)};
+}
+
+function tagOverlap(reference, observed) {
+  if (!reference || !observed) return null;
+  let intersection = 0, union = 0;
+  for (let i = 0; i < reference.length; i++) {
+    intersection += Math.min(observed[i], reference[i]);
+    union += Math.max(observed[i], reference[i]);
   }
-  result.similarity = intersection / union;
-  const ok = result.similarity >= result.threshold;
-  return {...result, check:status(ok?"PASS":"FAIL", "Occupancy overlap "+Math.round(result.similarity*100)+"% against an 80% model threshold.")};
+  return union > 0 ? intersection / union : null;
+}
+
+function tagDecision(similarity) {
+  if (similarity === null) return status("INCONCLUSIVE","A readable tag and an enrolled reference are required.");
+  return status(similarity >= tagThreshold ? "PASS" : "FAIL",
+    "Occupancy overlap " + Math.round(similarity * 100) + "% against an 80% model threshold.");
 }
 
 function makeChallenge() {
@@ -179,21 +194,38 @@ function timingRun(scenario,settings,seed) {
     return (scenario === "delayed"?240:78) + Math.round((rng()-0.5)*12);
   });
   const receivedMs=sentMs.map((t,i)=>t+delaysMs[i]);
-  const sorted=[...delaysMs].sort((a,b)=>a-b);
-  const medianDelayMs=(sorted[3]+sorted[4])/2;
-  const jitterMs=Math.sqrt(delaysMs.reduce((total,x)=>total+(x-medianDelayMs)**2,0)/delaysMs.length);
   const returned=scenario==="stale" ? (issued==="0".repeat(32)?"f":"0").repeat(32) : issued;
   const challenge={issued,returned,source,fresh,matched:issued===returned};
-  const timing={sentMs,receivedMs,delaysMs,jitterMs,medianDelayMs};
+  const timing = pulseMetrics(sentMs, receivedMs);
+  return {timing, challenge, check: timingDecision(challenge, timing, settings)};
+}
+
+function pulseMetrics(sentMs, receivedMs) {
+  const delaysMs = receivedMs.map((received, i) => received - sentMs[i]);
+  const sorted = [...delaysMs].sort((a, b) => a - b);
+  const medianDelayMs = (sorted[3] + sorted[4]) / 2;
+  const jitterMs = Math.sqrt(delaysMs.reduce((total, value) => total + (value - medianDelayMs) ** 2, 0) / delaysMs.length);
+  return {sentMs, receivedMs, delaysMs, medianDelayMs, jitterMs};
+}
+
+function timingDecision(challenge, {medianDelayMs, jitterMs}, settings) {
   const failures=[];
-  if (!challenge.matched) failures.push("Challenge differs");
+  if (challenge.issued !== challenge.returned) failures.push("Challenge differs");
   if (medianDelayMs > settings.maxDelayMs) failures.push("Reply delay exceeds limit");
   if (jitterMs > settings.maxJitterMs) failures.push("Timing jitter exceeds limit");
-  let check;
-  if (failures.length) check=status("FAIL",failures.join(". ")+".");
-  else if (!fresh) check=status("INCONCLUSIVE","Local random challenge unavailable.");
-  else check=status("PASS","Challenge echoed within both timing limits.");
-  return {timing,challenge,check};
+  if (failures.length) return status("FAIL",failures.join(". ")+".");
+  if (!challenge.fresh) return status("INCONCLUSIVE","Local random challenge unavailable.");
+  return status("PASS","Challenge echoed within both timing limits.");
+}
+
+function registrationDecision(deviceId) {
+  return deviceId === "R-B" ? status("PASS","Robot B matches the demo registration.") :
+    status("FAIL","Device absent from the demo registration.");
+}
+
+function overallDecision(checks) {
+  const states = Object.values(checks).map(c => c.status);
+  return states.includes("FAIL") ? "FAIL" : states.includes("INCONCLUSIVE") ? "INCONCLUSIVE" : "PASS";
 }
 
 function run(options={}) {
@@ -208,13 +240,13 @@ function run(options={}) {
   const credential={registered, deviceId:registered?"R-B":"R-X", source:"Scripted local registration fixture"};
   const checks={
     tag:tagCheck, senses:checkSenses(traces,settings), timing:timingCheck,
-    credential:status(registered?"PASS":"FAIL",registered?"Robot B matches the demo registration.":"Device absent from the demo registration."),
+    credential:registrationDecision(credential.deviceId),
   };
-  const states=Object.values(checks).map(c=>c.status);
-  const outcome=states.includes("FAIL")?"FAIL":states.includes("INCONCLUSIVE")?"INCONCLUSIVE":"PASS";
+  const outcome = overallDecision(checks);
   return {
     schemaVersion:1, simulated:true, outcome, scenario, sampleSeed, settings,
     checks, channels:traces, sampleWindowMs:2000, tag, timing, challenge, credential,
   };
 }
-export { run, correlation, defaults, scenarios, channels };
+export {run, correlation, defaults, scenarios, channels, scoreChannel, checkSenses,
+  tagOverlap, tagDecision, pulseMetrics, timingDecision, registrationDecision, overallDecision};

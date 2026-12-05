@@ -1219,3 +1219,18 @@ button.rh-enroll:hover {
   color: var(--teal);
   text-underline-offset: 3px;
 }
+
+.rh-comparison .rh-policy-inner > .rh-scenario {
+  display: block;
+  margin: 10px 0;
+}
+.rh-comparison .rh-scenario select, .rh-comparison .rh-import input {
+  max-width: 100%;
+}
+.rh-comparison .rh-import input {
+  margin-top: 5px;
+  font-size: .78rem;
+}
+.rh-comparison .rh-record dd {
+  font-weight: 650;
+}

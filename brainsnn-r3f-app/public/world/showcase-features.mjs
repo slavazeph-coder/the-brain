@@ -92,7 +92,7 @@ export const chapters = [
       {
         slug: 'robot-handshake',
         label: 'Robot handshake lab',
-        detail: 'Grow a tag and compare two simulated robots’ sensor readings, challenge timing and device registration. Inspect what changed when a check fails.',
+        detail: 'Grow a tag, run two simulated robots through a handoff and compare two policies using the same readings. Save the run for a walkthrough.',
         access: 'Simulated · local',
         target: '/world/robot-handshake.html',
       },
@@ -480,7 +480,7 @@ export const chapters = [
       },
       {
         label: 'Record a walk through the scene',
-        detail: 'Save camera views, preview the path and record a local video. Download its source receipt with the clip.',
+        detail: 'Direct a walkthrough with named shots, attach robot run evidence and record a local video. Reopen the original path or check the exported clip.',
         access: 'Has an example',
         target: '/world/splat.html#camera-tour',
       },
