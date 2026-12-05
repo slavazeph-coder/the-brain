@@ -90,6 +90,13 @@ export const chapters = [
         target: '/world/sense-trial.html',
       },
       {
+        slug: 'robot-handshake',
+        label: 'Robot handshake lab',
+        detail: 'Grow a tag and compare two simulated robots’ sensor readings, challenge timing and device registration. Inspect what changed when a check fails.',
+        access: 'Simulated · local',
+        target: '/world/robot-handshake.html',
+      },
+      {
         label: 'Make a robot task',
         detail: 'Have a robot reach a spot, push a puck or pick up a rolling pin. Watch the run and save it.',
         access: 'Preview · on this device',
