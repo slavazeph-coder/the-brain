@@ -2,7 +2,7 @@
  * Nothing here verifies scale, free space or collision geometry: the output always needs review. */
 import {SCHEMA,LIMITS,normalizeWorld} from './core.mjs';
 
-export const PROPOSAL=Object.freeze({cameraHeight:1.35,minCameraHeight:.3,maxCameraHeight:2.5,robotHeight:1.9,cell:.2,floorBand:.1,obstacleMin:.12,walkedRadius:.35,maxWalkStep:1,minObstacleHits:2,strongObstacleHits:4,maxPoints:200000,minMeasuredDistance:.05,maxMeasuredDistance:50});
+export const PROPOSAL=Object.freeze({cameraHeight:1.35,minCameraHeight:.3,maxCameraHeight:2.5,robotHeight:1.9,cell:.2,floorBand:.1,obstacleMin:.12,walkedRadius:.35,maxWalkStep:1,minObstacleHits:2,strongObstacleHits:4,maxPoints:200000,minMeasuredDistance:.05,maxMeasuredDistance:200});
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const norm=a=>{const l=Math.hypot(...a);return l>1e-12?a.map(v=>v/l):null;};

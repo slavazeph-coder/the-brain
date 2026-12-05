@@ -1,0 +1,27 @@
+#camera-tour .tour-heading { margin: 0 0 .6rem; }
+#camera-tour .tour-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+#camera-tour .tour-editor { min-width: 0; padding: clamp(.8rem,2.5vw,1.3rem); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+#camera-tour .tour-editor h4 { margin: 0 0 .65rem; font-size: 1.1rem; }
+#camera-tour .tour-editor label { margin: .55rem 0; font-size: var(--scan-type,1rem); }
+#camera-tour textarea { display: block; margin-top: 7px; resize: vertical; min-height: 4.5rem; }
+#camera-tour .tour-detail { overflow-wrap: anywhere; margin: .75rem 0; }
+#camera-tour .tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .65rem 0; }
+#camera-tour [hidden] { display: none; }
+#camera-tour a { text-decoration: underline; text-underline-offset: .16em; }
+#camera-tour .tour-editor :is(button,input,select) { min-width: 0; max-width: 100%; }
+.tour-stage-cue { position: absolute; inset: auto .75rem .75rem; z-index: 3; width: fit-content; max-width: calc(100% - 1.5rem); padding: .55rem .8rem; border: 1px solid #93eaff70; border-radius: .5rem; background: #091118ed; color: #f5f8fb; font: 500 .95rem/1.4 var(--font); overflow-wrap: anywhere; pointer-events: none; }
+.tour-stage-cue[hidden] { display: none; }
+@media (max-width: 740px) {
+  #camera-tour .tour-grid { grid-template-columns: 1fr; }
+}
+#camera-tour .tour-shot-list { margin: .75rem 0; }
+#camera-tour .tour-shot-list summary { width: fit-content; cursor: pointer; color: var(--cyan); }
+#camera-tour [data-tour-script] { max-width: 56ch; font-family: var(--mono); }
+#camera-tour .tour-checks { margin: .65rem 0; padding-left: 1.1rem; color: var(--muted); }
+.tour-stage-cue a { display: inline-block; margin-left: .75rem; padding: .2rem .35rem; color: var(--cyan); text-decoration: underline; text-underline-offset: .16em; pointer-events: auto; }
+#camera-tour .tour-capture-support { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 10px; }
+#camera-tour .tour-capture-support summary { color: var(--cyan); cursor: pointer; font-weight: 600; }
+#camera-tour .tour-capture-support input { max-width: 100%; }
+#camera-tour .tour-capture-support ol { padding-left: 1.6rem; }
+#camera-tour .tour-capture-support li { padding: .6rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+#camera-tour .tour-capture-support li p { margin: .25rem 0; }
