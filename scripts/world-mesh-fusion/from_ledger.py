@@ -110,7 +110,7 @@ def confirm(frame, all_frames):
     return result
 
 
-def build(capture,handoff,out,predict,*,model_record,voxel=.04,max_depth=8.):
+def build(capture,handoff,out,predict,*,model_record,voxel=.04,max_depth=8.,surface_detail=False):
     capture,handoff,out = map(Path,(capture,handoff,out))
     if out.exists() or out.is_symlink():
         raise FileExistsError('Choose a fresh output directory.')
@@ -169,7 +169,7 @@ def build(capture,handoff,out,predict,*,model_record,voxel=.04,max_depth=8.):
                 'alignmentReports':reports,'independentMetrology':False}
     return integrate(confirmed,rows,out,voxel,max_depth,'reconstruction-anchored-model-estimated',
                      views['poseSource'],identity,fixture,photo_views={f['id']:f for f in views['frames']},
-                     photo_ledger=capture/'views.json')
+                     photo_ledger=capture/'views.json',surface_detail=surface_detail)
 
 
 def main():
@@ -177,6 +177,7 @@ def main():
     for name in ('capture','handoff','out','model'):
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--voxel',type=float,default=.04)
+    p.add_argument('--surface-detail',action='store_true',help='Select bounded source-supported voxels and export observed points.')
     args = p.parse_args()
     try:
         session = densify.load_session(args.model)
@@ -184,7 +185,7 @@ def main():
             values = densify.predict_disparity(session,image)
             return np.asarray(Image.fromarray(values.astype('float32')).resize(image.size,Image.Resampling.BILINEAR),float)
         print(json.dumps(build(args.capture,args.handoff,args.out,predict,
-                               model_record=densify.MODEL,voxel=args.voxel),indent=2))
+                               model_record=densify.MODEL,voxel=args.voxel,surface_detail=args.surface_detail),indent=2))
     except (ValueError,OSError,RuntimeError,ImportError) as error:
         p.exit(2,str(error)+'\n')
 

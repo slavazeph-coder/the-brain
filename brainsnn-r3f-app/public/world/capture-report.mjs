@@ -5,6 +5,27 @@ export const CAPTURE_REPORT_SCHEMA = 'brainsnn.capture-report.v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const num = (v, lo = 0, hi = 1e6) => Number.isFinite(v) && v >= lo && v <= hi;
 
+const revisitLabels = {
+  consistent: 'Repeated views agree in the reconstruction',
+  conflicting: 'Repeated views disagree in the reconstruction',
+  'insufficient-model-support': 'A revisit was found with too little geometry to check',
+  'no-verified-revisit': 'No repeated view could be verified',
+};
+
+function readRevisits(value) {
+  if (!value || !Object.hasOwn(revisitLabels, value.status)) return null;
+  const counts = [value.verified_windows, value.checked_windows, value.conflicting_windows];
+  if (!counts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 10_000)) return null;
+  const [verified, checked, conflicts] = counts;
+  if (conflicts > checked || checked > verified) return null;
+  const expected = conflicts ? 'conflicting' : checked ? 'consistent' : verified ? 'insufficient-model-support' : 'no-verified-revisit';
+  if (value.status !== expected) return null;
+  const rows = Array.isArray(value.windows) ? value.windows.slice(0, 64) : [];
+  const windows = rows.filter(row => row && row.conflict === true && Array.isArray(row.frames) &&
+    row.frames.length === 4 && row.frames.every(frame => typeof frame === 'string' && frame.length <= 128));
+  return {label:revisitLabels[value.status], verified, checked, conflicts, windows};
+}
+
 /** A validated, bounded view of a capture report, or null when the file is not one. */
 export function readCaptureReport(report) {
   if (!report || typeof report !== 'object' || report.schema !== CAPTURE_REPORT_SCHEMA) return null;
@@ -19,7 +40,7 @@ export function readCaptureReport(report) {
                  reason: typeof d.reason === 'string' ? d.reason.slice(0, 300) : '', advice: typeof d.advice === 'string' ? d.advice.slice(0, 300) : '' }));
   const longest = report.longest_registered && num(report.longest_registered.start) && num(report.longest_registered.end) ? { start: report.longest_registered.start, end: report.longest_registered.end } : null;
   return { ok: true, total: report.seconds_total, registered: report.seconds_registered, share: Math.max(0, Math.min(1, report.seconds_registered / report.seconds_total)),
-           stretches, dropped, longest, verdict: typeof report.verdict === 'string' ? report.verdict.slice(0, 400) : '',
+           stretches, dropped, longest, revisits:readRevisits(report.revisits), verdict: typeof report.verdict === 'string' ? report.verdict.slice(0, 400) : '',
            advice: (Array.isArray(report.advice) ? report.advice : []).slice(0, 5).filter(a => typeof a === 'string').map(a => a.slice(0, 300)),
            sharpnessMeasured: report.sharpness?.measured === true };
 }
@@ -39,11 +60,17 @@ export function captureReportCard(report) {
   }).join('');
   const pct = Math.round(100 * r.share);
   const list = r.dropped.length ? `<ol>${r.dropped.map(d => `<li><b>${mmss(d.start)}–${mmss(d.end)}</b> (${d.seconds} s) ${esc(d.reason)} <em>${esc(d.advice)}</em></li>`).join('')}</ol>` : '';
+  const revisit = r.revisits;
+  const revisitDetails = revisit?.windows.length ? `<details><summary>Conflicting frames</summary><ul>${
+    revisit.windows.map(row => `<li>${row.frames.map(esc).join(' · ')}</li>`).join('')
+  }</ul></details>` : '';
+  const revisitSummary = revisit ? `<h5>${revisit.label}</h5><p>${revisit.checked} revisit window${revisit.checked === 1 ? '' : 's'} checked · ${revisit.conflicts} conflicting. This check compares shared image features across two visits. An independent field dimension is needed to check scale.</p>${revisitDetails}` : '';
   return `<section class="capture-report" aria-label="Capture report">
     <h4>Capture: ${pct}% of the walk registered</h4>
     <div class="timeline" role="img" aria-label="Timeline of the video: ${esc(r.verdict)}">${bar}</div>
     <p class="micro">0:00 → ${mmss(r.total)} · green registered · grey did not join · amber blurred${r.sharpnessMeasured ? '' : ' (sharpness not measured)'}</p>
     <p>${esc(r.verdict)}</p>${list}${r.advice.length ? `<p class="micro">${r.advice.map(esc).join(' ')}</p>` : ''}
+    ${revisitSummary}
     <p class="micro">A report on the capture only. It changes no geometry, scale or review flag.</p>
   </section>`;
 }
