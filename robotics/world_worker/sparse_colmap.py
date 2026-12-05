@@ -15,21 +15,24 @@ labelled estimated, never measured; units stay arbitrary and metric_verified sta
 """
 from __future__ import annotations
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import time
 import warnings
 
 try:
     from .geometry import write_point_cloud
-    from . import densify, metric_scale, native_capture, raster_orientation
+    from . import colmap_revisits, densify, metric_scale, native_capture, raster_orientation
 except ImportError:
     from geometry import write_point_cloud
+    import colmap_revisits
     import densify
     import metric_scale
     import native_capture
@@ -59,6 +62,7 @@ SELECTED_MODEL = 'selected.txt'  # in the sparse folder: which of COLMAP's model
 MAPPING_SEEDS = (0, 1, 2)
 JOINED_FRACTION = 0.9
 MAPPING_SECONDS = 900
+MIN_REVISIT_MAPPING_SECONDS = 120
 # A walk past repeated surfaces can fold: opposite walls are matched to each other and the model is built round the
 # false matches, yet every frame registers at a low reprojection error. On synthetic walks of the benchmark room, five
 # laps registered all 300 frames at 0.39 px and the path was 1.1 m RMS off. Frames filmed one after the other are the
@@ -76,13 +80,14 @@ FOLD_MIN_MATCHES = 30
 FOLD_LISTED = 20
 
 
-def map_frames(database: Path, images: Path, workspace: Path, count: int, *, calibrated=False):
+def map_frames(database: Path, images: Path, workspace: Path, count: int, *, calibrated=False, deadline=None):
     """Incremental mapping into workspace/sparse, retrying other seeds while too few frames joined one model."""
     import pycolmap
-    best, attempts, deadline = None, [], time.monotonic() + MAPPING_SECONDS
+    best, attempts = None, []
+    deadline = time.monotonic() + MAPPING_SECONDS if deadline is None else deadline
     for seed in MAPPING_SEEDS:
         remaining = deadline - time.monotonic()
-        if best and remaining < 60: break
+        if remaining < 60: break
         target = workspace / f'sparse-seed-{seed}'
         target.mkdir()
         pycolmap.set_random_seed(seed)
@@ -164,6 +169,101 @@ def fold_check(turns, skipped):
             'pairsChecked': len(turns), 'pairsSkipped': skipped, 'pairsDisagreeing': len(folds),
             'worstDisagreementDegrees': max((turn['disagreementDegrees'] for turn in turns), default=None),
             'disagreeing': sorted(folds, key=lambda turn: -turn['disagreementDegrees'])[:FOLD_LISTED]}
+
+
+def mapping_checks(database, model, names, revisit_gap):
+    import pycolmap
+
+    with pycolmap.Database.open(database) as opened:
+        turn = fold_check(*consecutive_turns(opened, model, names))
+        revisit = colmap_revisits.check_model(opened, model, names, revisit_gap)
+    return turn, revisit
+
+
+def prefer_revisit_mapping(original_count, original_turn, original_revisit, candidate_count, candidate_turn, candidate_revisit):
+    """A registration gain can never outweigh an independently observed conflict."""
+    if candidate_turn != 'consistent' or candidate_revisit != 'consistent':
+        return False
+    if candidate_count > original_count or original_turn == 'folded':
+        return True
+    return candidate_count == original_count and (original_turn != 'consistent' or original_revisit == 'conflicting')
+
+
+class RevisitRestorationError(RuntimeError):
+    """Keep the working copy if a filesystem failure prevents restoring a mapping swap."""
+
+
+def promote_revisit_mapping(database, workspace, candidate_db, trial):
+    # Both databases are private to this job. Close/checkpoint all handles before swapping database files.
+    for path in (database, candidate_db):
+        with closing(sqlite3.connect(path)) as opened:
+            if opened.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]:
+                raise OSError('Could not checkpoint the reconstruction database.')
+        for suffix in ('-wal', '-shm'):
+            Path(f'{path}{suffix}').unlink(missing_ok=True)
+    moves = [(workspace / 'sparse', trial / 'original-sparse'), (database, trial / 'original.db'),
+             (trial / 'sparse', workspace / 'sparse'), (candidate_db, database)]
+    completed = []
+    try:
+        for source, target in moves:
+            source.rename(target)
+            completed.append((source, target))
+    except OSError:
+        try:
+            for source, target in reversed(completed):
+                target.rename(source)
+        except OSError as restoration:
+            raise RevisitRestorationError('Could not restore the original reconstruction files.') from restoration
+        raise
+
+
+def try_revisit_mapping(database, images, workspace, names, pairs, matching, revisit_gap, deadline, original, checks):
+    original_model = original[2]
+    original_count = original_model.num_reg_images()
+    original_turn, original_revisit = (check['status'] for check in checks)
+    if original_count >= JOINED_FRACTION * len(names) and original_turn == 'consistent' and original_revisit != 'conflicting':
+        return original, checks, {'status': 'retained-original', 'reason': 'The original mapping registered enough views without a detected conflict.'}
+    if deadline - time.monotonic() < MIN_REVISIT_MAPPING_SECONDS:
+        return original, checks, {'status': 'retained-original', 'reason': 'The shared mapping deadline leaves too little time for a revisit trial.'}
+
+    trial = workspace / 'revisit-mapping'
+    candidate_db = trial / 'database.db'
+    detail = {'status': 'retained-original'}
+    cleanup = False
+    try:
+        try:
+            trial.mkdir()
+            cleanup = True
+            with closing(sqlite3.connect(database)) as original_db, closing(sqlite3.connect(candidate_db)) as copied_db:
+                original_db.backup(copied_db)
+            added = colmap_revisits.expand_matches(candidate_db, names, pairs, trial / 'pairs.txt', matching,
+                                                   max(NEIGHBOURS + 1, revisit_gap))
+            detail.update(added)
+            if not added['revisit_pairs_added']:
+                return original, checks, {**detail, 'reason': 'No additional pair passed four-view verification.'}
+            candidate = map_frames(candidate_db, images, trial, len(names), deadline=deadline)
+            model = candidate[2]
+            if model.num_reg_images() < 3 or model.num_points3D() < 30:
+                return original, checks, {**detail, 'reason': 'The revisit trial produced insufficient reconstructed geometry.'}
+            candidate_checks = mapping_checks(candidate_db, model, names, revisit_gap)
+        except Exception as error:
+            return original, checks, {**detail, 'reason': 'The optional revisit trial did not produce a checked model.',
+                                      'error_type': type(error).__name__}
+        turn, revisit = (check['status'] for check in candidate_checks)
+        detail.update(candidate_registered_images=model.num_reg_images(), candidate_turn_status=turn, candidate_revisit_status=revisit)
+        if not prefer_revisit_mapping(original_count, original_turn, original_revisit, model.num_reg_images(), turn, revisit):
+            return original, checks, {**detail, 'reason': 'The revisit trial did not improve registration with both geometry checks passing.'}
+        try:
+            promote_revisit_mapping(database, workspace, candidate_db, trial)
+        except RevisitRestorationError:
+            cleanup = False
+            raise
+        except (OSError, sqlite3.Error):
+            return original, checks, {**detail, 'reason': 'The checked trial could not replace the original reconstruction.'}
+        return candidate, candidate_checks, {**detail, 'status': 'selected'}
+    finally:
+        if cleanup:
+            shutil.rmtree(trial, ignore_errors=True)
 
 
 def file_sha256(path: Path):
@@ -436,6 +536,8 @@ def run(request: dict, densify_model: Path | None = None, scale_model: Path | No
     matching = pycolmap.FeatureMatchingOptions({'num_threads': THREADS})
     names = sorted(path.name for path in images.glob('*.jpg'))  # filming order
     pairs = image_pairs(count)
+    revisit_gap = max(8, math.ceil(count / 6))
+    capture['matching'] = {'method': 'exhaustive' if count <= EXHAUSTIVE_FRAMES else f'{NEIGHBOURS} neighbours and keyframes', 'pairs': len(pairs)}
     if count <= EXHAUSTIVE_FRAMES:
         pycolmap.match_exhaustive(database, matching_options=matching, device=pycolmap.Device.cpu)
     else:
@@ -443,25 +545,29 @@ def run(request: dict, densify_model: Path | None = None, scale_model: Path | No
         listing.write_text(''.join(f'{names[i]} {names[j]}\n' for i, j in pairs))
         pycolmap.match_image_pairs(database, matching_options=matching, pairing_options=pycolmap.ImportedPairingOptions({'match_list_path': str(listing)}),
                                    device=pycolmap.Device.cpu)
-    capture['matching'] = {'method': 'exhaustive' if count <= EXHAUSTIVE_FRAMES else f'{NEIGHBOURS} neighbours and keyframes', 'pairs': len(pairs)}
-    if native:
-        models, index, model, attempts = map_frames(database, images, workspace, count, calibrated=True)
+    if video:
+        deadline = time.monotonic() + MAPPING_SECONDS
+        mapping_result = map_frames(database, images, workspace, count, deadline=deadline)
+    elif native:
+        mapping_result = map_frames(database, images, workspace, count, calibrated=True)
     else:
-        models, index, model, attempts = map_frames(database, images, workspace, count)
+        mapping_result = map_frames(database, images, workspace, count)
+    if video or native:
+        checks = mapping_checks(database, mapping_result[2], names, revisit_gap)
+        if video and count > EXHAUSTIVE_FRAMES:
+            mapping_result, checks, refinement = try_revisit_mapping(database, images, workspace, names, pairs, matching,
+                                                                    revisit_gap, deadline, mapping_result, checks)
+            capture['matching']['revisit_refinement'] = refinement
+        consistency, capture['revisits'] = checks
+    else:
+        consistency = {'status': 'not-checked', 'reason': 'Photos have no filming order; consecutive frames are checked for videos only.'}
+    models, index, model, attempts = mapping_result
     registered = model.num_reg_images()
     if registered < 3 or model.num_points3D() < 30:
         raise ValueError('Insufficient reconstructed geometry: at least 3 camera positions and 30 points are required.')
-    # Photos have no filming order, so only a video's consecutive frames are checked.
-    if video or native:
-        opened = pycolmap.Database.open(str(database))
-        try:
-            consistency = fold_check(*consecutive_turns(opened, model, names))
-        finally:
-            opened.close()
-    else:
-        consistency = {'status': 'not-checked', 'reason': 'Photos have no filming order; consecutive frames are checked for videos only.'}
     capture['consistency'] = consistency
     folded = consistency['status'] == 'folded'
+    revisit_conflict = capture.get('revisits', {}).get('status') == 'conflicting'
     if native:
         if folded:
             raise ValueError('Native reconstruction contradicts its own consecutive image matches; recapture before pose alignment.')
@@ -524,6 +630,7 @@ def run(request: dict, densify_model: Path | None = None, scale_model: Path | No
                 'camera_intrinsics': ('source-bound native calibration, transformed to resized COLMAP half-pixel coordinates; held fixed during solve'
                                       if native else 'estimated from resized images; not measured calibration'),
                 'review_required': (['Recapture: the model contradicts its own consecutive frames'] if folded else []) +
+                                   (['Inspect inconsistent revisits before using room dimensions'] if revisit_conflict else []) +
                                    ['Verify scale against a measured distance', 'Align floor and up axis',
                                     'Inspect missing surfaces and author collision geometry'],
                 'warnings': ([f"The model contradicts its own frames: between {consistency['pairsDisagreeing']} pairs of frames filmed "
@@ -535,6 +642,8 @@ def run(request: dict, densify_model: Path | None = None, scale_model: Path | No
                               f"degrees differently in the model than in their own {consistency['disagreeing'][0]['matches']} matches, "
                               'and no other pair confirms it. A lone pair like this is usually a weak match, not a folded room: '
                               'check the model around those frames.'] if consistency['status'] == 'unconfirmed' else []) +
+                            (['Separated views of the same features disagree in the reconstructed camera path. '
+                              'Review the reported revisit frames and verify independent dimensions.'] if revisit_conflict else []) +
                             ['Sparse points do not define a solid surface or free space.',
                              'Glass, blank walls, reflections and moving objects may be missing.'] +
                             (['Some submitted views did not align; reconstruction is incomplete.'] if registered < count else []) +

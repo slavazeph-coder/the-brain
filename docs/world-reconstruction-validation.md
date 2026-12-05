@@ -58,6 +58,46 @@ reconstruction jobs, the no-overlap failure case, concurrent storage reservation
 and queue recovery after cancelled/deleted jobs or filesystem errors. One Starlette/AnyIO
 deprecation warning remains; it did not affect execution.
 
+## Walkthrough revisit checks
+
+The CPU walkthrough worker already matches every pair in short captures and uses
+nearby frames plus evenly spaced keyframes in longer captures. With more than 60
+retained frames, an incomplete or suspect original mapping can now try up to 96
+previously untried pairs in a separate database. A new pair reaches the trial's
+bundle adjustment only when COLMAP's geometrically verified matches close a
+feature track through two earlier and two later frames, with at least 24 such
+tracks spread across all four images. The original solve and trial share the
+mapper's time budget. The worker adopts a trial only if it improves usable camera
+registration and passes both the consecutive-turn and cross-visit checks.
+
+The worker tests the resulting geometry in both directions. It triangulates the
+tracks within each visit using the estimated cameras, excludes tracks with weak
+parallax or large local reprojection error, and projects them into the other visit.
+A window is marked conflicting when most tested track transfers disagree by more
+than eight pixels or fail to project. See `capture.revisits` in `reconstruction.json`
+and `revisits` in `capture-report.json` for the window counts, source frame names,
+and reprojection errors. The check makes no use of endpoint distance. A capture
+without sufficient repeated visual evidence remains unchecked for revisits.
+It can still provide useful open-path geometry. The result gives image-space
+evidence using the reconstructed cameras. Measured room dimensions and physical
+device captures remain necessary to evaluate metric accuracy.
+
+In a 74-second rendered walkthrough, adding the matching pairs registered all
+74 views, compared with 22 in the largest original model from the same extracted
+features and base matches. The trial failed the consecutive-turn check, and
+neither solution had enough reconstructed parallax to check a revisit. The
+selection logic was replayed against both actual PyCOLMAP solutions and retained
+the partial original, including its original database and model bytes. This is
+an example where more registered views did not yield usable geometry. The
+matching screen admitted 95 out of 96 proposed pairs. The input can be reproduced
+with `python scripts/world-demo/benchmark/render_revisit_walk.py /tmp/revisit-example`.
+
+Run the focused regression with the pinned CPU environment:
+
+```sh
+python -m pytest -q tests/world/test_colmap_revisits.py
+```
+
 ## Dense GPU adapter and bounded execution
 
 `robotics/world_worker/mapanything_apache.py` calls the official

@@ -4,6 +4,7 @@ import {frameBounds, STRIDE, ARENA_MAX_POINTS} from './visual-geometry.mjs';
 export const DIMENSION_SCHEMA = 'brainsnn.dimension-checks.v1';
 export const DIMENSION_REPORT_SCHEMA = 'brainsnn.scene-measurements.v1';
 const MAX_CHECKS = 64, MAX_BYTES = 64 * 1024, SHA = /^[a-f0-9]{64}$/;
+export const MAX_ORDERED_SURVEY_POINTS = 100000;
 const clone = value => JSON.parse(JSON.stringify(value));
 const fail = message => { throw new Error(message); };
 const exact = (value, keys, name) => {
@@ -17,8 +18,9 @@ const text = (value, limit, name, empty=false) => {
   if (typeof value !== 'string' || [...value].length > limit || (!empty && !value.trim()) || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value)) fail(`Invalid ${name}.`);
   return value;
 };
-function cloudPoints(cloud) {
-  if (!cloud || cloud.units !== 'm' || cloud.coordinateFrame !== 'right-handed-y-up' || !Array.isArray(cloud.points) || cloud.points.length < 1 || cloud.points.length > ARENA_MAX_POINTS) fail('Use a metric point cloud with 1 to 50,000 ordered points.');
+function cloudPoints(cloud, maxPoints = ARENA_MAX_POINTS) {
+  if (!Number.isSafeInteger(maxPoints) || maxPoints < 1 || maxPoints > MAX_ORDERED_SURVEY_POINTS) fail('Invalid ordered point limit.');
+  if (!cloud || cloud.units !== 'm' || cloud.coordinateFrame !== 'right-handed-y-up' || !Array.isArray(cloud.points) || cloud.points.length < 1 || cloud.points.length > maxPoints) fail(`Use a metric point cloud with 1 to ${maxPoints.toLocaleString('en-US')} ordered points.`);
   for (const row of cloud.points) {
     if (!Array.isArray(row) || row.length !== 6) fail('Each point needs XYZ and RGB.');
     row.forEach((v, i) => number(v, i < 3 ? -1e7 : 0, i < 3 ? 1e7 : 255, 'Point value'));
@@ -26,8 +28,8 @@ function cloudPoints(cloud) {
   return cloud.points;
 }
 /** Exact wire format shared with robotics/world_worker/measurement_check.py. */
-export async function pointsSHA256(cloud) {
-  const points = cloudPoints(cloud), prefix = new TextEncoder().encode('brainsnn.dimension-points.v1\0right-handed-y-up\0m\0');
+export async function pointsSHA256(cloud, {maxPoints = ARENA_MAX_POINTS} = {}) {
+  const points = cloudPoints(cloud, maxPoints), prefix = new TextEncoder().encode('brainsnn.dimension-points.v1\0right-handed-y-up\0m\0');
   const bytes = new Uint8Array(prefix.length + points.length * 48), data = new DataView(bytes.buffer);
   bytes.set(prefix); let at = prefix.length;
   for (const row of points) for (const value of row) { data.setFloat64(at, value, true); at += 8; }

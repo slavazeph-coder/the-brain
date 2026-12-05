@@ -1,11 +1,11 @@
 """Real browser + loopback worker proof for the shared capture/model/drawing workspace.
 
-The worker adapter below deliberately authors a tiny scene and cloud. It does not
-reconstruct the two test photos or execute a model. Real HTTP uploads, private
-artifact downloads, SHA checks, component binding, drawing export and browser
-navigation are exercised. Project Review uses its local calculations only; no
-AI provider is configured or called. No production service or original demo
-footage is used.
+The worker adapters below deliberately author a tiny scene and clouds. They do
+not reconstruct the two test photos or execute a model. Real HTTP uploads,
+private artifact downloads, SHA checks, component binding, drawing export and
+the observed-point handoff to survey review are exercised. Project Review uses
+its local calculations only. No production service or original demo footage is
+used.
 
 Run with tests/world/requirements-ci.txt and Playwright Chromium/WebKit installed:
   python tests/world/unified_workspace_browser_smoke.py
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from math import isclose, sqrt
 import os
 from pathlib import Path
 import secrets
@@ -28,6 +29,7 @@ from PIL import Image
 from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 
 from observations_browser_smoke import port, processing_options, ready
+from realtosim_browser_smoke import VISIBLE_POINT_TARGETS
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'output/playwright/world'
@@ -87,6 +89,38 @@ artifacts = [
     {'name':'authored-points.ply','kind':'visual','representation':'point-cloud','coordinate_frame':'right-handed-y-up','units':'m'},
     {'name':'scene.json','kind':'evidence'}, {'name':'arena-cloud.json','kind':'evidence'},
     {'name':'scene-usd.json','kind':'evidence'}, {'name':'reconstruction.json','kind':'evidence'}, *drawings['artifacts']]
+(out/'manifest.json').write_text(json.dumps({'artifacts':artifacts}))
+'''
+
+# Write a production-format observed PLY from invented samples. This checks the
+# signed, source-bound transport and exact survey coordinates without inference.
+SURVEY_ADAPTER = r'''
+import argparse, json, sys
+from pathlib import Path
+import numpy as np
+p = argparse.ArgumentParser()
+p.add_argument('--root', type=Path, required=True)
+p.add_argument('--input-manifest', type=Path, required=True)
+a = p.parse_args()
+sys.path[:0] = [str(a.root/'scripts/world-mesh-fusion'), str(a.root/'robotics/world_worker')]
+from geometry import load_arena_cloud
+from surface_detail import observed_cloud
+request = json.loads(a.input_manifest.read_text())
+assert request['source']['engine'] == 'scene-usd' and len(request['inputs']) == 1
+cloud = load_arena_cloud(Path(request['inputs'][0]['path']))
+assert cloud['units'] == 'm' and cloud['multiView'] and cloud['scale']['verified'] is False
+out = Path(request['output_dir'])
+xyz = np.array([[.25,1.125,.5], [2.25,1.625,.75], [3.5,.75,4.25]], dtype=np.float32)
+colors = np.array([[80,130,200], [90,140,190], [100,150,180]], dtype=np.uint8)
+pixels = np.array([[0,20,10], [1,40,30], [1,60,50]], dtype=np.uint8)
+detail = observed_cloud(out/'observed-points.ply', [(xyz,colors,pixels)], .02,
+    ['authored_000.png','authored_001.png'], 'reconstruction-anchored-model-estimated')
+quality = {'schema':'brainsnn.visual-quality.v1','fixture':'authored; no depth model',
+    'surfaceDetail':{'pointCloud':detail}}
+(out/'mesh-quality.json').write_text(json.dumps(quality))
+artifacts = [{'name':'mesh-quality.json','kind':'evidence'},
+    {'name':'observed-points.ply','kind':'visual','representation':'point-cloud',
+     'coordinate_frame':'right-handed-y-up','units':'m','point_count':detail['points']}]
 (out/'manifest.json').write_text(json.dumps({'artifacts':artifacts}))
 '''
 
@@ -346,6 +380,112 @@ def project_review_flow(page, worker_url, first_job, second_job,
         'manualSourceCancelsPendingArtifact':True}
 
 
+def hosted_survey_flow(page, worker_url, first_job, first_job_id, first_source):
+    """Follow the adopted worker's job and signed point-cloud artifact into survey review."""
+    page.set_viewport_size({'width':1360,'height':1000})
+    page.locator('#workspace-source-select').select_option(first_source)
+    page.locator('#workspace-job-select').select_option(first_job)
+    page.locator('#workspace-points-view').click()
+    page.wait_for_function("document.querySelector('#workspace-source-select').selectedOptions[0].textContent.includes('authored-points.ply')")
+    processing_options(page)
+    automatic = page.get_by_role('checkbox',name='Open completed worker results automatically in this tab')
+    expect(automatic).to_be_checked()
+    automatic.uncheck()
+    page.locator('[data-action=pick-scale]').click()
+    page.locator('#visual-canvas').scroll_into_view_if_needed()
+    for side, selector in (('left', '#status'), ('right', '#picked-span')):
+        target = page.locator(selector)
+        for x, y in page.evaluate(VISIBLE_POINT_TARGETS)[side]:
+            page.mouse.click(x, y)
+            if (side == 'left' and 'other end' in target.inner_text()) or (side == 'right' and target.count()):
+                break
+        else:
+            raise AssertionError('Could not tap a visible fixture point on the ' + side)
+    span = float(page.locator('#picked-span').inner_text().split(':')[1].split()[0])
+    page.locator('#measured-distance').fill(str(span))
+    page.locator('#mesh-consent').check()
+    with page.expect_response(lambda res: res.request.method == 'POST' and res.url == worker_url+'/v1/jobs') as created, \
+            page.expect_request(lambda req: req.method == 'POST' and req.url.startswith(worker_url+'/v1/jobs/') and
+                                req.url.endswith('/start')) as started:
+        page.locator('[data-action=metric-textured-mesh]').click()
+    response = created.value
+    assert response.status == 201, response.status
+    assert response.request.post_data_json['source_job'] == first_job_id
+    assert response.request.post_data_json['engine'] == 'registered-visual-mesh'
+    mesh_job = started.value.url.split('/')[-2]
+    # Stay on the same source and capture view throughout completion. The
+    # operator's preference is the only reason the model must not open.
+    expect(page.locator('#status')).to_contain_text('ready in Your files and results',timeout=60000)
+    expect(page.locator('#tab-capture')).to_have_attribute('aria-selected','true')
+    expect(page.locator('#scene-dialog')).not_to_be_visible()
+    expect(page.locator('#workspace-source-select option:checked')).to_contain_text('authored-points.ply')
+    processing_options(page)
+    expect(automatic).not_to_be_checked()
+    automatic.check()
+    page.locator('#workspace-step-save').click()
+    library = page.locator('#workspace-library')
+    if library.get_attribute('open') is None:
+        library.locator('summary').click()
+    row = page.locator('.workspace-result-file').filter(has=page.get_by_text('observed-points.ply',exact=True))
+    button = row.get_by_role('button',name='Survey review',exact=True)
+    expect(button).to_be_visible(timeout=60000)
+    before = page.url
+
+    def signed(name):
+        return lambda res: (res.url.startswith(worker_url+'/v1/download/') and
+            name in res.headers.get('content-disposition','') and res.request.method == 'GET')
+
+    with page.expect_response(signed('observed-points.ply')) as raw_download, \
+            page.expect_response(signed('mesh-quality.json')) as quality_download:
+        button.click()
+    raw_response, quality_response = raw_download.value, quality_download.value
+    assert raw_response.ok and quality_response.ok
+    assert raw_response.request.header_value('authorization') is None
+    assert quality_response.request.header_value('authorization') is None
+    # Read the same short-lived signed URLs independently. Loading the nested
+    # workbench can detach the browser's buffered response on some Chromium builds.
+    raw_original, quality_original = page.request.get(raw_response.url), page.request.get(quality_response.url)
+    assert raw_original.ok and quality_original.ok
+    raw_bytes, quality_bytes = raw_original.body(), quality_original.body()
+    point_hash = hashlib.sha256(raw_bytes).hexdigest()
+    quality_hash = hashlib.sha256(quality_bytes).hexdigest()
+    detail = json.loads(quality_bytes)['surfaceDetail']['pointCloud']
+    assert detail['sha256'] == point_hash and detail['bytes'] == len(raw_bytes)
+
+    tool = page.frame_locator('#studio-workbench-frame')
+    expect(tool.locator('#survey-open')).to_be_enabled(timeout=30000)
+    expect(tool.locator('#survey-units')).to_have_value('1')
+    expect(tool.locator('#survey-up')).to_have_value('y')
+    expect(tool.locator('#survey-units')).to_be_disabled()
+    expect(tool.locator('#survey-up')).to_be_disabled()
+    tool.locator('#survey-open').click()
+    expect(tool.locator('#survey-basis')).to_contain_text('metres, Y up')
+    expect(tool.locator('#survey-basis')).to_contain_text('Physical accuracy unverified')
+    tool.locator('#survey-indices').fill('0, 1')
+    tool.locator('#survey-measure').click()
+    expect(tool.locator('#survey-measurements li')).to_have_count(1)
+    with page.expect_download() as review_download:
+        tool.locator('#survey-json').click()
+    record = json.loads(Path(review_download.value.path()).read_text())
+    assert record['schema'] == 'brainsnn.survey-review.v1'
+    assert record['units'] == 'm' and record['coordinateFrame'] == 'right-handed-y-up' and record['metricVerified'] is False
+    assert record['source']['sourceSha256'] == point_hash
+    assert record['workerResult'] == {'engine':'registered-visual-mesh','jobId':mesh_job,
+        'sha256':point_hash,'qualitySha256':quality_hash,'depthBasis':detail['depthBasis'],
+        'scaleBasis':detail['scaleBasis'],'sourceFrameIds':detail['sourceFrameIds'],'metricVerified':False}
+    assert record['preparation']['inputUpAxis'] == 'y' and record['preparation']['declaredMetresPerUnit'] == 1
+    measurement = record['measurements'][0]
+    assert measurement['points'] == [[.25,1.125,.5], [2.25,1.625,.75]], measurement['points']
+    assert isclose(measurement['distanceM'], sqrt(4.3125)) and measurement['sourceIndices'] == [0,1]
+    assert measurement['source']['sourceSha256'] == point_hash
+    assert page.url == before
+    page.locator('#studio-workbench-close').click()
+    expect(page.locator('#studio-workbench')).to_be_hidden()
+    return {'sourceJob':first_job_id,'meshJob':mesh_job,'pointCloudSha256':point_hash,
+        'qualitySha256':quality_hash,'pointCloudBytes':len(raw_bytes),'verifiedSignedHandoff':True,
+        'fixtureMeasurementM':measurement['distanceM'],'metricVerified':False}
+
+
 def check_browser(pw, name, origin, worker_url, token, photos, release):
     executable = os.environ.get('PLAYWRIGHT_' + name.upper() + '_PATH')
     browser = getattr(pw, name).launch(headless=True,
@@ -384,7 +524,10 @@ def check_browser(pw, name, origin, worker_url, token, photos, release):
         processing_options(page)
         page.locator('#engine').select_option('scene-usd')
         page.locator('#consent').check()
-        page.locator('[data-action=process]').click()
+        with page.expect_request(lambda req: req.method == 'POST' and req.url.startswith(worker_url+'/v1/jobs/') and
+                                req.url.endswith('/start')) as first_start:
+            page.locator('[data-action=process]').click()
+        first_job_id = first_start.value.url.split('/')[-2]
         wait_for_adapter(page,release)
 
         # Switch the active source while the real job is still in its adapter.
@@ -548,6 +691,7 @@ def check_browser(pw, name, origin, worker_url, token, photos, release):
         expect(page.locator('#map-name')).to_have_value(untouched_name)
         expect(page.locator('#objects option')).to_have_count(untouched_objects)
 
+        survey_review = hosted_survey_flow(page,worker_url,first_job,first_job_id,first_source)
         opening_draft_retention(page,first_job,second_job)
         assert not errors, errors
         receipt = {'browser':name, 'fixture':'authored geometry; no reconstruction or inference',
@@ -562,7 +706,7 @@ def check_browser(pw, name, origin, worker_url, token, photos, release):
             'originalPdfSha256':hashlib.sha256(original_pdf).hexdigest(),
             'secondPdfSha256':hashlib.sha256(new_pdf).hexdigest(),
             'drawingSheets':12, 'sourceGroups':2, 'mapEditPreserved':True,
-            'reviewNotGranted':True, 'projectReview':project_review, 'layouts':layouts}
+            'reviewNotGranted':True, 'projectReview':project_review, 'surveyReview':survey_review, 'layouts':layouts}
         (OUTPUT/f'unified-workspace-{name}.json').write_text(json.dumps(receipt,indent=2)+'\n')
         print(name+': unified workspace source retention, bound drawings, original downloads and mobile layouts PASS',flush=True)
     except Exception:
@@ -583,8 +727,9 @@ def main():
         photos = [tmp/'source-A-authored.png',tmp/'source-B-authored.png']
         for photo, colour in zip(photos,('#315566','#89564a')):
             Image.new('RGB',(320,240),colour).save(photo,format='PNG')
-        adapter, release = tmp/'authored_adapter.py', tmp/'release'
+        adapter, mesh_adapter, release = tmp/'authored_adapter.py', tmp/'authored_survey_adapter.py', tmp/'release'
         adapter.write_text(ADAPTER)
+        mesh_adapter.write_text(SURVEY_ADAPTER)
         frontend, backend = port(), port()
         while frontend == backend:
             backend = port()
@@ -595,7 +740,11 @@ def main():
             'enabled':True,'license_reviewed':True,'input_kinds':['image','cloud'],'max_inputs':8,'timeout_seconds':60,
             'dimension_checks':True,'bim_review':True,
             'command':[server_python,str(adapter),'--root',str(ROOT),'--release',str(release),
-                       '--input-manifest','{input_manifest}']}]))
+                       '--input-manifest','{input_manifest}']},
+            {'id':'registered-visual-mesh','label':'Authored survey transport fixture; no model inference',
+             'enabled':True,'license_reviewed':True,'input_kinds':['cloud'],'max_inputs':1,'timeout_seconds':60,
+             'source_job':True,'command':[server_python,str(mesh_adapter),'--root',str(ROOT),
+                                          '--input-manifest','{input_manifest}']}]))
         environment = {**os.environ,'WORLD_WORKER_TOKEN':token,'WORLD_WORKER_DIR':str(tmp/'data'),
             'WORLD_ADAPTERS_FILE':str(config),'WORLD_ALLOWED_ORIGINS':origin}
         try:

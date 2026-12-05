@@ -45,7 +45,8 @@ def run(request,*,blender,depth_model=None):
         # are never enlarged. More expensive 4K bakes remain available locally.
         manifest = mesh_pipeline.build(bundle,job=job,handoff=handoff,count=16,image_edge=2048,
                                       texture_edge=1024,sensor_edge=128,formats=('obj',),
-                                      blender=blender,depth_model=depth_model,floorplan=True)
+                                      blender=blender,depth_model=depth_model,floorplan=True,
+                                      surface_detail=depth_model is not None)
         mesh = bundle/'appearance/textured.glb'
         source_sha = manifest['visualGlbSha256']
         if mesh_pipeline.digest(mesh)!=source_sha:
@@ -59,6 +60,25 @@ def run(request,*,blender,depth_model=None):
                   'mesh-quality.json':bundle/'quality.json',
                   'floorplan-preview.json':bundle/'floorplan/floorplan-preview.json',
                   'floorplan-preview.png':bundle/'floorplan/floorplan-preview.png'}
+        if depth_model is not None:
+            directory = bundle/'registered-depth-fusion'
+            points = directory/'observed-points.ply'
+            if (manifest.get('observedPointCloud') != 'registered-depth-fusion/observed-points.ply'
+                    or directory.is_symlink() or points.is_symlink() or not points.is_file()):
+                raise ValueError('Expected the registered depth point cloud.')
+            detail = json.loads(copies['mesh-quality.json'].read_bytes())['surfaceDetail']['pointCloud']
+            views = json.loads((directory/'camera-views.json').read_bytes())['frames']
+            original = json.loads((job/'output/camera-frames.json').read_bytes())['frames']
+            frame_ids = [view['id'] for view in views]
+            if (detail.get('file') != points.name or detail.get('sha256') != mesh_pipeline.digest(points)
+                    or detail.get('bytes') != points.stat().st_size or detail.get('coordinateFrame') != 'right-handed-y-up'
+                    or detail.get('units') != 'm' or detail.get('depthBasis') != 'model-estimated'
+                    or detail.get('scaleBasis') != 'reconstruction-anchored-model-estimated'
+                    or type(detail.get('points')) is not int or not 1 <= detail['points'] <= 100_000
+                    or detail.get('sourceFrameIds') != frame_ids or len(set(frame_ids)) != len(frame_ids)
+                    or len(frame_ids) < 2 or not set(frame_ids) <= {frame['frame_id'] for frame in original}):
+                raise ValueError('Observed point cloud differs from its source frames or fusion receipt.')
+            copies[points.name] = points
         plan = json.loads(copies['floorplan-preview.json'].read_bytes())
         if (plan['sourceGlb']['sha256'] != source_sha or
             plan['image']['sha256'] != mesh_pipeline.digest(copies['floorplan-preview.png'])):
@@ -84,9 +104,12 @@ def run(request,*,blender,depth_model=None):
         (out/'visual-mesh.json').write_text(json.dumps(receipt,indent=2,allow_nan=False)+'\n')
         entries = [{'name':'textured.glb','kind':'visual','representation':'triangle-mesh',
                     'coordinate_frame':'right-handed-y-up','units':'m'},
-                   *({'name':name,'kind':'evidence'} for name in copies if name!='textured.glb'),
+                   *({'name':name,'kind':'evidence'} for name in copies if name not in ('textured.glb','observed-points.ply')),
                    {'name':'textured-obj.zip','kind':'visual-export'},
                    {'name':'visual-mesh.json','kind':'evidence'}]
+        if 'observed-points.ply' in copies:
+            entries.append({'name':'observed-points.ply','kind':'visual','representation':'point-cloud',
+                            'coordinate_frame':'right-handed-y-up','units':'m','point_count':detail['points']})
         (out/'manifest.json').write_text(json.dumps({'artifacts':entries},allow_nan=False))
     return receipt
 

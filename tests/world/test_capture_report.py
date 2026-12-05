@@ -87,3 +87,15 @@ def test_no_frames_and_the_written_file(tmp_path):
     path, report = cr.write(tmp_path, reconstruction([0, 1, 2]))
     assert path.name == 'capture-report.json' and json.loads(path.read_text())['schema'] == cr.SCHEMA
     assert report['registered_share'] == 0.15 and 'Most of the walk did not join' in report['verdict']
+
+
+def test_revisit_conflict_stays_visible_even_when_every_frame_registered(tmp_path):
+    evidence = reconstruction(list(range(20)))
+    frames = [evidence['capture']['frames'][i]['image'] for i in (0, 2, 16, 19)]
+    revisit = {'status': 'conflicting', 'verified_windows': 1, 'checked_windows': 1, 'conflicting_windows': 1,
+               'windows': [{'frames': frames, 'median_reprojection_pixels': 23.5, 'conflict': True}]}
+    evidence['capture']['revisits'] = revisit
+    path, report = cr.write(tmp_path, evidence)
+    assert report['registered_share'] == 1
+    assert json.loads(path.read_text())['revisits'] == revisit
+    assert any('repeated views inconsistently' in line for line in report['advice'])
