@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const root=new URL('../../brainsnn-r3f-app/public/world/',import.meta.url);
@@ -10,7 +10,10 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v82/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v83/,'Changes to precache need a new cache version');
+  for (const asset of readdirSync(root).filter(name => name.startsWith('survey-'))) {
+    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+  }
   for (const workbench of ['impact-review', 'skill-training']) {
     for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
       const asset = workbench + suffix;

@@ -9,6 +9,8 @@ Open **Measure a walkthrough** from the World Builder tools or use `/world/?open
 3. For a private worker with the registered visual mesh adapter and a configured depth model, process the scale-referenced camera reconstruction into a visual mesh. The adapter publishes `observed-points.ply` with its frame and pixel references. The SHA-256 and scale/depth basis are in `mesh-quality.json`. Open the point cloud in Survey review from the completed result. Phone-model depth remains an estimate constrained by the registered photos.
 4. Alternatively open a local XYZ/RGB PLY or a BrainSNN metric cloud JSON. For PLY, specify axis and units. Files encoded in large global coordinates may need rebasing to maintain precision. Source and ordered-point hashes, original vertex indices, and unit conversion accompany the review.
 
+Capture’s **Process capture** options include **Open completed worker results automatically in this tab**. Clear it to keep working on the capture while processing finishes. Completed artifacts remain in **Your files and results**. The setting is on by default and lasts for the browser tab’s session.
+
 ## Measuring and drafting
 
 - Tap cloud points or enter their retained row numbers. Save a two-point distance or a planar polygon. The polygon check rejects crossings and excessive departures from its plane. The review retains the source point coordinates for each measurement.
@@ -26,5 +28,3 @@ The same 18,570-point Redwood PLY was opened in Chromium with WebGL2. The distan
 An ordinary monocular phone capture still needs a reference dimension, independently measured check dimensions and sufficient texture and view overlap. A metric coordinate label, fitted grid transform, visually plausible wall or small image reprojection residual cannot on its own establish room accuracy. Use the existing measured-capture qualification flow for that decision.
 
 Product reference: [NavLive 3.0 release](https://navlive.ai/news/introducing-navlive-3-0/).
-
-Capture’s **Process capture** options include **Open completed worker results automatically in this tab**. Clear it to keep working on the capture while processing finishes. Completed artifacts remain in **Your files and results**. The setting is on by default and lasts for the browser tab’s session.
