@@ -1,6 +1,7 @@
-import { createCameraPath, parseCameraPath, serializeCameraPath, createCameraPathPlayback, MAX_CAMERA_PATH_BYTES } from './camera-path.mjs';
+import { createCameraPath, parseCameraPath, serializeCameraPath, createCameraPathPlayback, refillCueLabel, MAX_CAMERA_PATH_BYTES } from './camera-path.mjs';
 import { draftInspectionShots } from './camera-tour-director.mjs';
 import { compileShotScript } from './camera-tour-script.mjs';
+import { evaluateRefill } from './robot-handshake/refill-policy.mjs';
 import { summarizeHandshakeEvidence, MAX_HANDSHAKE_EVIDENCE_BYTES } from './robot-handshake/evidence.js';
 import { recordCameraTour } from './camera-tour-video.mjs';
 
@@ -44,6 +45,7 @@ export function mountCameraTour({ root, getViewer }) {
     const parts = [shot.name || `Shot ${shot.index + 1}`];
     if (shot.note) parts.push(shot.note);
     if (shot.handshake) parts.push(`Simulated encounter · ${shot.handshake.outcome}`);
+    if (shot.refill) parts.push(refillCueLabel(shot.refill), shot.refill.next);
     return parts.join(' · ');
   }
   function labelFor(index) {
@@ -58,12 +60,13 @@ export function mountCameraTour({ root, getViewer }) {
     $('name').value = frame?.shot?.name || '';
     $('note').value = frame?.shot?.note || '';
     const attached = frame?.shot?.handshake;
+    const refill = frame?.shot?.refill;
     const summary = attached && summarizeHandshakeEvidence(attached);
     $('evidence-state').textContent = summary
       ? `Simulation ${summary.outcome} · ${summary.scenario} · ${summary.comparableChannels} comparable channels · median reply ${summary.medianDelayMs.toFixed(1)} ms · jitter ${summary.jitterMs.toFixed(1)} ms.`
       : 'No encounter attached.';
     const checks = $('checks');
-    checks.hidden = !summary;
+    checks.hidden = !summary && !refill;
     checks.replaceChildren();
     if (summary) {
       const policy = attached.policy;
@@ -79,6 +82,15 @@ export function mountCameraTour({ root, getViewer }) {
         checks.append(item);
       }
     }
+    if (refill) {
+      const decision = evaluateRefill(refill);
+      $('evidence-state').textContent = `${refillCueLabel({...decision, origin:refill.origin})} · ${refill.targetBay} · ${refill.observations.length} observations. ${decision.next}`;
+      for (const check of decision.checks) {
+        const item = document.createElement('li');
+        item.textContent = `${check.key} · ${check.status} · ${check.detail}`;
+        checks.append(item);
+      }
+    }
     cue.hidden = true;
   }
   function controls() {
@@ -89,7 +101,7 @@ export function mountCameraTour({ root, getViewer }) {
     $('example').disabled = !!document.querySelector('[data-scan-example="reading"]')?.disabled;
     for (const id of ['draft', 'script', 'apply-script']) $(id).disabled = !ready || busy || frames.length > 0;
     for (const id of ['shot', 'name', 'note', 'evidence', 'jump', 'reframe']) $(id).disabled = !ready || busy || selected < 0;
-    $('save-evidence').disabled = $('detach').disabled = !ready || busy || !frames[selected]?.shot?.handshake;
+    $('save-evidence').disabled = $('detach').disabled = !ready || busy || !(frames[selected]?.shot?.handshake || frames[selected]?.shot?.refill);
     $('add').disabled ||= frames.length >= 32;
     $('undo').disabled ||= !frames.length;
     $('clear').disabled ||= !frames.length;
@@ -201,8 +213,10 @@ export function mountCameraTour({ root, getViewer }) {
   };
   function setEvidence(value) {
     const frame = frames[selected], next = frames.slice(), shot = {...frame.shot};
-    if (value) shot.handshake = value;
-    else delete shot.handshake;
+    delete shot.handshake;
+    delete shot.refill;
+    if (value?.schema === 'brainsnn-refill-run/v1') shot.refill = value;
+    else if (value !== null) shot.handshake = value;
     next[selected] = {...frame, shot};
     replaceFrames(next, selected);
   }
@@ -211,19 +225,22 @@ export function mountCameraTour({ root, getViewer }) {
     $('evidence').value = '';
     if (!file) return;
     try {
-      if (file.size < 1 || file.size > MAX_HANDSHAKE_EVIDENCE_BYTES) throw Error('Choose an encounter JSON file up to 64 KiB.');
+      if (file.size < 1 || file.size > MAX_CAMERA_PATH_BYTES) throw Error('Choose a refill run or handshake JSON file up to 1 MiB.');
       const text = await file.text();
       if (token !== generation || !source || selected < 0) return;
       const raw = JSON.parse(text);
+      const refill = raw?.schema === 'brainsnn-refill-run/v1';
+      if (raw === null || (!refill && file.size > MAX_HANDSHAKE_EVIDENCE_BYTES)) throw Error('Choose a valid handshake up to 64 KiB or a refill run.');
       setEvidence(raw);
-      status('Simulated encounter attached to the selected shot.');
+      status(refill ? 'Refill observations attached to the selected shot.' : 'Simulated encounter attached to the selected shot.');
     } catch (error) {
       if (token === generation) status(`Encounter rejected: ${error.message}`);
     }
   };
   $('save-evidence').onclick = () => {
-    const evidence = frames[selected]?.shot?.handshake;
-    if (evidence) download(new Blob([JSON.stringify(evidence) + '\n'], {type:'application/json'}), 'shot-handshake-evidence.json');
+    const shot = frames[selected]?.shot;
+    const evidence = shot?.refill || shot?.handshake;
+    if (evidence) download(new Blob([JSON.stringify(evidence) + '\n'], {type:'application/json'}), shot.refill ? 'shot-refill-run.json' : 'shot-handshake-evidence.json');
   };
   $('detach').onclick = () => {
     setEvidence(null);

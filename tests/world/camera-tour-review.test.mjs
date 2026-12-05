@@ -34,3 +34,19 @@ test('local review rejects substituted media of the same size and inconsistent c
   receipt.recording.shotCues[0] = {...receipt.recording.shotCues[0],name:'altered'};
   await assert.rejects(checkTourFiles(json(receipt),blob('video')),/cues differ/);
 });
+
+test('review recalculates recorded refill decisions before accepting video cues', async () => {
+  const receipt = example();
+  const frame = receipt.keyframes[0];
+  frame.shot.refill = {
+    schema:'brainsnn-refill-run/v1', origin:'recorded', site:'Test bench', referenceId:'Fixture', targetBay:'Dock A', atMs:72000,
+    references:{fillMin:90, fillMax:130, referenceTempC:22, tempToleranceC:1, vocMaxDelta:25},
+    observations:[{id:'load', instrument:'switch', calibration:'Fixture', sense:'touch', source:'dock', bay:'Dock A', atMs:71800, value:{seated:false}}],
+  };
+  const path = {...receipt, kind:'brainsnn-appearance-camera-path'};
+  receipt.recording.shotCues = [createCameraPathPlayback(path).shotAt(0)];
+  const result = await checkTourFiles(json(receipt), blob('video'));
+  assert.equal(result.shots[0].refill.status, 'retry');
+  frame.shot.refill.observations[0].value.seated = true;
+  await assert.rejects(checkTourFiles(json(receipt), blob('video')), /cues differ/);
+});

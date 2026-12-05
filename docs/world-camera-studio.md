@@ -30,7 +30,9 @@ Each line moves from the previous camera pose toward the requested framing over 
 3. Preview the camera path, then record. Download the video, its receipt and the camera path. The path preserves the evidence and can be reopened against the original asset. On the bundled reading-room example, reopen the same example first.
 4. Under **Check an exported video**, select the original video and recording receipt. The browser recomputes the video hash and the shot results. An optional copy of the original asset also checks its hash. Re-encoded or edited videos have different bytes.
 
-The author chooses the shot where the evidence appears. The lab generates the sensor readings, timing and device registration. The receipt identifies the selected files and supports replay. Physical robot location, hardware identity and site performance require independent observations.
+A shot also accepts a five-sense refill run. In **Refill Bay**, choose **Export evidence** after a scenario or after opening a recorded run. Attach the JSON to a selected shot. The editor recomputes the advisory decision at the run’s original timestamp, then lists the bay, contact, fill and air checks. Recording captions identify simulated and recorded refill runs. The raw observations and their original reference frame travel with the path.
+
+Each shot holds one encounter. Attaching another replaces the previous attachment. The author chooses the shot placement. A camera keyframe supplies an authored viewpoint, even when a recorded run includes a surveyed pose. The handshake lab generates all of its sensor readings, timing and device registration.
 
 Michael Rubloff’s [Splat Walkthrough](https://github.com/michaelrubloff/splat-walkthrough) inspired the shot direction and review workflow. BrainSNN uses its existing local renderer and adds a connection to its simulated robot evidence.
 
