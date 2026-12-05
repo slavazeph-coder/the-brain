@@ -34,6 +34,16 @@ The author chooses the shot where the evidence appears. The lab generates the se
 
 Michael Rubloff’s [Splat Walkthrough](https://github.com/michaelrubloff/splat-walkthrough) inspired the shot direction and review workflow. BrainSNN uses its existing local renderer and adds a connection to its simulated robot evidence.
 
+## Check a shot against the original capture
+
+In **Capture support**, load the camera ledger produced with the same scan. The studio accepts a native `brainsnn.camera-frames.v1` cloud ledger or a `brainsnn.mesh-camera-views.v1` mesh ledger. The asset hash must match. Inspect the position limit in asset units and the viewing direction limit in degrees. A sample passes when one recorded camera meets both limits. The studio samples between keyframes, so a move can leave the recorded area even when both ends are supported.
+
+Each shot reports its sample count, the closest match under the two limits and the time to revisit. Jump to a weak sample before recording or take an additional camera pass at the suggested position and direction. Download the report to keep the path, tolerances and ledger digest together. Sharpness, occlusion and what a shelf label says still need visual review. A missing ledger or a declared synthetic capture leaves support unknown.
+
+On five known poses from the synthetic Redwood Living Room 1 RGB-D benchmark, holding its reference viewpoint passed four of four sampled poses. A four-unit departure passed three of eight and the final hold passed zero of one. The asset contained 20,898 points. These counts use a one-unit position limit and a 35° direction limit. [Redwood example and pinned input](../scripts/world-mesh-fusion/README.md)
+
+The pose comparison also ran on TUM’s physical Freiburg1 XYZ motion-capture trajectory. Every twelfth pose served as a reference (250). At limits of 0.05 m and 5°, all 2,750 omitted poses had a match. Translating each omitted pose 2 m sideways or reversing its look direction gave zero matches in either case. The sequence spans about 30 seconds. These checks exercise nearby poses on the same trajectory and controlled departures. They measure neither image detail nor building dimensions. Run `node scripts/world-mesh-cameras/qualify-shot-coverage.mjs /path/to/groundtruth.txt` to reproduce the comparison. [TUM trajectory](https://webshare.cvg.cit.tum.de/g/rgbd/dataset/freiburg1/rgbd_dataset_freiburg1_xyz-groundtruth.txt)
+
 ## Coordinate contract
 
 Path cameras are camera-to-world, right-handed Y-up with RUB local axes, forward local -Z and quaternion order XYZW. FOV is vertical degrees. Eye and target use arbitrary displayed-asset units, never verified metres.

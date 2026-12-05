@@ -19,3 +19,9 @@
 #camera-tour [data-tour-script] { max-width: 56ch; font-family: var(--mono); }
 #camera-tour .tour-checks { margin: .65rem 0; padding-left: 1.1rem; color: var(--muted); }
 .tour-stage-cue a { display: inline-block; margin-left: .75rem; padding: .2rem .35rem; color: var(--cyan); text-decoration: underline; text-underline-offset: .16em; pointer-events: auto; }
+#camera-tour .tour-capture-support { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 10px; }
+#camera-tour .tour-capture-support summary { color: var(--cyan); cursor: pointer; font-weight: 600; }
+#camera-tour .tour-capture-support input { max-width: 100%; }
+#camera-tour .tour-capture-support ol { padding-left: 1.6rem; }
+#camera-tour .tour-capture-support li { padding: .6rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+#camera-tour .tour-capture-support li p { margin: .25rem 0; }

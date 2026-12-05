@@ -149,6 +149,11 @@ jobs:
         run: |
           python tests/world/robot_handshake_browser_smoke.py
           python tests/world/directed_walkthrough_browser_smoke.py --out output/playwright/world/directed-walkthrough
+      - name: Shelf evidence, aisle planning and camera coverage
+        timeout-minutes: 4
+        run: |
+          node --test tests/world/shelf-*.test.mjs tests/world/camera-capture-support.test.mjs tests/world/dimension-review.test.mjs
+          python tests/world/shelf_inventory_browser_smoke.py
       - name: Actual workers, WebGL materials, geometry results and source ZIPs on desktop and phone
         timeout-minutes: 5
         env:

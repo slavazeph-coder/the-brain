@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380" width="720" height="380" role="img" aria-labelledby="title description">
+  <title id="title">Authored shelf example</title><desc id="description">Oat cartons on the left and tea on the right on a dry goods shelf. Both product codes are visible.</desc>
+  <defs><pattern id="peg" width="17" height="17" patternUnits="userSpaceOnUse"><rect width="17" height="17" fill="#c8bda8"/><circle cx="8" cy="8" r="1.4" fill="#847a6b"/></pattern>
+    <g id="oat"><path d="M0 42 9 22h53l8 20v119H0Z" fill="#e2b558"/><path d="m9 22 5-12h46l2 12Z" fill="#88653d"/><path d="M4 68h62v66H4z" fill="#f7e3b7"/><text x="35" y="100" fill="#594734" font-family="serif" font-size="23" text-anchor="middle">Oats</text><text x="35" y="120" fill="#594734" font-family="sans-serif" font-size="11" text-anchor="middle">ROLLED</text></g>
+    <g id="tea"><path d="M0 65h78v95H0Z" fill="#5f8770"/><path d="M0 65 8 58h68l2 7Z" fill="#496e5c"/><path d="M8 75h62v65H8z" fill="#e4e5c9"/><text x="39" y="108" text-anchor="middle" font-family="serif" font-size="23" fill="#465647">Tea</text><text x="39" y="126" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#465647">GREEN</text></g>
+  </defs>
+  <rect width="720" height="380" fill="#393c38"/><rect x="23" y="32" width="674" height="300" rx="4" fill="url(#peg)"/>
+  <rect x="14" y="38" width="692" height="23" fill="#766f61"/><rect x="14" y="62" width="692" height="13" fill="#9e9785"/>
+  <g transform="translate(65 102)"><use href="#oat"/><use href="#oat" x="75"/><use href="#oat" x="150"/><use href="#tea" x="359"/><use href="#tea" x="440"/><use href="#tea" x="521"/></g>
+  <rect x="16" y="264" width="688" height="30" fill="#666a60"/><rect x="16" y="288" width="688" height="8" fill="#393d36"/>
+  <g font-family="monospace" font-size="16" fill="#28342d"><rect x="89" y="267" width="91" height="23" rx="2" fill="#f6efcf"/><text x="101" y="284">OAT-01</text><rect x="459" y="267" width="91" height="23" rx="2" fill="#f6efcf"/><text x="472" y="284">TEA-02</text></g>
+  <g transform="translate(172 301) scale(1.75 1)"><rect x="-10" y="-2" width="115" height="27" fill="white"/><path d="M0 0v22M2 0v22M6 0v22M7 0v22M9 0v22M11 0v22M14 0v22M15 0v22M16 0v22M18 0v22M20 0v22M21 0v22M22 0v22M23 0v22M25 0v22M26 0v22M27 0v22M28 0v22M30 0v22M34 0v22M37 0v22M39 0v22M40 0v22M43 0v22M44 0v22M46 0v22M48 0v22M50 0v22M55 0v22M57 0v22M62 0v22M64 0v22M69 0v22M71 0v22M72 0v22M73 0v22M75 0v22M78 0v22M83 0v22M85 0v22M86 0v22M89 0v22M90 0v22M92 0v22M94 0v22" stroke="black" stroke-width="1" fill="none"/></g>
+  <text x="24" y="360" font-size="16" font-family="sans-serif" fill="#eeeee4">Dry goods shelf · authored example</text>
+</svg>

@@ -87,6 +87,15 @@ test('a measured distance between two picked points sets the scale exactly',()=>
   assert.ok(Math.abs(longer.world.width/world.width-4/3)<.1);
 });
 
+test('survey-length reference spans can set scale without relaxing route-map limits',()=>{
+  const r=room(),a=toColmap([0,1,0]),b=toColmap([75,1,0]);
+  // Extend the observed synthetic cloud to contain the two reference landmarks.
+  const {report}=proposeWorld({...r,points:[...r.points,a,b],measurement:{a,b,distance:75}});
+  assert.equal(report.measurement.distance,75);
+  assert.ok(Math.abs(report.metresPerUnit-1/K)<1e-9);
+  assert.throws(()=>proposeWorld({...r,measurement:{a,b,distance:201}}),/Measured distance/);
+});
+
 test('implausible measurements are refused with the reason',()=>{
   const r=room(),a=toColmap([2,1,6]),b=toColmap([2.9,1,6]);
   // 9 m for a doorway would put the phone ~13 m above the floor.
