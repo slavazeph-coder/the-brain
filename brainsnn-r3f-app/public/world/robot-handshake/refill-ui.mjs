@@ -1,4 +1,5 @@
 import { evaluateRefill, validateRefillRun, REFILL_FRESHNESS_MS } from './refill-policy.mjs';
+import { createRefillRequest, applyRefillReply, validateCaptured, REFILL_CAPTURE_WINDOW_MS, REFILL_REQUEST_LIFETIME_MS } from './refill-handoff.mjs';
 import {
   refillScenarios, makeRefillRun, makeRefillReplay, benchmarkRefill,
   scoreRecordedRefill, summarizeRefillRows
@@ -28,6 +29,8 @@ let recordedRevealed = false;
 let currentRecordId;
 const ledger = [];
 const viewedCaptures = new Set();
+let peerEpoch = 0;
+const pendingRequests = new Map();
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -87,6 +90,8 @@ function renderEvidence() {
       detail.append(node('b', reading(item) + ' · ' + item.bay), node('small', item.source + ' · ' + stamp(item.atMs) + ' · ' + item.id));
       const provenance = [item.instrument, item.calibration].filter(value => typeof value === 'string' && value);
       if (provenance.length) detail.append(node('small', provenance.join(' · ')));
+      const receipt = Array.isArray(run.peerHandoffs) && run.peerHandoffs.find(row => row?.observationId === item.id);
+      if (receipt) detail.append(node('small', 'Peer reading · requested ' + stamp(receipt.requestedAtMs) + ' · received ' + stamp(receipt.receivedAtMs)));
       details.append(detail);
     }
     return details;
@@ -171,6 +176,109 @@ function renderSurvey() {
   plot.hidden = false;
 }
 
+function fieldCaptureId(capture) {
+  const handoffs = Array.isArray(capture.peerHandoffs) ? capture.peerHandoffs : [];
+  const peerReadings = new Set(handoffs.map(receipt => receipt?.observationId));
+  const firstCutoff = handoffs[0]?.captureAtMs ?? capture.atMs;
+  const originalIds = capture.observations.filter(row => !peerReadings.has(row.id)).map(row => row.id).sort();
+  return JSON.stringify([capture.site,capture.targetBay,firstCutoff,originalIds]);
+}
+
+function showPending() {
+  const box = byId('peer-pending');
+  box.replaceChildren();
+  box.hidden = pendingRequests.size === 0;
+  if (box.hidden) return;
+  box.append(node('strong', 'Exported requests for this capture'));
+  const list = node('ul');
+  for (const request of pendingRequests.values()) {
+    list.append(node('li', request.source + ' · ' + names[request.sense] + ' · expires ' + stamp(request.expiresAtMs)));
+  }
+  box.append(list);
+}
+
+function renderPeerExchange(concealed = false) {
+  const section = byId('peer-exchange');
+  section.hidden = concealed || run.origin !== 'recorded';
+  if (section.hidden) return;
+  const options = byId('peer-options');
+  options.replaceChildren();
+  showPending();
+  const now = Date.now();
+  const availability = byId('peer-window');
+  if (now < run.atMs) {
+    availability.textContent = 'The capture time is ahead of this browser. Check both clocks before requesting a reading.';
+    return;
+  }
+  const cutoff = run.peerHandoffs?.[0]?.captureAtMs ?? run.atMs;
+  if (now - cutoff > REFILL_CAPTURE_WINDOW_MS) {
+    availability.textContent = 'This historical capture is outside the two-minute request window. Open a current capture to request another reading.';
+    return;
+  }
+  const needs = evaluateRefill({...run, atMs:now}).requests;
+  availability.textContent = needs.length ? 'Available at ' + stamp(now) + '. Export a request and deliver its JSON to the named peer. Each request expires after ' + REFILL_REQUEST_LIFETIME_MS / 1000 + ' seconds.' :
+    'No follow-up is needed at ' + stamp(now) + '.';
+  for (const need of needs) {
+    const row = node('li'), button = node('button','Export ' + need.source + ' ' + need.sense + ' request');
+    button.type = 'button';
+    button.dataset.source = need.source;
+    button.dataset.sense = need.sense;
+    button.addEventListener('click', () => issuePeerRequest(need));
+    row.append(node('span',need.reason),button);
+    options.append(row);
+  }
+}
+
+async function issuePeerRequest(need) {
+  const epoch = ++peerEpoch, capture = run;
+  const clock = Date.now();
+  const status = byId('peer-status');
+  try {
+    const index = evaluateRefill({...capture, atMs:clock}).requests.findIndex(item =>
+      item.sense === need.sense && item.source === need.source);
+    if (index < 0) throw Error('The required follow-up has changed. Choose a current request.');
+    const request = await createRefillRequest(capture,index,clock,crypto.randomUUID());
+    if (epoch !== peerEpoch || capture !== run) return;
+    for (const [id,old] of pendingRequests) if (old.expiresAtMs < clock) pendingRequests.delete(id);
+    pendingRequests.set(request.id,request);
+    download('brainsnn-refill-request-' + request.source + '-' + request.sense + '.json',request);
+    status.textContent = 'Exported request ' + request.id + '. Open its reply when the peer returns a measured observation.';
+  } catch (error) {
+    if (epoch !== peerEpoch || capture !== run) return;
+    status.textContent = error.message;
+  }
+  renderPeerExchange();
+}
+
+async function openPeerFiles(event) {
+  const files = Array.from(event.target.files ?? []);
+  event.target.value = '';
+  if (!files.length) return;
+  const epoch = ++peerEpoch, capture = run;
+  const status = byId('peer-status');
+  try {
+    if (files.length > 2) throw Error('Choose one reply, or one matching request and reply.');
+    if (files.some(file => file.size > maxFileBytes)) throw Error('Each exchange file must be 256 KiB or less.');
+    const entries = await Promise.all(files.map(async file => JSON.parse(await file.text())));
+    if (epoch !== peerEpoch || capture !== run) return;
+    const reply = entries.find(entry => entry?.schema === 'brainsnn-refill-reply/v1');
+    const saved = entries.find(entry => entry?.schema === 'brainsnn-refill-request/v1');
+    if (!reply || (entries.length === 2 && !saved)) throw Error('Choose one reply, or choose its request and reply together.');
+    const request = saved ?? pendingRequests.get(reply.requestId);
+    if (!request) throw Error('Open the saved request and its reply together on the original evidence.');
+    const updated = await applyRefillReply(capture,request,reply,Date.now());
+    if (epoch !== peerEpoch || capture !== run) return;
+    pendingRequests.clear();
+    recordedRevealed = true;
+    viewedCaptures.add(currentRecordId);
+    renderRun(updated);
+    status.textContent = 'Added ' + reply.observation.id + ' from ' + request.source + '. The review now uses receipt time. Export the updated evidence to keep the new reading.';
+  } catch (error) {
+    if (epoch !== peerEpoch || capture !== run) return;
+    status.textContent = error instanceof SyntaxError ? 'Could not read exchange JSON. The original evidence remains open.' : error.message;
+  }
+}
+
 function renderRun(nextRun, concealed = false) {
   run = nextRun;
   const result = evaluateRefill(run);
@@ -193,6 +301,7 @@ function renderRun(nextRun, concealed = false) {
   byId('run-time').dateTime = stamp(run.atMs);
   renderSurvey();
   renderEvidence();
+  renderPeerExchange(concealed);
   byId('score-recorded').disabled = run.origin !== 'recorded' || !currentRecordId || ledger.some(row => row.captureId === currentRecordId);
 }
 
@@ -211,6 +320,9 @@ function stopReplay(message = '', clear = false) {
 
 function newSelection() {
   ++importEpoch;
+  ++peerEpoch;
+  pendingRequests.clear();
+  byId('peer-status').textContent = '';
   stopReplay('', true);
   byId('file-status').textContent = '';
   byId('field-status').textContent = '';
@@ -259,7 +371,15 @@ function playReplay() {
 }
 
 function download(filename, content) {
-  const blob = new Blob([JSON.stringify(content, null, 2) + '\n'], {type: 'application/json'});
+  const options = {type: 'application/json'};
+  let blob = new Blob([JSON.stringify(content, null, 2) + '\n'], options);
+  if (content.schema === 'brainsnn-refill-run/v1' && blob.size > maxFileBytes) {
+    blob = new Blob([JSON.stringify(content)], options);
+    if (blob.size > maxFileBytes) {
+      byId('file-status').textContent = 'The annotated evidence exceeds 256 KiB. Shorten the note to export this capture.';
+      return;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const anchor = node('a');
   anchor.href = url;
@@ -274,15 +394,17 @@ async function openFile(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   const epoch = ++importEpoch;
+  ++peerEpoch;
   event.target.value = '';
   try {
     if (file.size > maxFileBytes) throw Error('Choose a JSON file of 256 KiB or less.');
     const candidate = validateRefillRun(JSON.parse(await file.text()));
+    if (candidate.origin === 'recorded' && candidate.peerHandoffs !== undefined) validateCaptured(candidate);
     if (epoch !== importEpoch) return;
     newSelection();
     byId('scenario').value = '';
     // Reimporting the same observations with a new annotation still refers to one capture.
-    currentRecordId = JSON.stringify([candidate.targetBay,candidate.atMs,candidate.observations.map(row => row.id).sort()]);
+    currentRecordId = fieldCaptureId(candidate);
     recordedRevealed = viewedCaptures.has(currentRecordId);
     renderRun(candidate, candidate.origin === 'recorded' && !recordedRevealed);
     byId('field-note').value = typeof candidate.annotation === 'string' ? candidate.annotation.slice(0,1000) : '';
@@ -342,7 +464,15 @@ byId('scenario').addEventListener('change', () => {
 });
 byId('play-replay').addEventListener('click', playReplay);
 byId('run-file').addEventListener('change', openFile);
-byId('export-run').addEventListener('click', () => download('brainsnn-refill-evidence.json',{...run,annotation:byId('field-note').value.trim()}));
+byId('export-run').addEventListener('click', () => {
+  const evidence = {...run};
+  const annotation = byId('field-note').value.trim();
+  if (annotation) evidence.annotation = annotation;
+  else delete evidence.annotation;
+  download('brainsnn-refill-evidence.json',evidence);
+});
+byId('peer-refresh').addEventListener('click', () => renderPeerExchange());
+byId('peer-files').addEventListener('change', openPeerFiles);
 byId('run-benchmark').addEventListener('click', drawBenchmark);
 byId('export-simulated-ledger').addEventListener('click', () => { if (lastBenchmark) download('brainsnn-refill-paired-trials.json',lastBenchmark); });
 byId('ground-truth-link').addEventListener('click', () => { byId('field-trials').open = true; byId('actual-bay').focus(); });

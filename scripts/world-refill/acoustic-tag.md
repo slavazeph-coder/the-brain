@@ -18,6 +18,17 @@ Open the SCAD in OpenSCAD, render (F6), and export STL to your slicer. The SVG i
 
 The 48 × 14 × 3 mm strip has a 36 mm active lane, from x = 6 mm to x = 42 mm. Each groove is 0.45 mm wide and 0.6 mm deep. The guide should carry a compliant tip through the lane's centre at y = 7 mm, travelling in +X. Mark direction on the holder. Measure groove widths on the first cured or milled strip. Use a common holder and keep pressure repeatable. Mount the contact mic on this holder. Set its gain once, leave room for the strongest strike, and record one pass per file with at least 50 ms of quiet at each end.
 
+## Print the camera marker from the same site registry
+
+After defining the bay in the capture guide's `site.json`, generate its camera target with the OpenCV 4.7+ ArUco module installed.
+
+```sh
+python3 scripts/world-refill/print_bay.py --config site.json --bay bay-2 \
+  --paper letter --mount-guide --out bay-2-dock.svg
+```
+
+Print at **actual size (100%)** with browser or printer scaling disabled. The square's outside black edge must measure `tagSizeM × 1000` mm, and the end ticks on the ruler must be 50 mm apart. The 36h11 marker includes a clear white margin one module wide on all sides. Preserve that margin and the surveyed orientation. Choose A4 (the default), US Letter, or `--paper fit` for a custom-size sheet. The optional dashed rectangle marks the 48 × 14 mm mounting footprint for the **physical grooved strip**. Fabricate the strip separately and install the code assigned to that bay.
+
 ## Record and decode
 
 Record a mono, 16-bit integer PCM WAV at 8–96 kHz. Keep the brush/drive state, probe setup, gain and surface finish in the physical trial ledger. A recorder should record the swipe's end time on the capture system's shared clock. This time determines the reading's age when the run is replayed.

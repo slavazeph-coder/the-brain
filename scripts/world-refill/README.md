@@ -61,3 +61,39 @@ python3 scripts/world-refill/refill_capture.py compose --config site.json --even
 To use standard input, replace `--events trial.jsonl` with `--events -` and finish the finite capture with EOF. For a live acquisition omit `--at-ms` to use host wall-clock time when the capture closes. For historical playback always specify the original decision time. Later events belong in a later decision. Captures are bounded to 4,096 observations, 1 MiB of raw JSONL and 256 KiB per exported run. The recorder rejects invalid, future-dated or duplicate observations and only replaces the output after all readings pass validation. `captureSha256` identifies the original input bytes for later comparison. `origin: recorded` describes imported evidence supplied by the operator, without attesting to its hardware origin.
 
 Open the refill-bay page from the Robot Handshake Lab and import `trial07.json`. Preserve incomplete attempts. For the 30-trial comparison, record the actual bay, seating and fill outcome independently of the detector, store references while the run IDs are blinded, and compare the same approaches in both modes. Replay the original decision time and raw evidence before investigating a mismatch.
+
+## Ask another node for a fresh measurement
+
+On a Linux bench, mount the same directory on the coordinator and peer, with support for hard links, atomic rename and filesystem locks. Give the coordinator and peer accounts a shared group with directory access and group-read permission. Use one mailbox root per site and synchronize both host clocks. With a recent recorded run, select the pending peer observation on the browser page and export its request. Alternatively the coordinator can publish and await a request in one command. For example, when the missing check is dock seating, run:
+
+```sh
+node scripts/world-refill/peer_exchange.mjs --run current-run.json --source dock --sense touch \
+  --mailbox /mnt/refill-mail --output after-contact.json
+```
+
+The printed request ID determines the input and output filenames below. Substitute it for `REQUEST_ID`. On the dock computer, use site, reference, role, bay, instrument and calibration values from the local commissioning record. A handheld USB handoff can use `--request` and `--output` directly; both transfer and sampling must fit within the request's one-minute window. A shared mount is more practical for a short-lived contact measurement.
+
+```sh
+request_id=REQUEST_ID
+mailbox=/mnt/refill-mail
+python3 scripts/world-refill/sensor_node.py touch --source dock --bay bay-2 --pin 17 \
+  --instrument dock-switch-2 --calibration seat-geometry-17 | \
+python3 scripts/world-refill/peer_reply.py --site training-site --reference-id fill-batch-and-voc-study-v1 \
+  --source dock --bay bay-2 --instrument dock-switch-2 --calibration seat-geometry-17 \
+  --mailbox "$mailbox" --request "$mailbox/dock/requests/$request_id.json" \
+  --output "$mailbox/dock/replies/$request_id.json" --events -
+```
+
+A courier can answer a request to revisit the air-reading waypoint. Condition the sensor and establish its local baseline before issuing the request, then record the courier's new sample at the flagged bay. For a short finite acquisition log use the ID of the actual after-request sample:
+
+```sh
+python3 scripts/world-refill/peer_reply.py --site training-site --reference-id fill-batch-and-voc-study-v1 \
+  --source courier --bay bay-2 --instrument air-pair-3 --calibration waypoint-air-check-5 \
+  --mailbox /mnt/refill-mail --request "/mnt/refill-mail/courier/requests/$request_id.json" \
+  --output "/mnt/refill-mail/courier/replies/$request_id.json" --events courier-visit.jsonl \
+  --observation-id "$measured_event_id"
+```
+
+The responder accepts exactly one matching reading, requires its original acquisition time and rejects expired requests, simulated input, future samples, duplicate IDs and mismatched attribution. If an instrument row supplies `site` or `referenceId`, that field must match the responder's configuration. Otherwise those two labels come from the commissioned instrument's local assignment. These files carry operator-supplied evidence on a trusted bench network. The worker does not authenticate devices. It publishes complete JSON by atomic rename, and competing worker processes use a filesystem lock to preserve the first distinct reply. A repeat with the same measurement within its valid window is idempotent.
+
+For a browser-issued request, import the reply into the same open encounter that issued it. The coordinator path writes the updated run to `--output`; import that run to inspect the new measurement and decision. Preserve both request and reply files alongside the original capture for review.

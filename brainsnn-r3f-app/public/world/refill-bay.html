@@ -52,6 +52,15 @@
           <details class="reference"><summary>Calibration and freshness</summary><div id="reference-text"></div></details>
         </section>
       </div>
+      <section id="peer-exchange" class="peer-exchange" aria-labelledby="peer-heading" hidden>
+        <div class="panel-heading"><h2 id="peer-heading">Request a peer reading</h2><button id="peer-refresh" type="button">Refresh available requests</button></div>
+        <p>Clocks on the browser and sensor must agree. Each reply needs the requested source, site calibration and a new measurement. The historical review above uses its saved decision time.</p>
+        <p id="peer-window"></p><ul id="peer-options"></ul>
+        <div id="peer-pending" class="peer-pending" hidden></div>
+        <div class="file-actions"><label class="file-button" for="peer-files">Open exchange files<input type="file" id="peer-files" accept=".json,application/json" multiple></label></div>
+        <p class="file-hint">Open a reply to a request from this session. To resume, open the original evidence, then choose its saved request and reply together.</p>
+        <p class="message" id="peer-status" role="status"></p>
+      </section>
       <section id="replay-box" class="replay" hidden aria-label="Replay timeline">
         <div class="panel-heading"><h2>Encounter replay</h2><p id="replay-status" role="status"></p></div>
         <ol id="run-history"></ol>

@@ -104,3 +104,12 @@ caption {text-align:left;padding:10px;font-weight:600;background:var(--surface)}
 #survey-plot {display:block;width:100%;height:auto;max-height:330px;object-fit:contain;background:#eef1e8;border:1px solid var(--line);border-radius:7px;margin:8px 0}
 #survey-readings {overflow-wrap:anywhere;font-size:.85rem}
 #survey-readings ul {padding-left:22px}
+
+.peer-exchange {margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:clamp(16px,2.3vw,28px)}
+.peer-exchange>p {margin-block:8px;color:var(--muted);font-size:.9rem}
+.peer-exchange ul {padding:0;list-style:none}
+.peer-exchange li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+.peer-exchange .file-actions {margin-top:10px}
+.peer-pending {padding:8px 10px;border-left:3px solid var(--teal);background:#e3eee4;overflow-wrap:anywhere}
+.peer-pending li {border:0}
+.peer-exchange .file-hint {font-size:.82rem}
