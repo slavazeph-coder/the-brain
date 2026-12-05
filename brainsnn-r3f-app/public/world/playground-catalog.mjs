@@ -17,7 +17,7 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 /** Tools outside World Builder's own pages. All open in the workbench beside the world. */
 export const siteTools = [
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
-  tool('survey-review', 'capture', 'Measure a walkthrough', 'Measure 3D distances and areas, inspect floor coverage and export metric CAD sections from a point cloud.', '/world/survey-review.html', 'Has an example'),
+  tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),

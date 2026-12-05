@@ -232,8 +232,13 @@ function registeredMeshCard(source){
   if(!entry||!multiView(source)||!ancestry.source_job)return '';
   return '<div class="proposal-card"><h4>Photo-textured digital twin</h4><label class="check"><input id="mesh-consent" type="checkbox">Upload the measured cloud to the connected private worker and reuse its retained registered camera images.</label><button class="wide" data-action="metric-textured-mesh" '+(isRemoteActive()?'disabled':'')+'>Build textured 3D model →</button><p class="micro">Visual mesh, simulated depth and normals, and OBJ download. Coverage and measured scale require review; this is not collision-qualified geometry.</p></div>';
 }
+function semanticRoomCard(source){
+  const entry=caps?.engines?.find(e=>e.id==='registered-semantic-room'&&e.available);
+  if(!entry||!multiView(source)||!sourceJobOptions(sourceBindings.get(source),client).source_job)return '';
+  return '<div class="proposal-card"><h4>Objects in this room</h4><label class="check"><input id="semantic-consent" type="checkbox">Use the measured cloud and this worker’s retained camera frames to label objects locally.</label><button class="wide" data-action="metric-semantic-room" '+(isRemoteActive()?'disabled':'')+'>Find objects across views</button></div>';
+}
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
-  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
+  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}${semanticRoomCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
 function recoveryCard(evidence) {
   const result=reconstructionRecovery(evidence),audit=reconstructionFrameAudit(evidence);
   if (!result) return '';
@@ -669,24 +674,35 @@ let surveyOffer=null;
 async function openSurveyArtifact(context,index){
   if(!workspaceResults.isCurrent(context))return;
   const {job:sourceJob,sourceClient}=context,item=sourceJob.artifacts[index];
-  const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-quality.json');
+  const semantic=sourceJob.engine==='registered-semantic-room';
+  const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name===(semantic?'arena-cloud.json':'mesh-quality.json'));
   if(qualityIndex<0)throw Error('This result is missing its survey point-cloud receipt.');
   const controller=beginWorkspacePreview('survey'),revision=viewRevision,previousTool=workbench.current;
   const current=()=>!controller.signal.aborted&&revision===viewRevision&&workspaceResults.isCurrent(context)&&workbench.current===previousTool;
   surveyOffer=null;
   try{
     status('Checking the survey cloud and its fusion receipt…');
-    const [bytes,qualityBytes]=await Promise.all([sourceClient.previewArtifact(sourceJob,index,controller.signal),
-      sourceClient.previewArtifact(sourceJob,qualityIndex,controller.signal)]);
+    const maskIndex=semantic?sourceJob.artifacts.findIndex(a=>a.name==='frame-masks.json'):-1;
+    if(semantic&&maskIndex<0)throw Error('The job did not publish its source masks.');
+    const [bytes,qualityBytes,maskBytes]=await Promise.all([sourceClient.previewArtifact(sourceJob,index,controller.signal),
+      sourceClient.previewArtifact(sourceJob,qualityIndex,controller.signal),
+      semantic?sourceClient.previewArtifact(sourceJob,maskIndex,controller.signal):null]);
     if(!current())return;
-    const detail=JSON.parse(new TextDecoder().decode(qualityBytes))?.surfaceDetail?.pointCloud;
-    if(detail?.file!==item.name||detail.sha256!==item.sha256||detail.bytes!==item.size||
-        detail.units!=='m'||detail.coordinateFrame!=='right-handed-y-up'||
-        typeof detail.depthBasis!=='string'||!detail.depthBasis||typeof detail.scaleBasis!=='string'||!detail.scaleBasis)
-      throw Error('The fusion receipt does not describe this point cloud in Y-up metres.');
-    const binding={engine:sourceJob.engine,jobId:sourceJob.id,sha256:item.sha256,qualitySha256:sourceJob.artifacts[qualityIndex].sha256,
-      depthBasis:detail.depthBasis,scaleBasis:detail.scaleBasis,sourceFrameIds:detail.sourceFrameIds,metricVerified:false};
-    surveyOffer={context,revision,file:new File([bytes],item.name,{type:'application/octet-stream'}),binding};
+    if(semantic){
+      const cloud=sourceJob.artifacts[qualityIndex];
+      surveyOffer={context,revision,file:new File([qualityBytes],cloud.name,{type:'application/json'}),
+        semanticFile:new File([bytes],item.name,{type:'application/json'}),maskFile:new File([maskBytes],'frame-masks.json',{type:'application/json'}),
+        binding:{kind:'semantic-room',engine:sourceJob.engine,jobId:sourceJob.id,sha256:cloud.sha256,semanticSha256:item.sha256,metricVerified:false}};
+    }else{
+      const detail=JSON.parse(new TextDecoder().decode(qualityBytes))?.surfaceDetail?.pointCloud;
+      if(detail?.file!==item.name||detail.sha256!==item.sha256||detail.bytes!==item.size||
+          detail.units!=='m'||detail.coordinateFrame!=='right-handed-y-up'||
+          typeof detail.depthBasis!=='string'||!detail.depthBasis||typeof detail.scaleBasis!=='string'||!detail.scaleBasis)
+        throw Error('The fusion receipt does not describe this point cloud in Y-up metres.');
+      const binding={engine:sourceJob.engine,jobId:sourceJob.id,sha256:item.sha256,qualitySha256:sourceJob.artifacts[qualityIndex].sha256,
+        depthBasis:detail.depthBasis,scaleBasis:detail.scaleBasis,sourceFrameIds:detail.sourceFrameIds,metricVerified:false};
+      surveyOffer={context,revision,file:new File([bytes],item.name,{type:'application/octet-stream'}),binding};
+    }
     openFromLink(new URLSearchParams({open:'survey-review'}));
     const frame=$('studio-workbench-frame');
     if(frame?.contentWindow?.location.pathname==='/world/survey-review.html')
@@ -699,11 +715,12 @@ function takeSurveySource(sender){
       sender!==$('studio-workbench-frame')?.contentWindow||sender.location.pathname!=='/world/survey-review.html')return null;
   const offer=surveyOffer;surveyOffer=null;
   if(!workspaceResults.isCurrent(offer.context)||offer.revision!==viewRevision)return null;
-  return {file:offer.file,binding:offer.binding};
+  return {file:offer.file,binding:offer.binding,semanticFile:offer.semanticFile,maskFile:offer.maskFile};
 }
 async function openResultArtifact(key,index){
   const context=requireResultContext(key),item=context.job.artifacts[index];
   if(!Number.isInteger(index)||!item)throw new Error('Choose an available result file.');
+  if(context.job.engine==='registered-semantic-room'&&item.name==='semantic-instances.json')return openSurveyArtifact(context,index);
   if(context.job.engine==='registered-visual-mesh'&&item.name==='observed-points.ply')return openSurveyArtifact(context,index);
   if(['splat-repair','localization-map','motion-retarget','biomechanics','metric-depth-sequence','depth-pro-2'].includes(context.job.engine)){
     const requested=++viewRevision;artifactAbort?.abort();sceneWorkspace.close();
@@ -783,7 +800,8 @@ async function openSceneArtifact(index,context=currentResultContext()){
     surfaceReview.set(sceneViewer,{job:sourceJob.id,engine:sourceJob.engine,name:item.name,bytes:item.size,sha256:item.sha256});
     $('scene-facts').replaceChildren(...sceneFacts(scene).map(text=>Object.assign(document.createElement('li'),{textContent:text})));
     if(item.name==='textured.glb'&&sourceJob.engine==='registered-visual-mesh'){
-      const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-quality.json');
+      const semantic=sourceJob.engine==='registered-semantic-room';
+  const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name===(semantic?'arena-cloud.json':'mesh-quality.json'));
       const receiptIndex=sourceJob.artifacts.findIndex(a=>a.name==='visual-mesh.json');
       const sensorIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-sensors.json');
       try{
@@ -893,15 +911,16 @@ async function action(name,value){try{
     if(c.picking){c.picking=false;c.picks=[];visualViewer?.setMarkers([]);status('Point picking cancelled.');}
     else{c.picking=true;c.picks=[];display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);status('Tap the first end of the distance you measured.');}
     renderPanel();if(c.picking)$('visual-canvas').scrollIntoView({block:'center'});return;}
-  if(name==='metric-textured-mesh'&&activeSource?.visual){
+  if(['metric-textured-mesh','metric-semantic-room'].includes(name)&&activeSource?.visual){
+    const semantic=name==='metric-semantic-room';
     const source=activeSource,c=calibrationFor(source.visual);
     c.distance=$('measured-distance')?.value??c.distance;
-    const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+    const entry=caps?.engines?.find(e=>e.id===(semantic?'registered-semantic-room':'registered-visual-mesh')&&e.available);
     const ancestry=sourceJobOptions(sourceBindings.get(source),client);
     if(!client||!entry||!ancestry.source_job||!multiView(source)||!measuredScale(source.visual))
       throw new Error('Open a registered reconstruction on its original connected worker and confirm a measured distance.');
     if(isRemoteActive())throw new Error('Wait for the active worker job.');
-    if(!$('mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
+    if(!$(semantic?'semantic-consent':'mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
     const cloud=metricCloud(),file=new File([JSON.stringify(cloud)],'brainsnn-point-cloud.json',{type:'application/json'});
     await runJob(entry.id,[{file,kind:'cloud',name:file.name}],ancestry,[source]);return;
   }

@@ -199,8 +199,48 @@ def check_registered_ply(page, tool):
         assert all(isclose(a, b, abs_tol=1e-9) for a, b in zip(point, expected))
 
 
+def check_semantic_review(page, tool):
+    folder = ROOT / 'brainsnn-r3f-app/public/world/examples/semantic-room'
+    receipt_bytes = (folder/'instances.json').read_bytes()
+    report = json.loads(receipt_bytes)
+    masks = json.loads((folder/'frame-masks.json').read_bytes())
+    instance = report['instances'][0]
+    tool.locator('#survey-semantic-example').click()
+    expect(tool.locator('#semantic-objects button')).to_have_count(len(report['instances']))
+    tool.locator('#semantic-objects button').first.click()
+    expect(tool.locator('#semantic-label')).to_have_text(instance['label'])
+    tool.locator('#semantic-sample-photo').click()
+    expect(tool.locator('#semantic-mask')).to_be_visible()
+    expected = instance['views'][0]
+    frame = next(row for row in masks['frames'] if row['frameId'] == expected['frameId'])
+    mask = next(row for row in frame['instances'] if row['id'] == expected['maskId'])
+    actual = tool.locator('#semantic-mask').evaluate("""c => {
+      const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let n=0;for(let i=3;i<px.length;i+=4)if(px[i])n++;return n;
+    }""")
+    assert actual == sum(run[1] for run in mask['runs'])
+    tool.locator('#semantic-mask-toggle').uncheck()
+    expect(tool.locator('#semantic-mask')).to_be_hidden()
+    tool.locator('#semantic-decision').select_option('accepted')
+    archive = download(page, tool.locator('#semantic-export'))
+    with ZipFile(io.BytesIO(archive)) as saved:
+        assert saved.read('instances.json') == receipt_bytes
+        decision = json.loads(saved.read('review.json'))
+        assert decision['decisions'] == [{'id':instance['id'],'status':'accepted'}]
+        assert decision['receiptSha256'] == sha256(receipt_bytes).hexdigest()
+    file_input(tool.locator('#semantic-file'), 'semantic-review.zip', archive)
+    expect(tool.locator('#semantic-decision')).to_have_value('accepted')
+    tool.locator('#survey-example').click()
+    expect(tool.locator('#survey-name')).to_have_text('authored-room.json')
+    expect(tool.locator('#semantic-objects button')).to_have_count(0)
+    file_input(tool.locator('#semantic-file'), 'wrong-cloud.json', receipt_bytes)
+    expect(tool.locator('#semantic-state')).to_contain_text('different source')
+    expect(tool.locator('#semantic-export')).to_be_hidden()
+
+
 def run_survey(page, touch):
     tool = open_workbench(page)
+    check_semantic_review(page, tool)
     file = tool.locator('#survey-file')
     fixture = cloud()
     raw = json.dumps(fixture, separators=(',', ':')).encode()
