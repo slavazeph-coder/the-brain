@@ -51,17 +51,17 @@ def prepare(archive, root):
     return seq, poses
 
 
-def run_subset(root, seq, poses, count):
-    sub = root / f'{count}-frames'
+def run_subset(root, seq, poses, count, *, surface_detail=False):
+    sub = root / (f'{count}-frames-detail' if surface_detail else f'{count}-frames')
     sub.mkdir()
     depth, track = sub/'depth.json', sub/'poses.json'
     _json(depth, dict(seq, frames=seq['frames'][:count]))
     _json(track, dict(poses, frames=poses['frames'][:count],
                       depthArtifactSha256=hashlib.sha256(depth.read_bytes()).hexdigest()))
-    return fuse(depth, track, sub/'fusion', .04, 4.)
+    return fuse(depth, track, sub/'fusion', .04, 4., surface_detail=surface_detail)
 
 
-def holdout(path, frame, pose):
+def render_depth(path, frame, pose):
     import open3d as o3d
     scene = o3d.t.geometry.RaycastingScene()
     scene.add_triangles(o3d.t.geometry.TriangleMesh.from_legacy(o3d.io.read_triangle_mesh(str(path))))
@@ -72,17 +72,45 @@ def holdout(path, frame, pose):
     directions = rays_camera @ pose[:3,:3].T
     origins = np.broadcast_to(pose[:3,3], directions.shape)
     rays = np.concatenate((origins, directions),axis=-1).astype('float32')
-    rendered = scene.cast_rays(o3d.core.Tensor(rays))['t_hit'].numpy()
-    truth = np.array(frame['depth'],dtype=float).reshape(rendered.shape)
-    valid = np.isfinite(truth)
-    hits = np.isfinite(rendered) & valid
-    error = abs(rendered[hits]-truth[hits])
-    return dict(validReferencePixels=int(valid.sum()), comparedPixels=int(hits.sum()), missedPixels=int(valid.sum()-hits.sum()),
+    return scene.cast_rays(o3d.core.Tensor(rays))['t_hit'].numpy()
+
+
+def errors(rendered, truth, reference):
+    hits = np.isfinite(rendered) & reference
+    error = np.abs(rendered[hits] - truth[hits])
+    return dict(validReferencePixels=int(reference.sum()), comparedPixels=int(hits.sum()),
+                missedPixels=int(reference.sum()-hits.sum()),
                 medianAbsoluteErrorMeters=float(np.median(error)) if error.size else None,
-                p95AbsoluteErrorMeters=float(np.percentile(error,95)) if error.size else None)
+                p95AbsoluteErrorMeters=float(np.percentile(error, 95)) if error.size else None)
 
 
-def evaluate(archive_path, out):
+def holdout(path, frame, pose):
+    rendered = render_depth(path, frame, pose)
+    truth = np.array(frame['depth'], dtype=float).reshape(rendered.shape)
+    return errors(rendered, truth, np.isfinite(truth))
+
+
+def compare_surfaces(default, detail, truth):
+    valid = np.isfinite(truth)
+    edges = np.zeros(truth.shape, dtype=bool)
+    # Both sides of a horizontal or vertical 10 cm camera-Z jump between two known pixels.
+    horizontal = valid[:, 1:] & valid[:, :-1] & (np.abs(truth[:, 1:] - truth[:, :-1]) >= .10)
+    vertical = valid[1:, :] & valid[:-1, :] & (np.abs(truth[1:, :] - truth[:-1, :]) >= .10)
+    edges[:, 1:] |= horizontal
+    edges[:, :-1] |= horizontal
+    edges[1:, :] |= vertical
+    edges[:-1, :] |= vertical
+    common = valid & np.isfinite(default) & np.isfinite(detail)
+    return {'edgeDepthJumpMeters': .10, 'edgeReferencePixels': int(edges.sum()),
+            'default': errors(default, truth, valid), 'detail': errors(detail, truth, valid),
+            'edgeHits': {'default': int((edges & np.isfinite(default)).sum()),
+                         'detail': int((edges & np.isfinite(detail)).sum())},
+            'commonPixels': {'default': errors(default, truth, common), 'detail': errors(detail, truth, common)},
+            'commonEdgePixels': {'default': errors(default, truth, common & edges),
+                                 'detail': errors(detail, truth, common & edges)}}
+
+
+def evaluate(archive_path, out, *, compare_detail=False):
     raw = Path(archive_path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != ARCHIVE_SHA:
         raise ValueError('Local Redwood archive must match the pinned sample SHA-256.')
@@ -97,11 +125,21 @@ def evaluate(archive_path, out):
             seq, poses = prepare(archive, root)
         all_frames = run_subset(root,seq,poses,5)
         four_frames = run_subset(root,seq,poses,4)
-        stats = holdout(root/'4-frames/fusion/fused.glb',seq['frames'][4],np.array(poses['frames'][4]['worldFromCamera']))
+        frame, pose = seq['frames'][4], np.array(poses['frames'][4]['worldFromCamera'])
+        truth = np.array(frame['depth'], dtype=float).reshape(frame['height'], frame['width'])
+        default = render_depth(root/'4-frames/fusion/fused.glb', frame, pose)
+        stats = errors(default, truth, np.isfinite(truth))
         result = dict(schema='brainsnn.redwood-fusion-check.v1', source=SOURCE, archiveSha256=ARCHIVE_SHA,
                       allFrameMesh=dict(triangles=all_frames['triangles'],sha256=all_frames['glbSha256']),
                       withheldFrame=4, fusedFrameIndices=[0,1,2,3], heldOutMeshSha256=four_frames['glbSha256'],
                       **stats, scope='same-sequence sensor-reported camera-Z residual where rays hit', physicalAccuracyValidated=False)
+        if compare_detail:
+            detail_mesh = run_subset(root, seq, poses, 4, surface_detail=True)
+            detail = render_depth(root/'4-frames-detail/fusion/fused.glb', frame, pose)
+            result['surfaceDetailComparison'] = {
+                'defaultTriangles': four_frames['triangles'], 'detailTriangles': detail_mesh['triangles'],
+                'defaultMeshSha256': four_frames['glbSha256'], 'detailMeshSha256': detail_mesh['glbSha256'],
+                **compare_surfaces(default, detail, truth), **detail_mesh['surfaceDetail']}
         _json(root/'heldout-report.json',result)
         _publish_directory(root,out)
     return result
@@ -111,5 +149,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--compare-detail', action='store_true', help='Compare default and refined surfaces on identical held-out camera rays.')
     args = parser.parse_args()
-    print(json.dumps(evaluate(args.archive,args.out),indent=2))
+    print(json.dumps(evaluate(args.archive,args.out,compare_detail=args.compare_detail),indent=2))

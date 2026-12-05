@@ -52,12 +52,14 @@ def quality_report(appearance,target):
 
 def build(out, *, job=None, handoff=None, depth=None, poses=None,
           count=32, image_edge=4096, texture_edge=2048, sensor_edge=160,
-          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None, floorplan=False, cut_y=None, multi_scan=None, meshopt=False):
+          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None, floorplan=False, cut_y=None, multi_scan=None, meshopt=False, surface_detail=False):
     native = job is not None and handoff is not None and depth is None and poses is None and multi_scan is None
     registered = depth is not None and poses is not None and job is None and handoff is None and multi_scan is None
     combined = multi_scan is not None and all(x is None for x in (job,handoff,depth,poses))
     if depth_model is not None and not native:
         raise ValueError('--depth-model is only for native camera-job inputs.')
+    if native and surface_detail and depth_model is None:
+        raise ValueError('--surface-detail on a retained phone job requires --depth-model for registered depths.')
     if not (native or registered or combined):
         raise ValueError('Supply either --job and --handoff, --depth and --poses, or --multi-scan.')
     if not 0 < coverage_target <= 1 or not math.isfinite(coverage_target):
@@ -70,6 +72,7 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
         stage = Path(temp)/'bundle'
         stage.mkdir()
         capture = stage/'capture'
+        detail_args = ['--surface-detail'] if surface_detail else []
         if native:
             run_script('scripts/world-mesh-cameras/from_ledger.py','--job',job,'--handoff',handoff,
                        '--out',capture,'--count',count,'--edge',image_edge,'--blender',blender)
@@ -77,14 +80,14 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
             if depth_model is not None:
                 fused = stage/'registered-depth-fusion'
                 run_script('scripts/world-mesh-fusion/from_ledger.py','--capture',capture,'--handoff',handoff,
-                           '--model',depth_model,'--out',fused,'--voxel',voxel)
+                           '--model',depth_model,'--out',fused,'--voxel',voxel,*detail_args)
                 mesh,views = fused/'fused.glb',fused/'camera-views.json'
         elif combined:
-            run_script('scripts/world-mesh-fusion/merge_scans.py','--manifest',multi_scan,'--out',capture,'--voxel',voxel)
+            run_script('scripts/world-mesh-fusion/merge_scans.py','--manifest',multi_scan,'--out',capture,'--voxel',voxel,*detail_args)
             mesh,views = capture/'fused.glb',capture/'camera-views.json'
         else:
             run_script('scripts/world-mesh-fusion/fuse_rgbd.py','--depth',depth,'--poses',poses,
-                       '--out',capture,'--voxel',voxel)
+                       '--out',capture,'--voxel',voxel,*detail_args)
             mesh,views = capture/'fused.glb',capture/'camera-views.json'
         appearance = stage/'appearance'
         receipt = mesh_appearance.write_bundle(mesh,views,appearance,texture_edge)
@@ -129,6 +132,14 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
             if combined:
                 quality['registeredScans']=len(capture_receipt['scans'])
                 quality['multiScanOverlapChecks']=capture_receipt['overlapChecks']
+        if surface_detail:
+            fusion = depth_receipt if native else capture_receipt
+            quality['surfaceDetail'] = fusion['surfaceDetail']
+            cloud = mesh.parent/'observed-points.ply'
+            point_record = quality['surfaceDetail']['pointCloud']
+            if (point_record.get('file') != cloud.name or cloud.stat().st_size != point_record['bytes']
+                    or digest(cloud) != point_record['sha256']):
+                raise ValueError('Observed point cloud differs from the fusion receipt.')
         (stage/'quality.json').write_text(json.dumps(quality,indent=2,allow_nan=False)+'\n')
         artifacts = []
         for path in sorted(stage.rglob('*')):
@@ -145,6 +156,8 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
                     'meshoptDelivery':'delivery/meshopt-delivery.json' if meshopt else None,
                     'portableManifest':'portable/manifest.json' if formats else None,
                     'visualOnly':True,'metricVerified':False,'collisionValidated':False,'artifacts':artifacts}
+        if surface_detail:
+            manifest['observedPointCloud'] = cloud.relative_to(stage).as_posix()
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2,allow_nan=False)+'\n')
         _publish_directory(stage,out)
     return manifest
@@ -161,6 +174,7 @@ def main():
     p.add_argument('--sensor-edge',type=int,default=160)
     p.add_argument('--multi-scan',type=Path,help='Externally aligned registered multi-scan manifest.')
     p.add_argument('--meshopt',action='store_true',help='Optional lossless delivery derivative; requires web app npm dependencies.')
+    p.add_argument('--surface-detail',action='store_true',help='Refine TSDF resolution within measured sampling and resource bounds; include a source-indexed visual point cloud.')
     p.add_argument('--voxel',type=float,default=.04)
     p.add_argument('--floorplan',action='store_true',help='Export a geometric top-down preview with pixel-to-world mapping.')
     p.add_argument('--cut-y',type=float,help='Optional explicit mesh-frame Y cut height for the preview.')

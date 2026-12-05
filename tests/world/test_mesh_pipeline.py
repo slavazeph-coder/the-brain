@@ -26,7 +26,8 @@ def test_pipeline_rejects_partial_or_mixed_source_inputs(tmp_path):
     assert not (tmp_path/'result').exists()
 
 
-def test_pipeline_hash_binding_and_atomic_publication(tmp_path,monkeypatch):
+@pytest.mark.parametrize('detail', [False, True])
+def test_pipeline_hash_binding_and_atomic_publication(tmp_path,monkeypatch,detail):
     # Stub only the heavy operators; exercise real orchestration, hashing and publication.
     import hashlib
     def fake_script(script,*args,**kw):
@@ -35,7 +36,14 @@ def test_pipeline_hash_binding_and_atomic_publication(tmp_path,monkeypatch):
             target.mkdir()
             (target/'fused.glb').write_bytes(b'mesh')
             (target/'camera-views.json').write_text('{}')
-            (target/'fusion.json').write_text(json.dumps({'sampledFrames':2}))
+            assert ('--surface-detail' in args) == detail
+            fusion = {'sampledFrames': 2}
+            if detail:
+                body = b'source-bound point bytes'
+                (target/'observed-points.ply').write_bytes(body)
+                fusion['surfaceDetail'] = {'pointCloud': {'file': 'observed-points.ply', 'bytes': len(body),
+                                        'sha256': hashlib.sha256(body).hexdigest()}}
+            (target/'fusion.json').write_text(json.dumps(fusion))
         else:
             mesh = args[args.index('--mesh')+1]
             target.write_text(json.dumps({'source':{'sha256':hashlib.sha256(mesh.read_bytes()).hexdigest()}}))
@@ -48,7 +56,11 @@ def test_pipeline_hash_binding_and_atomic_publication(tmp_path,monkeypatch):
     monkeypatch.setattr(pipeline,'run_script',fake_script)
     monkeypatch.setattr(pipeline.mesh_appearance,'write_bundle',fake_bake)
     out = tmp_path/'bundle'
-    manifest = pipeline.build(out,depth='a',poses='b',formats=[])
+    manifest = pipeline.build(out,depth='a',poses='b',formats=[],surface_detail=detail)
+    assert ('observedPointCloud' in manifest) == detail
+    if detail:
+        assert manifest['observedPointCloud'] == 'capture/observed-points.ply'
+        assert 'surfaceDetail' in json.loads((out/'quality.json').read_bytes())
     assert manifest['visualGlbSha256'] == hashlib.sha256(b'visual').hexdigest()
     assert json.loads((out/'quality.json').read_text())['status'] == 'review-and-rescan'
     for row in manifest['artifacts']:

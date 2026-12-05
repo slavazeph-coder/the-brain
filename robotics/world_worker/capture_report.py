@@ -126,11 +126,15 @@ def build(reconstruction, images_dir=None):
         general.append('Hold the phone level at chest height, walk slowly, and finish where you started so the end overlaps the beginning.')
     if any(d['cause'] == 'motion-blur' for d in dropped):
         general.append('Turns are where frames blur: slow down into them.')
+    revisits = capture.get('revisits')
+    if revisits and revisits['status'] == 'conflicting':
+        general.append('The model places some repeated views inconsistently. Review the revisit frames and measure independent dimensions before using the layout.')
     return {'schema': SCHEMA, 'status': 'ok', 'sample_fps': fps, 'seconds_total': total, 'seconds_registered': reg_seconds,
             'registered_share': round(share, 3), 'frames_sampled': len(rows), 'frames_registered': len(registered),
             'longest_registered': longest, 'stretches': runs, 'dropped': dropped, 'verdict': verdict, 'advice': general,
             'sharpness': {'measured': bool(sharp), 'registered_median': sharp_median, 'blur_ratio': BLUR_RATIO},
             'timeline': [{'second': r['second'], 'registered': r['registered']} for r in rows],
+            **({'revisits': revisits} if revisits else {}),
             'scope': 'A report on the capture only. It changes no geometry, scale or review flag.'}
 
 

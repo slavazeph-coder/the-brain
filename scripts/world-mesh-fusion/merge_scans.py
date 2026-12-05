@@ -67,7 +67,7 @@ def overlap(groups):
     return edges
 
 
-def build(manifest,out,*,voxel=.04,max_depth=8.):
+def build(manifest,out,*,voxel=.04,max_depth=8.,surface_detail=False):
     manifest=Path(manifest).absolute()
     document,manifest_sha=_read(manifest,1024**2)
     if (not isinstance(document,dict) or set(document)!={'schema','coordinateFrame','units','scans'} or
@@ -135,7 +135,7 @@ def build(manifest,out,*,voxel=.04,max_depth=8.):
               'automaticRegistrationExecuted':False,'independentMetrology':False}
     scale_basis=next(iter(basis_values)) if len(basis_values)==1 else 'mixed-sensor-and-model-estimated'
     return integrate(frames,rows,Path(out),voxel,max_depth,scale_basis,'externally aligned scan poses',identity,
-                     {'syntheticFixture':fixture_flags[0]})
+                     {'syntheticFixture':fixture_flags[0]},surface_detail=surface_detail)
 
 
 def main():
@@ -144,9 +144,10 @@ def main():
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--voxel',type=float,default=.04)
     p.add_argument('--max-depth',type=float,default=8.)
+    p.add_argument('--surface-detail',action='store_true',help='Use sampling-aware TSDF resolution and export observed points.')
     args=p.parse_args()
     try:
-        print(json.dumps(build(args.manifest,args.out,voxel=args.voxel,max_depth=args.max_depth),indent=2))
+        print(json.dumps(build(args.manifest,args.out,voxel=args.voxel,max_depth=args.max_depth,surface_detail=args.surface_detail),indent=2))
     except (ValueError,OSError,RuntimeError,ImportError) as error:
         p.exit(2,str(error)+'\n')
 

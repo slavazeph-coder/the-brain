@@ -41,5 +41,5 @@ export function sourceJobOptions(binding,sourceClient){
 
 // Completion should not steal focus from a new source, map, or street edit.
 export function shouldOpenCompletedResult(start,current){
-  return !!start&&start.sourceId===current.sourceId&&start.viewRevision===current.viewRevision&&!current.street;
+  return !!start&&current.autoOpenResults!==false&&start.sourceId===current.sourceId&&start.viewRevision===current.viewRevision&&!current.street;
 }

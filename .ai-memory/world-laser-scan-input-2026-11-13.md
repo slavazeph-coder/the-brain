@@ -33,3 +33,7 @@ description: PR 294 coarse scan wall regressions, bounded ingestion and validati
   outside this change. No survey accuracy or physical robot-route claim is established.
 
 See `docs/world-laser-scan-input.md` for executable regression and real-scan regeneration commands.
+
+## Field and walkthrough survey review, December 4, 2026
+
+The [walkthrough and survey guide](../docs/world-walkthrough-survey.md) covers source-bound PLY/metric JSON measurements, denoising previews, wall candidates, section DXF and site-grid raster placement. The optional registered depth worker publishes an observed-sample PLY. Capture revisit scores are image-space checks. Held-out Redwood fusion improved shared-ray P95 while reducing sharp-edge coverage. Neither result validates phone-only whole-room metrology.

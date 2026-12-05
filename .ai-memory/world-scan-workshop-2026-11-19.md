@@ -14,3 +14,9 @@ On an original 8,656-point practice room, a tap selected exactly the 1,952 chair
 The product commit is `0a53b687`. All 522 World Builder Node tests, the TypeScript check and production build passed. Chromium loaded the installed editor offline.
 
 The review worktree is /Users/slavaz/the-brain-splat-edit-20261119 on codex/world-edit-scanned-objects, layered on the pending stereo review. Local preview uses http://127.0.0.1:60632/world/index.html?nosw=1#layer-tab-scanedit. Public website release and a hosted room editing API are separate.
+
+## Registered mask fusion, December 4, 2026
+
+The [semantic instance operator](../docs/world-semantic-instances.md) takes an ordered metric handoff, its original camera job and registered instance masks. It requires shared visible geometry from separate views and retains ambiguous rows unassigned. The receipt binds the original PLY, handoff, ledger, masks and image evidence.
+
+The local camera studio supports a directed shot list, editable shot notes and portable evidence from the Robot Handshake Lab. Pose, source binding and raw simulated measurements travel in the camera path. The recording receipt includes a video digest and per-shot results that the file checker recalculates. A reviewer places the encounter on a shot. This association provides no physical robot pose. See [the camera studio guide](../docs/world-camera-studio.md).

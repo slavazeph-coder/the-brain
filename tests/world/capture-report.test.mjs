@@ -43,3 +43,16 @@ test('oversized or malformed dropped entries are capped and skipped, not rendere
   const r = readCaptureReport({...report(), dropped: [{start: 1, end: 2, cause: 'ghost'}, ...Array.from({length: 80}, (_, i) => ({start: i, end: i + 1, cause: 'no-overlap', reason: 'r', advice: 'a'}))]});
   assert.equal(r.dropped.length, 49);
 });
+
+test('revisit card shows supported conflicts and excludes invalid or missing measurements', () => {
+  const revisits = {status:'conflicting', verified_windows:2, checked_windows:1, conflicting_windows:1,
+    windows:[{conflict:true, frames:['a.jpg','c.jpg','b.jpg','<d>.jpg']}]};
+  const view = values => captureReportCard({...report(), revisits:values});
+  assert.match(view(revisits), /1 revisit window checked · 1 conflicting/);
+  assert.match(view(revisits), /a\.jpg · c\.jpg · b\.jpg · &lt;d&gt;\.jpg/);
+  assert.doesNotMatch(view({...revisits, checked_windows:0}), /Conflicting frames/);
+  assert.doesNotMatch(view({...revisits, status:'consistent'}), /Repeated views agree/);
+  assert.match(view({status:'no-verified-revisit',verified_windows:0,checked_windows:0,conflicting_windows:0}),
+    /No repeated view could be verified/);
+  assert.doesNotMatch(view(undefined), /revisit windows/);
+});

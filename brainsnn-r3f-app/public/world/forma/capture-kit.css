@@ -1,0 +1,44 @@
+.intro {
+  max-width: 55ch;
+  font-size: 1.1rem;
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+.parts article {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--g-line);
+  border-radius: var(--b-radius, 12px);
+  background: var(--g-surface);
+  overflow: hidden;
+}
+.parts img {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 19vw, 15rem);
+  object-fit: cover;
+  background: #f6f8fc;
+}
+.part-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.25rem;
+}
+.part-info p { margin: 0 0 1rem; }
+.part-info .primary { margin-top: auto; }
+.file-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.25rem;
+}
+.file-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.fit-note { margin: 1.25rem 0 0; }
+ol { padding-inline-start: 1.35rem; }
+li + li { margin-top: .6rem; }

@@ -50,6 +50,13 @@ import {createTour} from './tour.mjs';
 if(window.brainsnnDoorway)await window.brainsnnDoorway;
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const workspaceResults=createWorkspaceResults(),sourceIds=new WeakMap();
+const AUTO_OPEN_RESULTS_KEY='brainsnn.world.autoOpenResults';
+let autoOpenResults=true;
+try{autoOpenResults=sessionStorage.getItem(AUTO_OPEN_RESULTS_KEY)!=='off';}catch{/* Use the in-memory preference when storage is unavailable. */}
+function setAutoOpenResults(enabled){
+  autoOpenResults=enabled;
+  try{if(enabled)sessionStorage.removeItem(AUTO_OPEN_RESULTS_KEY);else sessionStorage.setItem(AUTO_OPEN_RESULTS_KEY,'off');}catch{/* Keep the choice for this visit. */}
+}
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;
 // Robot-first setup and camera buttons. worldOrigin says which world choice made the current map; edits keep it.
 let robotSetup=null,cameraDock=null,worldOrigin='sample',nextOrigin=null,runIssue=null;
@@ -225,8 +232,13 @@ function registeredMeshCard(source){
   if(!entry||!multiView(source)||!ancestry.source_job)return '';
   return '<div class="proposal-card"><h4>Photo-textured digital twin</h4><label class="check"><input id="mesh-consent" type="checkbox">Upload the measured cloud to the connected private worker and reuse its retained registered camera images.</label><button class="wide" data-action="metric-textured-mesh" '+(isRemoteActive()?'disabled':'')+'>Build textured 3D model →</button><p class="micro">Visual mesh, simulated depth and normals, and OBJ download. Coverage and measured scale require review; this is not collision-qualified geometry.</p></div>';
 }
+function semanticRoomCard(source){
+  const entry=caps?.engines?.find(e=>e.id==='registered-semantic-room'&&e.available);
+  if(!entry||!multiView(source)||!sourceJobOptions(sourceBindings.get(source),client).source_job)return '';
+  return '<div class="proposal-card"><h4>Objects in this room</h4><label class="check"><input id="semantic-consent" type="checkbox">Use the measured cloud and this worker’s retained camera frames to label objects locally.</label><button class="wide" data-action="metric-semantic-room" '+(isRemoteActive()?'disabled':'')+'>Find objects across views</button></div>';
+}
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
-  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
+  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}${semanticRoomCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
 function recoveryCard(evidence) {
   const result=reconstructionRecovery(evidence),audit=reconstructionFrameAudit(evidence);
   if (!result) return '';
@@ -307,7 +319,7 @@ function renderPanel(){
   if(tab==='capture'){
     // A photo has one job here, a 3D preview: its steps come first, and the other ways in fold away while it is open.
     const photo=activeSource?.kind==='image',ways=`<button class="upload-drop wide" data-action="video"><span>↑</span>Choose walkthrough video</button><button class="wide" data-action="files">Choose photos, video or map</button><details class="native-capture-options"><summary>More: calibrated capture files</summary><p class="micro">Choose its capture JSON and 3–11 unchanged JPEG/PNG photos together. JSON up to 1 MiB; each photo up to 64 MiB. Keep the original filenames. Ordinary phone photos and browser recordings do not contain this calibration.</p><button class="wide" data-action="native-capture">Import calibrated capture</button></details><button class="wide" data-action="phone">Use iPhone camera ↗</button><button class="wide" data-action="record">${capture.state==='requesting'?'Cancel camera request':capture.state==='stopping'?'Finishing recording…':capture.state==='recording'?'Stop recording':'Record walkthrough'}</button><p class="micro">Up to 12 files · photos 200 MiB · videos 5 min, 2 GiB<br>On iPhone, Photo Library converts a video before this page gets it, which can take minutes for a long 4K video. Faster: in Photos, Share → Save to Files, then pick it here with Choose File.<br>Browser recording: 90 seconds, no audio.</p>${installable()?'<button class="wide" data-action="install">Add to Home Screen</button>':''}`;
-    p.innerHTML=`${photo?`<h3>Your photo is ready.</h3><p>${activeSource.visual?'Drag the preview to look around. You can also find and review objects in the photo.':`Make a 3D preview you can look around. Your photo stays on this device. The first use downloads a 50 MB model.${siteProcessing||caps?.engines?.some(e=>e.available&&e.id==='photo-metric')?' For a preview in estimated metres, open “Process capture” below and approve an upload.':''}`}</p>`:`<h3>Add a photo or video.</h3><p>Use a photo for a 3D preview, or a slow walkthrough video to build a space. Files stay on your device until you approve an upload.</p>${ways}`}<div>${sources.map((s,i)=>`<div class="source-row"><button data-source="${i}">${esc(s.name)}${s.kind==='video'&&s.width&&s.height?` · ${s.width}×${s.height}`:''}${s.kind==='capture'?` · calibration for ${s.capture.frames.length} photos`:''}</button><button data-remove="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`).join('')}</div>${recoveryCard(activeSource?.reconstruction)}${captureReportCard(activeSource?.captureReport)}${activeSource?.kind==='image'?`<button class="${activeSource.visual?'':'primary '}wide" data-action="depth" ${depthAbort?'disabled':''}>${activeSource.visual?'Rebuild':'Create'} 3D preview</button><p class="micro">Runs on this device. Relative depth only; hidden surfaces are unknown.</p><button class="${activeSource.visual&&!detectAbort?'primary ':''}wide" data-action="${detectAbort?'cancel-detect':'detect'}">${detectAbort?'Cancel object detection':activeSource.visual?'Find objects in this photo':'Find objects in this photo'}</button><p class="micro" id="detect-status" role="status">Suggests names from 80 common object categories. You review them; the map is not changed.</p>`:''}${activeSource?.visual?'<button class="wide" data-action="visual-export">Download visible points (PLY) ↗</button><button class="wide" data-action="arena-cloud">Download point cloud (JSON) ↗</button>':''}${activeSource?.visual&&activeSource.reconstruction?`${proposalCard(activeSource)}`:activeSource?.visual&&activeSource.visual.origin!=='depth'?`<p class="micro">Import the matching reconstruction.json to propose a planning map from these points.</p>${calibrationCard(activeSource.visual)}`:activeSource?.visual?calibrationCard(activeSource.visual):''}${depthAbort?'<button class="wide" data-action="cancel-depth">Cancel 3D preview</button>':''}<p id="depth-status" role="status">${esc(depthStatus)}</p><details class="processing-options"><summary>Process capture · more 3D options</summary><p><a href="./api.html" data-workbench-link>processing API guide</a></p><p>A processing service can combine overlapping views into a 3D space. Check its scale and obstacles before planning a route.</p><button class="wide${!client&&siteProcessing?.available?' primary':''}" data-action="connection">${client?'Worker connection':siteProcessing?.available?'Process on BrainSNN':'Connect processing worker'}</button>${caps?`<label>Choose what to create<select id="engine"><option value="">Choose an available option</option>${caps.engines.filter(e=>e.available&&!['locate-photo','demo-replay','omniverse-pack','asbuilt-update','asbuilt-evidence','splat-repair','localization-map','motion-retarget','metric-depth-sequence','depth-pro-2'].includes(e.id)).map(e=>`<option value="${esc(e.id)}"${e.id===preferredEngine()?' selected':''}>${esc(e.label||e.id)}</option>`).join('')}</select></label><p class="micro">Building a space needs overlapping views. Object suggestions can use one photo or video. ${sources.some(s=>s.kind==='capture')?'The capture JSON and its matching original photos are sent together. Their hashes are checked locally first; the worker validates calibration and poses.':'All photo/video files in this session are sent.'}</p><label class="check"><input id="consent" type="checkbox"><span>I approve sending the selected source files to ${esc(new URL(client.base).host)} for this job.</span></label><button class="primary wide" data-action="process" ${isRemoteActive()?'disabled':''}>Process these files</button>`:''}${isMainRemoteActive()?'<button class="wide" data-action="cancel-job">Cancel upload / job</button>':''}<p id="job-status">${esc(jobStatus)}</p></details>${photo?`<details class="more-sources"><summary>Add a walkthrough video or more photos</summary>${ways}</details>`:''}<p class="note">Walk slowly around the floor, return to your start, and revisit narrow or occluded passages. Keep bystanders out of frame.</p>`;
+    p.innerHTML=`${photo?`<h3>Your photo is ready.</h3><p>${activeSource.visual?'Drag the preview to look around. You can also find and review objects in the photo.':`Make a 3D preview you can look around. Your photo stays on this device. The first use downloads a 50 MB model.${siteProcessing||caps?.engines?.some(e=>e.available&&e.id==='photo-metric')?' For a preview in estimated metres, open “Process capture” below and approve an upload.':''}`}</p>`:`<h3>Add a photo or video.</h3><p>Use a photo for a 3D preview, or a slow walkthrough video to build a space. Files stay on your device until you approve an upload.</p>${ways}`}<div>${sources.map((s,i)=>`<div class="source-row"><button data-source="${i}">${esc(s.name)}${s.kind==='video'&&s.width&&s.height?` · ${s.width}×${s.height}`:''}${s.kind==='capture'?` · calibration for ${s.capture.frames.length} photos`:''}</button><button data-remove="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`).join('')}</div>${recoveryCard(activeSource?.reconstruction)}${captureReportCard(activeSource?.captureReport)}${activeSource?.kind==='image'?`<button class="${activeSource.visual?'':'primary '}wide" data-action="depth" ${depthAbort?'disabled':''}>${activeSource.visual?'Rebuild':'Create'} 3D preview</button><p class="micro">Runs on this device. Relative depth only; hidden surfaces are unknown.</p><button class="${activeSource.visual&&!detectAbort?'primary ':''}wide" data-action="${detectAbort?'cancel-detect':'detect'}">${detectAbort?'Cancel object detection':activeSource.visual?'Find objects in this photo':'Find objects in this photo'}</button><p class="micro" id="detect-status" role="status">Suggests names from 80 common object categories. You review them; the map is not changed.</p>`:''}${activeSource?.visual?'<button class="wide" data-action="visual-export">Download visible points (PLY) ↗</button><button class="wide" data-action="arena-cloud">Download point cloud (JSON) ↗</button>':''}${activeSource?.visual&&activeSource.reconstruction?`${proposalCard(activeSource)}`:activeSource?.visual&&activeSource.visual.origin!=='depth'?`<p class="micro">Import the matching reconstruction.json to propose a planning map from these points.</p>${calibrationCard(activeSource.visual)}`:activeSource?.visual?calibrationCard(activeSource.visual):''}${depthAbort?'<button class="wide" data-action="cancel-depth">Cancel 3D preview</button>':''}<p id="depth-status" role="status">${esc(depthStatus)}</p><details class="processing-options"><summary>Process capture · more 3D options</summary><label class="check"><input id="auto-open-results" type="checkbox" ${autoOpenResults?'checked':''}><span>Open completed worker results automatically in this tab</span></label><p><a href="./api.html" data-workbench-link>processing API guide</a></p><p>A processing service can combine overlapping views into a 3D space. Check its scale and obstacles before planning a route.</p><button class="wide${!client&&siteProcessing?.available?' primary':''}" data-action="connection">${client?'Worker connection':siteProcessing?.available?'Process on BrainSNN':'Connect processing worker'}</button>${caps?`<label>Choose what to create<select id="engine"><option value="">Choose an available option</option>${caps.engines.filter(e=>e.available&&!['locate-photo','demo-replay','omniverse-pack','asbuilt-update','asbuilt-evidence','splat-repair','localization-map','motion-retarget','metric-depth-sequence','depth-pro-2'].includes(e.id)).map(e=>`<option value="${esc(e.id)}"${e.id===preferredEngine()?' selected':''}>${esc(e.label||e.id)}</option>`).join('')}</select></label><p class="micro">Building a space needs overlapping views. Object suggestions can use one photo or video. ${sources.some(s=>s.kind==='capture')?'The capture JSON and its matching original photos are sent together. Their hashes are checked locally first; the worker validates calibration and poses.':'All photo/video files in this session are sent.'}</p><label class="check"><input id="consent" type="checkbox"><span>I approve sending the selected source files to ${esc(new URL(client.base).host)} for this job.</span></label><button class="primary wide" data-action="process" ${isRemoteActive()?'disabled':''}>Process these files</button>`:''}${isMainRemoteActive()?'<button class="wide" data-action="cancel-job">Cancel upload / job</button>':''}<p id="job-status">${esc(jobStatus)}</p></details>${photo?`<details class="more-sources"><summary>Add a walkthrough video or more photos</summary>${ways}</details>`:''}<p class="note">Walk slowly around the floor, return to your start, and revisit narrow or occluded passages. Keep bystanders out of frame.</p>`;
   }else if(tab==='world'){
     p.innerHTML=`<h3>Change your space.</h3><p>Name the map, set its size, then add or select objects. Sizes and positions are in metres.</p>${world?`<label>Map name<input id="map-name" value="${esc(world.name)}" maxlength="160"></label><div class="field-row">${numericField('Width · m','floor-width',world.width,1,80,.1,!!world.floor)}${numericField('Depth · m','floor-depth',world.depth,1,80,.1,!!world.floor)}</div>${world.geometrySource?`<p class="note">Imported ${esc(world.geometrySource.kind)} geometry. The original floor polygon is preserved.</p>${world.geometrySource.warnings.map(w=>`<p class="micro">${esc(w)}</p>`).join('')}`:''}<div class="field-row">${numericField('Robot start X · m','start-x',world.start.x,0,world.width)}${numericField('Robot start Z · m','start-z',world.start.z,0,world.depth)}</div>${checkFirst(world)}<label class="check"><input id="scale-reviewed" type="checkbox" ${world.scaleReviewed?'checked':''} ${world.provenance==='generated'?'disabled':''}><span>I checked scale and critical clearances against independent measurements.</span></label><label class="check"><input id="map-reviewed" type="checkbox" ${world.mapReviewed?'checked':''} ${world.provenance==='generated'?'disabled':''}><span>I reviewed obstacles, unknown areas and the start position.</span></label><button class="wide" data-action="add-object">Add an obstacle or unknown area</button><button class="wide" data-action="save-map">Save map in this browser</button><button class="wide" data-action="map-export">Download map (JSON) ↗</button>`:'<p>Import RoomPlan or a BrainSNN floor map, or create a measured map. Visual depth alone does not establish collision geometry.</p>'}<button class="wide" data-action="new-map">Start a blank measured map</button><button class="wide" data-action="restore">Open saved map</button><p class="note">Sample dimensions are authored, not captured. Imported and changed maps must be reviewed again.</p><div id="geometry-evidence"></div>`;measurements.render($('geometry-evidence'));
   }else if(tab==='understand'){
@@ -513,8 +525,13 @@ async function runJob(engine,items,extra={},inputSources=items.filter(item=>sour
   const execution={sourceClient,sourceIds:[...new Set([...inputSources.map(sourceId),...ancestors.flatMap(binding=>binding.sourceIds||[]),...(parent?.sourceIds||[])])],sourceNames:[...new Set([...(parent?.sourceNames||[]),...ancestors.flatMap(binding=>binding.sourceNames||[]),...(inputSources.length?inputSources:items).map(source=>source.name)])],sourceId:sourceId(activeSource),viewRevision};
   jobExecution=execution;sceneWorkspace.close();sceneContext=null;bimWorkflow.clearScene();update();remoteAbort=new AbortController();const signal=remoteAbort.signal;job=null;jobStatus='Uploading approved sources…';status(jobStatus);renderPanel();
   try{
-    const uploads=[];
-    for(let i=0;i<items.length;i++)uploads.push(await sourceClient.upload(items[i].file,items[i].kind,signal,p=>{if(jobExecution!==execution||signal.aborted)return;jobStatus=`Uploading ${i+1}/${items.length}: ${Math.round(p*100)}%`;if($('job-status'))$('job-status').textContent=jobStatus;unifiedWorkspace?.refresh();}));
+    const uploads = await sourceClient.uploadBatch(items, signal, (confirmed, total) => {
+      if (jobExecution !== execution || signal.aborted) return;
+      const fraction = Math.round(100 * confirmed / total);
+      jobStatus = `Uploading ${items.length} approved file${items.length === 1 ? '' : 's'} · ${fraction}% (${(confirmed / 1024**2).toFixed(1)} / ${(total / 1024**2).toFixed(1)} MiB)`;
+      if ($('job-status')) $('job-status').textContent = jobStatus;
+      unifiedWorkspace?.refresh();
+    });
     const prepared=await sourceClient.request('/v1/jobs',{method:'POST',body:{engine,upload_ids:uploads,consent:true,...extra},signal});
     if(!/^[a-f0-9]{32}$/.test(prepared.id))throw new Error('Invalid job identifier.');
     if(signal.aborted||jobExecution!==execution){await sourceClient.request(`/v1/jobs/${prepared.id}`,{method:'DELETE'});return;}
@@ -541,8 +558,8 @@ async function checkJob(signal){
       // A capture may finish while the person is editing a different scene.
       // Keep its artifacts available through the existing checked review path,
       // without replacing the street tools or opening a modal over that scene.
-      if(!shouldOpenCompletedResult(execution,{sourceId:sourceId(activeSource),viewRevision,street:!!sandbox?.isStreet()})){
-        status('Processing finished. Your results are ready in this workspace; the view you are using is kept.');
+      if(!shouldOpenCompletedResult(execution,{sourceId:sourceId(activeSource),viewRevision,autoOpenResults,street:!!sandbox?.isStreet()})){
+        status('Processing finished. Your results are ready in Your files and results.');
         return;
       }
       setTab('evidence');const review=automaticReviewArtifact(job);
@@ -652,9 +669,59 @@ async function downloadResultArtifact(context,index){
   if(!workspaceResults.isCurrent(context))return;
   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.click();status('Download started using a short-lived ticket from this result’s original worker.');
 }
+// The survey frame consumes one verified file. Worker credentials stay in the parent workspace.
+let surveyOffer=null;
+async function openSurveyArtifact(context,index){
+  if(!workspaceResults.isCurrent(context))return;
+  const {job:sourceJob,sourceClient}=context,item=sourceJob.artifacts[index];
+  const semantic=sourceJob.engine==='registered-semantic-room';
+  const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name===(semantic?'arena-cloud.json':'mesh-quality.json'));
+  if(qualityIndex<0)throw Error('This result is missing its survey point-cloud receipt.');
+  const controller=beginWorkspacePreview('survey'),revision=viewRevision,previousTool=workbench.current;
+  const current=()=>!controller.signal.aborted&&revision===viewRevision&&workspaceResults.isCurrent(context)&&workbench.current===previousTool;
+  surveyOffer=null;
+  try{
+    status('Checking the survey cloud and its fusion receipt…');
+    const maskIndex=semantic?sourceJob.artifacts.findIndex(a=>a.name==='frame-masks.json'):-1;
+    if(semantic&&maskIndex<0)throw Error('The job did not publish its source masks.');
+    const [bytes,qualityBytes,maskBytes]=await Promise.all([sourceClient.previewArtifact(sourceJob,index,controller.signal),
+      sourceClient.previewArtifact(sourceJob,qualityIndex,controller.signal),
+      semantic?sourceClient.previewArtifact(sourceJob,maskIndex,controller.signal):null]);
+    if(!current())return;
+    if(semantic){
+      const cloud=sourceJob.artifacts[qualityIndex];
+      surveyOffer={context,revision,file:new File([qualityBytes],cloud.name,{type:'application/json'}),
+        semanticFile:new File([bytes],item.name,{type:'application/json'}),maskFile:new File([maskBytes],'frame-masks.json',{type:'application/json'}),
+        binding:{kind:'semantic-room',engine:sourceJob.engine,jobId:sourceJob.id,sha256:cloud.sha256,semanticSha256:item.sha256,metricVerified:false}};
+    }else{
+      const detail=JSON.parse(new TextDecoder().decode(qualityBytes))?.surfaceDetail?.pointCloud;
+      if(detail?.file!==item.name||detail.sha256!==item.sha256||detail.bytes!==item.size||
+          detail.units!=='m'||detail.coordinateFrame!=='right-handed-y-up'||
+          typeof detail.depthBasis!=='string'||!detail.depthBasis||typeof detail.scaleBasis!=='string'||!detail.scaleBasis)
+        throw Error('The fusion receipt does not describe this point cloud in Y-up metres.');
+      const binding={engine:sourceJob.engine,jobId:sourceJob.id,sha256:item.sha256,qualitySha256:sourceJob.artifacts[qualityIndex].sha256,
+        depthBasis:detail.depthBasis,scaleBasis:detail.scaleBasis,sourceFrameIds:detail.sourceFrameIds,metricVerified:false};
+      surveyOffer={context,revision,file:new File([bytes],item.name,{type:'application/octet-stream'}),binding};
+    }
+    openFromLink(new URLSearchParams({open:'survey-review'}));
+    const frame=$('studio-workbench-frame');
+    if(frame?.contentWindow?.location.pathname==='/world/survey-review.html')
+      frame.contentWindow.dispatchEvent(new Event('brainsnn-survey-offer'));
+    status('Survey review opened with the registered point-cloud result.');
+  }catch(error){if(current())throw error;}
+}
+function takeSurveySource(sender){
+  if(!surveyOffer||!workbench.isOpen||workbench.current!=='/world/survey-review.html'||
+      sender!==$('studio-workbench-frame')?.contentWindow||sender.location.pathname!=='/world/survey-review.html')return null;
+  const offer=surveyOffer;surveyOffer=null;
+  if(!workspaceResults.isCurrent(offer.context)||offer.revision!==viewRevision)return null;
+  return {file:offer.file,binding:offer.binding,semanticFile:offer.semanticFile,maskFile:offer.maskFile};
+}
 async function openResultArtifact(key,index){
   const context=requireResultContext(key),item=context.job.artifacts[index];
   if(!Number.isInteger(index)||!item)throw new Error('Choose an available result file.');
+  if(context.job.engine==='registered-semantic-room'&&item.name==='semantic-instances.json')return openSurveyArtifact(context,index);
+  if(context.job.engine==='registered-visual-mesh'&&item.name==='observed-points.ply')return openSurveyArtifact(context,index);
   if(['splat-repair','localization-map','motion-retarget','biomechanics','metric-depth-sequence','depth-pro-2'].includes(context.job.engine)){
     const requested=++viewRevision;artifactAbort?.abort();sceneWorkspace.close();
     await layerTools.openResult(context);if(requested===viewRevision&&workspaceResults.isCurrent(context))$('world-layer-tools').scrollIntoView({block:'start'});return;
@@ -733,7 +800,8 @@ async function openSceneArtifact(index,context=currentResultContext()){
     surfaceReview.set(sceneViewer,{job:sourceJob.id,engine:sourceJob.engine,name:item.name,bytes:item.size,sha256:item.sha256});
     $('scene-facts').replaceChildren(...sceneFacts(scene).map(text=>Object.assign(document.createElement('li'),{textContent:text})));
     if(item.name==='textured.glb'&&sourceJob.engine==='registered-visual-mesh'){
-      const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-quality.json');
+      const semantic=sourceJob.engine==='registered-semantic-room';
+  const qualityIndex=sourceJob.artifacts.findIndex(a=>a.name===(semantic?'arena-cloud.json':'mesh-quality.json'));
       const receiptIndex=sourceJob.artifacts.findIndex(a=>a.name==='visual-mesh.json');
       const sensorIndex=sourceJob.artifacts.findIndex(a=>a.name==='mesh-sensors.json');
       try{
@@ -773,6 +841,20 @@ async function openSceneArtifact(index,context=currentResultContext()){
 function renderSystems(){const q=$('system-search').value.toLowerCase().trim();const list=SYSTEMS.filter(s=>(filter==='all'||s.state===filter)&&[s.name,s.description,s.gate].join(' ').toLowerCase().includes(q));$('systems-grid').innerHTML=list.length?list.map(s=>`<article class="system-card" data-state="${s.state}"><div class="system-top"><span>${s.id} / SYSTEM</span><span>${s.state==='local'?'LOCAL TOOL':s.state==='adapter'?'WORKER / LOADER INTERFACE':s.state==='gated'?'GATED CANDIDATE':'PLANNED'}</span></div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p><p class="system-gate">${esc(s.gate)}</p>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Primary source ↗</a>`:''}</article>`).join(''):'<p class="micro">No matching systems.</p>';
   // The full catalog folds to its first rows until asked for; a search or filter always shows every match.
   const browsing=filter==='all'&&!q,more=$('systems-more');$('systems-grid').toggleAttribute('data-collapsed',browsing&&!systemsOpen);more.hidden=!browsing;more.setAttribute('aria-expanded',String(systemsOpen));more.textContent=systemsOpen?'Show fewer systems':`Show all ${list.length} systems`;}
+async function openCabinetPlacement(placement) {
+  const revision = viewRevision, intent = epoch;
+  const {cabinetExampleWorlds, cabinetCapability, cabinetGoal} = await import('./cabinet-placement.mjs');
+  const next = (await cabinetExampleWorlds())[placement];
+  if (revision !== viewRevision || intent !== epoch) return;
+  selected = 'service-cabinet';
+  goalSpot = {...cabinetGoal};
+  baseline = null;
+  apply(next);
+  applyRobotCapability(cabinetCapability);
+  await sandbox.select('map', 'simulate');
+  await action('route-spot');
+}
+
 async function showBayRoute(initialReceipt = null) {
   const gate = planningGate(world);
   if (gate) throw Error(gate);
@@ -823,8 +905,13 @@ async function action(name,value){try{
     openReviewedMapRun(world,{x,z},mapProposal,document.querySelector('[data-action="record-map-route"]'),currentRobotCapability());return;
   }
   if(name==='route-spot'&&world){const goal={x:Number($('goal-x').value),z:Number($('goal-z').value)};if(!Number.isFinite(goal.x)||!Number.isFinite(goal.z)){status('Enter the goal as x and z in metres.',true);return;}const gate=planningGate(world);if(gate){status(gate,true);setTab('world');return;}
-    let route;try{route=routeWorld(world,robot,goal);}catch(error){renderer?.setMarks({goal});status(error.message,true);return;}goalSpot=goal;invalidate();result=route;receipt=routeReceipt(world,robot,goal,route);renderer?.setResult(result);renderer?.setMarks({goal});renderer?.setCursor(.015);renderPanel();
-    status(`Route to the spot: ${route.distance.toFixed(1)} m, about ${Math.max(1,Math.round(route.travelSeconds/60))} min for this robot. A simulation on the reviewed map; no robot was moved.`);event('goal_routed',{metres:route.distance,goal,policyExecuted:false});replay();return;}
+    goalSpot=goal;
+    invalidate();
+    renderer?.setMarks({goal});
+    try{result=routeWorld(world,robot,goal);}catch(error){renderPanel();status(error.message,true);return;}
+    receipt=routeReceipt(world,robot,goal,result);renderer?.setResult(result);renderer?.setCursor(.015);renderPanel();update();
+    const duration=result.travelSeconds<60?`${Math.round(result.travelSeconds)} s`:`${(result.travelSeconds/60).toFixed(1)} min`;
+    status(`Route to the spot: ${result.distance.toFixed(1)} m, about ${duration} for this robot. A simulation on the reviewed map; no robot was moved.`);event('goal_routed',{metres:result.distance,goal,policyExecuted:false});replay();return;}
   if(name==='path-step'&&activeSource?.reconstruction){stopPathPlay();const s=$('path-scrub');s.value=String(Math.max(0,Math.min(Number(s.max),Math.round(Number(s.value))+Number(value))));pathView(activeSource,Number(s.value));renderCapturePath(activeSource);return;}
   if(name==='path-play'&&activeSource?.reconstruction){if(pathPlay){stopPathPlay();renderCapturePath(activeSource);return;}const s=$('path-scrub'),max=Number(s.max),source=activeSource;let t=Number(s.value)>=max-.01?0:Number(s.value),last=performance.now();
     const tick=now=>{if(activeSource!==source||$('visual-canvas').hidden){stopPathPlay();return;}t+=(now-last)/1000*0.8;last=now;if(t>=max){t=max;pathView(source,t);stopPathPlay();renderCapturePath(source);return;}pathView(source,t);const scrub=$('path-scrub');if(scrub)scrub.value=String(t);pathPlay.raf=requestAnimationFrame(tick);};
@@ -843,15 +930,16 @@ async function action(name,value){try{
     if(c.picking){c.picking=false;c.picks=[];visualViewer?.setMarkers([]);status('Point picking cancelled.');}
     else{c.picking=true;c.picks=[];display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);status('Tap the first end of the distance you measured.');}
     renderPanel();if(c.picking)$('visual-canvas').scrollIntoView({block:'center'});return;}
-  if(name==='metric-textured-mesh'&&activeSource?.visual){
+  if(['metric-textured-mesh','metric-semantic-room'].includes(name)&&activeSource?.visual){
+    const semantic=name==='metric-semantic-room';
     const source=activeSource,c=calibrationFor(source.visual);
     c.distance=$('measured-distance')?.value??c.distance;
-    const entry=caps?.engines?.find(e=>e.id==='registered-visual-mesh'&&e.available);
+    const entry=caps?.engines?.find(e=>e.id===(semantic?'registered-semantic-room':'registered-visual-mesh')&&e.available);
     const ancestry=sourceJobOptions(sourceBindings.get(source),client);
     if(!client||!entry||!ancestry.source_job||!multiView(source)||!measuredScale(source.visual))
       throw new Error('Open a registered reconstruction on its original connected worker and confirm a measured distance.');
     if(isRemoteActive())throw new Error('Wait for the active worker job.');
-    if(!$('mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
+    if(!$(semantic?'semantic-consent':'mesh-consent')?.checked)throw new Error('Approve the cloud upload and retained photo processing first.');
     const cloud=metricCloud(),file=new File([JSON.stringify(cloud)],'brainsnn-point-cloud.json',{type:'application/json'});
     await runJob(entry.id,[{file,kind:'cloud',name:file.name}],ancestry,[source]);return;
   }
@@ -907,7 +995,7 @@ async function action(name,value){try{
   if(name==='genesis-export'&&world){const{genesisScript,genesisFileName}=await import('./genesis-export.mjs');download(genesisFileName(world),genesisScript(world,robot,result),'text/x-python');event('genesis_export',{route:!!result,robot:robot.name||robotId});status('Genesis World test saved. Run it with Python on any computer: it prints what the robot touched.');}
   if(name==='scenario-export'&&baseline)download('brainsnn-scenarios.json',{schema:'brainsnn.comparison.v1',baseline,current:{world,result,assumptions},claim:'Scenario estimates, not measured outcomes.'});
   if(name==='add-note'){const text=$('note-text').value.trim(),s=$('note-source').value,t=Number($('note-time').value);if(!text||!Number.isFinite(t)||t<0||t>86400)throw new Error('Enter an observation and valid timestamp.');event('human_observation',{source:s===''?'reviewed map':sources[Number(s)]?.name,seconds:t,text:text.slice(0,400)});$('note-text').value='';status('Human-authored observation saved in this session.');}
-  if(name==='clear'){if(!confirm('Clear the local map, captures and observations? Remote uploads expire separately on the worker.'))return;resetProjectReview();await layerTools?.clear();workspaceResults.clear();sourceBindings=new WeakMap();sceneContext=null;artifactAbort?.abort();sceneAbort?.abort();cancelConnection();capture.stop({discard:true});await cancelRemote();depthAbort?.abort();detectAbort?.abort();artifactAbort?.abort();sceneAbort?.abort();$('scene-dialog').close();sceneViewer?.destroy();sceneViewer=null;scenePromise=null;depthStatus='';observations.clear();measurements.clear();bimWorkflow.reset({clearDrafts:true});visibleVisual=null;calibration={visual:null,picks:[],picking:false,distance:''};visualViewer?.destroy();visualViewer=null;sources.forEach(s=>URL.revokeObjectURL(s.url));sources=[];activeSource=null;events=[];baseline=null;client=null;caps=null;job=null;jobExecution=null;localStorage.removeItem('brainsnn.world.v1');apply(sampleWorld(),'Local session cleared. Authored sample restored.');setTab('world');$('worker-summary').textContent='Local planning available';$('worker-note').textContent='No model is connected.';}
+  if(name==='clear'){if(!confirm('Clear the local map, captures and observations? Remote uploads expire separately on the worker.'))return;resetProjectReview();await layerTools?.clear();workspaceResults.clear();sourceBindings=new WeakMap();sceneContext=null;artifactAbort?.abort();sceneAbort?.abort();cancelConnection();capture.stop({discard:true});await cancelRemote();depthAbort?.abort();detectAbort?.abort();artifactAbort?.abort();sceneAbort?.abort();$('scene-dialog').close();sceneViewer?.destroy();sceneViewer=null;scenePromise=null;depthStatus='';observations.clear();measurements.clear();bimWorkflow.reset({clearDrafts:true});visibleVisual=null;calibration={visual:null,picks:[],picking:false,distance:''};visualViewer?.destroy();visualViewer=null;sources.forEach(s=>URL.revokeObjectURL(s.url));sources=[];activeSource=null;events=[];baseline=null;client=null;caps=null;job=null;jobExecution=null;setAutoOpenResults(true);localStorage.removeItem('brainsnn.world.v1');apply(sampleWorld(),'Local session cleared. Authored sample restored.');setTab('world');$('worker-summary').textContent='Local planning available';$('worker-note').textContent='No model is connected.';}
 }catch(e){status(e.message,true);}}
 $('panel').addEventListener('click',e=>{const box=e.target.closest?.('#located-photo');if(box)tapPhoto(e,box);});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -934,6 +1022,7 @@ const PICKERS=['files','video-file','phone-camera','native-capture-files'],NO_FI
 document.addEventListener('cancel',e=>{if(PICKERS.includes(e.target?.id))status(NO_FILE,true);},true);
 document.addEventListener('input',e=>{if(e.target.id==='path-scrub'&&activeSource?.reconstruction){stopPathPlay();pathView(activeSource,Number(e.target.value));}});
 document.addEventListener('change',e=>{const id=e.target.id,v=e.target.value;if(id==='locate-file'){const file=e.target.files?.[0];e.target.value='';if(file)void locatePhoto(file);return;}if(PICKERS.includes(id)){if(!e.target.files?.length){status(NO_FILE,true);return;}void addFiles(e.target.files,{nativeCapture:id==='native-capture-files'});return;}if(id==='objects'){selected=v;renderInspector();return;}
+  if(id==='auto-open-results'){setAutoOpenResults(e.target.checked);return;}
   if(id==='robot'){chooseRobot(v);return;}
   if(id==='goal-x'||id==='goal-z'){goalSpot={x:Number($('goal-x').value),z:Number($('goal-z').value)};return;}
   if(id.startsWith('robot-')){const k=id.slice(6),next=Number(v),range={width:[.1,5],depth:[.1,5],speed:[.01,3],margin:[0,2]}[k];if(!range||!Number.isFinite(next)||next<range[0]||next>range[1]){status('Robot parameter is outside the supported range.',true);renderPanel();return;}if(robotCapability){try{const candidate=clone(robotCapability);if(k==='speed')candidate.limits.speedMps=next;else if(k==='margin')candidate.marginM=next;else candidate.body[k]=next;candidate.basis='user-entered';candidate.source={...candidate.source,physicalModelMatched:false};candidate.evidence=[...candidate.evidence.slice(-63),{kind:'user-entered',field:k,note:'Edited in the map planner; previous parameter qualification must be checked again.'}];robotCapability=normalizeRobotCapability(candidate);}catch(error){status(error.message+' Review drivetrain settings in Test your robot.',true);renderPanel();return;}}robot[k]=next;invalidate();renderer?.setRobot(robot);if(dropStaleWhatIf())renderPanel();layerTools?.refresh();return;}
@@ -1084,6 +1173,7 @@ layerTools=mountWorldLayerTools({root:$('world-layer-tools'),
 // One studio: the bar reaches every tool, and separate tool pages open in the workbench beside the world.
 const workbench=createWorkbench({
   root:$('studio-workbench'),
+  onClose:()=>{surveyOffer=null;},
   onOpenLink:params=>openFromLink(params),
   onCapture:id => id ? receiveCaptureHandoff(id) : showWorkspaceTab('capture'),
 });
@@ -1139,6 +1229,13 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
 function openFromLink(params,{focus=true}={}){
+  const placement = params.get('cabinetPlacement');
+  if (['wall','aisle'].includes(placement)) {
+    if (world && JSON.stringify(world) !== JSON.stringify(sampleWorld()) && !confirm('Replace the current planning map and robot with the authored service bay and cart?')) return;
+    workbench.hide({restoreFocus:false});
+    void openCabinetPlacement(placement).catch(error => status(error.message,true));
+    return;
+  }
   const wanted=findToolBySlug(playgroundChapters,params.get('open'));
   const area=areaFromQuery(params.get('area'));
   if(wanted&&isWorkbenchPage(wanted.feature.target))return workbench.show(wanted.feature,wanted.chapter,$('studio-search-open'));
@@ -1147,7 +1244,7 @@ function openFromLink(params,{focus=true}={}){
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
-window.brainsnnWorkspace=Object.freeze({compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
+window.brainsnnWorkspace=Object.freeze({takeSurveySource,compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
 // The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
@@ -1170,6 +1267,8 @@ mountMissions({button:$('studio-missions-open'),studio:studioBar,viewport:$('vie
 // A local handoff opens Capture even when a shared Street route is also present.
 // Do not start a competing lazy Street activation before the file is received.
 if(handoffId)void receiveCaptureHandoff(handoffId);
+else if(['wall','aisle'].includes(new URLSearchParams(location.search).get('cabinetPlacement')))
+  void openCabinetPlacement(new URLSearchParams(location.search).get('cabinetPlacement')).catch(error => status(error.message,true));
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
 else {
   const entry = new URLSearchParams(location.search);

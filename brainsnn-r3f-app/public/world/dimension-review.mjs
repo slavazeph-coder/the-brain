@@ -3,7 +3,9 @@ import {frameBounds, STRIDE, ARENA_MAX_POINTS} from './visual-geometry.mjs';
 
 export const DIMENSION_SCHEMA = 'brainsnn.dimension-checks.v1';
 export const DIMENSION_REPORT_SCHEMA = 'brainsnn.scene-measurements.v1';
+const DEFAULT_TOLERANCE = Object.freeze({absoluteMeters:.05, relative:.02});
 const MAX_CHECKS = 64, MAX_BYTES = 64 * 1024, SHA = /^[a-f0-9]{64}$/;
+export const MAX_ORDERED_SURVEY_POINTS = 100000;
 const clone = value => JSON.parse(JSON.stringify(value));
 const fail = message => { throw new Error(message); };
 const exact = (value, keys, name) => {
@@ -17,8 +19,9 @@ const text = (value, limit, name, empty=false) => {
   if (typeof value !== 'string' || [...value].length > limit || (!empty && !value.trim()) || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value)) fail(`Invalid ${name}.`);
   return value;
 };
-function cloudPoints(cloud) {
-  if (!cloud || cloud.units !== 'm' || cloud.coordinateFrame !== 'right-handed-y-up' || !Array.isArray(cloud.points) || cloud.points.length < 1 || cloud.points.length > ARENA_MAX_POINTS) fail('Use a metric point cloud with 1 to 50,000 ordered points.');
+function cloudPoints(cloud, maxPoints = ARENA_MAX_POINTS) {
+  if (!Number.isSafeInteger(maxPoints) || maxPoints < 1 || maxPoints > MAX_ORDERED_SURVEY_POINTS) fail('Invalid ordered point limit.');
+  if (!cloud || cloud.units !== 'm' || cloud.coordinateFrame !== 'right-handed-y-up' || !Array.isArray(cloud.points) || cloud.points.length < 1 || cloud.points.length > maxPoints) fail(`Use a metric point cloud with 1 to ${maxPoints.toLocaleString('en-US')} ordered points.`);
   for (const row of cloud.points) {
     if (!Array.isArray(row) || row.length !== 6) fail('Each point needs XYZ and RGB.');
     row.forEach((v, i) => number(v, i < 3 ? -1e7 : 0, i < 3 ? 1e7 : 255, 'Point value'));
@@ -26,8 +29,8 @@ function cloudPoints(cloud) {
   return cloud.points;
 }
 /** Exact wire format shared with robotics/world_worker/measurement_check.py. */
-export async function pointsSHA256(cloud) {
-  const points = cloudPoints(cloud), prefix = new TextEncoder().encode('brainsnn.dimension-points.v1\0right-handed-y-up\0m\0');
+export async function pointsSHA256(cloud, {maxPoints = ARENA_MAX_POINTS} = {}) {
+  const points = cloudPoints(cloud, maxPoints), prefix = new TextEncoder().encode('brainsnn.dimension-points.v1\0right-handed-y-up\0m\0');
   const bytes = new Uint8Array(prefix.length + points.length * 48), data = new DataView(bytes.buffer);
   bytes.set(prefix); let at = prefix.length;
   for (const row of points) for (const value of row) { data.setFloat64(at, value, true); at += 8; }
@@ -82,12 +85,43 @@ function checkedReadings(readings, points) {
   }
   return clone(readings);
 }
-export async function measurementContract(cloud, readings, tolerance={absoluteMeters:.05, relative:.02}) {
+export async function measurementContract(cloud, readings, tolerance=DEFAULT_TOLERANCE) {
   const points = cloudPoints(cloud), checks = checkedReadings(readings, points);
   const result = {schema:DIMENSION_SCHEMA, cloudPointsSha256:await pointsSHA256(cloud), coordinateFrame:'right-handed-y-up', units:'m', tolerance:toleranceValue(tolerance), checks};
   if (new TextEncoder().encode(JSON.stringify(result)).length > MAX_BYTES) fail('Reference evidence exceeds 64 KiB.');
   return result;
 }
+function withinTolerance(error, limit) {
+  return error <= limit || Math.abs(error-limit) <= Math.max(1e-12,1e-12*Math.max(error,limit));
+}
+
+/** Compare a validated reading to the exact metric cloud used for the handoff. */
+export function compareDimensionSpan(cloud, check, tolerance=DEFAULT_TOLERANCE) {
+  const [a,b] = check.pointIndices.map(index => cloud.points[index]);
+  const reconstructed = Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+  const absoluteError = Math.abs(reconstructed-check.distanceMeters);
+  const limit = Math.max(tolerance.absoluteMeters, tolerance.relative*check.distanceMeters);
+  return {reconstructed, absoluteError, limit, within:withinTolerance(absoluteError,limit)};
+}
+
+function bindOriginalReadings(report, cloud) {
+  const contract = cloud.measurementChecks;
+  exact(contract, ['schema','cloudPointsSha256','coordinateFrame','units','tolerance','checks'], 'source reference contract');
+  if (contract.schema !== DIMENSION_SCHEMA || contract.cloudPointsSha256 !== report.source.cloudPointsSha256 ||
+      contract.coordinateFrame !== report.coordinateFrame || contract.units !== report.units) fail('The source reference contract belongs to another cloud.');
+  const policy = toleranceValue(contract.tolerance);
+  if (policy.absoluteMeters !== report.tolerance?.absoluteMeters || policy.relative !== report.tolerance?.relative) fail('The report changed the original tolerance.');
+  const submitted = checkedReadings(contract.checks,cloud.points);
+  if (submitted.length !== report.checks.length) fail('The report did not retain every original reading.');
+  const rowsById = new Map(report.checks.map(row=>[row.id,row]));
+  for (const reading of submitted) {
+    const row = rowsById.get(reading.id);
+    if (!row || Object.keys(reading).some(key => key === 'pointIndices'
+      ? !Array.isArray(row.pointIndices) || row.pointIndices.length !== 2 || reading.pointIndices.some((v,i)=>v!==row.pointIndices[i])
+      : reading[key] !== row[key])) fail('The report changed an original reference reading.');
+  }
+}
+
 export function reportStatusText(report) {
   const labels = {'no-held-out':'No independent check yet', 'within-requested-tolerance':'Held-out spans meet your tolerance', 'outside-requested-tolerance':'A held-out span needs attention'};
   return labels[report?.status] || 'Dimensional evidence unavailable';
@@ -103,8 +137,9 @@ export async function validateMeasurementReport(report, cloud=null, sceneArtifac
   if (!Array.isArray(report.checks) || report.checks.length > MAX_CHECKS || !Array.isArray(report.dimensions) || report.dimensions.length > 1024) fail('Dimensional report exceeds supported limits.');
   if (report.checks.length && !report.tolerance) fail('Dimensional report has no tolerance policy.');
   const policy = report.tolerance === null ? null : toleranceValue(report.tolerance);
+  if (cloud?.measurementChecks != null) bindOriginalReadings(report,cloud);
   let passing = 0, heldOut = 0, calibration = 0;
-  const ids = new Set();
+  const ids = new Set(), pairs = new Set();
   for (const row of report.checks) {
     text(row.id, 64, 'check ID'); text(row.label, 120, 'check label');
     if (ids.has(row.id)) fail('Dimensional report has duplicate readings.'); ids.add(row.id);
@@ -113,12 +148,17 @@ export async function validateMeasurementReport(report, cloud=null, sceneArtifac
     for (const key of ['absoluteErrorMeters', 'relativeError', 'requestedToleranceMeters', 'uncertaintyMeters']) number(row[key], 0, 4e10, key);
     number(row.signedErrorMeters, -4e7, 4e7, 'Signed error');
     if (Math.abs(row.signedErrorMeters - (row.cloudDistanceMeters - row.distanceMeters)) > 1e-8 || Math.abs(row.absoluteErrorMeters - Math.abs(row.cloudDistanceMeters - row.distanceMeters)) > 1e-8 || Math.abs(row.relativeError - row.absoluteErrorMeters / row.distanceMeters) > 1e-8 || Math.abs(row.requestedToleranceMeters - Math.max(policy.absoluteMeters, policy.relative * row.distanceMeters)) > 1e-8) fail('Dimensional check arithmetic is inconsistent.');
-    const within = row.absoluteErrorMeters <= row.requestedToleranceMeters || Math.abs(row.absoluteErrorMeters-row.requestedToleranceMeters) <= Math.max(1e-12,1e-12*Math.max(row.absoluteErrorMeters,row.requestedToleranceMeters));
+    const within = withinTolerance(row.absoluteErrorMeters,row.requestedToleranceMeters);
     if (within !== row.withinRequestedTolerance) fail('Dimensional check result disagrees with its tolerance.');
+    if (!Array.isArray(row.pointIndices) || row.pointIndices.length !== 2 ||
+        row.pointIndices.some(i=>!Number.isSafeInteger(i) || i<0 || (cloud && i>=cloud.points.length)) ||
+        row.pointIndices[0] === row.pointIndices[1]) fail('Invalid endpoints in the dimensional report.');
+    const pairKey = [...row.pointIndices].sort((a,b)=>a-b).join(',');
+    if (pairs.has(pairKey)) fail('The dimensional report repeats a point pair.');
+    pairs.add(pairKey);
     if (cloud) {
-      if (!Array.isArray(row.pointIndices) || row.pointIndices.length !== 2 || row.pointIndices.some(i => !Number.isInteger(i) || i < 0 || i >= cloud.points.length)) fail('Dimensional report point references are missing.');
-      const actual = Math.hypot(...cloud.points[row.pointIndices[0]].slice(0,3).map((v,j)=>v-cloud.points[row.pointIndices[1]][j]));
-      if (Math.abs(actual-row.cloudDistanceMeters)>1e-8) fail('Dimensional report distances do not match the cloud.');
+      const actual = compareDimensionSpan(cloud,row,policy).reconstructed;
+      if (actual<=1e-6 || Math.abs(actual-row.cloudDistanceMeters)>1e-8) fail('Dimensional report distances do not match the cloud.');
     }
     if (row.role === 'held-out') { heldOut++; if (within) passing++; } else calibration++;
   }

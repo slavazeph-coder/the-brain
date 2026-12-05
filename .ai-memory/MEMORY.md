@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
+
 → [Impact and skill comparison](../docs/world-simulation-comparison.md) — Dec 4: exact matched nodal solver-result playback, repeatable simulation-only docking training and cross-body held-out evaluation.
 
 → [Field evidence in World Builder](../docs/world-field-review.md) — Dec 3: #365 merged. Field import and whole-scan screening checked against PCL LMS400, TUM Freiburg, Stereolabs Sofa and Stanford Bunny. The [one-frame SVO exporter](../docs/world-zed-depth.md) preserves the original frame arrays and recording hash. Genuine ZED SDK/GPU playback still needs an operator run.

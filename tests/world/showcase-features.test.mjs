@@ -70,6 +70,8 @@ test('the tour offers the showroom, simulated senses, robot task and saved proje
   const places = new Map([
     ['#showroom', 'capture'],
     ['/world/sense-trial.html', 'robot'],
+    ['/world/robot-handshake.html', 'robot'],
+    ['/world/refill-bay.html', 'robot'],
     ['/world/projects.html', 'share'],
   ]);
   for (const [target, expected] of places) {

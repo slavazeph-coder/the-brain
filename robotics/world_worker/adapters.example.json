@@ -306,5 +306,25 @@
       "--depth-model",
       "/absolute/path/to/depth-anything-v2-small/onnx/model.onnx"
     ]
+  },
+  {
+    "id": "registered-semantic-room",
+    "label": "Objects across registered camera views (private CPU operator)",
+    "enabled": false,
+    "license_reviewed": false,
+    "input_kinds": [
+      "cloud"
+    ],
+    "max_inputs": 1,
+    "timeout_seconds": 900,
+    "source_job": true,
+    "command": [
+      "/absolute/path/to/mask-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/semantic_room_job.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--weights",
+      "/absolute/path/to/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth"
+    ]
   }
 ]

@@ -18,6 +18,7 @@
 .scan-workshop .viewer-controls > *, .scan-workshop input, .scan-workshop select { max-width: 100%; min-width: 0; }
 .scan-workshop .viewer-controls { flex-wrap: wrap; }
 .scan-workshop .statusbar { overflow-wrap: anywhere; }
+.fixture-preview :is(.scan-start, #scan-formats, #remove, label:has(#point-size)) { display: none; }
 html[data-reading-size=large] .scan-workshop { --scan-type: 1.16rem; }
 html[data-contrast=more] .scan-workshop :is(label, p, small, summary) { color: #fff; }
 @media(max-width: 550px) {

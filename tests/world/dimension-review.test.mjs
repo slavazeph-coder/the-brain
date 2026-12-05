@@ -108,3 +108,56 @@ test('the same point cloud cannot borrow a dimensional report from a stale scene
   await assert.rejects(validateMeasurementReport(report,c,sceneSha),/another scene artifact/);
   assert.equal((await validateMeasurementReport(report,c)).status,'within-requested-tolerance');
 });
+
+test('75 m synthetic calibration and three independent spans retain the failed cross-check', async () => {
+  const landmarks = visual([
+    [0,0,0,100,0,0], [30,0,0,90,0,0], [0,0,2,80,0,0],
+    [30,0,2,70,0,0], [0,4,0,60,0,0],
+  ]);
+  const metric = toArenaCloud(landmarks, {metresPerUnit:75/30, measurement:{distance:75,span:30}});
+  const span = reading({id:'main',role:'calibration',pointIndices:[0,1],distanceMeters:75});
+  metric.measurementChecks = await measurementContract(metric,[span]);
+  assert.equal((await validateMeasurementReport(reportFromPython(metric),metric)).status,'no-held-out');
+
+  const checks = [span, reading({id:'near-deck',pointIndices:[0,2],distanceMeters:5}),
+    reading({id:'far-deck',pointIndices:[1,3],distanceMeters:5}),
+    reading({id:'height',pointIndices:[0,4],distanceMeters:10.5})];
+  metric.measurementChecks = await measurementContract(metric,checks);
+  const report = await validateMeasurementReport(reportFromPython(metric),metric);
+  assert.equal(report.status,'outside-requested-tolerance');
+  assert.equal(report.summary.heldOutCount,3);
+  assert.equal(report.summary.heldOutWithinTolerance,2);
+  assert.equal(report.summary.heldOutMaxAbsoluteErrorMeters,.5);
+  assert.equal(report.scale.metresPerUnit,2.5);
+});
+
+test('report must retain the submitted calibration role, tolerance and all original readings', async () => {
+  const c=cloud();
+  c.measurementChecks=await measurementContract(c,[reading({role:'calibration'})]);
+  const original=reportFromPython(c);
+  const changedRole=structuredClone(original);
+  changedRole.checks[0].role='held-out';
+  Object.assign(changedRole.summary,{calibrationCount:0,heldOutCount:1,heldOutWithinTolerance:1});
+  changedRole.status='within-requested-tolerance';
+  await assert.rejects(validateMeasurementReport(changedRole,c),/changed an original reference/);
+  for (const edit of [
+    r=>{r.tolerance.relative=.9;r.checks[0].requestedToleranceMeters=2.7;},
+    r=>{r.checks=[];r.summary.calibrationCount=0;},
+    r=>{r.checks[0].instrument='Different instrument';},
+  ]) {
+    const report=structuredClone(original);
+    edit(report);
+    await assert.rejects(validateMeasurementReport(report,c),/original/);
+  }
+});
+
+test('a report with an external check file cannot reuse its calibration endpoints for validation', async () => {
+  const c=cloud();
+  c.measurementChecks=await measurementContract(c,[reading({role:'calibration'})]);
+  const report=reportFromPython(c);
+  delete c.measurementChecks;
+  report.checks.push({...report.checks[0],id:'copy',role:'held-out',pointIndices:[1,0]});
+  report.status='within-requested-tolerance';
+  Object.assign(report.summary,{heldOutCount:1,heldOutWithinTolerance:1});
+  await assert.rejects(validateMeasurementReport(report,c),/repeats a point pair/);
+});
