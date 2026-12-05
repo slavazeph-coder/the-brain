@@ -296,9 +296,9 @@ def validate_layer_inputs(engine, checked, source_job):
     """Reject incomplete layer combinations before reserving any compute job."""
     kinds = sorted(kind for kind, _ in checked)
     data = dict(checked)
-    if engine == 'registered-visual-mesh':
+    if engine in ('registered-visual-mesh', 'registered-semantic-room'):
         if kinds != ['cloud'] or source_job is None:
-            raise HTTPException(422, 'A visual mesh requires one measured camera cloud and its completed source job.')
+            raise HTTPException(422, 'This engine requires one measured camera cloud and its completed source job.')
     elif engine == 'splat-repair':
         if kinds != ['repair', 'splat']:
             raise HTTPException(422, 'Splat repair requires one splat and one repair request.')

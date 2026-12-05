@@ -210,3 +210,23 @@ test('opening draft history retains at most twelve exact scenes',async t=>{
   await h.show(binding(2));assert(hasDraft(h),'twelve most recent drafts remain');
   h.workflow.reset({clearDrafts:true});await h.show(binding(13));assert(!hasDraft(h));
 });
+
+test('local 3D span review shows metric residuals before a worker is connected',async t=>{
+  const h=harness(t);
+  h.context.entry=null;
+  h.workflow.startPicking();h.workflow.pick(0);h.workflow.pick(2);h.fillReading();
+  h.field('dimension-distance').value='3.5';
+  await h.workflow.addReading();
+  const {source,scale,calibration}=h.context;
+  const result=h.workflow.captureHTML(source,scale,calibration,null);
+  assert.match(result,/3.500 m reference · 3.000 m in cloud/);
+  assert.match(result,/50.0 cm difference · 7.0 cm tolerance · outside tolerance/);
+  await assert.rejects(h.workflow.attach(structuredClone(h.data.cloud)),/Reconnect/);
+  h.context.entry={dimension_checks:true};
+  const attached=await h.workflow.attach(structuredClone(h.data.cloud));
+  assert.equal(attached.measurementChecks.checks[0].role,'held-out');
+  assert.equal(Object.hasOwn(attached.measurementChecks.checks[0],'preview'),false);
+  const reset=h.workflow.captureHTML(source,{...scale,metresPerUnit:2},calibration,h.context.entry);
+  assert.match(reset,/No independent checks yet/);
+  assert.doesNotMatch(reset,/50.0 cm difference/);
+});

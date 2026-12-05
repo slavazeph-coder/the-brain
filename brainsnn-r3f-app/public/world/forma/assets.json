@@ -1,0 +1,97 @@
+{
+  "schema": "brainsnn.forma-assets.v1",
+  "generator": {
+    "name": "forma-3d",
+    "version": "0.4.5"
+  },
+  "assets": [
+    {
+      "id": "service-cabinet",
+      "provenance": "authored",
+      "dimensionsMm": {
+        "width": 900,
+        "depth": 600,
+        "height": 1800
+      },
+      "source": {
+        "file": "scripts/world-forma/models/service-cabinet.forma",
+        "bytes": 829,
+        "sha256": "953f0b389e9de073c259bd5ca31b79fc13843c561cb8bb445a2ce8a9d71a6499"
+      },
+      "outputs": {
+        "glb": {
+          "file": "service-cabinet.glb",
+          "bytes": 12548,
+          "sha256": "6d600e571f718908a1ec6b79209f10f9f62af2b7914f6900a6d50c237138262e"
+        },
+        "png": {
+          "file": "service-cabinet.png",
+          "bytes": 25967,
+          "sha256": "a996d9a46e6512d1a82b17d3bc298345169f35678841717378128e4ce881476e"
+        }
+      }
+    },
+    {
+      "id": "landscape-cradle",
+      "provenance": "authored",
+      "dimensionsMm": {
+        "width": 194,
+        "depth": 78,
+        "height": 40
+      },
+      "source": {
+        "file": "scripts/world-forma/models/landscape-cradle.forma",
+        "bytes": 766,
+        "sha256": "f69e6f98145b1fbb3ad7cf84a8a60ad0a39a93a5147c7d28d907c110c022bcf1"
+      },
+      "outputs": {
+        "glb": {
+          "file": "landscape-cradle.glb",
+          "bytes": 28748,
+          "sha256": "c52478f6a1d0bb5e5a683b2bea8f2e27bb1c1496c9814ab66d95ffe7b0c35e8e"
+        },
+        "3mf": {
+          "file": "landscape-cradle.3mf",
+          "bytes": 55179,
+          "sha256": "138edd11c61040fd2deed526668ff3c4f1d5c57af96e2f6d4d6b9b54485f116a"
+        },
+        "png": {
+          "file": "landscape-cradle.png",
+          "bytes": 34793,
+          "sha256": "07e40dd46e57213866d931a72be55da074e063bfa077a06c57e7e8ab0646eeb1"
+        }
+      }
+    },
+    {
+      "id": "accessory-bay",
+      "provenance": "authored",
+      "dimensionsMm": {
+        "width": 100,
+        "depth": 76,
+        "height": 14
+      },
+      "source": {
+        "file": "scripts/world-forma/models/accessory-bay.forma",
+        "bytes": 942,
+        "sha256": "8465bbe433afde87ee7d29e7742ef55adbc8efa4236bb75f565a882c5aa72a51"
+      },
+      "outputs": {
+        "glb": {
+          "file": "accessory-bay.glb",
+          "bytes": 49716,
+          "sha256": "4284a57dc7821f2b0634f659bcbb2a19d40826c9d7aa076eb9ec8fc74a87f5a9"
+        },
+        "3mf": {
+          "file": "accessory-bay.3mf",
+          "bytes": 99179,
+          "sha256": "48c74fe4661ac9d6ad5b0f10216c4226f0f1ac62ed6bbc1d6f6d2913cdfcf24c"
+        },
+        "png": {
+          "file": "accessory-bay.png",
+          "bytes": 31601,
+          "sha256": "7282c9917176d689779e00f2149644792ddb873e176d22270abb78ee71363217"
+        }
+      }
+    }
+  ]
+}

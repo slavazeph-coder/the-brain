@@ -29,6 +29,8 @@ test('history eviction and clearing invalidate in-flight context references',()=
 test('a late completion cannot replace another selected source or map view',()=>{
   const start={sourceId:'source-a',viewRevision:1};
   assert.equal(shouldOpenCompletedResult(start,{...start,street:false}),true);
+  assert.equal(shouldOpenCompletedResult(start,{...start,autoOpenResults:false}),false);
+  assert.equal(shouldOpenCompletedResult(start,{...start,autoOpenResults:true}),true);
   assert.equal(shouldOpenCompletedResult(start,{sourceId:'source-b',viewRevision:1}),false);
   assert.equal(shouldOpenCompletedResult(start,{...start,viewRevision:2}),false);
   assert.equal(shouldOpenCompletedResult(start,{...start,street:true}),false);

@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   MAX_CAMERA_KEYFRAMES, MAX_CAMERA_DURATION, MAX_CAMERA_PATH_BYTES,
   createCameraPath, validateCameraPath, parseCameraPath, serializeCameraPath,
-  sampleCameraPath, cameraPathReceipt,
+  sampleCameraPath, cameraPathReceipt, createCameraPathPlayback,
 } from '../../brainsnn-r3f-app/public/world/camera-path.mjs';
+import { run } from '../../brainsnn-r3f-app/public/world/robot-handshake/handshake.js';
+import { createHandshakeEvidence, summarizeHandshakeEvidence } from '../../brainsnn-r3f-app/public/world/robot-handshake/evidence.js';
 
 const source = { name: 'room.ply', bytes: 176, sha256: 'a'.repeat(64) };
 const view = (time, eye = [0, 1, 5], target = [0, 1, 0], fov = 60) => ({ time, eye, target, fov });
@@ -157,13 +159,60 @@ test('untrusted imports cannot promote provenance, scale, collision or physical 
 });
 
 test('JSON size is checked before parse and multibyte text counts bytes', () => {
-  assert.equal(MAX_CAMERA_PATH_BYTES, 128 * 1024);
-  assert.throws(() => parseCameraPath('x'.repeat(MAX_CAMERA_PATH_BYTES + 1)), /128 KiB/);
-  assert.throws(() => parseCameraPath('é'.repeat(MAX_CAMERA_PATH_BYTES / 2 + 1)), /128 KiB/);
+  assert.equal(MAX_CAMERA_PATH_BYTES, 1024 * 1024);
+  assert.throws(() => parseCameraPath('x'.repeat(MAX_CAMERA_PATH_BYTES + 1)), /1 MiB/);
+  assert.throws(() => parseCameraPath('é'.repeat(MAX_CAMERA_PATH_BYTES / 2 + 1)), /1 MiB/);
   assert.throws(() => parseCameraPath('{broken'), /not valid JSON/);
   assert.throws(() => parseCameraPath('null'), /version 1/);
   const tooMany = clone(path()); tooMany.keyframes = Array.from({ length: 1000 }, (_, i) => view(i));
   assert.throws(() => validateCameraPath(tooMany), /1–32/);
+});
+
+test('named stops retain the full portable run and sample a detached cue at segment boundaries', () => {
+  const evidence = createHandshakeEvidence(run({scenario:'delayed'}));
+  const expected = summarizeHandshakeEvidence(evidence);
+  const frames = [
+    {...view(0), shot:{name:'  Entrance  '}},
+    {...view(2), shot:{name:'Cart handoff', note:'Review the simulated delay.', handshake:evidence}},
+    view(5),
+  ];
+  const checked = path({keyframes:frames});
+  assert.deepEqual(parseCameraPath(serializeCameraPath(checked), {source}), checked);
+  const receipt = cameraPathReceipt(checked);
+  assert.deepEqual(receipt.keyframes[1].shot.handshake, evidence);
+  assert.ok(receipt.limitations.some(line => line.includes('simulated handshake')));
+  assert.equal(checked.keyframes[0].shot.name, 'Entrance');
+  assert.ok(!Object.hasOwn(checked.keyframes[2], 'shot'));
+  evidence.pulses.sentMs[1] = 9000;
+  assert.notEqual(checked.keyframes[1].shot.handshake.pulses.sentMs[1], 9000);
+  const playback = createCameraPathPlayback(checked);
+  assert.equal(playback.shotAt(-2).name, 'Entrance');
+  assert.equal(playback.shotAt(1.999).handshake, null);
+  const cue = playback.shotAt(2);
+  assert.equal(cue.name, 'Cart handoff');
+  assert.equal(cue.handshake.outcome, 'FAIL');
+  assert.equal(cue.handshake.medianDelayMs, expected.medianDelayMs);
+  assert.equal(cue.handshake.comparableChannels, expected.comparableChannels);
+  assert.equal(playback.shotAt(4.999).index, 1);
+  assert.equal(playback.shotAt(5).handshake, null);
+  assert.equal(playback.shotAt(20).index, 2);
+  assert.throws(() => playback.shotAt(NaN), /finite/);
+  assert.equal(playback.sample(2).shot, undefined);
+  receipt.keyframes[1].shot.handshake.pulses.receivedMs[0] = 0;
+  checked.keyframes[1].shot.name = 'Edited after preparing playback';
+  assert.equal(playback.shotAt(3).name, 'Cart handoff');
+});
+
+test('unreadable shot data and externally supplied verdicts are rejected', () => {
+  const evidence = createHandshakeEvidence(run({scenario:'jitter'}));
+  for (const shot of [null, {note:42}, {name:'a'.repeat(73)}, {note:'x'.repeat(241)}, {name:'\u0000'},
+    {note:'\u202ePASS'}, {handshake:{...evidence,physicalRobotValidated:true}}, {handshake:{outcome:'PASS'}},
+    {name:'Missing receipt',handshake:null}, {name:'Camera pose',locationVerified:true}]) {
+    assert.throws(() => path({keyframes:[{...view(0), shot}]}));
+  }
+  const plain = path();
+  assert.ok(plain.keyframes.every(frame => !Object.hasOwn(frame,'shot')));
+  assert.equal(createCameraPathPlayback(plain).shotAt(0).handshake,null);
 });
 
 test('malformed source, quaternion and declared duration fail closed', () => {
@@ -189,4 +238,32 @@ test('receipt retains exact camera evidence and cannot mutate the live path', ()
   assert.notEqual(p.keyframes[0].eye[0], 999); assert.equal(p.source.sha256, source.sha256);
   const sample = sampleCameraPath(p, 0); sample.eye[0] = 777;
   assert.notEqual(p.keyframes[0].eye[0], 777);
+});
+
+
+test('refill evidence stays detached and recalculates decisions in its original time and frame', () => {
+  const refill = {
+    schema:'brainsnn-refill-run/v1', origin:'recorded', site:'Test bench', referenceId:'Fixture', targetBay:'Bay 2', atMs:1000,
+    references:{fillMin:80, fillMax:120, referenceTempC:20, tempToleranceC:2, vocMaxDelta:30},
+    observations:[{id:'sample', instrument:'switch', calibration:'Fixture', source:'dock', sense:'touch', bay:'Bay 2', atMs:998, value:{seated:false}}],
+    pose:{frame:'surveyed-test-frame', position:[0,1,2]},
+    decision:{status:'ready'},
+  };
+  const recorded = path({keyframes:[{...view(0),shot:{refill}}, view(3)]});
+  const detached = parseCameraPath(serializeCameraPath(recorded));
+  assert.deepEqual(detached.keyframes[0].shot.refill, refill);
+  assert.equal(detached.physicalRobotValidated, false);
+  assert.ok(cameraPathReceipt(detached).limitations.some(text => text.includes('sample coordinates')));
+  refill.observations[0].value.seated = true;
+  assert.equal(detached.keyframes[0].shot.refill.observations[0].value.seated, false);
+  const cue = createCameraPathPlayback(detached).shotAt(0).refill;
+  assert.equal(cue.status, 'retry');
+  assert.equal(cue.origin, 'recorded');
+  assert.equal(cue.atMs, 1000);
+  assert.equal(cue.count, 1);
+  assert.ok(cue.requests.length);
+  assert.ok(!Object.hasOwn(createCameraPathPlayback(detached).shotAt(3), 'refill'));
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill,handshake:{}}}]}), /one encounter/);
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill:{...refill,origin:'validated'}}}]}), /origin/i);
+  assert.throws(() => path({keyframes:[{...view(0),shot:{refill:{...refill,log:'x'.repeat(MAX_CAMERA_PATH_BYTES)}}}]}), /1 MiB/);
 });

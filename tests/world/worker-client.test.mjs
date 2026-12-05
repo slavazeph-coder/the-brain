@@ -186,3 +186,56 @@ test('artifact indices are bounded by the worker manifest limit before any reque
   await assert.rejects(client.download(id,MAX_ARTIFACTS-1),/stop after the ticket request/);
   assert.deepEqual(bodies,[{artifact:MAX_ARTIFACTS-1}]);
 });
+
+test('a lost upload response reconciles the committed offset before any retry',async()=>{
+  for (const committed of [true,false]) {
+    const client=makeClient(),methods=[];
+    let calls=0;
+    client.request=async(path,{method='GET'})=>{
+      methods.push(method);
+      if(method==='POST')return{id,size:file.size,offset:0};
+      if(method==='GET')return{id,size:file.size,offset:committed?file.size:0};
+      if(++calls===1)throw new TypeError('network unavailable');
+      return{offset:file.size};
+    };
+    assert.equal(await client.upload(file,'image'),id);
+    assert.deepEqual(methods,committed?['POST','PUT','GET']:['POST','PUT','GET','PUT']);
+  }
+});
+
+test('an unreachable resume status keeps the original upload available for later',async()=>{
+  const client=makeClient();
+  client.uploads.set(file,{id,kind:'image'});
+  client.request=async(_path,{method='GET'})=>{
+    assert.equal(method,'GET');throw Object.assign(new Error('temporarily offline'),{status:503});
+  };
+  await assert.rejects(client.upload(file,'image'),/offline/);
+  assert.equal(client.uploads.get(file).id,id);
+});
+
+test('two source files transfer together, preserve input order and count only confirmed bytes',async()=>{
+  const client=makeClient(),pending=new Map(),progress=[];
+  const items=['A','BB','CCC'].map(name=>({file:new File([name],name),kind:'image'}));
+  client.upload=(part,_kind,_signal,report)=>new Promise(resolve=>{
+    pending.set(part.name,()=>{report(1);resolve(part.name);});
+  });
+  const result=client.uploadBatch(items,undefined,(...args)=>progress.push(args));
+  assert.deepEqual([...pending.keys()],['A','BB']);
+  pending.get('BB')();await new Promise(setImmediate);
+  assert.ok(pending.has('CCC'));pending.get('CCC')();pending.get('A')();
+  assert.deepEqual(await result,['A','BB','CCC']);
+  assert.deepEqual(progress,[[2,6],[5,6],[6,6]]);
+});
+
+test('batch cancellation stops both in-flight requests and never starts the remaining file',async()=>{
+  const client=makeClient(),controller=new AbortController(),started=[];
+  const items=['a','b','c'].map(name=>({file:new File([name],name),kind:'image'}));
+  client.upload=(part,_kind,signal)=>new Promise((_,reject)=>{
+    started.push(part.name);
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  });
+  const result=client.uploadBatch(items,controller.signal);
+  controller.abort();
+  await assert.rejects(result,error=>error.name==='AbortError');
+  assert.deepEqual(started,['a','b']);
+});

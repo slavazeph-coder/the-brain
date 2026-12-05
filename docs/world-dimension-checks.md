@@ -19,6 +19,8 @@ An optional `measurementChecks` object can also travel inside a metric `cloud` u
 
 The browser now provides a separate 3D reference-check workflow after scale entry. Pick two visible reconstructed landmarks, record the independent reading, instrument, date and uncertainty, and keep the calibration pair separate. The browser maps the picks into the exact exported cloud, then binds the returned report to both the ordered cloud hash and the exact scene artifact hash. A changed capture or scale invalidates the previous review. Failed checks remain visible in the building-model review and downloadable report. The existing 2D worksheet remains available.
 
+The capture view calculates each held-out span locally as soon as the reading is saved. It lists the entered and reconstructed lengths, absolute error, requested threshold and result. This works offline after opening the reconstruction. A compatible worker is needed to include those readings in a compiled scene report. When the metric cloud contains the original readings, the reviewer checks the returned roles, endpoints, readings and tolerance against that contract.
+
 ## Reference contract
 
 This example is illustrative, not a measured BrainSNN result. Replace the hash, indices, distances, date and instrument with actual evidence:
