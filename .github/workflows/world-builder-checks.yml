@@ -31,6 +31,7 @@ on:
       - "scripts/world-open4dgs/**"
       - "scripts/world-4danything/**"
       - "scripts/world-site-camera/**"
+      - "scripts/world-refill/**"
       - "scripts/world-factory/**"
       - "scripts/world-genesis/**"
       - "ops/gpu/operator_process.py"
@@ -142,6 +143,15 @@ jobs:
       - name: Impact replay and skill training in the desktop and phone workspace
         timeout-minutes: 5
         run: python tests/world/simulation_comparison_browser_smoke.py
+      - name: Refill-bay decisions, physical capture formats and desktop and phone replay
+        timeout-minutes: 4
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: |
+          node --test tests/world/refill-*.test.mjs
+          python -m pip install opencv-contrib-python-headless==4.12.0.88
+          python -m unittest discover -s tests/world -p 'test_refill_*.py'
+          python tests/world/refill_bay_browser_smoke.py
       - name: Robot encounters and evidence in directed camera shots
         timeout-minutes: 5
         env:

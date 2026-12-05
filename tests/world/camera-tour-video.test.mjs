@@ -280,6 +280,23 @@ test('timestamped VP8 includes every off-grid shot boundary and rejects an omitt
   }
 });
 
+test('recording paints the refill origin and derives the cue from its sample values', async () => {
+  await withRecorder({}, async env => {
+    const requested = path();
+    requested.keyframes[0].shot = {refill:{
+      schema:'brainsnn-refill-run/v1', origin:'recorded', site:'Test bench', referenceId:'Fixture', targetBay:'Bay B', atMs:1500,
+      references:{fillMin:80, fillMax:120, referenceTempC:21, tempToleranceC:1, vocMaxDelta:15},
+      observations:[{id:'weight', instrument:'switch', calibration:'Fixture', source:'dock', sense:'touch', bay:'Bay B', atMs:1499, value:{seated:false}}],
+    }};
+    const {receipt} = await recordCameraTour({path:requested, viewer:env.viewer});
+    assert.ok(env.texts.includes('Recorded refill · RETRY'));
+    assert.ok(env.texts.some(text => text.startsWith('Bay B · Incomplete contact')));
+    assert.equal(receipt.recording.shotCues[0].refill.origin, 'recorded');
+    assert.equal(receipt.recording.shotCues[0].refill.status, 'retry');
+    assert.equal(receipt.keyframes[0].shot.refill.observations[0].atMs, 1499);
+  });
+});
+
 test('releases the recording watchdog before the independent decoder starts',async t=>{
   const schedule=globalThis.setTimeout, cancel=globalThis.clearTimeout;
   let captureTimer, cleared=false;

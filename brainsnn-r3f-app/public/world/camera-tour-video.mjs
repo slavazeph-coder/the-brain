@@ -1,5 +1,5 @@
 /** Records only the loaded appearance canvas. No geometry, frames or views are generated. */
-import { validateCameraPath, createCameraPathPlayback, cameraPathReceipt } from './camera-path.mjs';
+import { validateCameraPath, createCameraPathPlayback, cameraPathReceipt, refillCueLabel } from './camera-path.mjs';
 import { pickMime } from './share-video.mjs';
 import { tourEncoderConfig, encodeTourFrames, paintTourMarker, verifyTourFrames } from './camera-tour-encoder.mjs';
 
@@ -53,7 +53,7 @@ function noteLines(g,note,width) {
 function paintShot(g,cue,lines) {
   g.textAlign='left';g.font='600 24px system-ui,sans-serif';g.fillStyle='#e8eef8';
   const name=cue.name.replace(/\s+/gu,' ');
-  g.fillText(fitLine(g,name?`Shot ${cue.index+1} · ${name}`:`Shot ${cue.index+1}`,cue.handshake?740:1224),28,520);
+  g.fillText(fitLine(g,name?`Shot ${cue.index+1} · ${name}`:`Shot ${cue.index+1}`,(cue.handshake || cue.refill)?740:1224),28,520);
   if(cue.handshake){
     const proof=cue.handshake;
     g.textAlign='right';g.font='600 22px system-ui,sans-serif';g.fillStyle='#68eaff';
@@ -65,6 +65,13 @@ function paintShot(g,cue,lines) {
       :`${proof.outcome==='FAIL'?'Failed':'Inconclusive'} · ${decisive.map(key=>gateNames[key]).join(', ')}`;
     const readings=`${proof.comparableChannels} comparable channels  ·  Median delay ${Math.round(proof.medianDelayMs)} ms  ·  Jitter ${proof.jitterMs.toFixed(1)} ms`;
     g.fillText(fitLine(g,`${result}  |  ${readings}`,1224),28,594);
+  }
+  if(cue.refill){
+    const proof=cue.refill;
+    g.textAlign='right';g.font='600 22px system-ui,sans-serif';g.fillStyle='#68eaff';
+    g.fillText(refillCueLabel(proof),1252,520);
+    g.textAlign='left';g.font='17px ui-monospace,monospace';g.fillStyle='#a7d6df';
+    g.fillText(fitLine(g,`${proof.targetBay} · ${proof.next}`,1224),28,594);
   }
   g.textAlign='left';g.font='20px system-ui,sans-serif';g.fillStyle='#c7cedb';
   if(!lines.has(cue))lines.set(cue,noteLines(g,cue.note,1224));

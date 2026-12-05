@@ -1,4 +1,5 @@
 // Local appearance-camera paths. This schema carries no geometric or physical qualification.
+import { evaluateRefill, validateRefillRun } from './robot-handshake/refill-policy.mjs';
 import { canonicalizeHandshakeEvidence, summarizeHandshakeEvidence } from './robot-handshake/evidence.js';
 
 export const MAX_CAMERA_KEYFRAMES = 32;
@@ -63,12 +64,20 @@ function shotText(value, maximum, label) {
 
 function shotMetadata(value) {
   if (value === undefined) return undefined;
-  if (!object(value) || Object.keys(value).some(key => !['name', 'note', 'handshake'].includes(key))) fail('Unsupported shot annotation.');
+  if (!object(value) || Object.keys(value).some(key => !['name', 'note', 'handshake', 'refill'].includes(key))) fail('Unsupported shot annotation.');
   const name = shotText(value.name, MAX_SHOT_NAME, 'name');
   const note = shotText(value.note, MAX_SHOT_NOTE, 'note');
   const shot = {};
   if (name) shot.name = name;
   if (note) shot.note = note;
+  if (value.refill !== undefined) {
+    if (value.handshake !== undefined) fail('Choose one encounter per camera shot.');
+    validateRefillRun(value.refill);
+    // Preserve source metadata in the portable recording; decisions use only policy inputs.
+    const json = JSON.stringify(value.refill);
+    checkPathSize(json);
+    shot.refill = JSON.parse(json);
+  }
   if (value.handshake !== undefined) shot.handshake = canonicalizeHandshakeEvidence(value.handshake);
   return Object.keys(shot).length ? shot : undefined;
 }
@@ -119,7 +128,7 @@ export function createCameraPath({ source, provenance = 'unknown', displayTransf
     collisionValidated: false, physicalRobotValidated: false,
     interpolation: 'linear-eye-target-fov', duration: frames.at(-1).time, keyframes: frames,
   };
-  if (frames.some(frame => frame.shot?.handshake)) checkPathSize(JSON.stringify(path) + '\n');
+  if (frames.some(frame => frame.shot?.handshake || frame.shot?.refill)) checkPathSize(JSON.stringify(path) + '\n');
   return path;
 }
 
@@ -160,7 +169,7 @@ export function parseCameraPath(text, binding = {}) {
 
 export function serializeCameraPath(path) {
   const checked = validateCameraPath(path);
-  const compact = checked.keyframes.some(frame => frame.shot?.handshake);
+  const compact = checked.keyframes.some(frame => frame.shot?.handshake || frame.shot?.refill);
   return JSON.stringify(checked, null, compact ? 0 : 2) + '\n';
 }
 
@@ -193,7 +202,15 @@ export function createCameraPathPlayback(value) {
       const {outcome, scenario, medianDelayMs, jitterMs, comparableChannels, tagSimilarity, checks} = summarizeHandshakeEvidence(shot.handshake);
       handshake = Object.freeze({outcome, scenario, medianDelayMs, jitterMs, comparableChannels, tagSimilarity, checks:Object.freeze(checks)});
     }
-    return Object.freeze({index, time, name:shot?.name || '', note:shot?.note || '', handshake});
+    const cue = {index, time, name:shot?.name || '', note:shot?.note || '', handshake};
+    // Historical receipts have no refill key. Keep their exact cue shape.
+    if (shot?.refill) {
+      const {origin, targetBay, atMs, observations} = shot.refill;
+      const {status, next, requests} = evaluateRefill(shot.refill);
+      cue.refill = Object.freeze({origin, targetBay, atMs, count:observations.length,
+        status, next, requests:Object.freeze(requests.map(request => Object.freeze({...request})))});
+    }
+    return Object.freeze(cue);
   });
   return {
     sample(time) { return sampleFrames(path, time); },
@@ -203,6 +220,11 @@ export function createCameraPathPlayback(value) {
       return next === -1 ? cues.at(-1) : cues[Math.max(0, next - 1)];
     },
   };
+}
+
+export function refillCueLabel(refill) {
+  const source = refill.origin === 'recorded' ? 'Recorded' : 'Simulated';
+  return `${source} refill · ${refill.status.toUpperCase()}`;
 }
 
 /** Portable replay evidence, not a geometry or survey certificate. */
@@ -219,6 +241,7 @@ export function cameraPathReceipt(value) {
       'Displayed positions equal the declared display rotation applied to source position plus sourceTranslation. Translation occurs before the optional flip-y-z rotation.',
       'Replay renders the loaded appearance asset. It neither reconstructs nor validates unobserved surfaces.',
       'A camera path is not a collision-checked route or physical robot validation.',
+      ...(path.keyframes.some(frame => frame.shot?.refill) ? ['The author placed the refill record on this shot. Its sample coordinates retain their own reference frame. The shot supplies no measured robot pose or refill execution evidence.'] : []),
       ...(path.keyframes.some(frame => frame.shot?.handshake) ? ['The author attached a simulated handshake to a camera stop. The association does not locate a robot in the asset or establish physical identity.'] : []),
     ],
   };

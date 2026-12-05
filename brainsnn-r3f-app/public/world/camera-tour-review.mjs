@@ -1,4 +1,4 @@
-import { createCameraPathPlayback, validateCameraPath } from './camera-path.mjs';
+import { createCameraPathPlayback, validateCameraPath, refillCueLabel } from './camera-path.mjs';
 import { CAMERA_TOUR_VIDEO } from './camera-tour-video.mjs';
 import { hashSourceFile } from './projects-client.mjs';
 
@@ -79,6 +79,7 @@ export function mountTourFileReview(root) {
         item.textContent = cue.time + ' s · ' + title;
         if (cue.handshake) item.textContent += ' · Simulated ' + cue.handshake.outcome +
           ' · ' + cue.handshake.jitterMs.toFixed(1) + ' ms jitter';
+        if (cue.refill) item.textContent += ' · ' + refillCueLabel(cue.refill) + ' · ' + cue.refill.next;
         list.append(item);
       }
     } catch (error) {
