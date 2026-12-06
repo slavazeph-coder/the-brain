@@ -8,7 +8,7 @@
 <p id="intent-source" role="status">Loading…</p>
 <div class="layout"><section>
 <figure><svg id="intent-map" role="img" aria-label="Metric planning map. Select an object or draw a mark." viewBox="0 0 10 8"></svg><figcaption>Amber: selected object · cyan: proposed footprint · green: proposed route · dashed: original route</figcaption></figure>
-<figure class="intent-3d"><canvas id="intent-model" tabindex="0" aria-label="Perspective planning model; click an object to select it"></canvas><figcaption>Projected planning envelopes, not a reconstructed surface. Use the object selector for keyboard access.</figcaption></figure>
+<figure class="intent-3d"><div class="intent-model-wrap"><canvas id="intent-model" tabindex="0" aria-label="Perspective planning model; click an object to select it"></canvas><svg id="intent-projection" aria-hidden="true"></svg></div><figcaption>Projected planning envelopes, not a reconstructed surface. Use the object selector for keyboard access.</figcaption></figure>
 </section><section>
 <h2>Spatial instruction</h2>
 <label>Action<select id="intent-action"><option value="move-object">Move selected object</option><option value="note-object">Annotate selected object</option><option value="note-location">Annotate a location</option></select></label>
@@ -17,8 +17,9 @@
 <button id="intent-sketch" aria-pressed="false">Draw a mark / target</button> <button id="intent-clear">Clear mark</button>
 <label>Instruction (type or use device keyboard dictation)<textarea id="intent-text" maxlength="2000" rows="3" placeholder="Move this cabinet against the wall so the cart can pass."></textarea></label>
 <details><summary>Robot and destination</summary><p id="intent-robot"></p><div class="intent-coordinates"><label>Goal X (m)<input id="intent-gx" type="number" min="0" step=".01"></label><label>Goal Z (m)<input id="intent-gz" type="number" min="0" step=".01"></label></div></details>
-<div class="intent-actions"><button id="intent-preview">Preview instruction</button><button id="intent-export-draft" disabled>Export agent draft</button><button id="intent-export" disabled>Export review receipt</button><button id="intent-apply" disabled hidden>Send proposed map to planner</button></div>
+<div class="intent-actions"><button id="intent-preview">Preview instruction</button><button id="intent-context" disabled>Export agent context</button><button id="intent-export-draft" disabled>Export agent draft</button><button id="intent-export" disabled>Export review receipt</button><button id="intent-apply" disabled hidden>Send proposed map to planner</button></div>
 <label>Open agent draft or review receipt <input id="intent-import" type="file" accept=".json,application/json"></label>
 <p id="intent-status" role="status" aria-live="polite">Select a map.</p><pre id="intent-outcome" hidden></pre>
+<section class="intent-memory" aria-labelledby="intent-notes-title"><h2 id="intent-notes-title">Spatial notes</h2><p>Save verified annotations explicitly on this device. They stay bound to this exact map revision, not a changed layout. Export them for another reviewer.</p><div class="intent-actions"><button id="intent-save-note" disabled>Save annotation on this device</button><button id="intent-export-notes" disabled>Export annotations</button></div><label>Open an annotation journal <input id="intent-import-notes" type="file" accept=".json,application/json"></label><ul id="intent-notes"></ul></section>
 <p class="note">Instructions and sketches are retained as evidence; structured actions are explicit. An imported agent draft cannot change the map or issue commands. Map changes require a separate human review in the planner.</p>
 </section></div></main></body></html>

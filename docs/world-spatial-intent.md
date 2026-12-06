@@ -11,7 +11,7 @@ Open `/world/?open=spatial-intent` for the current workspace or `/world/spatial-
 
 ## Grace/agent handoff (local JSON contract, no external model or API credentials)
 
-An agent receives the normalized world digest and a list of allowed object IDs/coordinates through the operator's chosen workflow. Return a JSON file with exactly these fields:
+The operator can explicitly export `spatial-agent-context.json` containing the normalized map, source digest, metre frame, robot envelope, goal and allowed actions. It contains no capture bytes, credentials or device commands. Share only with a trusted agent. An agent receives that context through the operator's chosen workflow. Return a JSON file with exactly these fields:
 
 ```json
 {
@@ -23,6 +23,6 @@ An agent receives the normalized world digest and a list of allowed object IDs/c
 }
 ```
 
-Alternatives: `{"kind":"note-object","objectId":"service-cabinet"}` or `{"kind":"note-location","target":{"x":1,"z":2}}`. All coordinates are metres; target for a move is the object footprint centre. The agent may not change review state, geometry provenance, robot policy, or issue commands. Import requires the exact map digest. The browser recomputes preview evidence; imported drafts are not executed. Receipts include the source digest, anchor, robot envelope, goal, candidate, both route outcomes and deterministic preview SHA-256. Importing a receipt replays and compares every field. Hashes establish reproducibility, not signer identity. Exported files can be retained or attached to a project; server-side annotation persistence and Grace runtime calls are not implemented by this local handoff.
+Alternatives: `{"kind":"note-object","objectId":"service-cabinet"}` or `{"kind":"note-location","target":{"x":1,"z":2}}`. All coordinates are metres; target for a move is the object footprint centre. The agent may not change review state, geometry provenance, robot policy, or issue commands. Import requires the exact map digest. The browser recomputes preview evidence; imported drafts are not executed. Receipts include the source digest, anchor, robot envelope, goal, candidate, both route outcomes and deterministic preview SHA-256. Importing a receipt replays and compares every field. Hashes establish reproducibility, not signer identity. The annotation journal stores up to 24 verified object/location notes per exact map revision after an explicit Save click; it can be reopened, exported, imported or have entries removed. It is local browser storage, not synchronized cloud memory. Imported journals are reverified before replacing saved notes. Exported files can be attached to a project. Server-side annotation persistence and Grace runtime calls are not implemented by this local handoff. The perspective overlay projects the metric floor sketch and object anchors; it does not reconstruct or trace arbitrary 3D surfaces.
 
 No external CAD, Crayon code or proprietary model is copied. This is an independently authored interaction on existing BrainSNN primitives. Arbitrary CAD solids, freeform 3D surface strokes, hosted natural-language inference and IFC modification remain separate engineering tasks; the current edit is an axis-aligned planning envelope.

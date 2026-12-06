@@ -115,3 +115,36 @@ export async function verifySpatialPreview(rawWorld, receipt) {
   if(canonical(actual)!==canonical(receipt)) throw Error('The preview does not reproduce from this map and intent.');
   return actual;
 }
+
+export const AGENT_CONTEXT_SCHEMA='brainsnn.spatial-agent-context.v1';
+export const NOTES_SCHEMA='brainsnn.spatial-notes.v1';
+export const MAX_SPATIAL_NOTES=24;
+export const MAX_NOTES_BYTES=512*1024;
+/** Explicit download only; includes the normalized source map and allowed actions, never credentials or raw capture bytes. */
+export async function createSpatialAgentContext(rawWorld,robotInput,goalInput) {
+  const world=normalizeWorld(rawWorld);
+  return {schema:AGENT_CONTEXT_SCHEMA,sourceSha256:await spatialSourceSHA(world),frame:'right-handed-y-up',units:'m',
+    world,robot:spatialRobot(robotInput),goal:point(goalInput,world),
+    allowedActions:['note-object','note-location',...(!planningGate(world)&&!world.floor?['move-object']:[])],
+    hardwareCommandsAllowed:false,geometryReviewRequired:true};
+}
+export function emptySpatialNotes(sourceSha256) {
+  if(typeof sourceSha256!=='string'||!shaPattern.test(sourceSha256))throw Error('Invalid notes source digest.');
+  return {schema:NOTES_SCHEMA,sourceSha256,notes:[]};
+}
+/** Only annotations can enter the journal; every entry must independently reproduce from this exact map. */
+export async function verifySpatialNotes(rawWorld, journal) {
+  const world=normalizeWorld(rawWorld);
+  exact(journal,['schema','sourceSha256','notes'],'spatial notes');
+  if(journal.schema!==NOTES_SCHEMA||journal.sourceSha256!==await spatialSourceSHA(world))throw Error('Notes belong to another map revision.');
+  if(!Array.isArray(journal.notes)||journal.notes.length>MAX_SPATIAL_NOTES)throw Error('Use at most '+MAX_SPATIAL_NOTES+' saved annotations.');
+  if(bytes(journal).length>MAX_NOTES_BYTES)throw Error('Notes exceed the size limit.');
+  const ids=new Set(),notes=[];
+  for(const entry of journal.notes) {
+    if(!['note-object','note-location'].includes(entry?.intent?.action?.kind))throw Error('Only annotations can be saved in spatial notes.');
+    const verified=await verifySpatialPreview(world,entry);
+    if(ids.has(verified.previewSha256))throw Error('Duplicate spatial annotation.');
+    ids.add(verified.previewSha256);notes.push(verified);
+  }
+  return {...emptySpatialNotes(journal.sourceSha256),notes};
+}

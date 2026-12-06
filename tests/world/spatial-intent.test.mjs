@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SCHEMA,normalizeWorld,planningGate} from '../../brainsnn-r3f-app/public/world/core.mjs';
-import {INTENT_SCHEMA,spatialSourceSHA,previewSpatialIntent,verifySpatialPreview,validateSpatialIntent} from '../../brainsnn-r3f-app/public/world/spatial-intent.mjs';
+import {INTENT_SCHEMA,spatialSourceSHA,previewSpatialIntent,verifySpatialPreview,validateSpatialIntent,createSpatialAgentContext,emptySpatialNotes,verifySpatialNotes} from '../../brainsnn-r3f-app/public/world/spatial-intent.mjs';
 
 const robot={width:.35,depth:.45,speed:.5,margin:.1},goal={x:9,z:4};
 const world=()=>normalizeWorld({schema:SCHEMA,name:'Measured example',width:10,depth:8,provenance:'authored',scaleReviewed:true,mapReviewed:true,start:{x:1,z:4},objects:[
@@ -42,4 +42,24 @@ test('validates exact source bytes and canonical review regardless of JSON prope
   const w=world(),d=await draft(w),p=await previewSpatialIntent(w,d,robot,goal);
   assert.deepEqual(await verifySpatialPreview(w,Object.fromEntries(Object.entries(p).reverse())),p);
   await assert.rejects(validateSpatialIntent({...d,sourceSha256:'0'.repeat(64)},w),/another map revision/);
+});
+
+test('agent context exports only bounded reviewed map data and advertises gated actions',async()=>{
+  const w=world(),c=await createSpatialAgentContext(w,robot,goal);
+  assert.equal(c.sourceSha256,await spatialSourceSHA(w));assert.equal(c.hardwareCommandsAllowed,false);
+  assert.equal(c.geometryReviewRequired,true);assert.deepEqual(c.allowedActions,['note-object','note-location','move-object']);
+  const unreviewed=await createSpatialAgentContext({...w,mapReviewed:false},robot,goal);
+  assert.deepEqual(unreviewed.allowedActions,['note-object','note-location']);
+  c.world.objects[0].x=0;assert.equal(w.objects[0].x,4.55);
+});
+test('persistent annotation journal replays exact source and rejects moves, duplicates, tampering and stale maps',async()=>{
+  const w=world(),empty=emptySpatialNotes(await spatialSourceSHA(w));
+  const note=await previewSpatialIntent(w,await draft(w,{kind:'note-object',objectId:'cabinet'}),robot,goal);
+  const journal={...empty,notes:[note]};
+  assert.deepEqual(await verifySpatialNotes(w,JSON.parse(JSON.stringify(journal))),journal);
+  await assert.rejects(verifySpatialNotes({...w,name:'changed'},journal),/another map revision/);
+  await assert.rejects(verifySpatialNotes(w,{...empty,notes:[note,note]}),/Duplicate/);
+  await assert.rejects(verifySpatialNotes(w,{...empty,notes:[{...note,anchor:{...note.anchor,x:8}}]}),/does not reproduce/);
+  const move=await previewSpatialIntent(w,await draft(w),robot,goal);
+  await assert.rejects(verifySpatialNotes(w,{...empty,notes:[move]}),/Only annotations/);
 });

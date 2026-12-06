@@ -33,6 +33,19 @@ def main():
                         page.locator('#intent-text').fill('Inspect this cabinet.')
                         page.locator('#intent-preview').click()
                         expect(page.locator('#intent-outcome')).to_contain_text('service-cabinet')
+                        page.locator('#intent-save-note').click()
+                        expect(page.locator('#intent-notes')).to_contain_text('Inspect this cabinet.')
+                        with page.expect_download() as saved:
+                            page.locator('#intent-export-notes').click()
+                        journal = json.loads(saved.value.path().read_bytes())
+                        assert len(journal['notes']) == 1
+                        page.reload(wait_until='domcontentloaded')
+                        expect(page.locator('#intent-notes')).to_contain_text('Inspect this cabinet.', timeout=30000)
+                        with page.expect_download() as context_download:
+                            page.locator('#intent-context').click()
+                        agent_context = json.loads(context_download.value.path().read_bytes())
+                        assert agent_context['sourceSha256'] == journal['sourceSha256']
+                        assert agent_context['hardwareCommandsAllowed'] is False
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
                         # Exercise actual workspace bridge from the embedded workbench.
                         page.goto(ORIGIN+'/world/?open=spatial-intent', wait_until='domcontentloaded')
