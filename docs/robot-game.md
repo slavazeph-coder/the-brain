@@ -47,7 +47,10 @@ Each level opens when the one before is done. Progress stays in the browser (loc
   - names: `robot_game_viewed`, `_run`, `_level_completed`, `_level_opened`, `_reset`, `_challenge_shared`,
     `_challenge_opened`, `_for_work_opened`, `_link_opened`;
   - both allowlists list them (`src/lib/eventSink.js`, `src/lib/analytics.js`);
-  - nothing about the room leaves the browser.
+  - nothing about the room leaves the browser;
+  - in a frame, every event also carries `embed`: `huggingface` or `frame`.
+- **On Hugging Face** ([docs/huggingface.md](huggingface.md)): a static Space frames this page, the one page the server
+  lets another site frame. Inside a frame, links to the rest of the site open in a new tab.
 
 ## The rest of the change
 
@@ -81,7 +84,9 @@ Each level opens when the one before is done. Progress stays in the browser (loc
   - it picks furniture on the canvas;
   - it checks each arrow moves things the way they look;
   - it opens a challenge link in a new page;
-  - it checks levels 5 and 6, that progress survives a reload, no sideways scrolling, and the companies page.
+  - it checks levels 5 and 6, that progress survives a reload, no sideways scrolling, and the companies page;
+  - against the real server, in Chromium, it checks that a Hugging Face page can frame the game and other sites cannot.
+- **`tests/world/huggingface.test.mjs`** keeps the Hugging Face dataset in step with the game and checks the Space.
 - **`tests/world/plain-language.test.mjs`** now scores the six level texts too (grade 6 at most, no industry words).
 
 ## Not done here

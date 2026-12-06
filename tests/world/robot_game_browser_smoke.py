@@ -2,15 +2,18 @@
 
 It clicks furniture on the canvas, checks that each arrow moves a thing the way it looks on screen, wins the levels
 with the shortest moves the planner allows, opens a challenge link in a fresh page, checks progress survives a reload,
-and opens the For companies page. WORLD_URL selects the game page; without it a local static server serves public/.
+and opens the For companies page. Against the real server it also checks the Hugging Face Space may frame the game and
+nothing else may. WORLD_URL selects the game page; without it a local static server serves public/.
 """
 from __future__ import annotations
 
 import argparse
 from functools import partial
+import json
 import os
 from pathlib import Path
 import re
+from urllib.parse import parse_qs, quote, urlsplit
 from tempfile import TemporaryDirectory
 from threading import Thread
 
@@ -210,6 +213,82 @@ def check_companies(page, base):
     assert not re.search(r'US\$|\$\s?\d', page.locator('main').inner_text()), 'no prices on the public page'
 
 
+# The Space's own page (huggingface/space/index.html) is served from a host like this one; any other site is a stranger.
+SPACE = 'https://slavazeph-brainsnn-robot-game.static.hf.space/'
+STRANGER = 'https://framing-check.example/'
+
+
+def frame_from(page, top, src):
+    page.goto(f'{top}?src={quote(src, safe="")}', wait_until='load')
+    return page.main_frame.child_frames[0]
+
+
+def shows(frame, script):
+    try:
+        return frame.evaluate(script)
+    except Exception:  # a refused frame holds the browser's error page, which may not be scriptable
+        return False
+
+
+def check_hugging_face_frame(chromium, url, base):
+    """The Hugging Face Space shows this page in a frame (docs/huggingface.md). The server lets Hugging Face frame the
+    game and nothing else; this checks the browser agrees, that links out of the framed game open a new tab, and that
+    its events say where it was played. It needs the real server's headers, so the static server skips it.
+
+    The pretend Space is an https page and the test server is plain http on a loopback address. Chromium's Local
+    Network Access check would refuse that frame before it ever reads the server's policy (production is public https,
+    so the check does not apply there), so this browser runs without it. The refusals below still come from
+    frame-ancestors."""
+    browser = chromium.launch(headless=True, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+                                                   '--disable-features=LocalNetworkAccessChecks'])
+    context = browser.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce', service_workers='block')
+    events = []
+
+    def record(route):
+        try:
+            events.append(json.loads(route.request.post_data or '{}'))
+        except ValueError:
+            pass
+        route.fulfill(status=204)
+
+    def host(route):
+        src = parse_qs(urlsplit(route.request.url).query).get('src', [''])[0]
+        body = f'<!doctype html><title>Frame check</title><iframe src="{src}" style="width:1200px;height:820px;border:0"></iframe>'
+        route.fulfill(status=200, content_type='text/html', body=body)
+
+    try:
+        context.route('**/api/events*', record)
+        context.route(SPACE + '**', host)
+        context.route(STRANGER + '**', host)
+        page = context.new_page()
+        policy = page.request.get(url).headers.get('content-security-policy', '')
+        if 'frame-ancestors' not in policy:
+            print(f'{browser.browser_type.name} framing: skipped, this server sends no frame-ancestors policy')
+            return
+        game = frame_from(page, SPACE, f'{url}?from=huggingface')
+        game.wait_for_function("window.brainsnnGame?.level !== undefined", timeout=20000)
+        with page.expect_popup() as opened:
+            game.locator('a.game-work').click()
+        popup = opened.value
+        assert urlsplit(popup.url).path == '/companies/', popup.url
+        popup.close()
+        assert urlsplit(game.url).path == urlsplit(url).path, 'the framed game stays on the game'
+        tagged = lambda: any(e.get('event') == 'robot_game_viewed' and e.get('properties', {}).get('embed') == 'huggingface' for e in events)
+        for _ in range(50):  # the beacon is sent without waiting for an answer
+            if tagged():
+                break
+            page.wait_for_timeout(100)
+        assert tagged(), events
+        stranger = frame_from(page, STRANGER, url)
+        assert not shows(stranger, 'Boolean(window.brainsnnGame)'), 'another site must not frame the game'
+        companies = frame_from(page, SPACE, base + '/companies/')
+        assert not shows(companies, "Boolean(document.querySelector('header.nav'))"), 'Hugging Face may frame the game only'
+        print(f'{browser.browser_type.name} framing: the Space shows the game, links open a new tab, other framers are refused')
+    finally:
+        context.close()
+        browser.close()
+
+
 def verify_browser(engine, url, output):
     flags = {'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']} if engine.name == 'chromium' else {}
     browser = engine.launch(headless=True, **flags)
@@ -230,6 +309,10 @@ def verify_browser(engine, url, output):
             assert not errors, errors
             context.close()
             print(f'{engine.name} {name}: four levels won, arrows follow the screen, challenge link, levels 5-6, progress, companies page')
+        # Chromium only: the check needs an https page framing the plain-http test server, and Chromium can be told
+        # to allow that for a loopback address (see check_hugging_face_frame).
+        if engine.name == 'chromium':
+            check_hugging_face_frame(engine, url, base)
     finally:
         browser.close()
 

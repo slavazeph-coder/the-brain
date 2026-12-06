@@ -3,7 +3,10 @@
  *
  * - HSTS on HTTPS requests only (Railway terminates TLS and sets X-Forwarded-Proto). No includeSubDomains or preload:
  *   those bind every subdomain for a year and are an owner decision.
- * - Framing: same origin only. The Workspace embeds its tools from this origin; nothing else may frame the site.
+ * - Framing: same origin only. The Workspace embeds its tools from this origin; nothing else may frame the site, with
+ *   one exception: the robot game (/world/game.html) may be framed by Hugging Face, whose Space shows it
+ *   (docs/huggingface.md). That page drops X-Frame-Options, which cannot name another site, and lists the framers
+ *   in frame-ancestors. Every other path, including the game's own scripts and links, keeps the same-origin rule.
  * - nosniff, a strict referrer policy and no Flash/PDF plugin policies.
  * - Permissions-Policy denies powerful features no BrainSNN page uses. Camera, microphone, location and motion stay at
  *   the browser default (this origin and its same-origin frames), because Walk and the capture tools use them.
@@ -21,6 +24,17 @@ export const PERMISSIONS_POLICY = [
 
 export const CONTENT_SECURITY_POLICY = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'";
 
+/** Pages another site may frame, and the origins allowed to frame them. Exact paths only: anything else is same-origin. */
+export const FRAMEABLE_PAGES = Object.freeze({
+  // The Hugging Face Space page (huggingface.co) frames its static app (*.hf.space), which frames the game.
+  '/world/game.html': Object.freeze(['https://huggingface.co', 'https://*.hf.space']),
+});
+
+export function contentSecurityPolicyFor(path) {
+  const framers = Object.hasOwn(FRAMEABLE_PAGES, path) ? FRAMEABLE_PAGES[path] : null;
+  return framers ? CONTENT_SECURITY_POLICY.replace("frame-ancestors 'self'", `frame-ancestors 'self' ${framers.join(' ')}`) : CONTENT_SECURITY_POLICY;
+}
+
 export const HSTS = 'max-age=31536000';
 
 function isHttps(req) {
@@ -30,12 +44,14 @@ function isHttps(req) {
 
 export function securityHeaders() {
   return function applySecurityHeaders(req, res, next) {
+    const policy = contentSecurityPolicyFor(req.path);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    // X-Frame-Options can only say SAMEORIGIN or DENY; a page other sites may frame relies on frame-ancestors alone.
+    if (policy === CONTENT_SECURITY_POLICY) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
     // Responses that pass their own policy to writeHead (sandboxed source downloads) replace this one.
-    res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    res.setHeader('Content-Security-Policy', policy);
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (isHttps(req)) res.setHeader('Strict-Transport-Security', HSTS);
     next();

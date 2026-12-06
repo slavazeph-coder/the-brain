@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import express from 'express';
 import { it } from '../test/tinyVitest.js';
-import { CONTENT_SECURITY_POLICY, HSTS, securityHeaders, securityTxt } from './securityHeaders.js';
+import { CONTENT_SECURITY_POLICY, FRAMEABLE_PAGES, HSTS, contentSecurityPolicyFor, securityHeaders, securityTxt } from './securityHeaders.js';
 
 const nativeFetch = globalThis.fetch;  // other suites stub fetch
 
@@ -10,6 +10,8 @@ async function site() {
   const app = express();
   app.use(securityHeaders());
   app.get('/page', (_req, res) => res.send('<p>ok</p>'));
+  // Any GET answers, so a look-alike of the game's path is checked the same way as the game itself.
+  app.get(/^\/world\//, (_req, res) => res.send('<p>world</p>'));
   // A download that sandboxes itself, like the source downloads in projectProcessingBridge.js.
   app.get('/download', (_req, res) => { res.writeHead(200, { 'Content-Security-Policy': 'sandbox' }); res.end('bytes'); });
   const server = createServer(app);
@@ -18,7 +20,7 @@ async function site() {
   return { get: (url, headers = {}) => nativeFetch(base + url, { headers }), close: () => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }) };
 }
 
-it('every response forbids cross-origin framing and sniffing and denies unused device features', async () => {
+it('every response but the robot game forbids cross-origin framing, and all forbid sniffing and unused device features', async () => {
   const s = await site();
   try {
     const r = await s.get('/page');
@@ -32,6 +34,28 @@ it('every response forbids cross-origin framing and sniffing and denies unused d
     // Walk and the capture tools need these; the policy must leave them at the browser default.
     for (const used of ['camera', 'microphone', 'geolocation', 'accelerometer', 'gyroscope']) assert.ok(!permissions.includes(used), used);
     assert.equal(r.headers.get('strict-transport-security'), null, 'no HSTS over plain HTTP');
+  } finally { await s.close(); }
+});
+
+it('only the robot game may be framed, by Hugging Face alone, and it keeps the rest of the policy', async () => {
+  assert.deepEqual(Object.keys(FRAMEABLE_PAGES), ['/world/game.html'], 'a new frameable page is a security decision: add it here on purpose');
+  const s = await site();
+  try {
+    for (const url of ['/world/game.html', '/world/game.html?from=huggingface']) {
+      const r = await s.get(url);
+      assert.equal(r.headers.get('x-frame-options'), null, `${url}: X-Frame-Options cannot allow another site`);
+      assert.equal(r.headers.get('content-security-policy'),
+        "frame-ancestors 'self' https://huggingface.co https://*.hf.space; base-uri 'self'; object-src 'none'", url);
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff', url);
+    }
+    // The game's scripts, other World pages and look-alike paths stay same-origin.
+    for (const url of ['/world/game.mjs', '/world/', '/world/api.html', '/world/GAME.html', '/world/game.html/', '/world/game.htmlx', '/world/game%2Ehtml', '/page']) {
+      const r = await s.get(url);
+      assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN', url);
+      assert.equal(r.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY, url);
+    }
+    assert.equal(contentSecurityPolicyFor('/companies/'), CONTENT_SECURITY_POLICY);
+    assert.equal(contentSecurityPolicyFor('constructor'), CONTENT_SECURITY_POLICY, 'no prototype keys');
   } finally { await s.close(); }
 });
 
