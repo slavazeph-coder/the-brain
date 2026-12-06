@@ -26,9 +26,26 @@ function save() {
   if (practice) return;
   try { localStorage.setItem(GAME_KEY, JSON.stringify(progress)); } catch { /* storage may be unavailable */ }
 }
+// Hugging Face shows this page inside its Space (huggingface/space). Only this page may be framed by another site
+// (src/server/securityHeaders.js), so in a frame, links to the rest of BrainSNN open in a new tab instead of failing
+// inside the frame, and events say where the game was played.
+const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+const byHuggingFace = () => new URLSearchParams(location.search).get('from') === 'huggingface'
+  || [...(location.ancestorOrigins || [])].some(o => o === 'https://huggingface.co' || o.endsWith('.hf.space'));
+const embed = !framed ? '' : (byHuggingFace() ? 'huggingface' : 'frame');
+if (framed) {
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.target) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin === location.origin && url.pathname === location.pathname) return;  // levels, anchors and this page
+    link.target = '_blank';
+    link.rel = 'noopener';
+  }, true);
+}
 function send(event, properties = {}) {
   try {
-    const body = JSON.stringify({ event, properties, path: location.pathname });
+    const body = JSON.stringify({ event, properties: embed ? { ...properties, embed } : properties, path: location.pathname });
     if (navigator.sendBeacon) navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' }));
     else fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
   } catch { /* analytics must never break the game */ }

@@ -34,7 +34,7 @@ await mkdir(OUT, { recursive: true });
 const VERBATIM = ['platform/platform.mjs', 'platform/platform-sandbox.mjs', 'platform/platform-catalog.mjs', 'platform/platform-explorer.mjs',
   'platform/platform-workspace.mjs', 'platform/platform-organization.mjs', 'platform/platform-planner.mjs', 'platform/platform-snippets.mjs', 'platform/platform-dom.mjs',
   'platform/platform.css', 'brand/brand.css', 'companies/index.html', 'world/api.html', 'world/api-waitlist.mjs',
-  'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json'];
+  'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json', 'world/game.mjs'];
 
 const results = [];
 const check = async (name, fn) => {
@@ -75,6 +75,15 @@ await check('API status is available', async () => {
   const j = await r.json();
   assert.equal(j.available, true, JSON.stringify(j).slice(0, 200));
   return `available, storage ${j.storage}`;
+});
+await check('only the robot game may be framed, and only by Hugging Face', async () => {
+  // The Hugging Face Space frames the game (docs/huggingface.md); every other page stays same-origin.
+  const game = await fetch(`${BASE}/world/game.html?from=huggingface`), companies = await fetch(`${BASE}/companies/`);
+  assert.equal(game.headers.get('x-frame-options'), null);
+  assert.match(game.headers.get('content-security-policy') || '', /frame-ancestors 'self' https:\/\/huggingface\.co https:\/\/\*\.hf\.space;/);
+  assert.equal(companies.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(companies.headers.get('content-security-policy') || '', /frame-ancestors 'self';/);
+  return 'game: huggingface.co, *.hf.space; companies: same origin';
 });
 await check('/platform redirects to /platform/', async () => {
   const r = await fetch(`${BASE}/platform`, { redirect: 'manual' });

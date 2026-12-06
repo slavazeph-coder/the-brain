@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Can the robot get through? | BrainSNN</title>
+  <meta name="description" content="A free game about real rooms: move things so a robot can get through, and win stars. Every route is computed by BrainSNN's planner.">
+  <link rel="canonical" href="https://www.brainsnn.com/world/game.html">
+  <style>
+    :root { color-scheme: dark; --bg: #0b1220; --text: #e6edf6; --muted: #9fb0c4; --accent: #68eaff; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { display: flex; flex-direction: column; }
+    iframe { flex: 1; display: block; width: 100%; border: 0; background: var(--bg); }
+    footer { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: center; padding: 6px 12px; color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <!-- The game runs on brainsnn.com, so this Space always shows the current version. brainsnn.com lets Hugging Face frame this one page. -->
+  <iframe src="https://www.brainsnn.com/world/game.html?from=huggingface" title="Can the robot get through? A free game by BrainSNN"
+    allow="clipboard-write; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <footer>
+    <span>Made by BrainSNN. Every route is computed by its planner in your browser.</span>
+    <a href="https://www.brainsnn.com/world/game.html?from=huggingface" target="_blank" rel="noopener">Open full screen</a>
+    <a href="https://huggingface.co/datasets/slavazeph/brainsnn-practice-rooms" target="_blank" rel="noopener">The rooms as a dataset</a>
+    <a href="https://www.brainsnn.com/companies/?from=huggingface" target="_blank" rel="noopener">For companies</a>
+  </footer>
+</body>
+</html>
