@@ -29,6 +29,17 @@ def main():
                         assert receipt['candidate']['mapReviewed'] is False
                         assert receipt['hardwareCommandsIssued'] is False
                         assert page.locator('#intent-apply').is_hidden()
+                        page.locator('#intent-action').select_option('add-box')
+                        page.locator('#intent-x').fill('5')
+                        page.locator('#intent-z').fill('4')
+                        page.locator('#intent-text').fill('Add new equipment and compare the route.')
+                        page.locator('#intent-preview').click()
+                        expect(page.locator('#intent-export-map')).to_be_enabled(timeout=30000)
+                        with page.expect_download() as candidate_download:
+                            page.locator('#intent-export-map').click()
+                        candidate = json.loads(candidate_download.value.path().read_bytes())
+                        assert candidate['mapReviewed'] is False
+                        assert candidate['objects'][-1]['id'] == 'proposed-box'
                         page.locator('#intent-action').select_option('note-object')
                         page.locator('#intent-text').fill('Inspect this cabinet.')
                         page.locator('#intent-preview').click()

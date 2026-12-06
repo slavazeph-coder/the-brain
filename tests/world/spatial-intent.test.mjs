@@ -47,7 +47,7 @@ test('validates exact source bytes and canonical review regardless of JSON prope
 test('agent context exports only bounded reviewed map data and advertises gated actions',async()=>{
   const w=world(),c=await createSpatialAgentContext(w,robot,goal);
   assert.equal(c.sourceSha256,await spatialSourceSHA(w));assert.equal(c.hardwareCommandsAllowed,false);
-  assert.equal(c.geometryReviewRequired,true);assert.deepEqual(c.allowedActions,['note-object','note-location','move-object']);
+  assert.equal(c.geometryReviewRequired,true);assert.deepEqual(c.allowedActions,['note-object','note-location','move-object','add-box']);
   const unreviewed=await createSpatialAgentContext({...w,mapReviewed:false},robot,goal);
   assert.deepEqual(unreviewed.allowedActions,['note-object','note-location']);
   c.world.objects[0].x=0;assert.equal(w.objects[0].x,4.55);
@@ -62,4 +62,18 @@ test('persistent annotation journal replays exact source and rejects moves, dupl
   await assert.rejects(verifySpatialNotes(w,{...empty,notes:[{...note,anchor:{...note.anchor,x:8}}]}),/does not reproduce/);
   const move=await previewSpatialIntent(w,await draft(w),robot,goal);
   await assert.rejects(verifySpatialNotes(w,{...empty,notes:[move]}),/Only annotations/);
+});
+
+test('new dimensioned geometry is bounded, source-preserving and held for review',async()=>{
+  const w=world(),action={kind:'add-box',objectId:'new-equipment',name:'New equipment',target:{x:5,z:4},width:.9,depth:.6,height:1.8};
+  const d=await draft(w,action),p=await previewSpatialIntent(w,d,robot,goal);
+  assert.equal(p.candidate.objects.length,w.objects.length+1);
+  assert.deepEqual(p.anchor,{x:5,y:.9,z:4,objectId:'new-equipment'});
+  assert.equal(p.candidate.objects.at(-1).w,.9);
+  assert.equal(p.comparison.before.status,'routed');assert.equal(p.comparison.after.status,'unreachable');
+  assert.equal(p.candidate.mapReviewed,false);assert.equal(p.candidate.provenance,'authored');
+  assert.deepEqual(await verifySpatialPreview(w,p),p);
+  await assert.rejects(validateSpatialIntent({...d,action:{...action,objectId:'cabinet'}},w),/already exists/);
+  await assert.rejects(validateSpatialIntent({...d,action:{...action,height:0}},w),/Box height/);
+  await assert.rejects(previewSpatialIntent(w,{...d,action:{...action,target:{x:5,z:1}}},robot,goal),/overlaps/);
 });

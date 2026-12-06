@@ -1,5 +1,5 @@
 /** Spatial instructions are drafts, not robot commands. All geometry is in the source map's Y-up metre frame. */
-import {normalizeWorld, planningGate, routeWorld, RouteUnavailableError, numeric, clone} from './core.mjs';
+import {normalizeWorld, planningGate, routeWorld, RouteUnavailableError, numeric, clone, LIMITS} from './core.mjs';
 
 export const INTENT_SCHEMA = 'brainsnn.spatial-intent.v1';
 export const PREVIEW_SCHEMA = 'brainsnn.spatial-intent-preview.v1';
@@ -54,13 +54,21 @@ export async function validateSpatialIntent(input, rawWorld) {
     const o=requireObject(world,a.objectId);
     if (o.kind!=='obstacle') throw Error('Unknown or keep-out regions cannot be moved.');
     action={kind:a.kind,objectId:o.id,target:point(a.target,world)};
+  } else if(a.kind==='add-box') {
+    exact(a,['kind','objectId','name','target','width','depth','height'],'box action');
+    if(typeof a.objectId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(a.objectId))throw Error('Use a unique box ID with letters, numbers, underscore or dash.');
+    if(world.objects.some(o=>o.id===a.objectId))throw Error('The box ID already exists.');
+    if(world.objects.length>=LIMITS.objects)throw Error('The map has reached its object limit.');
+    if(typeof a.name!=='string'||!a.name.trim()||a.name.length>80||/[\u0000-\u001f\u007f]/u.test(a.name))throw Error('Enter a box name of 1–80 characters.');
+    action={kind:a.kind,objectId:a.objectId,name:a.name.trim(),target:point(a.target,world),
+      width:numeric(a.width,.02,world.width,'Box width'),depth:numeric(a.depth,.02,world.depth,'Box depth'),height:numeric(a.height,.02,20,'Box height')};
   } else if (a.kind==='note-object') {
     exact(a,['kind','objectId'],'object annotation');
     action={kind:a.kind,objectId:requireObject(world,a.objectId).id};
   } else if (a.kind==='note-location') {
     exact(a,['kind','target'],'location annotation');
     action={kind:a.kind,target:point(a.target,world)};
-  } else throw Error('Unsupported action. Only move and spatial annotations are accepted.');
+  } else throw Error('Unsupported action. Only move, add-box and spatial annotations are accepted.');
   const valid={schema:INTENT_SCHEMA,sourceSha256:input.sourceSha256,instruction:instruction(input.instruction),action,sketch};
   if(bytes(valid).length>MAX_INTENT_BYTES) throw Error('Spatial intent exceeds the size limit.');
   return valid;
@@ -69,19 +77,20 @@ function overlap(a,b) {
   return a.x<b.x+b.w-1e-8&&a.x+a.w>b.x+1e-8&&a.z<b.z+b.d-1e-8&&a.z+a.d>b.z+1e-8;
 }
 function hypothesis(world, action) {
-  const original=requireObject(world,action.objectId), moved={...original,
-    x:action.target.x-original.w/2,z:action.target.z-original.d/2};
+  const original=action.kind==='add-box'?null:requireObject(world,action.objectId);
+  const shape=original??{id:action.objectId,name:action.name,w:action.width,d:action.depth,h:action.height,kind:'obstacle',note:'Proposed dimensioned box; not observed geometry.'};
+  const moved={...shape,x:action.target.x-shape.w/2,z:action.target.z-shape.d/2};
   if (moved.x<0||moved.z<0||moved.x+moved.w>world.width||moved.z+moved.d>world.depth) throw Error('The proposed footprint extends beyond the map.');
-  const conflict=world.objects.find(o=>o.id!==original.id&&overlap(moved,o));
+  const conflict=world.objects.find(o=>o.id!==shape.id&&overlap(moved,o));
   if(conflict) throw Error('The proposed footprint overlaps '+conflict.name+'.');
   // Irregular observed floors need a separate full footprint/boundary review; do not infer geometry from a sketch.
   if (world.floor) throw Error('Moving objects on a custom floor boundary is not supported by this proposal tool. Review the placement in the geometry editor.');
   const next=clone(world);
-  next.objects=next.objects.map(o=>o.id===original.id?moved:o);
+  next.objects=original?next.objects.map(o=>o.id===original.id?moved:o):[...next.objects,moved];
   next.provenance='authored';
   next.mapReviewed=false;
   next.geometrySource={kind:'spatial-intent-proposal',name:'Hypothetical layout based on '+world.name,
-    warnings:['Proposed object placement; not observed site geometry.','Review dimensions and clearances before using this map.',...(world.geometrySource?.warnings??[])]};
+    warnings:['Proposed object geometry; not observed site geometry.','Review dimensions and clearances before using this map.',...(world.geometrySource?.warnings??[])]};
   return normalizeWorld(next);
 }
 function route(world,robot,goal) {
@@ -92,11 +101,11 @@ function route(world,robot,goal) {
 export async function previewSpatialIntent(rawWorld, input, robotInput, goalInput) {
   const world=normalizeWorld(rawWorld);
   const intent=await validateSpatialIntent(input,world),robot=spatialRobot(robotInput),goal=point(goalInput,world);
-  const a=intent.action, o=a.objectId?requireObject(world,a.objectId):null;
-  const anchor=a.kind==='note-location'?{x:a.target.x,y:0,z:a.target.z}:
+  const a=intent.action, o=a.objectId&&a.kind!=='add-box'?requireObject(world,a.objectId):null;
+  const anchor=a.kind==='add-box'?{x:a.target.x,y:a.height/2,z:a.target.z,objectId:a.objectId}:a.kind==='note-location'?{x:a.target.x,y:0,z:a.target.z}:
     {x:o.x+o.w/2,y:o.h/2,z:o.z+o.d/2,objectId:o.id};
   let candidate=null,comparison=null;
-  if(a.kind==='move-object') {
+  if(a.kind==='move-object'||a.kind==='add-box') {
     const gate=planningGate(world);if(gate)throw Error(gate);
     candidate=hypothesis(world,a);
     const before=route(world,robot,goal);
@@ -125,7 +134,7 @@ export async function createSpatialAgentContext(rawWorld,robotInput,goalInput) {
   const world=normalizeWorld(rawWorld);
   return {schema:AGENT_CONTEXT_SCHEMA,sourceSha256:await spatialSourceSHA(world),frame:'right-handed-y-up',units:'m',
     world,robot:spatialRobot(robotInput),goal:point(goalInput,world),
-    allowedActions:['note-object','note-location',...(!planningGate(world)&&!world.floor?['move-object']:[])],
+    allowedActions:['note-object','note-location',...(!planningGate(world)&&!world.floor?['move-object',...(world.objects.length<LIMITS.objects?['add-box']:[])]:[])],
     hardwareCommandsAllowed:false,geometryReviewRequired:true};
 }
 export function emptySpatialNotes(sourceSha256) {
