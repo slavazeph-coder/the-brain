@@ -4,9 +4,11 @@
  *  This is a deterministic kinematic software-in-the-loop simulation. Sensors are ray casts against the reviewed box
  *  geometry, configured from published sensor specifications. The robot is a planar unicycle. The robot's software
  *  never reads ground truth: it sees only what its simulated sensors return and what the reviewed map says. Ground
- *  truth is used only to move the robot and to score contacts. No physics engine, real sensor, learned policy or
- *  physical robot runs here, and nothing here certifies safety. */
+ *  truth is used only to move the robot and to score contacts. The default loop has no learned policy; an explicit
+ *  residual study can test portable policy corrections in simulation. No real sensor, native physics or physical
+ *  robot runs here, and nothing here certifies safety. */
 import {normalizeWorld, planningGate, ROBOTS, clone} from './core.mjs';
+import {normalizePolicy,makeObservation,selectAction,screenCorrection} from './residual-policy.mjs';
 
 export const TRIAL_SCHEMA = 'brainsnn.autonomy-trial.v1';
 // v2 scores clearance against every truth box and rejects a blackout of an absent front sensor. Old reports keep
@@ -530,6 +532,11 @@ export function createEpisode(worldInput, options = {}) {
   if (atStart.contact || atStart.keepOut) throw new Error('This robot does not fit at that start: its footprint overlaps a wall, an object or a keep-out area. Choose another start or a smaller robot.');
   ep.maxSeconds = options.maxSeconds ?? Math.ceil(refPath.length / platform.speed * 3 + 25);
   events.push({t: 0, type: 'start', start, goal, referenceDistance: round(refPath.length, 2)});
+  if (options.residualStudy !== undefined) {
+    const study=options.residualStudy;
+    if(!study||![0,.25,.5,1].includes(study.authority)||typeof study.greedy!=='boolean') throw Error('Use explicit simulation-only residual study settings.');
+    ep.residualStudy={policy:normalizePolicy(study.policy),authority:study.authority,greedy:study.greedy,random:rng(mix(seed,9)),lastDecision:null,proposals:0,accepted:0,rejected:0};
+  }
   sense(ep); updateClearance(map); replan(ep, 'start');
   return ep;
 }
@@ -623,10 +630,21 @@ export function stepEpisode(ep) {
     }
     if (ep.path) updateProgress(ep);
   }
+  const study=ep.residualStudy, previous=study?{...ep.controller.lastU}:null, recovering=!!ep.recovery;
+  if(study) study.lastDecision=null;
   let v = 0, w = 0;
   if (ep.recovery) ({v, w} = recover(ep));
   else if (ep.path) ({v, w} = mppiControl(ep.controller, ep.streams.control, ep.estPose, ep.path, ep.progress, ep.map));
   else { ep.controller.lastU = {v: 0, w: 0}; ep.controller.U.fill(0); }
+  // This optional, local experiment reads only the estimated pose and fused occupancy map.
+  // Recovery, no-route behavior and the default baseline remain unchanged.
+  if(study&&ep.path&&!recovering){
+    const base={v,w},target=pointAt(ep.path,ep.path.s[ep.progress]+.7),args={pose:ep.estPose,target,goal:ep.goal,base,previous,platform:ep.platform,controller:ep.controller,map:ep.map,clearanceAt};
+    const obs=makeObservation(args),decision=selectAction(study.policy,obs,study.random,study.greedy),result=screenCorrection({...args,action:decision.action,authority:study.authority});
+    study.lastDecision={obs,...decision,base,applied:{v:result.v,w:result.w},accepted:result.accepted,reason:result.reason};
+    study.proposals++; if(result.accepted)study.accepted++; if(result.reason==='map-screen-rejected')study.rejected++;
+    if(result.accepted){v=result.v;w=result.w;ep.controller.lastU={v,w};}
+  }
   // Move the true robot; the pose estimate follows with drift when the trial adds it.
   const tp = ep.truePose, mid = tp.th + w * TICK / 2, ds = Math.abs(v) * TICK;
   tp.x += v * Math.cos(mid) * TICK; tp.z += v * Math.sin(mid) * TICK; tp.th += w * TICK; ep.distance += ds;

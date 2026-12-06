@@ -10,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v89-motion-lab/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v90-residual-study/,'Changes to precache need a new cache version');
   for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
@@ -21,7 +21,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   for (const asset of readdirSync(root).filter(name => name.startsWith('survey-'))) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
   }
-  for (const asset of ['motion-lab.html','motion-lab.css','motion-lab-core.mjs','motion-lab-example.mjs','motion-lab-ui.mjs','motion-lab-worker.mjs']) {
+  for (const asset of ['motion-lab.html','motion-lab.css','motion-lab-core.mjs','motion-lab-example.mjs','motion-lab-ui.mjs','motion-lab-worker.mjs','residual-policy.mjs']) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
     assert.ok(readFileSync(new URL(asset, root)).length > 0);
   }
