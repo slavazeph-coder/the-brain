@@ -1244,7 +1244,32 @@ function openFromLink(params,{focus=true}={}){
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
-window.brainsnnWorkspace=Object.freeze({takeSurveySource,compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
+function spatialIntentFrame(sender){
+  return workbench.isOpen&&workbench.current==='/world/spatial-intent.html'&&sender===$('studio-workbench-frame')?.contentWindow&&sender.location.pathname==='/world/spatial-intent.html';
+}
+function spatialIntentSource(sender){
+  if(!spatialIntentFrame(sender)||!world||sandbox?.isStreet())return null;
+  return {world:clone(world),robot:clone(robot),goal:goalSpot?clone(goalSpot):null};
+}
+async function applySpatialIntent(sender,report){
+  if(!spatialIntentFrame(sender)||!world||sandbox?.isStreet())throw Error('The spatial instruction workbench is no longer active.');
+  const revision=viewRevision,intent=epoch,source=world;
+  const {verifySpatialPreview,spatialRobot}=await import('./spatial-intent.mjs');
+  const verified=await verifySpatialPreview(clone(source),report);
+  if(!spatialIntentFrame(sender)||revision!==viewRevision||intent!==epoch||source!==world||sandbox?.isStreet()||
+     JSON.stringify(spatialRobot(robot))!==JSON.stringify(verified.robot))throw Error('The map or robot changed. Reload the current workspace map.');
+  if(!verified.candidate)throw Error('An annotation is not a geometry change.');
+  const prior={world:clone(world),selected};
+  selected=verified.intent.action.objectId;
+  apply(verified.candidate,'Spatial proposal imported. Review changed geometry before planning.',{review:true});
+  editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];
+  goalSpot=clone(verified.goal);renderer?.setMarks({goal:goalSpot});renderInspector();renderPanel();updateUndo();
+  event('geometry_edit','Spatial intent '+verified.previewSha256);
+  workbench.hide({restoreFocus:false});
+  return {status:'review-required',previewSha256:verified.previewSha256};
+}
+
+window.brainsnnWorkspace=Object.freeze({takeSurveySource,compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),spatialIntentSource,applySpatialIntent,open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
 // The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.

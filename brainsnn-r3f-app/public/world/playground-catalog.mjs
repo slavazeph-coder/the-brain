@@ -16,6 +16,7 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 
 /** Tools outside World Builder's own pages. All open in the workbench beside the world. */
 export const siteTools = [
+  tool('spatial-intent', 'scan', 'Point, instruct and test', 'Mark a map object or location, preview a proposed change and return it for human review.', '/world/spatial-intent.html', 'Has an example'),
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
   tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatial instructions | BrainSNN World Builder</title><link rel="stylesheet" href="./cabinet-placement.css"><link rel="stylesheet" href="./spatial-intent.css"><script type="module" src="./spatial-intent-ui.mjs"></script></head>
+<body><main>
+<nav aria-label="Workspace"><a href="/world/" target="_top">World Builder</a></nav>
+<header><h1>Point. Instruct. Test.</h1><p>Mark an object or location, record your instruction, and compare the same robot route before and after a proposed change. Nothing controls a physical robot.</p></header>
+<div class="source-buttons"><button id="intent-current" hidden>Use current workspace map</button> <button id="intent-example">Use practice service bay</button> <label>Open a map JSON <input id="intent-map-file" type="file" accept=".json,application/json"></label></div>
+<p id="intent-source" role="status">Loading…</p>
+<div class="layout"><section>
+<figure><svg id="intent-map" role="img" aria-label="Metric planning map. Select an object or draw a mark." viewBox="0 0 10 8"></svg><figcaption>Amber: selected object · cyan: proposed footprint · green: proposed route · dashed: original route</figcaption></figure>
+<figure class="intent-3d"><canvas id="intent-model" tabindex="0" aria-label="Perspective planning model; click an object to select it"></canvas><figcaption>Projected planning envelopes, not a reconstructed surface. Use the object selector for keyboard access.</figcaption></figure>
+</section><section>
+<h2>Spatial instruction</h2>
+<label>Action<select id="intent-action"><option value="move-object">Move selected object</option><option value="note-object">Annotate selected object</option><option value="note-location">Annotate a location</option></select></label>
+<label>Source object<select id="intent-object"></select></label>
+<div class="intent-coordinates"><label>Target centre X (m)<input id="intent-x" type="number" min="0" step="0.01"></label><label>Target centre Z (m)<input id="intent-z" type="number" min="0" step="0.01"></label></div>
+<button id="intent-sketch" aria-pressed="false">Draw a mark / target</button> <button id="intent-clear">Clear mark</button>
+<label>Instruction (type or use device keyboard dictation)<textarea id="intent-text" maxlength="2000" rows="3" placeholder="Move this cabinet against the wall so the cart can pass."></textarea></label>
+<details><summary>Robot and destination</summary><p id="intent-robot"></p><div class="intent-coordinates"><label>Goal X (m)<input id="intent-gx" type="number" min="0" step=".01"></label><label>Goal Z (m)<input id="intent-gz" type="number" min="0" step=".01"></label></div></details>
+<div class="intent-actions"><button id="intent-preview">Preview instruction</button><button id="intent-export-draft" disabled>Export agent draft</button><button id="intent-export" disabled>Export review receipt</button><button id="intent-apply" disabled hidden>Send proposed map to planner</button></div>
+<label>Open agent draft or review receipt <input id="intent-import" type="file" accept=".json,application/json"></label>
+<p id="intent-status" role="status" aria-live="polite">Select a map.</p><pre id="intent-outcome" hidden></pre>
+<p class="note">Instructions and sketches are retained as evidence; structured actions are explicit. An imported agent draft cannot change the map or issue commands. Map changes require a separate human review in the planner.</p>
+</section></div></main></body></html>

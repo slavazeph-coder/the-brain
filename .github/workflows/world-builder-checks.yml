@@ -512,6 +512,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4180/healthz >/dev/null
           python tests/world/forma_fixtures_browser_smoke.py
+          node --test tests/world/spatial-intent.test.mjs
+          python tests/world/spatial_intent_browser_smoke.py
           python tests/world/browser_smoke.py
           # Every BrainSNN layer stays reachable: routes, the Creative Engine scan-to-approval flow and its APIs.
           python tests/world/layers_browser_smoke.py
