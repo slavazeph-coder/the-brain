@@ -922,3 +922,8 @@ canon: /HACKATHON.md.
 
 - See [brand-layer-2026-11-28.md](brand-layer-2026-11-28.md): one shared `public/brand/brand.css` on every page,
   service-worker cache bumps when it changes, and the bugs the audit found (phone crash on Defend the Brain, layout shifts).
+
+### Hugging Face dataset and Space — 2026-12-05
+
+- See [huggingface-2026-12-05.md](huggingface-2026-12-05.md): the practice-rooms dataset and the robot game Space, how
+  to regenerate and upload them, and the one page other sites may frame.
