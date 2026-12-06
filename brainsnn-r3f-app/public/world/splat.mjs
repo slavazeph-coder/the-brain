@@ -192,11 +192,12 @@ async function openAsset(file, origin = 'unknown') {
       const source=await sourceFor(file);
       if (token !== epoch) return;
       meshSource=source; sensorViews.setSource(source);
-      bindTour(source, 'identity', 'bbox-min-origin', parsed.sourceTranslation);
+      bindTour(source, 'identity', 'bbox-min-origin', parsed.sourceTranslation, origin);
       $('surface-panel').hidden=false;
       loaded(true);
       $('viewer-help').textContent = 'Drag to orbit · pinch or scroll to zoom · two-finger drag or right-drag to pan · Reset view or 0 to frame the asset.';
-      status(`${file.name} · GLB visual mesh · ${parsed.vertices.toLocaleString()} vertices. Scale unverified; no collision geometry.`);
+      const detail = origin === 'authored' ? 'Authored model dimensions. Physical fit requires a site check.' : 'Scale unverified; no collision geometry.';
+      status(`${file.name} · GLB visual mesh · ${parsed.vertices.toLocaleString()} vertices. ${detail}`);
       return;
     }
     show('points');
@@ -238,6 +239,38 @@ async function openMaterialExample(){
 $('asset').onchange = () => openAsset($('asset').files[0]);
 if (viewer) mountScanExamples({openAsset, input:$('asset')});
 else document.querySelectorAll('[data-scan-example]').forEach(button => { button.disabled = true; });
+
+// Only first-party, authored examples can be opened by link.
+async function openBundledFixture(id) {
+  const titles = new Map([['landscape-cradle', 'Landscape cradle'], ['accessory-bay', 'Accessory bay'], ['service-cabinet', 'Service cabinet']]);
+  if (!titles.has(id)) {
+    status('Unknown example. Choose a practice room or open your own file.');
+    return;
+  }
+  const token = ++epoch;
+  const name = id + '.glb';
+  document.body.classList.add('fixture-preview');
+  document.querySelector('.scan-workshop h1').textContent = titles.get(id);
+  const fullViewer = document.createElement('a');
+  fullViewer.href = './splat.html';
+  fullViewer.textContent = 'Open another asset';
+  document.querySelector('.scan-intro').replaceChildren(fullViewer);
+  const skip = document.querySelector('.skip');
+  skip.href = '#viewer-status';
+  skip.textContent = 'Skip to model preview';
+  status('Loading ' + name + '…');
+  try {
+    const response = await fetch('/world/forma/' + name, {redirect: 'error'});
+    if (!response.ok) throw Error('Could not load ' + name + '.');
+    const blob = await response.blob();
+    if (token === epoch && !disposed) await openAsset(new File([blob], name), 'authored');
+  } catch (error) {
+    if (token === epoch && !disposed) status(error.message);
+  }
+}
+const fixture = new URLSearchParams(location.search).get('fixture');
+if (fixture !== null && viewer) void openBundledFixture(fixture);
+
 $('frame').onclick = () => { tour.cancel(); (currentKind === 'mesh' ? meshViewer : viewer)?.reset(); };
 $('flip').onclick = async () => {
   if (objectCount) { status('Reset object edits before changing the display axis.'); return; }

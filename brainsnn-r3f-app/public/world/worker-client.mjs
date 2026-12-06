@@ -19,20 +19,89 @@ export class WorkerClient {
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',relay);}
   }
   async capabilities(signal){const c=await this.request('/v1/capabilities',{signal});if(c.api_version!=='brainsnn.worker.v1'||!Array.isArray(c.engines)||c.engines.length>32)throw new Error('Incompatible worker capabilities.');this.caps=c;return c;}
-  async upload(file, kind, signal, progress=()=>{}){
-    let item=this.uploads.get(file);
-    if(item){try{item=await this.request(`/v1/uploads/${item.id}`,{signal});}catch(e){if(signal?.aborted)throw e;item=null;}}
-    if(!item)item=await this.request('/v1/uploads',{method:'POST',body:{name:uploadName(file),size:file.size,kind},signal});
-    if(!/^[a-f0-9]{32}$/.test(item.id))throw new Error('Invalid upload identifier.');this.uploads.set(file,item);
-    let offset=item.offset;const advertised=this.caps?.limits?.chunk_bytes??4*1024**2;
-    if(!Number.isSafeInteger(offset)||offset<0||offset>file.size||item.size!==file.size)throw new Error('Invalid upload offset or size.');
-    if(!Number.isSafeInteger(advertised)||advertised<1)throw new Error('Invalid worker chunk limit.');
-    const step=Math.min(advertised,4*1024**2);
-    while(offset<file.size){if(!Number.isSafeInteger(offset)||offset<0)throw new Error('Invalid upload offset.');
-      const end=Math.min(file.size,offset+step);const part=await this.request(`/v1/uploads/${item.id}?offset=${offset}`,{method:'PUT',body:file.slice(offset,end),raw:true,signal});
-      if(part.offset!==end)throw new Error('Worker upload offset mismatch.');offset=part.offset;progress(offset/file.size);
+  async upload(file, kind, signal, progress = () => {}) {
+    signal?.throwIfAborted();
+    const cached = this.uploads.get(file);
+    let item;
+    if (cached && (!cached.kind || cached.kind === kind)) {
+      try {
+        item = await this.request(`/v1/uploads/${cached.id}`, {signal});
+        if (item.id !== cached.id) throw new Error('Worker changed the upload identifier.');
+      } catch (error) {
+        if (error.status !== 404 && error.status !== 410) throw error;
+      }
+    }
+    if (!item) {
+      item = await this.request('/v1/uploads', {
+        method:'POST', body:{name:uploadName(file), size:file.size, kind}, signal,
+      });
+    }
+    if (!/^[a-f0-9]{32}$/.test(item.id)) throw new Error('Invalid upload identifier.');
+    let offset = item.offset;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size || item.size !== file.size)
+      throw new Error('Invalid upload offset or size.');
+    const advertised = this.caps?.limits?.chunk_bytes ?? 4 * 1024**2;
+    if (!Number.isSafeInteger(advertised) || advertised < 1) throw new Error('Invalid worker chunk limit.');
+    this.uploads.set(file, {id:item.id, kind});
+    const step = Math.min(advertised, 4 * 1024**2);
+    if (offset > 0) progress(offset / file.size);
+    while (offset < file.size) {
+      signal?.throwIfAborted();
+      const end = Math.min(file.size, offset + step);
+      const uploadPath = `/v1/uploads/${item.id}`;
+      const send = () => this.request(`${uploadPath}?offset=${offset}`,
+        {method:'PUT', body:file.slice(offset, end), raw:true, signal});
+      let part;
+      try {
+        part = await send();
+      } catch (error) {
+        signal?.throwIfAborted();
+        const interrupted = error instanceof TypeError || error.name === 'AbortError' ||
+          [408, 409, 502, 503, 504].includes(error.status);
+        if (!interrupted) throw error;
+        // The worker commits whole chunks. A lost reply can follow a successful write.
+        const saved = await this.request(uploadPath, {signal});
+        if (saved.id !== item.id || saved.size !== file.size || (saved.offset !== offset && saved.offset !== end))
+          throw new Error('Worker upload state changed unexpectedly.');
+        part = saved.offset === end ? saved : await send();
+      }
+      if (part.offset !== end) throw new Error('Worker upload offset mismatch.');
+      offset = end;
+      progress(offset / file.size);
     }
     return item.id;
+  }
+
+  /** Upload up to two independent files in parallel and preserve the original job input order. */
+  async uploadBatch(items, signal, progress = () => {}) {
+    signal?.throwIfAborted();
+    if (!items.length || items.length > 12 || new Set(items.map(item => item.file)).size !== items.length)
+      throw new Error('Choose one to twelve distinct source files.');
+    const total = items.reduce((sum, item) => sum + item.file.size, 0);
+    const confirmed = items.map(() => 0), ids = new Array(items.length);
+    const group = new AbortController();
+    const cancel = () => group.abort(signal.reason);
+    signal?.addEventListener('abort', cancel, {once:true});
+    let next = 0;
+    const transfer = async () => {
+      while (next < items.length) {
+        group.signal.throwIfAborted();
+        const index = next++;
+        const {file, kind} = items[index];
+        ids[index] = await this.upload(file, kind, group.signal, fraction => {
+          if (group.signal.aborted) return;
+          confirmed[index] = Math.round(file.size * fraction);
+          progress(confirmed.reduce((sum, amount) => sum + amount, 0), total);
+        });
+      }
+    };
+    try {
+      await Promise.all(Array.from({length:Math.min(2, items.length)}, transfer));
+      return ids;
+    } finally {
+      group.abort();
+      signal?.removeEventListener('abort', cancel);
+    }
   }
   async download(job,id,signal){if(!/^[a-f0-9]{32}$/.test(job)||!Number.isInteger(id)||id<0||id>=MAX_ARTIFACTS)throw new Error('Invalid artifact identifier.');const r=await this.request(`/v1/jobs/${job}/ticket`,{method:'POST',body:{artifact:id},signal});const url=new URL(r.url,this.base+'/');if(url.origin!==new URL(this.base).origin||!url.pathname.startsWith(new URL(this.base+'/v1/download/').pathname))throw new Error('Worker returned an untrusted download URL.');return url.href;}
   async previewArtifact(job,index,signal){

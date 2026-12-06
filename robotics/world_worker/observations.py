@@ -109,7 +109,7 @@ def configuration(environ=None):
     return {'host': host, 'port': port, 'model': model, 'revision': revision, 'key': key}
 
 
-def local_completion(config, payload):
+def local_completion(config, payload, *, max_bytes=MAX_JSON_BYTES):
     """Direct stdlib HTTP: no proxy, redirects, retry, tools or remote fallback."""
     deadline = time.monotonic() + 60
     connection = http.client.HTTPConnection(config['host'], config['port'], timeout=60)
@@ -125,7 +125,7 @@ def local_completion(config, payload):
         if response.status != 200:
             raise ValueError(f'Local VLM returned HTTP {response.status}; no redirect or retry was attempted.')
         length = response.getheader('Content-Length')
-        if length is not None and (not length.isdigit() or int(length) > MAX_JSON_BYTES):
+        if length is not None and (not length.isdigit() or int(length) > max_bytes):
             raise ValueError('Local VLM response exceeds the size limit.')
         if response.getheader('Content-Encoding', 'identity') != 'identity':
             raise ValueError('Compressed VLM responses are unsupported.')
@@ -136,11 +136,11 @@ def local_completion(config, payload):
                 raise TimeoutError('Local VLM exceeded its 60 second deadline.')
             if active_socket:
                 active_socket.settimeout(remaining)
-            chunk = response.read1(min(8192, MAX_JSON_BYTES + 1 - len(result)))
+            chunk = response.read1(min(8192, max_bytes + 1 - len(result)))
             if not chunk:
                 break
             result.extend(chunk)
-            if len(result) > MAX_JSON_BYTES:
+            if len(result) > max_bytes:
                 raise ValueError('Local VLM response exceeds the size limit.')
         return bytes(result)
     finally:

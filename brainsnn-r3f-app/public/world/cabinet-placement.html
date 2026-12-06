@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service-bay cabinet placement | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./cabinet-placement.css">
+  <script type="module" src="./cabinet-placement-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Workspace"><a href="/world/" target="_top">World Builder</a></nav>
+    <header><h1>Where can the cabinet go?</h1><p>Move a 900 × 600 × 1,800 mm equipment cabinet in the service bay. See whether the delivery cart can still reach the other side.</p></header>
+    <div class="layout">
+      <figure>
+        <svg data-cabinet-map role="img" viewBox="0 0 10 8" aria-label="Floor plan of the authored service bay showing the cabinet, benches, cart start and goal"></svg>
+        <figcaption><span class="cabinet-key">Cabinet</span><span class="bench-key">Workbenches</span><span class="route-key">Cart route</span></figcaption>
+      </figure>
+      <section aria-labelledby="placement-heading">
+        <h2 id="placement-heading">Cabinet position</h2>
+        <div class="controls" role="group" aria-labelledby="placement-heading">
+          <button data-cabinet-placement="wall" aria-pressed="true" disabled>Against the wall</button>
+          <button data-cabinet-placement="aisle" aria-pressed="false" disabled>Across the aisle</button>
+        </div>
+        <div data-cabinet-status role="status" aria-live="polite">Loading the service bay…</div>
+        <dl><div><dt>Cart footprint</dt><dd data-cart-size></dd></div><div><dt>Clearance margin</dt><dd data-cart-margin></dd></div></dl>
+        <a data-cabinet-workspace hidden>Open this placement in the route planner</a>
+        <a data-cabinet-visual href="./splat.html?fixture=service-cabinet"><img src="./forma/service-cabinet.png" alt="" width="86" height="86">Inspect the cabinet in 3D</a>
+      </section>
+    </div>
+    <p class="note">This authored floor plan adds two workbenches to the shared coordination example. The planner uses the cabinet’s rectangular footprint. Verify site dimensions and cart clearance before installation.</p>
+  </main>
+</body></html>

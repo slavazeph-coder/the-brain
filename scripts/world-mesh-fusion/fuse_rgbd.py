@@ -4,7 +4,6 @@ import base64
 import hashlib
 import io
 import json
-import math
 import os
 from pathlib import Path
 import struct
@@ -17,6 +16,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from robotics.scene_compiler.nav2_export import _publish_directory
 from robotics.world_worker.depth_reprojection import _frames, _read, _source_pair
+from surface_detail import block_bound, observed_cloud, select_voxel
 
 MAX_TRIANGLES = 200_000
 MAX_BLOCKS = 4096
@@ -77,7 +77,7 @@ def _glb(mesh):
     return struct.pack('<4sII', b'glTF', 2, 28+len(head)+len(body)) + struct.pack('<I4s', len(head), b'JSON') + head + struct.pack('<I4s', len(body), b'BIN\0') + body
 
 
-def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
+def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8., *, surface_detail=False):
     if not .01 <= voxel <= .25 or not .1 <= max_depth <= 20:
         raise ValueError('Use voxel size 0.01–0.25 m and depth limit 0.1–20 m.')
     out = Path(out)
@@ -102,10 +102,10 @@ def fuse(depth_path, poses_path, out, voxel=.04, max_depth=8.):
     rows = [_rgb(row,frame[1].shape) for row,frame in zip(seq['frames'],frames,strict=True)]
     identity = dict(sourceSha256=source['sha256'], depthArtifactSha256=sequence_hash,
                     posesSha256=pose_hash)
-    return integrate(frames,rows,out,voxel,max_depth,basis,poses['poseSource'],identity,fixture)
+    return integrate(frames,rows,out,voxel,max_depth,basis,poses['poseSource'],identity,fixture,surface_detail=surface_detail)
 
 
-def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity, fixture, *, photo_views=None, photo_ledger=None):
+def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity, fixture, *, photo_views=None, photo_ledger=None, surface_detail=False):
     """Integrate already validated, exactly registered RGB/depth pairs.
 
     Identity is supplied by the caller after checking its actual registration
@@ -123,6 +123,7 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
     if (photo_views is None) != (photo_ledger is None):
         raise ValueError('High-resolution photo records require their exact source ledger.')
     sources = []
+    samples, pixel_pitches = [], []
     lo = np.full(3,np.inf)
     hi = -lo
     for (jpeg,rgb),(idx, depth, (fx,fy,cx,cy), pose) in zip(rows,frames,strict=True):
@@ -137,15 +138,31 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
         if np.max(np.abs(points)) > 10000:
             raise ValueError('Rebase the local metric world within 10 km before fusion.')
         lo, hi = np.minimum(lo,points.min(0)), np.maximum(hi,points.max(0))
+        if surface_detail:
+            pixel_ids = np.column_stack((np.full(len(x), len(sources)), x, y)).astype('uint8')
+            samples.append((points, rgb[y,x], pixel_ids))
+            pixel_pitches.append(float(np.median(z)) / min(fx, fy))
         sources.append((jpeg,rgb,valid))
     # Upper bound over all allocated blocks, including TSDF truncation halo and block alignment.
-    block_extent = np.ceil((hi-lo + 8*voxel)/(BLOCK*voxel)).astype('int64')+2
-    if math.prod(int(v) for v in block_extent) > MAX_BLOCKS:
+    if block_bound(hi-lo, voxel, BLOCK) > MAX_BLOCKS:
         raise ValueError('Observed spatial extent exceeds the TSDF budget; use coarser voxels or a smaller capture.')
+    requested_voxel = voxel
+    if surface_detail:
+        voxel, detail = select_voxel(voxel, pixel_pitches, hi-lo, BLOCK, MAX_BLOCKS)
     import open3d as o3d
-    volume = o3d.pipelines.integration.ScalableTSDFVolume(voxel_length=voxel, sdf_trunc=4*voxel,
-                 color_type=o3d.pipelines.integration.TSDFVolumeColorType.RGB8,
-                 volume_unit_resolution=BLOCK, depth_sampling_stride=1)
+
+    def extract_mesh(spacing):
+        volume = o3d.pipelines.integration.ScalableTSDFVolume(voxel_length=spacing, sdf_trunc=4*spacing,
+                     color_type=o3d.pipelines.integration.TSDFVolumeColorType.RGB8,
+                     volume_unit_resolution=BLOCK, depth_sampling_stride=1)
+        for (_, depth, k, pose), (_, rgb, valid) in zip(frames, sources, strict=True):
+            h,w = depth.shape
+            values = np.where(valid,depth,0).astype('float32')
+            rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d.geometry.Image(rgb), o3d.geometry.Image(values),
+                       depth_scale=1., depth_trunc=max_depth+1e-5, convert_rgb_to_intensity=False)
+            volume.integrate(rgbd, o3d.camera.PinholeCameraIntrinsic(w,h,*k), np.linalg.inv(pose))
+        return volume.extract_triangle_mesh()
+
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as folder:
         stage = Path(folder)/'bundle'
@@ -154,14 +171,9 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
         for (idx, depth, k, pose),(jpeg,rgb,valid) in zip(frames,sources):
             h,w = depth.shape
             fx,fy,cx,cy = k
-            values = np.where(valid,depth,0).astype('float32')
-            rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d.geometry.Image(rgb), o3d.geometry.Image(values),
-                       depth_scale=1., depth_trunc=max_depth+1e-5, convert_rgb_to_intensity=False)
-            camera = o3d.camera.PinholeCameraIntrinsic(w,h,fx,fy,cx,cy)
-            volume.integrate(rgbd,camera,np.linalg.inv(pose))
             stem = f'frames/{len(views):04d}'
             (stage/(stem+'.jpg')).write_bytes(jpeg)
-            values[~valid] = np.nan
+            values = np.where(valid,depth,np.nan).astype('float32')
             zfile = stage/(stem+'.npy')
             np.save(zfile, values, allow_pickle=False)
             view = dict(id=f'frame-{idx}' if type(idx) is int else idx, width=w,height=h,
@@ -187,7 +199,12 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
                 view = {**photo,'rgb':{'path':filename,'sha256':_sha(data)},
                         'depth':{**view['depth'],'width':w,'height':h}}
             views.append(view)
-        mesh = volume.extract_triangle_mesh()
+        mesh = extract_mesh(voxel)
+        if surface_detail and voxel < requested_voxel and not 1 <= len(mesh.triangles) <= MAX_TRIANGLES:
+            del mesh
+            voxel = requested_voxel
+            mesh = extract_mesh(voxel)
+            detail.update(effectiveVoxelMeters=voxel, selectionReason='native-mesh-budget-or-empty')
         mesh.compute_vertex_normals()
         glb = _glb(mesh)
         (stage/'fused.glb').write_bytes(glb)
@@ -202,6 +219,10 @@ def integrate(frames, rows, out, voxel, max_depth, basis, pose_source, identity,
                        metricVerified=False, collisionReady=False, surveyAccuracyValidated=False,
                        artifactBasis='integrated-depth-with-vertex-colors', poseSource=pose_source,
                        originalRegisteredPhotoResolution=photo_views is not None, **fixture)
+        if surface_detail:
+            detail['pointCloud'] = observed_cloud(stage/'observed-points.ply', samples, voxel,
+                                                  [view['id'] for view in views], basis)
+            receipt['surfaceDetail'] = detail
         _json(stage/'fusion.json',receipt)
         _publish_directory(stage,out)
     return receipt
@@ -214,8 +235,9 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--voxel', type=float, default=.04)
     parser.add_argument('--max-depth', type=float, default=8.)
+    parser.add_argument('--surface-detail', action='store_true', help='Adapt voxel size to observed sampling and export a source-indexed point cloud.')
     args = parser.parse_args()
     try:
-        print(json.dumps(fuse(args.depth,args.poses,args.out,args.voxel,args.max_depth),indent=2))
+        print(json.dumps(fuse(args.depth,args.poses,args.out,args.voxel,args.max_depth,surface_detail=args.surface_detail),indent=2))
     except (ValueError,OSError,RuntimeError,ImportError) as error:
         parser.exit(2, str(error)+'\n')

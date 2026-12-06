@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const root=new URL('../../brainsnn-r3f-app/public/world/',import.meta.url);
@@ -10,7 +10,17 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v82/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v88-integrated/,'Changes to precache need a new cache version');
+  for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
+    'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
+    'forma/service-cabinet.glb', 'forma/service-cabinet.png',
+    ...['landscape-cradle', 'accessory-bay'].flatMap(name => ['glb', '3mf', 'png'].map(ext => `forma/${name}.${ext}`))]) {
+    assert.ok(sw.includes(`'./${asset}'`), `Missing offline fixture file: ${asset}`);
+    assert.ok(readFileSync(new URL(asset, root)).length > 0);
+  }
+  for (const asset of readdirSync(root).filter(name => name.startsWith('survey-'))) {
+    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+  }
   for (const workbench of ['impact-review', 'skill-training']) {
     for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
       const asset = workbench + suffix;
@@ -20,7 +30,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   }
   assert.ok(sw.includes("'../walk/walk-zip.mjs'"), 'Lighting export needs the shared ZIP module on first offline load');
   assert.match(sw, /const SHARED = \[[^\]]*'\/walk\/walk-zip\.mjs'/, 'The installed worker must serve the cross-directory ZIP module offline');
-  for (const name of ['factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
+  for (const name of ['shelf-inventory.html','shelf-inventory.css','shelf-inventory-ui.mjs','shelf-inventory-data.mjs','shelf-barcode.mjs','shelf-panorama.mjs','shelf-route.mjs','fixtures/shelf-inventory-example.svg','camera-capture-support.mjs','camera-capture-support-ui.mjs','factory-line.html', 'factory-line.css', 'factory-line.mjs', 'factory-oip.mjs']) {
     assert.ok(sw.includes(`'./${name}'`), `${name} must load offline`);
     assert.ok(readFileSync(new URL(name,root)).length > 0);
   }
@@ -64,6 +74,31 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   }
   for(const name of ['project-review.mjs','project-review-ui.mjs','project-review.css','review-page.mjs','review.html'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the project review shell`);
   for(const name of ['facility-review.mjs','facility-review-ui.mjs','facility-review.css','playground-help.mjs','playground-icons.mjs','playground-controls.mjs','robot-setup.mjs','world-layer-tools.mjs','world-layer-tools.css','layer-preview.mjs','layer-job-client.mjs','biomechanics-preview.mjs','biomechanics-tool.mjs', 'camera-calibration-tool.mjs', 'camera-calibration-data.mjs', 'examples/camera-calibration/camera-setup.toml', 'examples/camera-calibration/example-walk.trc','examples/biomechanics/authored-pendulum.osim','examples/biomechanics/authored-motion.mot','examples/biomechanics/kinematics-options.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the linked review shell`);
+});
+
+test('the offline shell includes the handshake lab and directed tour modules', () => {
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  const shell = runInNewContext(sw + '\nnew Set(SHELL)', { self: { addEventListener() {} } });
+  const assets = new Set([...['camera-tour-ui.mjs', 'camera-tour-review.mjs', 'camera-tour-director.css'].map(file => new URL(file, root).href)]);
+  for (const filename of ['robot-handshake.html', 'refill-bay.html']) {
+    const page = new URL(filename, root);
+    assets.add(page.href);
+    const html = readFileSync(page, 'utf8');
+    for (const match of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)=["'](\.\/[^"']+)["']/g)) {
+      assets.add(new URL(match[1], page).href);
+    }
+  }
+  assert.ok(assets.has(new URL('robot-handshake/app.js', root).href), 'Expected the lab entry module');
+  for (const href of assets) {
+    const path = './' + href.slice(root.href.length);
+    assert.ok(shell.has(path), `Missing robot handshake precache asset: ${path}`);
+    const source = readFileSync(new URL(href), 'utf8');
+    assert.ok(source.length > 0, `Expected a nonempty file at ${path}`);
+    if (!/\.m?js$/.test(href)) continue;
+    for (const match of source.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?)["'](\.{1,2}\/[^"']+)["']/g)) {
+      assets.add(new URL(match[1], href).href);
+    }
+  }
 });
 
 test('a consumed field importer response is still available offline after a delayed cache write', async () => {

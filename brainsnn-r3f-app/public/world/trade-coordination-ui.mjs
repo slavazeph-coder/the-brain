@@ -13,6 +13,7 @@ async function renderer(){if(!window.BrainSNNTwinRenderer){rendererPromise||=imp
 export function tradeCoordinationMarkup(){return `<div class="trade-coordination">
   <header class="trade-heading"><div><p class="eyebrow">BUILDING DESIGN REVIEW</p><h3>Give every trade room.</h3><p>Bring ducts, pipes and cable routes into one view. Find envelope clashes, try a route around them, then hand the review to your designer.</p></div><span class="trade-local">On this device</span></header>
   <div class="trade-intake">${button('example','Open coordination example')}${button('world','Use workspace map')}<label>Review height · m<input data-trade-height type="number" value="3" min="1" max="30" step=".1"></label><label class="trade-file">Open IFC, compiled scene or saved review<input data-trade-file type="file" accept=".ifc,.json,application/json"></label></div>
+  <p><a data-trade-cabinet href="/world/?open=cabinet-placement">Compare cabinet placements for a service cart</a></p>
   <div class="trade-intake"><label>Compiled model from this workspace<select data-trade-result><option value="">Choose a completed model</option></select></label>${button('result','Use compiled model')}</div>
   <p class="trade-hint">Use the current floor map, a metric scene.json, or an IFC model slice. Images and PDFs can be traced into the workspace map first. Original files stay unchanged.</p>
   <p data-trade-status role="status" aria-live="polite">Open the example or a building model to begin.</p>${button('cancel','Cancel operation','hidden')}
@@ -138,6 +139,10 @@ export function mountTradeCoordination({root,getWorld=()=>null,getResults=()=>[]
     }finally{if(recording.state!=='inactive')recording.stop();stream.getTracks().forEach(t=>t.stop());if(intent===epoch){recorder=null;busy=false;lock();replayIndex=null;q('[data-trade-view-label]').textContent='Current design';renderHistory();await draw(model,{candidate:null});if(!disposed&&intent===epoch)say('Design replay recording finished.');}}
   }
   root.addEventListener('input',e=>{if(e.target.dataset.designField||e.target.dataset.designRole||e.target.matches('[data-trade-height]')){supersedeIntake();lock();return;}const key=e.target.dataset.tradeField;if(!key||busy)return;supersedeIntake();design?.changed('Building or route form inputs changed. Run a new review after applying or discarding them.');if(['jurisdiction','codeEdition','reviewer','currency','notes'].includes(key))reviewDirty=true;else{dirty=true;q('[data-trade-dirty]').hidden=false;}proposal=null;replayIndex=null;q('[data-trade-proposal]').hidden=true;q('[data-trade-view-label]').textContent='Current design · unapplied form edits';void draw(model,{candidate:null});lock();},{signal});
+  q('[data-trade-cabinet]').addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (window.brainsnnWorkspace?.open(e.currentTarget.href)) e.preventDefault();
+  }, {signal});
   q('[data-trade-route]').addEventListener('change',e=>void attempt(()=>select(e.target.value)),{signal});
   q('[data-trade-file]').addEventListener('change',e=>void attempt(()=>openFile(e.target.files[0])),{signal});
   q('[data-trade-replay]').addEventListener('input',e=>void attempt(async()=>{ready();proposal=null;q('[data-trade-proposal]').hidden=true;replayIndex=Number(e.target.value);q('[data-trade-view-label]').textContent=`Recorded step ${replayIndex+1} · current design retained`;renderHistory();await draw(journal[replayIndex].model,{candidate:null});}),{signal});

@@ -1,0 +1,12 @@
+units("mm")
+# Authored placement envelope: X [-450,450], Y [-300,300], Z [0,1800].
+plinth = box(840, 500, 100) | move(0, 30, 50) | mat("base", color=(0.08, 0.10, 0.11), roughness=0.65)
+casework = box(900, 540, 1700) | bevel(vertical, 3) | move(0, 30, 950) | mat("powder_coat", color=(0.25, 0.30, 0.33), metallic=0.32, roughness=0.48)
+_door = box(439, 32, 1650) | bevel(vertical, 2)
+  | cut(box(292, 40, 12), at=[(0,0,640), (0,0,612), (0,0,584), (0,0,-584), (0,0,-612), (0,0,-640)])
+  | mat("door", color=(0.46, 0.53, 0.55), metallic=0.25, roughness=0.52)
+left_door = _door | move(-224.5, -256, 950)
+right_door = _door | move(224.5, -256, 950)
+_grip = box(18, 28, 128) | bevel(vertical, 3) | mat("rubber", color=(0.06, 0.08, 0.09), roughness=0.78)
+left_grip = _grip | move(-42, -286, 990)
+right_grip = _grip | move(42, -286, 990)

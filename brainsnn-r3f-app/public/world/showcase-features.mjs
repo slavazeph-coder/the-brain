@@ -90,6 +90,20 @@ export const chapters = [
         target: '/world/sense-trial.html',
       },
       {
+        slug: 'robot-handshake',
+        label: 'Robot handshake lab',
+        detail: 'Grow a tag, run two simulated robots through a handoff and compare two policies using the same readings. Save the run for a walkthrough.',
+        access: 'Simulated · local',
+        target: '/world/robot-handshake.html',
+      },
+      {
+        slug: 'refill-bay',
+        label: 'Check a robot refill bay',
+        detail: 'Review a scrubber handoff with five senses, compare paired trials, or replay a dock recording.',
+        access: 'Simulated or recorded',
+        target: '/world/refill-bay.html',
+      },
+      {
         label: 'Make a robot task',
         detail: 'Have a robot reach a spot, push a puck or pick up a rolling pin. Watch the run and save it.',
         access: 'Preview · on this device',
@@ -473,7 +487,7 @@ export const chapters = [
       },
       {
         label: 'Record a walk through the scene',
-        detail: 'Save camera views, preview the path and record a local video. Download its source receipt with the clip.',
+        detail: 'Check planned shots against the original capture cameras, attach robot handoff evidence and record the walkthrough.',
         access: 'Has an example',
         target: '/world/splat.html#camera-tour',
       },

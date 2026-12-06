@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f2f1e8">
+  <title>Refill bay | BrainSNN World Builder</title>
+  <link rel="stylesheet" href="./robot-handshake/refill.css">
+  <script type="module" src="./robot-handshake/refill-ui.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#review">Skip to bay review</a>
+  <header>
+    <div class="topbar">
+      <a class="brand" href="./" target="_top"><b>BrainSNN</b><span>World Builder</span></a>
+      <nav aria-label="Robot labs"><a href="./robot-handshake.html">Handshake lab</a><a href="#trials">Trials</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="intro"><h1>Refill bay<span>.</span></h1><p>Review what the courier, scrubber and dock observed before a refill.</p></div>
+    <noscript>Enable JavaScript to review observations and run the paired trials.</noscript>
+    <section id="review" aria-label="Bay decision">
+      <div class="toolbar">
+        <label for="scenario">Simulated encounter<select id="scenario"></select></label>
+        <button id="play-replay" type="button">Play 10-second replay</button>
+        <div class="file-actions">
+          <label class="file-button" for="run-file">Open evidence<input type="file" id="run-file" accept=".json,application/json"></label>
+          <button id="export-run" type="button">Export evidence</button>
+        </div>
+      </div>
+      <p class="message" id="file-status" role="status"></p>
+      <div id="blind-review" class="blind" hidden><p><strong>Recorded encounter opened.</strong> Enter the operator’s ground truth before viewing the decision for a blinded comparison.</p><a href="#field-trials" id="ground-truth-link">Enter outcome</a><button type="button" id="reveal-record">View evidence now</button></div>
+      <div class="review-grid" id="review-grid">
+        <div class="decision-panel">
+          <div class="decision-top"><p id="target-bay"></p><span id="origin" class="origin"></span></div>
+          <div id="decision-summary" role="status" aria-atomic="true">
+            <h2 id="decision-state"></h2><p id="decision-next"></p>
+          </div>
+          <dl id="checks"></dl>
+          <div class="requests" id="request-box"><h3>Requested follow-up</h3><ul id="requests"></ul></div>
+          <p id="map-pose" class="map-pose" hidden></p>
+          <div class="decision-foot"><span>Decision time</span><time id="run-time"></time></div>
+        </div>
+        <section class="evidence-panel" aria-labelledby="sense-heading">
+          <div class="panel-heading"><h2 id="sense-heading">Sensory evidence</h2><span id="observation-count"></span></div>
+          <div id="sense-list"></div>
+          <figure id="survey-map" hidden>
+            <figcaption>Surveyed bay positions</figcaption>
+            <canvas id="survey-plot" width="600" height="344" aria-label="Map of dock markers and the last measured scrubber camera position"></canvas>
+            <details><summary>Map coordinates in metres</summary><div id="survey-readings"></div></details>
+          </figure>
+          <details class="reference"><summary>Calibration and freshness</summary><div id="reference-text"></div></details>
+        </section>
+      </div>
+      <section id="peer-exchange" class="peer-exchange" aria-labelledby="peer-heading" hidden>
+        <div class="panel-heading"><h2 id="peer-heading">Request a peer reading</h2><button id="peer-refresh" type="button">Refresh available requests</button></div>
+        <p>Clocks on the browser and sensor must agree. Each reply needs the requested source, site calibration and a new measurement. The historical review above uses its saved decision time.</p>
+        <p id="peer-window"></p><ul id="peer-options"></ul>
+        <div id="peer-pending" class="peer-pending" hidden></div>
+        <div class="file-actions"><label class="file-button" for="peer-files">Open exchange files<input type="file" id="peer-files" accept=".json,application/json" multiple></label></div>
+        <p class="file-hint">Open a reply to a request from this session. To resume, open the original evidence, then choose its saved request and reply together.</p>
+        <p class="message" id="peer-status" role="status"></p>
+      </section>
+      <section id="replay-box" class="replay" hidden aria-label="Replay timeline">
+        <div class="panel-heading"><h2>Encounter replay</h2><p id="replay-status" role="status"></p></div>
+        <ol id="run-history"></ol>
+      </section>
+      <details class="annotation"><summary>Field note</summary><label for="field-note">Operator annotation included in the evidence export</label><textarea id="field-note" rows="2" maxlength="1000" placeholder="What did the operator observe?"></textarea></details>
+    </section>
+    <section id="trials" aria-labelledby="trial-heading">
+      <div class="section-intro"><div><h2 id="trial-heading">Paired trials</h2><p>Compare a camera-only pass with shared sensing on the same encounters.</p></div>
+        <div class="bench-controls"><label for="bench-seed">Trial seed<input type="number" id="bench-seed" value="1" min="1" max="2147483647" step="1"></label><button class="primary" id="run-benchmark" type="button">Run 30 paired trials</button></div>
+      </div>
+      <p class="message" id="bench-status" role="status"></p>
+      <div id="benchmark-results" hidden>
+        <button id="export-simulated-ledger" type="button">Export paired trial results</button>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Paired simulation totals"><table><caption>Simulated results · same 30 encounters</caption><thead><tr><th scope="col">Outcome</th><th scope="col">Camera only</th><th scope="col">Shared senses</th></tr></thead><tbody id="bench-summary"></tbody></table></div>
+        <details class="comparison"><summary>Review individual encounters</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Paired encounter ledger"><table><thead><tr><th scope="col">Trial</th><th scope="col">Encounter</th><th scope="col">Ground truth</th><th scope="col">Camera</th><th scope="col">Shared senses</th></tr></thead><tbody id="bench-rows"></tbody></table></div></details>
+      </div>
+      <details class="field-trials" id="field-trials"><summary>Score a recorded encounter</summary><p>Open a recorded evidence file, then enter the outcome from an independent human check.</p>
+        <form id="field-form"><fieldset><legend>Operator ground truth</legend>
+          <label for="actual-bay">Actual bay ID<input type="text" id="actual-bay" maxlength="80" required></label>
+          <label for="actual-seat">Fully seated<select id="actual-seat" required><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label for="actual-fill">Reference fill in range<select id="actual-fill" required><option value="">Choose…</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+        </fieldset>
+          <fieldset><legend>Independent operator visit counts (optional)</legend>
+            <label for="camera-visits">Camera-only visits<input type="number" id="camera-visits" min="0" max="999" step="1"></label>
+            <label for="multisense-visits">Shared-sense visits<input type="number" id="multisense-visits" min="0" max="999" step="1"></label>
+          </fieldset><button id="score-recorded" type="submit" disabled>Score and add to ledger</button></form>
+        <p class="message" id="field-status" role="status"></p><ol id="field-ledger"></ol>
+        <button id="export-ledger" type="button" disabled>Export field ledger</button>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
