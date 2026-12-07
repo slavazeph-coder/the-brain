@@ -19,6 +19,9 @@ OUTPUT = Path(os.environ.get('WORLD_SMOKE_OUT', str(ROOT / 'output/playwright/wo
 ROBOTS = ['cleaner', 'vacuum', 'amr', 'humanoid', 'forklift']
 
 
+SAMPLE_TITLE = 'Studio 01 / training floor'
+
+
 def open_world(page, reopens=None):
     """Load the World page. A fresh tab opens the authored sample. With `reopens`, this tab already has a space
     (docs/one-space.md): a reload reopens that map by name, whatever it holds, instead of the sample."""
@@ -27,8 +30,9 @@ def open_world(page, reopens=None):
     if reopens is None:
         expect(page.locator('#objects option').first).to_be_attached()
     else:
-        expect(page.locator('#status')).to_contain_text(f'Your space is open: {reopens}')
         expect(page.locator('#world-title')).to_have_text(reopens)
+        if reopens != SAMPLE_TITLE:  # the sample is what a fresh tab opens anyway, so nothing is announced for it
+            expect(page.locator('#status')).to_contain_text(f'Your space is open: {reopens}')
     expect(page.locator('#robot-setup [data-robot]')).to_have_count(len(ROBOTS))
 
 
@@ -196,7 +200,7 @@ def check_worlds(page):
     open_picker(page, 'worlds')
     page.locator('[data-world=sample]').click()
     expect(page.locator('[data-world=sample]')).to_have_attribute('aria-pressed', 'true')
-    expect(page.locator('#world-title')).to_have_text('Studio 01 / training floor')
+    expect(page.locator('#world-title')).to_have_text(SAMPLE_TITLE)
     open_picker(page, 'worlds')
     page.locator('[data-world=street]').click()
     expect(page.locator('#street-workspace')).to_be_visible(timeout=45000)
@@ -223,7 +227,7 @@ def check_contrast(page):
     assert page.evaluate("document.documentElement.dataset.contrast || ''") == ''
     open_picker(page, 'worlds')  # back to the sample for the checks that follow
     page.locator('[data-world=sample]').click()
-    expect(page.locator('#world-title')).to_have_text('Studio 01 / training floor')
+    expect(page.locator('#world-title')).to_have_text(SAMPLE_TITLE)
 
 
 def check_big_robot(page):
@@ -270,8 +274,11 @@ def check_no_fitting_start(page):
     expect(page.locator('#start-x')).to_have_value('1')
     expect(page.locator('#start-z')).to_have_value('1')
     expect(page.locator('#map-reviewed')).to_be_checked()
+    # Another authored map (as every robot game room is) is not the example room: choosing it opens the sample.
+    expect(page.locator('[data-world=sample]')).to_have_attribute('aria-pressed', 'false')
     open_picker(page, 'worlds')
     page.locator('[data-world=sample]').click()
+    expect(page.locator('#world-title')).to_have_text(SAMPLE_TITLE)
 
 
 def check_mobile_map_options(page):
