@@ -16,6 +16,7 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 
 /** Tools outside World Builder's own pages. All open in the workbench beside the world. */
 export const siteTools = [
+  tool('site-fusion', 'capture', 'Fuse aerial and ground captures', 'Align multi-source site geometry with held-out controls, source visibility, cutaway review and compact export.', '/world/site-fusion.html', 'Has an example'),
   tool('live-spatial-map', 'capture', 'Live spatial mapping', 'Replay incremental raw scans, review local video, export point clouds, Gaussian seeds and a textured RGB-D surface. Research preview.', '/world/live-map.html', 'Has an example'),
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
   tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
