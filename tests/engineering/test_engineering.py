@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -32,7 +33,8 @@ class ExecutionMixin:
     def execute(self, operation, params):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        out = Path(temp.name)/"job"
+        evidence_dir = os.environ.get("BRAIN_ENGINEERING_EVIDENCE")
+        out = (Path(evidence_dir)/operation if evidence_dir else Path(temp.name)/"job")
         receipt = e.run(request(operation,params),out)
         self.assertTrue(e.verify(out)["integrityValid"])
         self.assertFalse(receipt["hardwareCommandsIssued"])
