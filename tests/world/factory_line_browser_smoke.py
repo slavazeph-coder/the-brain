@@ -36,7 +36,7 @@ def smoke(page, origin, directory):
     frame = page.frame_locator(f'iframe[src="{TARGET}"]')
     expect(frame.get_by_role('heading', name='Factory line handoff')).to_be_visible()
     original = page.evaluate('JSON.stringify(window.brainsnnWorkspace.exportFactoryMap())')
-    frame.get_by_role('button', name='Use current Workspace map').click()
+    frame.get_by_role('button', name='Use my space').click()
     expect(frame.locator('#map-status')).to_have_text('Layout and source receipt ready.')
     expect(frame.locator('#map-name')).to_contain_text('authored map')
     native_bytes = download(page, frame.get_by_role('button', name='Download layout (.oip)'), directory)

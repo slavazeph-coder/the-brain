@@ -45,6 +45,7 @@ import {mountRobotSetup} from './robot-setup.mjs';
 import {createRobotCapability,normalizeRobotCapability,profileEnvelope} from './robot-capability.mjs';
 import {mountCameraDock} from './playground-controls.mjs';
 import {createTour} from './tour.mjs';
+import {readSpace,writeSpace} from './space.mjs';
 // A deep link's tool loads first (doorway.mjs): the workspace boots once it has, at most 2.5 s later. Without one,
 // nothing is awaited and the workspace boots before DOMContentLoaded, as it always has.
 if(window.brainsnnDoorway)await window.brainsnnDoorway;
@@ -59,6 +60,9 @@ function setAutoOpenResults(enabled){
 }
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;
 // Robot-first setup and camera buttons. worldOrigin says which world choice made the current map; edits keep it.
+// Only the sample itself is 'sample'. Other authored maps (a robot game room, an imported practice room) are 'authored',
+// so choosing the example room still replaces them.
+const SAMPLE_NAME=sampleWorld().name;
 let robotSetup=null,cameraDock=null,worldOrigin='sample',nextOrigin=null,runIssue=null;
 // Undo/redo for map edits only (mutate). Replacing the map clears it; an undone map always needs review again.
 const editHistory={undo:[],redo:[]};
@@ -152,7 +156,10 @@ function stopReplay(){cancelAnimationFrame(replayFrame);replayFrame=null;$('repl
 // that comparison is no longer like for like, so it is dropped rather than shown as "same robot". Returns true if it was.
 function dropStaleWhatIf(){if(!whatIf||sameRobot(whatIf,robot))return false;whatIf=null;renderer?.setGhost(null);return true;}
 function invalidate(){bayRouteOpenId++;bayRouteDialog?.close();bayRouteDialog=null;runIssue=null;epoch++;planner?.terminate();planner=null;planning=false;result=null;receipt=null;stopReplay();renderer?.setResult(null);$('scrub').value=0;update();renderMedia();}
-function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?'sample':(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
+// One space (space.mjs): every tool page in this tab reads the map open here. Only the map is shared, never media or tokens.
+let spaceTimer=0;
+function publishSpace(){clearTimeout(spaceTimer);spaceTimer=setTimeout(()=>{if(world)writeSpace(world,{source:'workspace'});},150);}
+function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?(w.name===SAMPLE_NAME?'sample':'authored'):(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;publishSpace();invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
 function mutate(fn,kind='edited'){try{const next=clone(world);fn(next);const prior={world:clone(world),selected};const before=captureBefore({goal:result?.goal,result,world,selected,kind,robot});apply(next,'Map updated. Review changed geometry before planning.',{review:true});editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];updateUndo();whatIf=before||whatIf;if(whatIf&&!before)whatIf.after=null;renderer?.setGhost(null);renderPanel();event('geometry_edit',selected||'floor');}catch(e){status(e.message,true);renderInspector();renderPanel();}}
 function updateUndo(){const street=!!sandbox?.isStreet();for(const [id,list] of [['undo-edit',editHistory.undo],['redo-edit',editHistory.redo]]){const b=$(id);if(!b)continue;b.hidden=street;b.disabled=street||!world||!list.length;}}
 // Undo and redo restore the map geometry. The restored map is never marked reviewed: a person checks it again before planning.
@@ -1229,6 +1236,12 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
 function openFromLink(params,{focus=true}={}){
+  // The game, open in the workbench, sends its room here rather than opening a second Workspace.
+  if(params.has('room')){
+    workbench.hide({restoreFocus:false});
+    void openGameRoom(params.get('room')).then(opened=>{if(opened)$('workspace')?.scrollIntoView({block:'start'});}).catch(error=>status(error.message,true));
+    return;
+  }
   const placement = params.get('cabinetPlacement');
   if (['wall','aisle'].includes(placement)) {
     if (world && JSON.stringify(world) !== JSON.stringify(sampleWorld()) && !confirm('Replace the current planning map and robot with the authored service bay and cart?')) return;
@@ -1272,9 +1285,40 @@ else if(['wall','aisle'].includes(new URLSearchParams(location.search).get('cabi
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
 else {
   const entry = new URLSearchParams(location.search);
-  void sandbox.start().then(() => {
+  void enterSpace(entry).then(() => sandbox.start()).then(() => {
     if (entry.has('open') || entry.has('area')) openFromLink(entry, {focus:false});
   });
+}
+// Other arrivals replace the map themselves; until they do, tools in this tab see what is open here.
+if(handoffId||openBayRouteOnLoad||['wall','aisle'].includes(new URLSearchParams(location.search).get('cabinetPlacement')))publishSpace();
+// One space on arrival: a room sent from the robot game (?room=, the game's own challenge code, so only its authored
+// rooms and legal moves can arrive this way), else the space this tab already had open, else the example map.
+// The guided tour always starts from the example map. Never rejects: the workspace starts either way.
+// A room from the robot game, by its challenge code. Returns whether it opened.
+async function openGameRoom(code){
+  const {decodeChallenge,roomFor}=await import('./game-core.mjs');
+  const found=decodeChallenge(code);
+  if(!found){status('That room link could not be read, so the map stays as it was.',true);return false;}
+  // Never drop a person's own map without asking: examples can be replaced, their space cannot.
+  const current=readSpace();
+  if(current?.source==='workspace'&&current.world.provenance!=='authored'&&!confirm(`Replace your space (${current.name}) with this room from the robot game? Use "Save map in this browser" first to keep it.`)){status('Your space stays open. The game room was not loaded.');return false;}
+  apply(roomFor(found.level,found.moves),`${found.level.room().name} from the robot game is open. Pick a robot and press Run, or edit the room.`);
+  event('space_opened','robot game: '+found.level.id);return true;
+}
+async function enterSpace(params){
+  try{
+    const room=params.get('room');
+    if(room){
+      const url=new URL(location.href);url.searchParams.delete('room');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+      if(await openGameRoom(room))return;
+    }
+    const space=params.get('tour')==='1'?null:readSpace();
+    if(space?.source==='workspace'&&JSON.stringify(space.world)!==JSON.stringify(world)){
+      apply(space.world,`Your space is open: ${space.name}. The same map every tool in this tab uses.`);
+      event('space_opened','this tab');return;
+    }
+  }catch(error){status(error?.message||'Your space could not open, so the example map is open.',true);}
+  publishSpace();
 }
 // Arriving from the homepage's install button: show the iOS steps on the page they apply to.
 if(new URLSearchParams(location.search).has('install')&&!standalone())void installApp();

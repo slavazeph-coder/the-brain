@@ -522,6 +522,8 @@ jobs:
           WORLD_URL=http://127.0.0.1:4180/world/index.html python tests/world/robot_setup_browser_smoke.py
           # The robot game: every level played by clicks and taps, arrows follow the screen, challenge link, companies page.
           WORLD_URL=http://127.0.0.1:4180/world/game.html python tests/world/robot_game_browser_smoke.py
+          # One space: a game room reaches the Workspace and all six floor-map tools, the bar leads back, handoffs once.
+          python tests/world/one_space_browser_smoke.py
           python tests/world/fleet_learning_browser_smoke.py
           python tests/world/fleet_evaluation_browser_smoke.py
           # Sense -> map -> A* -> MPPI on the sample floor: crate drop and replan, then a short paired trial whose

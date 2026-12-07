@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-04
+> Last updated: 2026-12-07
 
 ## Purpose
 
@@ -23,6 +23,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+→ [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 
 → [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
 

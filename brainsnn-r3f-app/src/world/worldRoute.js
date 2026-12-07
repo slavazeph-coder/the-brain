@@ -38,6 +38,9 @@ export function worldDocumentSource(search = '', hash = '') {
   // ?open=<tool> names one playground tool to open in the workbench; the native document checks it against
   // its catalog, so only the slug shape is enforced here.
   if (input.getAll('open').length === 1 && /^[a-z0-9-]{2,48}$/.test(input.get('open'))) output.set('open', input.get('open'));
+  // ?room=<code> opens a robot game room as the space (public/world/space.mjs). The code is the game's own challenge
+  // code: the Workspace decodes it and accepts only an authored room and its legal moves, so only the shape is checked here.
+  if (input.getAll('room').length === 1 && /^[A-Za-z0-9_-]{8,2000}$/.test(input.get('room'))) output.set('room', input.get('room'));
   const query = output.toString();
   return '/world/index.html' + (query ? '?' + query : '') + publicWorldFragment(hash);
 }

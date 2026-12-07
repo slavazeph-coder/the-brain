@@ -6,6 +6,7 @@
   <title>Factory line handoff | BrainSNN World Builder</title>
   <link rel="stylesheet" href="./factory-line.css">
   <script type="module" src="./factory-line.mjs"></script>
+<script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
 <body>
   <main>
@@ -17,7 +18,7 @@
         <h2 id="layout-title">Bring your floor layout</h2>
         <p>Use a map reviewed in World Builder for scale and obstacles. The export keeps obstacle envelopes, marks unknown and keep-out areas visually, and includes a receipt tied to the source map. This is a reference layout for authoring a simulation.</p>
         <div class="actions">
-          <button id="use-map" type="button" hidden>Use current Workspace map</button>
+          <button id="use-map" type="button" hidden>Use my space</button>
           <label for="world-file">Choose World map JSON</label>
           <input id="world-file" type="file" accept=".json,application/json">
         </div>
