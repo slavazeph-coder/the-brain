@@ -12,7 +12,9 @@ function liveCore(){
   function checkedFrame(frame,mode){
     if(!frame||!Number.isFinite(frame.t)||frame.t<0||!Array.isArray(frame.points)||frame.points.length<30||frame.points.length>MAX_FRAME)throw Error("Expected 30–4000 finite returns and a nonnegative timestamp.");
     const g=frame.gyroRadS;
-    if((mode==="lidar-gyro"||g!==undefined)&&(!finite3(g)||norm(g)>20))throw Error("Calibrated gyro vector in radians/second required.");
+    if((["lidar-gyro","lidar-imu"].includes(mode)||g!==undefined)&&(!finite3(g)||norm(g)>20))throw Error("Calibrated gyro vector in radians/second required.");
+    const acceleration=frame.accelMps2;
+    if(mode==="lidar-imu"&&(!finite3(acceleration)||norm(acceleration)>100))throw Error("Calibrated accelerometer specific force in metres/second² required.");
     const rows=frame.points.map(p=>{
       if(!Array.isArray(p)||![3,6,7].includes(p.length)||!finite3(p.slice(0,3))||norm(p.slice(0,3))>MAX_RANGE||(p.length>=6&&!color(p.slice(3,6))))throw Error("Invalid XYZ/RGB return.");
       const offset=p.length===7?p[6]:0;
@@ -20,7 +22,7 @@ function liveCore(){
       const xyz=offset?apply(rotation(g,offset),p.slice(0,3)):p.slice(0,3);
       return {xyz,rgb:p.length>=6?p.slice(3,6):[155,175,193]};
     });
-    return {t:frame.t,gyro:g||[0,0,0],rows,deskewed:frame.points.filter(p=>p.length===7&&p[6]!==0).length};
+    return {t:frame.t,gyro:g||[0,0,0],accel:acceleration||[0,0,0],rows,deskewed:frame.points.filter(p=>p.length===7&&p[6]!==0).length};
   }
   function key(p,size){return p.map(v=>Math.floor(v/size)).join(",");}
   function indexPoints(rows,size){const grid=new Map();for(const p of rows){const k=key(p.xyz,size);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p.xyz);}return grid;}
@@ -52,26 +54,28 @@ function liveCore(){
     return {R,t,ratio,rmse,accepted:nondegenerate&&ratio>=.6&&rmse!==null&&rmse<=.12};
   }
   class LiveMap{
-    constructor({mode="lidar",voxel=.08}={}){if(!["lidar","lidar-gyro","rgbd"].includes(mode)||!Number.isFinite(voxel)||voxel<.03||voxel>.5)throw Error("Unsupported mode or voxel.");this.mode=mode;this.voxel=voxel;this.cells=new Map();this.history=[];this.R=identity();this.t=[0,0,0];this.predR=identity();this.last=null;this.lost=false;}
+    constructor({mode="lidar",voxel=.08,gravity=null,initialVelocity=null}={}){if(!["lidar","lidar-gyro","lidar-imu","rgbd"].includes(mode)||!Number.isFinite(voxel)||voxel<.03||voxel>.5)throw Error("Unsupported mode or voxel.");if(mode==="lidar-imu"&&(!finite3(gravity)||norm(gravity)<9||norm(gravity)>10.5||!finite3(initialVelocity)||norm(initialVelocity)>5))throw Error("Full IMU mode requires externally calibrated gravity and declared initial velocity in the first sensor frame.");this.mode=mode;this.voxel=voxel;this.gravity=gravity?gravity.slice():null;this.velocity=initialVelocity?initialVelocity.slice():[0,0,0];this.cells=new Map();this.history=[];this.R=identity();this.t=[0,0,0];this.predR=identity();this.predT=[0,0,0];this.last=null;this.lastAccepted=null;this.lost=false;}
     points(){return [...this.cells.values()].map(p=>({xyz:[...p.xyz],rgb:[...p.rgb]}));}
     ingest(frame){
       if(this.history.length>=MAX_FRAMES)throw Error("Session limit reached. Export and reset.");
       const f=checkedFrame(frame,this.mode),dt=this.last===null?0:f.t-this.last;
       if(this.last!==null&&(dt<=0||dt>2))throw Error("Frames must be ordered with at most two seconds between samples.");
-      this.last=f.t;this.predR=matmul(this.predR,rotation(f.gyro,dt));
+      this.last=f.t;
+      if(this.mode==="lidar-imu"&&dt>0){const midR=matmul(this.predR,rotation(f.gyro,dt*.5)),a=add(apply(midR,f.accel),this.gravity);this.predT=add(this.predT,add(mul(this.velocity,dt),mul(a,.5*dt*dt)));this.velocity=add(this.velocity,mul(a,dt));}
+      this.predR=matmul(this.predR,rotation(f.gyro,dt));
       const first=this.history.length===0;let fit;
       if(first){
         // Seed only when the initial scan has usable geometric spread.
         const a=f.rows.map(p=>p.xyz);try{rigid(a,a);fit={R:identity(),t:[0,0,0],ratio:1,rmse:0,accepted:true};}catch{fit={R:identity(),t:[0,0,0],ratio:0,rmse:null,accepted:false};}
       }else if(!this.cells.size){fit={R:this.R,t:this.t,ratio:0,rmse:null,accepted:false};}
-      else fit=align(f.rows,[...this.cells.values()],this.predR,this.t);
+      else fit=align(f.rows,[...this.cells.values()],this.predR,this.mode==="lidar-imu"?this.predT:this.t);
       if(fit.accepted&&norm(sub(fit.t,this.t))>.75)fit.accepted=false;
       const prior=this.history.filter(h=>h.accepted);
       const revisit=fit.accepted&&prior.length>8&&prior.slice(0,-6).some(h=>norm(sub(h.position,fit.t))<.22);
-      if(fit.accepted){this.R=fit.R;this.t=fit.t;this.predR=fit.R;for(const p of f.rows){const xyz=add(apply(this.R,p.xyz),this.t),k=key(xyz,this.voxel);if(this.cells.size<MAX_MAP&&!this.cells.has(k))this.cells.set(k,{xyz,rgb:p.rgb});}this.lost=false;}else this.lost=true;
+      if(fit.accepted){if(this.mode==="lidar-imu"&&this.lastAccepted!==null){const delta=f.t-this.lastAccepted,measured=mul(sub(fit.t,this.t),1/delta);this.velocity=add(mul(this.velocity,.65),mul(measured,.35));}this.lastAccepted=f.t;this.R=fit.R;this.t=fit.t;this.predR=fit.R;this.predT=fit.t;for(const p of f.rows){const xyz=add(apply(this.R,p.xyz),this.t),k=key(xyz,this.voxel);if(this.cells.size<MAX_MAP&&!this.cells.has(k))this.cells.set(k,{xyz,rgb:p.rgb});}this.lost=false;}else this.lost=true;
       const record={t:f.t,accepted:fit.accepted,position:[...this.t],rotation:[...this.R],overlap:fit.ratio,rmse:fit.rmse,deskewed:f.deskewed,revisitedMap:!!revisit,mapPoints:this.cells.size};this.history.push(record);return record;
     }
-    receipt(){return {schema:"brainsnn.live-map-receipt.v1",mode:this.mode,units:"m (declared sensor input)",frame:"first sensor frame; orientation not independently verified",algorithm:"bounded point-to-map ICP; optional gyro orientation prior and rotational deskew",poseGraphOptimized:false,accelerometerFused:false,metricVerified:false,physicalValidated:false,voxelMeters:this.voxel,mapLimitReached:this.cells.size>=MAX_MAP,frames:this.history.map(h=>({...h,position:[...h.position],rotation:[...h.rotation]})),points:this.cells.size};}
+    receipt(){return {schema:"brainsnn.live-map-receipt.v1",mode:this.mode,units:"m (declared sensor input)",frame:"first sensor frame; orientation not independently verified",algorithm:"bounded point-to-map ICP; optional gyro orientation prior, rotational deskew and calibrated accelerometer prediction",poseGraphOptimized:false,accelerometerFused:this.mode==="lidar-imu",gravity:this.gravity,translationDeskew:false,imuBiasEstimated:false,metricVerified:false,physicalValidated:false,voxelMeters:this.voxel,mapLimitReached:this.cells.size>=MAX_MAP,frames:this.history.map(h=>({...h,position:[...h.position],rotation:[...h.rotation]})),points:this.cells.size};}
   }
   function fixture(){
     let seed=123456;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -82,6 +86,7 @@ function liveCore(){
       frames.push({t:i*dt,gyroRadS:w,points});}
     return {schema:"brainsnn.live-scans.v1",mode:"lidar-gyro",source:"authored synthetic rotating scanner; no hardware",frames,truth};
   }
+  function imuFixture(){const f=fixture(),gravity=[0,-9.81,0],w=f.frames[0].gyroRadS,dt=.1,omega=2*Math.PI/2.4;const velocity=[0,.06*omega,.65*omega];const frames=f.frames.map((frame,i)=>{const theta=(i-.5)*dt*omega;const a=[.65*omega*omega*Math.cos(theta),-.06*omega*omega*Math.sin(theta),-.65*omega*omega*Math.sin(theta)];const specific=apply(transpose(rotation(w,(i-.5)*dt)),sub(a,gravity));return {...frame,accelMps2:specific};});return {...f,mode:"lidar-imu",source:"authored synthetic six-axis IMU and rotating scanner; no hardware",gravity,initialVelocity:velocity,frames};}
   function rgbdFrame(d,t=0){
     if(!d||!Number.isInteger(d.width)||!Number.isInteger(d.height)||d.width<2||d.height<2||d.width>160||d.height>160||![d.fx,d.fy,d.cx,d.cy].every(Number.isFinite)||d.fx<=0||d.fy<=0||!Array.isArray(d.depthMeters)||d.depthMeters.length!==d.width*d.height||!Array.isArray(d.rgb)||d.rgb.length!==3*d.width*d.height||!d.rgb.every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!d.depthMeters.every(v=>v===null||(Number.isFinite(v)&&v>=0&&v<=MAX_RANGE)))throw Error("Expected calibrated 2–160 pixel RGB-D raster, metres and RGB bytes.");
     const vertices=[],colors=[],uv=[],ids=Array(d.width*d.height).fill(-1),indices=[];
@@ -125,6 +130,6 @@ function liveCore(){
     dv.setUint32(0,0x46546c67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);dv.setUint32(12,jl,true);dv.setUint32(16,0x4e4f534a,true);bytes.fill(32,20,20+jl);for(let i=0;i<json.length;i++)bytes[20+i]=json.charCodeAt(i);const b=20+jl;dv.setUint32(b,offset,true);dv.setUint32(b+4,0x004e4942,true);let p=b+8;for(const c of chunks){bytes.set(c,p);p+=c.length;}return bytes;
   }
   function videoMetrics(gray,w,h,previous=null){if(!Number.isInteger(w)||!Number.isInteger(h)||w<3||h<3||gray.length!==w*h||(previous&&previous.length!==gray.length))throw Error("Invalid frame.");let edge=0,mean=0,diff=0,n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,g=gray[i];mean+=g;edge+=Math.abs(4*g-gray[i-1]-gray[i+1]-gray[i-w]-gray[i+w]);if(previous)diff+=Math.abs(g-previous[i]);n++;}return {brightness:mean/n,detail:edge/n,change:previous?diff/n:null};}
-  return {LiveMap,fixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics};
+  return {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics};
 }
-export const {LiveMap,fixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics}=liveCore();
+export const {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics}=liveCore();
