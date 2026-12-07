@@ -178,10 +178,17 @@ def cad_box(p, out):
     path = out / "part.step"
     cq.exporters.export(part, str(path))
     reopened = cq.importers.importStep(str(path))
-    volume = sum(s.Volume() for s in reopened.solids().vals())
-    if len(reopened.solids().vals()) != 1 or not reopened.val().isValid() or not math.isclose(volume, w*d*h, rel_tol=1e-7, abs_tol=1e-7):
+    solids = reopened.solids().vals()
+    volume = sum(s.Volume() for s in solids)
+    if len(solids) != 1:
+        raise RuntimeError("STEP readback expected exactly one solid")
+    bounds = solids[0].BoundingBox()
+    readback_dimensions = (bounds.xlen, bounds.ylen, bounds.zlen)
+    if not reopened.val().isValid() or not math.isclose(volume, w*d*h, rel_tol=1e-7, abs_tol=1e-7) or not all(
+            math.isclose(actual, expected, rel_tol=1e-7, abs_tol=1e-6)
+            for actual, expected in zip(readback_dimensions, (w,d,h))):
         raise RuntimeError("STEP readback does not match the authored solid")
-    return {"units": "mm", "dimensionsMm": [w, d, h], "readbackVolumeMm3": volume, "solids": 1, "artifact": path.name,
+    return {"units": "mm", "dimensionsMm": [w, d, h], "readbackDimensionsMm": list(readback_dimensions), "readbackVolumeMm3": volume, "solids": 1, "artifact": path.name,
             "limitations": ["Parametric authored box; not scan-to-CAD, tolerance certification or manufacturing release."]}
 
 
@@ -206,6 +213,14 @@ def dxf_floor(p, out):
     audit = loaded.audit()
     if loaded.units != units.M or audit.errors or len(lines) != len(objects)+1 or not all(line.closed for line in lines):
         raise RuntimeError("DXF audit/readback failed")
+    expected = [(0,0,w,d,"FLOOR")] + [(o["x"],o["z"],o["w"],o["d"],o["kind"].upper()) for o in objects]
+    for line,(x,z,a,b,layer) in zip(lines,expected):
+        points = list(line.get_points("xy"))
+        target = [(x,z),(x+a,z),(x+a,z+b),(x,z+b)]
+        if line.dxf.layer != layer or len(points) != 4 or any(
+                not math.isclose(float(actual),value,abs_tol=1e-9)
+                for point,wanted in zip(points,target) for actual,value in zip(point,wanted)):
+            raise RuntimeError("DXF outline coordinate/layer mismatch")
     return {"units": "m", "closedOutlines": len(lines), "floorAreaM2": w*d, "artifact": path.name,
             "limitations": ["Top-down X/Z geometry mapped to DXF X/Y; no structural or fabrication approval."]}
 
@@ -283,7 +298,8 @@ def rf(p, out):
     import skrf
     net = skrf.Network(frequency=skrf.Frequency.from_f([f], unit="hz"), s=[[[gamma]]], z0=z0)
     z = complex(net.z[0,0,0])
-    if not math.isclose(z.real, (z0*(1+gamma)/(1-gamma)).real, rel_tol=1e-8, abs_tol=1e-8):
+    expected = z0*(1+gamma)/(1-gamma)
+    if not all(math.isclose(a,b,rel_tol=1e-8,abs_tol=1e-8) for a,b in ((z.real,expected.real),(z.imag,expected.imag))):
         raise RuntimeError("RF impedance independent check failed")
     return {"frequencyHz": f, "inputResistanceOhm": z.real, "inputReactanceOhm": z.imag,
             "returnLossDb": -20*math.log10(abs(gamma)), "vswr": (1+abs(gamma))/(1-abs(gamma)),
