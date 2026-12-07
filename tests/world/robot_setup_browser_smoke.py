@@ -19,10 +19,16 @@ OUTPUT = Path(os.environ.get('WORLD_SMOKE_OUT', str(ROOT / 'output/playwright/wo
 ROBOTS = ['cleaner', 'vacuum', 'amr', 'humanoid', 'forklift']
 
 
-def open_world(page):
+def open_world(page, reopens=None):
+    """Load the World page. A fresh tab opens the authored sample. With `reopens`, this tab already has a space
+    (docs/one-space.md): a reload reopens that map by name, whatever it holds, instead of the sample."""
     response = page.goto(URL, wait_until='domcontentloaded')
     assert response and response.ok, f'World document failed: {response}'
-    expect(page.locator('#objects option').first).to_be_attached()
+    if reopens is None:
+        expect(page.locator('#objects option').first).to_be_attached()
+    else:
+        expect(page.locator('#status')).to_contain_text(f'Your space is open: {reopens}')
+        expect(page.locator('#world-title')).to_have_text(reopens)
     expect(page.locator('#robot-setup [data-robot]')).to_have_count(len(ROBOTS))
 
 
@@ -208,10 +214,16 @@ def check_contrast(page):
     button.click()
     assert page.evaluate("document.documentElement.dataset.contrast") == 'more'
     expect(button).to_have_attribute('aria-pressed', 'true')
-    open_world(page)
+    # The tab's space is the last map, not the PLY preview the title shows now (docs/one-space.md).
+    space = page.evaluate("JSON.parse(sessionStorage.getItem('brainsnn.space.v1') || 'null')?.world?.name")
+    assert space, 'the Workspace published its map as this tab\'s space'
+    open_world(page, reopens=space)  # the reload keeps this tab's map as well as the contrast setting
     assert page.evaluate("document.documentElement.dataset.contrast") == 'more', 'More contrast is remembered'
     page.locator('#playground-contrast').click()
     assert page.evaluate("document.documentElement.dataset.contrast || ''") == ''
+    open_picker(page, 'worlds')  # back to the sample for the checks that follow
+    page.locator('[data-world=sample]').click()
+    expect(page.locator('#world-title')).to_have_text('Studio 01 / training floor')
 
 
 def check_big_robot(page):

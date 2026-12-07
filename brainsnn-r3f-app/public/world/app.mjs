@@ -60,6 +60,9 @@ function setAutoOpenResults(enabled){
 }
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;
 // Robot-first setup and camera buttons. worldOrigin says which world choice made the current map; edits keep it.
+// Only the sample itself is 'sample'. Other authored maps (a robot game room, an imported practice room) are 'authored',
+// so choosing the example room still replaces them.
+const SAMPLE_NAME=sampleWorld().name;
 let robotSetup=null,cameraDock=null,worldOrigin='sample',nextOrigin=null,runIssue=null;
 // Undo/redo for map edits only (mutate). Replacing the map clears it; an undone map always needs review again.
 const editHistory={undo:[],redo:[]};
@@ -156,7 +159,7 @@ function invalidate(){bayRouteOpenId++;bayRouteDialog?.close();bayRouteDialog=nu
 // One space (space.mjs): every tool page in this tab reads the map open here. Only the map is shared, never media or tokens.
 let spaceTimer=0;
 function publishSpace(){clearTimeout(spaceTimer);spaceTimer=setTimeout(()=>{if(world)writeSpace(world,{source:'workspace'});},150);}
-function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?'sample':(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;publishSpace();invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
+function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?(w.name===SAMPLE_NAME?'sample':'authored'):(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;publishSpace();invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
 function mutate(fn,kind='edited'){try{const next=clone(world);fn(next);const prior={world:clone(world),selected};const before=captureBefore({goal:result?.goal,result,world,selected,kind,robot});apply(next,'Map updated. Review changed geometry before planning.',{review:true});editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];updateUndo();whatIf=before||whatIf;if(whatIf&&!before)whatIf.after=null;renderer?.setGhost(null);renderPanel();event('geometry_edit',selected||'floor');}catch(e){status(e.message,true);renderInspector();renderPanel();}}
 function updateUndo(){const street=!!sandbox?.isStreet();for(const [id,list] of [['undo-edit',editHistory.undo],['redo-edit',editHistory.redo]]){const b=$(id);if(!b)continue;b.hidden=street;b.disabled=street||!world||!list.length;}}
 // Undo and redo restore the map geometry. The restored map is never marked reviewed: a person checks it again before planning.
