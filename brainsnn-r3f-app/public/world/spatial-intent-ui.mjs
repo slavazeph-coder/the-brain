@@ -7,7 +7,8 @@ const $=id=>document.getElementById('intent-'+id),svg=$('map'),model=$('model');
 let world=null,sourceHash=null,robot=null,sketch=[],receipt=null,generation=0,loading=0,drawing=false,pointer=null,fromWorkspace=false,view=null,notes=null,projectionFrame=0,sending=false;
 try{view=createRenderer(model,{wheelZoom:false});}catch{model.hidden=true;}
 const status=s=>{$('status').textContent=s;};
-function bridge(){try{return parent!==window&&parent.location.origin===location.origin?parent.brainsnnWorkspace:null;}catch{return null;}}
+function embeddedWorkspace(){try{return parent!==window&&parent.location.origin===location.origin&&parent.document.getElementById('studio-workbench-frame')?.contentWindow===window;}catch{return false;}}
+function bridge(){try{return embeddedWorkspace()?parent.brainsnnWorkspace:null;}catch{return null;}}
 function node(tag,attrs){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
 function selected(){return world?.objects.find(o=>o.id===$('object').value);}
 function coords(prefix){return {x:$(prefix+'x').valueAsNumber,z:$(prefix+'z').valueAsNumber};}
@@ -132,7 +133,7 @@ function setDraft(d){$('action').value=d.action.kind;if(d.action.kind==='add-box
 function handle(fn){return async()=>{try{await fn();}catch(e){status(e.message);}};}
 $('example').onclick=handle(practice);
 $('current').onclick=handle(current);
-$('current').hidden=!bridge()?.spatialIntentSource;
+$('current').hidden=!embeddedWorkspace();
 $('map-file').onchange=handle(async()=>{const file=$('map-file').files[0];if(!file)return;if(file.size>2*1024*1024)throw Error('Map exceeds 2 MiB.');const ticket=++loading;const input=JSON.parse(await file.text());if(ticket!==loading)return;await setSource(input,{...ROBOTS.cleaner,margin:.1},null,false,ticket);});
 $('action').onchange=()=>{invalidate();syncAction();render();};
 $('object').onchange=()=>{invalidate();syncAction();render();};
@@ -189,4 +190,19 @@ $('import').onchange=handle(async()=>{
 });
 $('apply').onclick=handle(async()=>{if(!receipt||!fromWorkspace)throw Error('Use the current workspace source first.');const send=bridge()?.applySpatialIntent;if(!send)throw Error('Open World Builder to review this proposal.');if(sending)return;const proposed=receipt;sending=true;const controls=[...document.querySelectorAll('input,select,textarea,button')];const prior=controls.map(c=>c.disabled);for(const c of controls)c.disabled=true;try{await send(window,proposed);status('Proposed map sent for separate geometry review.');}catch(e){throw e;}finally{sending=false;controls.forEach((c,i)=>{c.disabled=prior[i];});}});
 window.addEventListener('pagehide',()=>{view?.destroy();projectionResize?.disconnect();cancelAnimationFrame(projectionFrame);},{once:true});
-try{if(!$('current').hidden)await current();else await practice();}catch(e){status(e.message);}
+// The doorway can load this iframe before app.mjs adopts it and publishes the live bridge.
+async function initialSource(){
+  if(!embeddedWorkspace()){await practice();return;}
+  const ticket=++loading;
+  status('Waiting for the active Workspace map…');
+  // Do not hold the iframe load event: the parent doorway waits for that event.
+  // A deliberate example/import/reload takes precedence over this initial request.
+  const deadline=performance.now()+15000;
+  while(ticket===loading&&performance.now()<deadline){
+    const source=bridge()?.spatialIntentSource(window);
+    if(source){await setSource(source.world,source.robot,source.goal,true,ticket);return;}
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(ticket===loading)status('Workspace map not ready. Use Current workspace to retry. No practice map was substituted.');
+}
+void initialSource().catch(e=>status(e.message));
