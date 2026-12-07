@@ -44,3 +44,7 @@ python -m robotics.world_worker.gsplat_train --workspace /path/to/job/colmap-wor
 ```
 
 The command stages only the selected model and its registered images, hashes staged inputs, runs the upstream training process with no viewer and every eighth image reserved for evaluation, checks the trained binary Gaussian PLY payload, and records output hash, point count and GPU details. Normalization is disabled to retain the source COLMAP coordinate convention (not independently metric). Training and holdout rendering require actual CUDA qualification. This is an operator-only local CLI, not a public hosted adapter. Inspect its log and held-out metrics before claiming quality. Open resulting PLY in the asset viewer; change the up axis if needed.
+
+## Aerial and ground fusion
+
+Open `/world/?open=site-fusion` or `/world/site-fusion.html` for the combined site workflow. See [world-site-fusion.md](world-site-fusion.md). The tool accepts preconverted registered or relative-scale point captures in a declared local frame, not raw DJI or XGRIDS proprietary files.
