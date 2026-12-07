@@ -5,15 +5,20 @@
   background:var(--sb-bg);border-bottom:1px solid var(--sb-line);color:var(--sb-muted);font:500 13px/1.3 var(--b-sans,system-ui,sans-serif);text-align:left;box-sizing:border-box}
 .space-bar[hidden]{display:none}
 .space-bar *{box-sizing:border-box}
-.space-bar a,.space-bar button{all:unset;box-sizing:border-box;font:inherit;color:var(--sb-accent);white-space:nowrap;cursor:pointer}
+/* Every link and button is at least 24 px tall and wide, the WCAG 2.2 minimum tap target, phones included. */
+.space-bar a,.space-bar button{all:unset;box-sizing:border-box;display:inline-block;min-height:24px;min-width:24px;font:inherit;line-height:24px;color:var(--sb-accent);white-space:nowrap;cursor:pointer}
 .space-bar a:hover,.space-bar button:hover{text-decoration:underline}
 .space-bar a:focus-visible,.space-bar button:focus-visible{outline:2px solid var(--sb-accent);outline-offset:2px;border-radius:4px}
-.space-bar .sb-home{display:inline-flex;align-items:center;gap:7px;color:var(--sb-ink);font-weight:650}
+.space-bar .sb-home{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--sb-ink);font-weight:650}
 .space-bar .sb-mark{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--b-mark,linear-gradient(145deg,#68eaff,#947cff));color:#04141a;font:800 11px/1 var(--b-sans,system-ui,sans-serif)}
 .space-bar .sb-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .space-bar .sb-name{color:var(--sb-ink);font-weight:600}
+.space-bar .sb-app{color:var(--sb-ink);font-weight:600}
+.space-bar .sb-app::before{content:'/';margin-right:9px;color:var(--sb-muted);font-weight:400}
 .space-bar .sb-use{display:inline-block;border:1px solid color-mix(in srgb,var(--sb-accent) 55%,transparent);border-radius:999px;padding:3px 11px;line-height:1.3}
 .space-bar .sb-use:hover{text-decoration:none;background:color-mix(in srgb,var(--sb-accent) 14%,transparent)}
-@media (max-width:640px){.space-bar{gap:8px}.space-bar .sb-detail,.space-bar .sb-home b,.space-bar .sb-long,.space-bar .sb-prefix{display:none}}
+@media (max-width:640px){.space-bar{gap:8px}.space-bar .sb-detail,.space-bar .sb-home b,.space-bar .sb-long,.space-bar .sb-prefix,.space-bar .sb-app::before{display:none}}
+/* Full-height layouts under the bar (the Creative Engine's sidebar) subtract its height instead of scrolling by it. */
+html:has(body > .space-bar:not([hidden])){--space-bar-h:38px}
 html[data-embedded] .space-bar{display:none!important}
 @media print{.space-bar{display:none}}

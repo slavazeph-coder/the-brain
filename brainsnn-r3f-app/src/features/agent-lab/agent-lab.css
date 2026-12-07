@@ -37,6 +37,10 @@
 .al-header nav a:hover, .al-footer a:hover { color: var(--al-accent); }
 .al-header-cta { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border: 1px solid #53656c; border-radius: 4px; font-size: 12px; }
 .al-header-cta:hover { border-color: var(--al-accent); }
+/* Under the Workspace bar (src/app/useWorkspaceBar.js) the brand is already on the page, so this row keeps only Agent
+   Lab's own controls. Without the bar (it failed to load) the full header stays. */
+html:has(body > .space-bar:not([hidden])) .al-header { min-height: 60px; }
+html:has(body > .space-bar:not([hidden])) .al-header > .al-brand { display: none; }
 .al-eyebrow { display: flex; align-items: center; gap: 10px; color: var(--al-muted); font: 11px/1.6 'JetBrains Mono', monospace; letter-spacing: .11em; }
 .al-square { width: 5px; height: 5px; display: inline-block; background: var(--al-accent); }
 .al-hero { display: grid; grid-template-columns: 1fr 1.04fr; align-items: center; gap: 42px; padding: 76px 0 61px; }
@@ -251,6 +255,10 @@
   .al-header nav { order: 3; width: 100%; justify-content: space-between; border-top: 1px solid #23373f; padding-top: 6px; gap: 20px; }
   .al-header nav a { font-size: 12px; padding-bottom: 0; }
   .al-header-cta { margin-left: auto; }
+  /* On a phone the hero's first button opens the same app, so under the bar this row is just the section links. */
+  html:has(body > .space-bar:not([hidden])) .al-header { padding-top: 6px; padding-bottom: 6px; gap: 0; }
+  html:has(body > .space-bar:not([hidden])) .al-header nav { border-top: 0; padding-top: 0; }
+  html:has(body > .space-bar:not([hidden])) .al-header-cta { display: none; }
   .al-hero { grid-template-columns: 1fr; gap: 38px; padding: 48px 0; }
   .al-hero h1 { font-size: clamp(53px, 9vw, 76px); }
   .al-hero-description { max-width: 500px; }

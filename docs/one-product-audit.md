@@ -12,11 +12,11 @@ the changed ones also at 390 px. Before/after screenshots are in the session tha
 | 3 | **Off-brand primary actions.** Agent Lab used mint `#a4ede5` with 4 px corners; Walk used orange. | Computed style of each page's primary button | **Yes**: both use the brand cyan pill. Rule written down: page actions are cyan pills, tool controls are rounded rectangles. |
 | 4 | **Two names for one place.** Navigation says Workspace; inside it, "Back to playground", "Try this part in the playground", "Playground video tour", "How to play" and the frame titles said playground. | Visible strings | **Yes**: Workspace throughout ("How it works" for the help button). Recorded video transcripts keep what the film says. |
 | 5 | **No first step in the Workspace.** The title said what it is, not what to do first. | First screen at 1440 px | **Yes**: three numbered steps under the title (Capture, Check, Use it). |
-| 6 | **Each app has its own top bar.** Walk, the developer platform, Arena, Agent Lab, the Creative Engine, saved projects and the tool pages keep their own bars. They share the mark and a way back to the Workspace, but not one structure. | Header element per surface (8 kinds) | **Partly (7 Dec)**: every standalone tool page now opens with the same thin space bar (`docs/one-space.md`). The React apps keep their own bars. |
-| 7 | **The Workspace front is dense.** Before the 3D world: hero actions, the area bar, the studio header with two selects and Run a route, then six tabs. "Save & share" is both an area and a tab. | First screen at 1440 px | No: changing it moves tested controls; needs a design pass. |
+| 6 | **Each app has its own top bar.** Walk, the developer platform, Arena, Agent Lab, the Creative Engine, saved projects and the tool pages keep their own bars. They share the mark and a way back to the Workspace, but not one structure. | Header element per surface (8 kinds) | **Yes (7 Dec)**: every standalone tool page and the three React apps (Agent Lab, Creative Engine, photo and video studio) open with the same thin bar: brand mark, where you are, and the way back to the Workspace (`docs/one-space.md`). Each app keeps its own controls in a second row; Agent Lab no longer draws a second brand. Walk, the developer platform and Arena keep their own bars: each is a full app with its own navigation and already leads back. |
+| 7 | **The Workspace front is dense.** Before the 3D world: hero actions, the area bar, the studio header with two selects and Run a route, then six tabs. "Save & share" is both an area and a tab. | First screen at 1440 px | **Yes (7 Dec)**: on screens 1400 px and wider, the robot and world pickers, Run a route and the tool tabs share one row, so the world starts 65 px higher at 1440 px (507 px, was 572 px). Keyboard order is unchanged. Narrower screens, larger text and an open picker keep the two rows. The tab is now **Download**; Save & share stays the area name. |
 | 8 | **Labs sits inside the product.** 23 of the 80 tools are research and toys, reachable from the same Workspace as the paid applications. | `docs/product-structure.md` | No: owner decision 1 in that document (spin out the Creative Engine). |
 | 9 | **The homepage headline speaks to robot teams only** ("Test a robot in it"). | Homepage | No: owner decision 3 in `docs/product-structure.md`. |
-| 10 | **Small leftovers.** Page backgrounds differ slightly between the React pages (`#06060a`) and the static pages (`#0b0f15`); static pages fall back to the system sans when Inter is not installed. | Computed styles | No: invisible to most visitors; fold into the next pass. |
+| 10 | **Small leftovers.** Page backgrounds differ slightly between the React pages (`#06060a`) and the static pages (`#0b0f15`); static pages fall back to the system sans when Inter is not installed. | Computed styles | **Yes (7 Dec)**: every dark page uses `#06060a` (the site pages, the developer platform and Arena moved to it). Inter is self-hosted with the brand layer (`/brand/fonts/inter-latin-wght-normal.woff2`, one variable file, 48 KB), so the static pages get it too, and the React app no longer fetches it from Google. |
 
 ## The guided tour (added the same day)
 
@@ -52,7 +52,7 @@ where physics matters (the robot task views and the Arena's deformable scenes); 
 single route. Moving scenes over time ("4D") are in Labs (`open4dgs`). "5D" has no meaning we could build.
 
 The owner then asked for Genesis World. It runs in Python, not in a browser, so it cannot draw this room. It now
-does the job it is good at: Save and share offers **Download a physics test for Genesis World**, one Python file that
+does the job it is good at: the Download tab offers **Download a physics test for Genesis World**, one Python file that
 rebuilds the reviewed room and drives the robot along the route with mass and contacts, then reports what it touched.
 Verified in Genesis World 1.5.0; see `docs/genesis-world-export.md`.
 
@@ -73,14 +73,23 @@ in the Workspace. All 32 standalone tool pages show the same thin space bar, wit
 the space on their own pages: autonomy, shelf inventory, factory line, fleet learning, the developer platform's planner
 toy and the Arena site test.
 
+## The global bar and the Workspace front (7 December)
+
+- **One bar for the apps.** Agent Lab, the Creative Engine and the photo and video studio now open with the tool pages'
+  bar in app mode (`docs/one-space.md`). The photo and video studio dropped its old site header and "World Engine" back
+  link. It had been called "Capture studio" in some menus and "photo and video studio" in others; it is now "Photo and
+  video studio" everywhere.
+- **One row before the world.** At 1440 px the Workspace showed the room name, then the pickers and Run a route, then
+  the six tabs, each on its own row. They now share one row under the room name. It is CSS only
+  (`workspace-surface.css`), so the order of controls for keyboards and screen readers is unchanged.
+- **Download, not Save & share.** The tab that downloads the map, drawings and route evidence is called Download. Save &
+  share remains the area that also holds saved projects, team access and the trust page.
+
 ## Next, in order
 
-1. **Finish the global bar for the React apps** (Agent Lab, Creative Engine, photo and video studio). Give them, as on
-   the tool pages: brand mark, app name and a Workspace link, with each app's own controls in a second row.
-   Hidden inside the Workspace like today's site headers.
-2. **A design pass on the Workspace front**: one row of choices before the world, and rename the Save & share tab so it
-   is not also an area.
-3. **The two owner decisions** above (Labs, homepage headline).
+1. **The two owner decisions** above (Labs, homepage headline).
+2. **Walk, the developer platform and Arena** could take the app bar too. They are full apps with their own navigation
+   that already lead back, so it would add a second bar on top. Revisit only if visitors get lost there.
 
 ## How this is checked
 
@@ -88,3 +97,5 @@ toy and the Arena site test.
 - axe WCAG 2.1 AA: 0 violations on the homepage, Workspace, developer platform, API guide, trust, status, Walk and Agent
   Lab at 1440 and 390 px, with no horizontal overflow and no console warnings.
 - Browser smokes: playground, studio, layers, Walk, showcase, World shell (offline reload on cache v67) and platform.
+- Since 7 December: the one-space smoke checks the app bar on the three React apps, and the studio, robot setup and
+  unified Workspace smokes check the front at 1440 px (controls in order, tabs directly above the world).
