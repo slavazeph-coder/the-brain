@@ -1,6 +1,7 @@
 // Autonomy trial page: a live top-down view of the sense -> map -> plan -> act loop on a reviewed World map, and a
 // paired trial that runs the same tasks clean and broken on purpose. Everything runs in this browser; nothing uploads.
 import {sampleWorld, normalizeWorld, planningGate} from './core.mjs';
+import {readSpace, onSpace, USE_SPACE_EVENT} from './space.mjs';
 import {PLATFORMS, SENSOR_SPECS, OBSTACLE_RANGE, LOOP_VERSION, createEpisode, stepEpisode, requestCrate, sampleTasks, runTrial, verifyTrialReport, footprint, createMap, planPath, fitsAt} from './autonomy.mjs';
 
 const $ = id => document.getElementById(id);
@@ -20,7 +21,9 @@ let image = null, pixels = null;
 function robot() { return PLATFORMS[$('robot').value] ? $('robot').value : 'amr'; }
 function sensors() { return {lidar: $('s-lidar').checked, front: $('s-front').checked, rear: $('s-rear').checked}; }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
-function savedWorld() { try { const raw = localStorage.getItem('brainsnn.world.v1'); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+// "My space" is the one map the whole product shares (space.mjs): the Workspace's open map, else the map saved there.
+function savedWorld() { return readSpace()?.world ?? null; }
+function spaceLabel() { const space = readSpace(); return space ? `My space: ${space.name} (${space.label})` : 'My space (none open yet: open a map in the Workspace)'; }
 
 // A trial belongs to one map and settings selection. Invalidate both pending work and the previous download when
 // that selection changes, including the inline fallback, whose promises can settle after a worker was terminated.
@@ -335,8 +338,14 @@ function init() {
   $('robot').innerHTML = ROBOT_ORDER.map(k => `<option value="${k}">${esc(PLATFORMS[k].name)} · ${PLATFORMS[k].width}×${PLATFORMS[k].depth} m · ${PLATFORMS[k].speed} m/s</option>`).join('');
   $('spec-lidar').textContent = `${SENSOR_SPECS.lidar.basis}: ${SENSOR_SPECS.lidar.hFovDeg}° × ${SENSOR_SPECS.lidar.vMinDeg}°…${SENSOR_SPECS.lidar.vMaxDeg}°, ${SENSOR_SPECS.lidar.minRange}–${SENSOR_SPECS.lidar.maxRange} m, ≤${SENSOR_SPECS.lidar.rangeSigma * 100} cm range noise; returns beyond ${OBSTACLE_RANGE} m are not mapped.`;
   $('spec-depth').textContent = `${SENSOR_SPECS.depth.basis}: ${SENSOR_SPECS.depth.hFovDeg}° × ${SENSOR_SPECS.depth.vFovDeg}°, ${SENSOR_SPECS.depth.minRange}–${SENSOR_SPECS.depth.maxRange} m, ${SENSOR_SPECS.depth.relativeErrorAt2m * 100}% error at 2 m growing with distance squared; front and rear, pitched 30° down.`;
-  const saved = savedWorld(); $('world-source').querySelector('[value=saved]').disabled = !saved;
-  if (!saved) $('world-source').querySelector('[value=saved]').textContent = 'My World Builder map (none saved in this browser)';
+  const syncSpace = () => { const option = $('world-source').querySelector('[value=saved]'); option.disabled = !savedWorld(); option.textContent = spaceLabel(); };
+  syncSpace(); onSpace(syncSpace);
+  // The space bar's "Use it here": the same path as choosing My space in the list, review steps included.
+  document.addEventListener(USE_SPACE_EVENT, () => {
+    if (!savedWorld()) { status('No space is open yet. Open a map in the Workspace first.', true); return; }
+    $('world-source').value = 'saved'; $('world-source').dispatchEvent(new Event('change'));
+    $('world-source').scrollIntoView({block: 'center'});
+  });
   $('world-source').addEventListener('change', e => {
     state.sourceRequest++;
     const v = e.target.value;

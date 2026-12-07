@@ -12,7 +12,7 @@ the changed ones also at 390 px. Before/after screenshots are in the session tha
 | 3 | **Off-brand primary actions.** Agent Lab used mint `#a4ede5` with 4 px corners; Walk used orange. | Computed style of each page's primary button | **Yes**: both use the brand cyan pill. Rule written down: page actions are cyan pills, tool controls are rounded rectangles. |
 | 4 | **Two names for one place.** Navigation says Workspace; inside it, "Back to playground", "Try this part in the playground", "Playground video tour", "How to play" and the frame titles said playground. | Visible strings | **Yes**: Workspace throughout ("How it works" for the help button). Recorded video transcripts keep what the film says. |
 | 5 | **No first step in the Workspace.** The title said what it is, not what to do first. | First screen at 1440 px | **Yes**: three numbered steps under the title (Capture, Check, Use it). |
-| 6 | **Each app has its own top bar.** Walk, the developer platform, Arena, Agent Lab, the Creative Engine, saved projects and the tool pages keep their own bars. They share the mark and a way back to the Workspace, but not one structure. | Header element per surface (8 kinds) | No: see "Next", below. |
+| 6 | **Each app has its own top bar.** Walk, the developer platform, Arena, Agent Lab, the Creative Engine, saved projects and the tool pages keep their own bars. They share the mark and a way back to the Workspace, but not one structure. | Header element per surface (8 kinds) | **Partly (7 Dec)**: every standalone tool page now opens with the same thin space bar (`docs/one-space.md`). The React apps keep their own bars. |
 | 7 | **The Workspace front is dense.** Before the 3D world: hero actions, the area bar, the studio header with two selects and Run a route, then six tabs. "Save & share" is both an area and a tab. | First screen at 1440 px | No: changing it moves tested controls; needs a design pass. |
 | 8 | **Labs sits inside the product.** 23 of the 80 tools are research and toys, reachable from the same Workspace as the paid applications. | `docs/product-structure.md` | No: owner decision 1 in that document (spin out the Creative Engine). |
 | 9 | **The homepage headline speaks to robot teams only** ("Test a robot in it"). | Homepage | No: owner decision 3 in `docs/product-structure.md`. |
@@ -66,10 +66,16 @@ The research the owner asked for found the game already existed in pieces. `docs
 - **For companies:** one page for the API, the pilot, the sandbox, security and status.
 - **Labs:** out of the menus, one footer link away as Research.
 
+## One space (7 December)
+
+One map is now shared by the game, the Workspace and every tool page (`docs/one-space.md`). The robot game's rooms open
+in the Workspace. All 32 standalone tool pages show the same thin space bar, with a way back. The three floor-map tools
+also read the space on their own pages.
+
 ## Next, in order
 
-1. **One thin global bar for every app page** (Walk, platform, Arena, Agent Lab, Creative Engine, projects, tool pages):
-   brand mark, app name, Workspace link, and the same More menu, with each app's own controls in a second row.
+1. **Finish the global bar for the React apps** (Agent Lab, Creative Engine, photo and video studio). Give them, as on
+   the tool pages: brand mark, app name and a Workspace link, with each app's own controls in a second row.
    Hidden inside the Workspace like today's site headers.
 2. **A design pass on the Workspace front**: one row of choices before the world, and rename the Save & share tab so it
    is not also an area.

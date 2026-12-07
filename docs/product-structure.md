@@ -132,6 +132,8 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 
 ## Implementation
 
+One map is shared across the game, the Workspace and every tool page: see `docs/one-space.md`.
+
 | Piece | Files |
 | --- | --- |
 | Areas, classification, composition, deep links | `public/world/playground-catalog.mjs` (`AREAS`, `siteTools`, `classifyTools`, `workspaceChapters`, `areaFromQuery`) |

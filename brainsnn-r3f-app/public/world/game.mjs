@@ -188,6 +188,9 @@ function forWorkDetails(outcome) {
       el('dt', { text: 'Floor it can reach' }), el('dd', { text: `${outcome.area.toFixed(1)} m²` }),
       el('dt', { text: 'Planner' }), el('dd', { text: outcome.result.algorithm })),
     el('p', { class: 'game-note', text: 'For a real site this room comes out as GLB, OpenUSD, IFC, DXF, a Nav2 map and a Genesis World physics test.' }),
+    // One space: this exact room (the level and your moves, as in a challenge link) opens in the Workspace, where every
+    // other tool can use it.
+    el('a', { href: `/world/?room=${encodeChallenge(level, world, outcome.metres)}`, class: 'game-link', 'data-link': 'workspace', text: 'Open this room in the Workspace' }),
     practice
       ? el('a', { href: '/companies/', class: 'game-link', text: 'See it for work', 'data-link': 'companies' })
       : el('a', { href: '#level=for-real', class: 'game-link', text: 'See it for work', onclick: event => { event.preventDefault(); showLevel(LEVELS.findIndex(l => l.id === 'for-real')); } }));
