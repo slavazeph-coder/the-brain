@@ -1,5 +1,5 @@
 .al-site {
-  --al-bg: #090f13;
+  --al-bg: var(--b-dark-bg,#06060a);
   --al-panel: #101a20;
   --al-panel-light: #152229;
   --al-border: #293940;

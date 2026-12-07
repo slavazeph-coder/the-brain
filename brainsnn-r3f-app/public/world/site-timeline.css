@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
-  background: #081219;
+  background: var(--b-dark-bg,#06060a);
   color: #edf5f7;
   --panel: #101e27;
   --raised: #142633;
@@ -12,7 +12,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: #081219; color: #edf5f7; }
+body { margin: 0; background: var(--b-dark-bg,#06060a); color: #edf5f7; }
 .page-nav { border-bottom: 1px solid var(--border); }
 .workspace, main { width: min(100% - 2rem, 72rem); margin: auto; }
 .workspace { display: block; padding: 1rem 0; color: var(--accent); font-size: .95rem; font-weight: 750; text-decoration: none; }
