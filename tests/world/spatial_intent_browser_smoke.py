@@ -64,7 +64,12 @@ def main():
                         page.wait_for_selector(f'{shell}, #studio-workbench', state='attached')
                         studio = page.frame_locator(shell) if page.locator(shell).count() else page
                         frame = studio.frame_locator('#studio-workbench-frame')
+                        expect(frame.locator('#intent-source')).to_contain_text('Studio 01 / training floor', timeout=30000)
                         expect(frame.locator('#intent-source')).to_contain_text('SHA-256', timeout=30000)
+                        expect(frame.locator('#intent-current')).to_be_visible()
+                        expect(frame.locator('#intent-apply')).to_be_visible()
+                        expect(frame.locator('#intent-object option[value="storage"]')).to_have_count(1)
+                        expect(frame.locator('#intent-object option[value="service-cabinet"]')).to_have_count(0)
                         frame.locator('#intent-object').select_option('storage')
                         frame.locator('#intent-x').fill('15.5')
                         frame.locator('#intent-z').fill('4')
@@ -76,6 +81,11 @@ def main():
                         frame.locator('#intent-apply').click()
                         expect(studio.locator('#status')).to_contain_text('Review changed geometry', timeout=30000)
                         expect(studio.locator('#studio-workbench')).to_be_hidden()
+                        updated = studio.locator('body').evaluate('(body) => body.ownerDocument.defaultView.brainsnnWorkspace.exportFactoryMap()')
+                        storage = next(obj for obj in updated['objects'] if obj['id'] == 'storage')
+                        assert updated['mapReviewed'] is False
+                        assert abs(storage['x'] + storage['w'] / 2 - 15.5) < 1e-6
+                        assert abs(storage['z'] + storage['d'] / 2 - 4) < 1e-6
                         print(f'PASS spatial intent {engine} {width}', flush=True)
 
 
