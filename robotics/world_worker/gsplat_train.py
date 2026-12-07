@@ -72,7 +72,7 @@ def ply_count(path):
     return count
 
 
-def stage_colmap(workspace, data):
+def stage_colmap(workspace, data, factor):
     import pycolmap
     chosen = (workspace/'sparse/selected.txt').read_text().strip()
     if not re.fullmatch(r'[0-9]{1,6}',chosen):
@@ -84,8 +84,8 @@ def stage_colmap(workspace, data):
         raise ValueError('Need 10–300 registered images and >=30 SfM points.')
     files = []
     for name in sorted(images):
-        if Path(name).name != name or name in ('.','..'):
-            raise ValueError('Only flat registered image names accepted.')
+        if Path(name).name != name or name in ('.','..') or Path(name).suffix.lower() != '.jpg':
+            raise ValueError('Only flat prepared JPEG names accepted.')
         p = workspace/'images'/name
         if not p.is_file() or p.is_symlink():
             raise ValueError('Registered image missing.')
@@ -106,6 +106,14 @@ def stage_colmap(workspace, data):
         dst.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(src,dst)
         records.append({'name':str(dst.relative_to(data)), 'bytes':dst.stat().st_size,'sha256':digest(dst)})
+    if factor > 1:
+        # The pinned upstream parser requires images_FACTOR to exist before it
+        # creates its resized PNG copies from the original JPEGs. Hard-link only
+        # the private staging copies, not the user's retained worker files.
+        scaled = data/f'images_{factor}'
+        scaled.mkdir()
+        for name in images:
+            os.link(data/'images'/name, scaled/name)
     return records
 
 
@@ -130,7 +138,7 @@ def main():
     start=time.monotonic()
     with tempfile.TemporaryDirectory(prefix='brainsnn-gsplat-') as tmp:
         data=Path(tmp)/'capture'
-        inputs=stage_colmap(workspace,data)
+        inputs=stage_colmap(workspace,data,args.factor)
         cmd=command(checkout,data,out,args.steps,args.factor)
         env={**os.environ,'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
         with (out/'training.log').open('w') as log:
