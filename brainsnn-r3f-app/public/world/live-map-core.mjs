@@ -78,7 +78,7 @@ function liveCore(){
     const scene=Array.from({length:900},(_,i)=>{const x=rand()*5-2.5,y=rand()*2.4-1,z=rand()*5-2.5;const p=i%4===0?[x,-1,z]:i%4===1?[-2.5,y,z]:i%4===2?[x,y,-2.5]:[x*.55,y*.65,z*.55];return [...p,Math.floor(90+rand()*150),Math.floor(90+rand()*150),Math.floor(90+rand()*150)];});
     const truth=[],frames=[],w=[.025,.12,-.015],dt=.1;
     for(let i=0;i<25;i++){const theta=i/24*2*Math.PI,position=[.65*(1-Math.cos(theta)),.06*Math.sin(theta),.65*Math.sin(theta)],R=rotation(w,i*dt);truth.push(position);
-      const points=scene.filter((_,j)=>(j+13*i)%11!==0).map((p,j)=>{const offset=-.04*(j%31)/30;const local=apply(transpose(rotation(w,offset)),apply(transpose(R),sub(p.slice(0,3),position)));return [...local,...p.slice(3),offset];});
+      const points=scene.filter((p,j)=>(j+13*i)%11!==0 && (p[0] < .6+1.8*Math.sin(theta/2) || p[2] < -.35+1.2*Math.sin(theta))).map((p,j)=>{const offset=-.04*(j%31)/30;const local=apply(transpose(rotation(w,offset)),apply(transpose(R),sub(p.slice(0,3),position)));return [...local,...p.slice(3),offset];});
       frames.push({t:i*dt,gyroRadS:w,points});}
     return {schema:"brainsnn.live-scans.v1",mode:"lidar-gyro",source:"authored synthetic rotating scanner; no hardware",frames,truth};
   }
@@ -110,10 +110,10 @@ function liveCore(){
   }
   function pngRGB(w,h,rgb){
     const raw=[];for(let y=0;y<h;y++)raw.push(0,...rgb.slice(y*w*3,(y+1)*w*3));const z=[0x78,0x01];let a=1,b=0;
-    for(let i=0;i<raw.length;i+=65535){const data=raw.slice(i,i+65535),n=data.length;z.push(i+n===raw.length?1:0,n&255,n>>8,(~n)&255,((~n)>>8)&255,...data);for(const x of data){a=(a+x)%65521;b=(b+a)%65521;}}
+    for(let i=0;i<raw.length;i+=65535){const data=raw.slice(i,i+65535),n=data.length;z.push(i+n===raw.length?1:0,n&255,n>>8,(~n)&255,((~n)>>8)&255);for(const x of data){z.push(x);a=(a+x)%65521;b=(b+a)%65521;}}
     const be=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];z.push(...be((b<<16)|a));
     const chunk=(type,bytes)=>{const t=[...type].map(x=>x.charCodeAt(0));let crc=0xffffffff;for(const x of [...t,...bytes]){crc^=x;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return [...be(bytes.length),...t,...bytes,...be(crc^0xffffffff)];};
-    return Uint8Array.from([137,80,78,71,13,10,26,10,...chunk("IHDR",[...be(w),...be(h),8,2,0,0,0]),...chunk("IDAT",z),...chunk("IEND",[])]);
+    const parts=[[137,80,78,71,13,10,26,10],chunk("IHDR",[...be(w),...be(h),8,2,0,0,0]),chunk("IDAT",z),chunk("IEND",[])];const bytes=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}return bytes;
   }
   function texturedGLB(mesh){
     if(!mesh.indices.length)throw Error("No surface triangles survived depth discontinuity checks.");
