@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {prepare,fixture} from '../../brainsnn-r3f-app/public/world/sensor-preparation.mjs';
+test('affine clock correction, stationary bias and interpolation',()=>{const r=prepare(fixture());assert.ok(Math.abs(r.receipt.clock.rate-1.00002)<1e-8);assert.equal(r.sequence.frames.length,3);assert.ok(r.sequence.frames.every(f=>Math.hypot(...f.gyroRadS)<1e-8&&Math.abs(f.accelMps2[1]-9.81)<1e-8));assert.equal(r.receipt.hardwareValidated,false);});
+test('held-out sync conflict and gapped IMU fail closed',()=>{let f=fixture();f.calibration.clockPairs[1].lidar+=.02;assert.throws(()=>prepare(f),/Synchronization residual/);f=fixture();f.imu=f.imu.filter(p=>p.t<1.12||p.t>1.21);assert.throws(()=>prepare(f),/gap/);});
