@@ -64,6 +64,10 @@ with sync_playwright() as p:
     bar.get_by_role('button', name='Use it here').click()
     expect(page.locator('#world-name')).to_have_text(room_name)
     check('autonomy loads the space from the bar, review steps shown', page.locator('#review').is_visible())
+    lit = page.locator('#canvas, canvas').first.evaluate("""c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n / (c.width * c.height); }""")
+    hud = page.locator('#hud').inner_text()
+    check('autonomy shows the map it asks the person to review, and says it is not running yet', lit > 0.05 and 'Not running' in hud, f'{lit:.2f} lit · {hud}')
 
     page.goto(f'{B}/world/shelf-inventory.html', wait_until='domcontentloaded')
     page.locator('.space-bar').get_by_role('button', name='Use it here').click()

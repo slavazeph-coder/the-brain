@@ -190,7 +190,23 @@ function draw(now = performance.now()) {
   const X = x => ox + x * s, Z = z => oz + z * s;
   const shape = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Z(p[1])) : ctx.moveTo(X(p[0]), Z(p[1]))); ctx.closePath(); };
   shape(world.floor || [[0, 0], [world.width, 0], [world.width, world.depth], [0, world.depth]]); ctx.fillStyle = C.floor; ctx.fill();
-  if (!ep) { ctx.strokeStyle = C.edge; ctx.stroke(); return; }
+  if (!ep) {
+    // Waiting for the person's review: show what they are asked to review (objects, keep-out areas and the start),
+    // and say that nothing runs yet, rather than leave the last example's numbers on screen.
+    ctx.strokeStyle = C.edge; ctx.lineWidth = 1; ctx.stroke();
+    for (const o of world.objects) {
+      ctx.fillStyle = o.kind === 'obstacle' ? 'rgba(38,60,88,1)' : 'rgba(243,190,110,.10)'; ctx.fillRect(X(o.x), Z(o.z), o.w * s, o.d * s);
+      if (o.kind === 'obstacle') { ctx.strokeStyle = 'rgba(160,190,220,.35)'; ctx.setLineDash([]); } else { ctx.strokeStyle = C.amber; ctx.setLineDash([4, 3]); }
+      ctx.strokeRect(X(o.x), Z(o.z), o.w * s, o.d * s);
+    }
+    ctx.setLineDash([]);
+    if (world.start) {
+      ctx.fillStyle = C.cyan; ctx.beginPath(); ctx.arc(X(world.start.x), Z(world.start.z), Math.max(4, 0.18 * s), 0, Math.PI * 2); ctx.fill();
+      ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('Start', X(world.start.x) + 8, Z(world.start.z) + 6);
+    }
+    $('hud').textContent = 'Not running · confirm the scale and the map to start';
+    return;
+  }
   paintMap(ep); ctx.imageSmoothingEnabled = false; ctx.drawImage(off, X(0), Z(0), ep.map.nx * ep.map.res * s, ep.map.nz * ep.map.res * s);
   shape(world.floor || [[0, 0], [world.width, 0], [world.width, world.depth], [0, world.depth]]); ctx.strokeStyle = C.edge; ctx.lineWidth = 1; ctx.stroke();
   // Reviewed geometry and keep-out rules.
