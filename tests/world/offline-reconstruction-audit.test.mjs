@@ -10,8 +10,8 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v90-site-fusion/,'Changes to precache need a new cache version');
-  for (const asset of ['live-map.html', 'live-map.css', 'live-map-ui.mjs', 'live-map-core.mjs', 'site-fusion.html', 'site-fusion.css', 'site-fusion-ui.mjs', 'site-fusion-core.mjs', 'cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
+  assert.match(sw,/world-shell-front-door-workbenches-v91-site-fusion-loop-review/,'Changes to precache need a new cache version');
+  for (const asset of ['live-map.html', 'live-map.css', 'live-map-ui.mjs', 'live-map-core.mjs', 'live-pose-graph.mjs', 'live-pose-graph-worker.mjs', 'site-fusion.html', 'site-fusion.css', 'site-fusion-ui.mjs', 'site-fusion-core.mjs', 'cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
     ...['landscape-cradle', 'accessory-bay'].flatMap(name => ['glb', '3mf', 'png'].map(ext => `forma/${name}.${ext}`))]) {
