@@ -74,6 +74,8 @@ jobs:
           python -m pip freeze > output/engineering/dependencies.txt
           git rev-parse HEAD > output/engineering/source-sha.txt
       - name: Actual adapter execution with numeric or artifact readback checks
+        env:
+          BRAIN_ENGINEERING_EVIDENCE: output/engineering/jobs
         shell: bash
         run: |
           set -o pipefail
