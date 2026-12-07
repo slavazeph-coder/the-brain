@@ -175,7 +175,9 @@ The pipeline runs in two stages:
 - a lost browser connection or a dropped network connection;
 - a run past `--hang-after` (used for the 4D preview step, whose WebKit run once hung for its whole 4 minutes). The whole process group is stopped first.
 
-A wrong value, a Python error or a refused connection fails at once. Each retry appears as a GitHub warning and in the job summary with the first attempt's error, so a smoke that keeps needing one is visible. Rule tests: `tests/world/test_retry_transient.py`.
+A wrong value, a Python error or a refused connection fails at once. Each retry appears as a GitHub warning and in the job summary with the first attempt's error. Rule tests: `tests/world/test_retry_transient.py`.
+
+On main nobody reads those warnings, so `smoke-retry-report.yml` runs after each release-check run there and adds every retried smoke to one open issue, **Browser smoke retried on main** (`scripts/smoke-retry-alert.mjs`, tests in `tests/world/smoke-retry-alert.test.mjs`). The issue counts how often each smoke has needed a retry since it opened. One retry is a slow runner; the same smoke again is a race to fix. Close the issue once it is fixed. The job can never fail, because Railway waits for every workflow run on a main commit; it usually adds about a minute to that wait.
 
 History before this split:
 - The workflow used to run `railway up` itself, and Railway rejected its `RAILWAY_TOKEN` as Unauthorized.

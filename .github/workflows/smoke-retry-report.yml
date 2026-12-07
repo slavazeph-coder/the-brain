@@ -1,0 +1,49 @@
+name: Smoke retry report
+
+# After the release checks finish on main, add any browser smoke that needed its second try to one open issue
+# (scripts/smoke-retry-alert.mjs). tests/world/retry_transient.py retries a smoke only when it was slow or hung; on a
+# pull request its warning is in front of the author, on main nobody would read it. The issue counts how often each
+# smoke needed a retry, so a smoke that keeps needing one is seen as the race it is.
+#
+# Railway waits for every workflow run on a main commit, this one included, so nothing here may fail: the job is
+# continue-on-error and the script reports problems as annotations instead of exiting non-zero.
+
+on:
+  workflow_run:
+    workflows: ["BrainSNN app release checks"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - name: Checkout the reporting script from main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+
+      - name: Add retried smokes to the issue
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/smoke-retry-alert.mjs

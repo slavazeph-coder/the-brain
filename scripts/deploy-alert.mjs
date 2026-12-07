@@ -9,6 +9,8 @@
 // GITHUB_API_URL (set by Actions). It never exits non-zero for an API problem: Railway reads this run's result too,
 // and a red run could hold back a manual redeploy of the same commit. Problems are printed as ::error:: instead.
 
+import { all, api, openIssuesTitled, runCli } from './github-rest.mjs';
+
 export const TITLE = 'Production deploy skipped';
 const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure']);
 
@@ -41,33 +43,11 @@ export function alertText({ sha, failed, runUrl, repo }) {
 
 /** Open issues this script opened earlier (pull requests excluded). */
 export function openAlerts(issues) {
-  return issues.filter(i => !i.pull_request && i.state === 'open' && i.title.startsWith(`${TITLE}:`));
+  return openIssuesTitled(issues, `${TITLE}:`);
 }
 
 export function resolvedText({ sha, runUrl }) {
   return `Production now serves ${sha.slice(0, 8)}, checked live by ${runUrl || 'the live deploy check'}. Closing.`;
-}
-
-async function api(path, { method = 'GET', body } = {}) {
-  const base = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
-  const response = await fetch(`${base}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(body ? { 'content-type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);
-  return response.status === 204 ? null : response.json();
-}
-
-async function all(path, key) {
-  const out = [];
-  for (let page = 1; page <= 10; page++) {
-    const data = await api(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
-    const items = key ? data[key] : data;
-    out.push(...items);
-    if (items.length < 100) break;
-  }
-  return out;
 }
 
 export async function main(mode, env = process.env) {
@@ -95,7 +75,4 @@ export async function main(mode, env = process.env) {
   return { opened: issue.number, failed };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  try { await main(process.argv[2]); }
-  catch (error) { console.log(`::error title=Deploy alert::${String(error.message || error).replace(/\r?\n/g, ' ')}`); }
-}
+if (import.meta.url === `file://${process.argv[1]}`) await runCli(main, 'Deploy alert', process.argv[2]);

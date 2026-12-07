@@ -44,8 +44,12 @@ on:
       - "scripts/world-beckmann/**"
       - "scripts/world-zed-depth/**"
       - "robotics/site_camera_detector/**"
+      - "scripts/github-rest.mjs"
+      - "scripts/deploy-alert.mjs"
+      - "scripts/smoke-retry-alert.mjs"
       - ".github/workflows/world-builder-checks.yml"
       - ".github/workflows/brainsnn-app-deploy.yml"
+      - ".github/workflows/smoke-retry-report.yml"
   workflow_dispatch:
     inputs:
       check_published_movement:
