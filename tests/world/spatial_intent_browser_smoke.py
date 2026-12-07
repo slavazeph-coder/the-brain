@@ -86,6 +86,14 @@ def main():
                         assert updated['mapReviewed'] is False
                         assert abs(storage['x'] + storage['w'] / 2 - 15.5) < 1e-6
                         assert abs(storage['z'] + storage['d'] / 2 - 4) < 1e-6
+                        # The applied map is published to the shared tab, but must stay unreviewed.
+                        page.wait_for_function("JSON.parse(sessionStorage.getItem('brainsnn.space.v1') || 'null')?.world?.mapReviewed === false", timeout=10000)
+                        page.goto(ORIGIN+'/world/spatial-intent.html', wait_until='domcontentloaded')
+                        expect(page.locator('#intent-current')).to_be_visible(timeout=30000)
+                        page.locator('#intent-current').click()
+                        expect(page.locator('#intent-source')).to_contain_text('Studio 01 / training floor', timeout=30000)
+                        expect(page.locator('#intent-source')).to_contain_text('review needed')
+                        expect(page.locator('#intent-apply')).to_be_hidden()
                         print(f'PASS spatial intent {engine} {width}', flush=True)
 
 

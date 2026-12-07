@@ -17,6 +17,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}dl div{padd
 @media(max-width:600px){header{flex-wrap:wrap;row-gap:4px}header nav{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}header nav::-webkit-scrollbar{display:none}}
 </style>
 <link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
 <body>
 <header><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Navigation"><a href="/world/">Workspace</a><a href="/arena/">Robot Arena</a><a href="/world/fleet-learning.html" aria-current="page">Fleet Learning Lab</a><a href="/world/fleet-evaluation.html">Evaluate 24 tasks</a></nav></header>
@@ -25,10 +26,10 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}dl div{padd
 <h1>One robot learns the route.<br>Another learns from the attempt.</h1>
 <p>Record a reviewed movement episode, retrieve its task intent and replan for a robot with a different footprint. Test the limits in an authored virtual site before considering real-world trials.</p>
 <section class="columns">
-<div class="card"><h2>Motion transfer sandbox</h2><small>26 × 18 authored cells · 0.4 m per cell · not a measured or surveyed site</small>
+<div class="card"><h2>Motion transfer sandbox</h2><small id="grid-note">26 × 18 authored cells · 0.4 m per cell · not a measured or surveyed site</small>
 <canvas id="map" width="800" height="560" role="img" aria-label="Synthetic robot map showing reviewed teacher path and follower detour. Occupied cells are grey and unknown cells are purple."></canvas>
 <div class="legend"><span style="--c:#5ce6e9">Teacher A</span><span style="--c:#b78cff">Follower B</span><span style="--c:#77879a">Obstacle</span><span style="--c:#aa7ab4">Unknown</span></div>
-<div class="controls"><button id="record" class="primary">1. Record teacher</button><button id="transfer" disabled>2. Transfer to follower</button><button id="blocked" disabled>Test copied path</button><button id="export" disabled>Export evidence JSON</button><button id="reset">Reset</button></div>
+<div class="controls"><button id="record" class="primary">1. Record teacher</button><button id="transfer" disabled>2. Transfer to follower</button><button id="blocked" disabled>Test copied path</button><button id="export" disabled>Export evidence JSON</button><button id="reset">Reset</button><button id="use-space" hidden>Use my space</button><button id="use-example" hidden>Example floor</button></div>
 <p id="status" aria-live="polite">Start by recording an authored simulation of Robot A.</p>
 </div>
 <div class="card"><h2>Experience and safety gates</h2>
@@ -42,18 +43,25 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}dl div{padd
 </section>
 </main><footer>BrainSNN · Authored prototype · Physical validation requires measured geometry, a robot-specific controller and supervised trials.</footer>
 <script type="module">
-const W=26,H=18,S=0.4;
-const grid=Array.from({length:H},()=>Array(W).fill('.'));
+import {readSpace,onSpace,USE_SPACE_EVENT} from '/world/space.mjs';
+import {worldToGrid,routeEnds,gridRows} from '/world/space-grid.mjs';
+// The authored example floor; "Use my space" swaps in the space (space.mjs) as cells, with the same two robots.
+let W=26,H=18,S=0.4,sceneName='authored-synthetic';
+let grid=Array.from({length:H},()=>Array(W).fill('.'));
 for(let x=0;x<W;x++){grid[0][x]='#';grid[H-1][x]='#'}
 for(let y=0;y<H;y++){grid[y][0]='#';grid[y][W-1]='#'}
 for(let y=5;y<15;y++)if(y!==9&&y!==10)for(let x of [12,13])grid[y][x]='#';
 for(let y=13;y<16;y++)for(let x=18;x<21;x++)grid[y][x]='#';
 for(let y of [15,16])for(let x of [22,23])grid[y][x]='?';
-const rows=grid.map(row=>row.join(''));
+let rows=grid.map(row=>row.join(''));
+const example={W,H,S,grid,rows,start:[3,10],goal:[22,10]};
 const canvas=document.querySelector('#map'),ctx=canvas.getContext('2d');
-const teacherRadius=.2,followerRadius=.54,start=[3,10],goal=[22,10];
+const teacherRadius=.2,followerRadius=.54;let start=[3,10],goal=[22,10];
+// Cell size on the canvas: 27 px for the example (26 × 18), scaled to fit any other floor, centred.
+let px=27,ox=47,oy=33;
+function fit(){px=Math.min(27,Math.floor(Math.min(706/W,494/H)*100)/100);ox=(800-W*px)/2;oy=(560-H*px)/2;if(W===26&&H===18){px=27;ox=47;oy=33}}
 let teacher=null,follower=null,shownTeacher=0,shownFollower=0,timer=null;
-const pos=([x,y])=>[47+(x+.5)*27,33+(y+.5)*27];
+const pos=([x,y])=>[ox+(x+.5)*px,oy+(y+.5)*px];
 const key=p=>p.join(',');
 function clear(x,y,r){if(x<0||y<0||x>=W||y>=H)return false;
  const cx=(x+.5)*S,cy=(y+.5)*S;
@@ -96,7 +104,7 @@ function stroke(points,color,limit=1,dash=[]){
 }
 function dot(node,color,r){const [x,y]=pos(node);ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle='#10243d';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
 function draw(){ctx.fillStyle='#0b1626';ctx.fillRect(0,0,800,560);
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=grid[y][x];ctx.fillStyle=c==='#'?'#57667a':c==='?'?'#534362':'#192a40';ctx.fillRect(47+x*27,33+y*27,26,26)}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=grid[y][x];ctx.fillStyle=c==='#'?'#57667a':c==='?'?'#534362':'#192a40';ctx.fillRect(ox+x*px,oy+y*px,Math.max(1,px-1),Math.max(1,px-1))}
  stroke(teacher||[],teacher&&shownTeacher>=1?'#62dfe6':'#4fb4ba',shownTeacher,teacher?[]:[5,8]);
  if(follower)stroke(follower,'#b78cff',shownFollower);
  dot(start,'#54ddb0',7);dot(goal,'#72f4bc',9);
@@ -107,9 +115,26 @@ function setStatus(s){document.querySelector('#status').textContent=s}
 document.querySelector('#record').onclick=()=>{teacher=path(teacherRadius);follower=null;shownTeacher=0;shownFollower=0;document.querySelector('#teacher-distance').textContent=((teacher.length-1)*S).toFixed(1)+' m';document.querySelector('#follower-distance').textContent='Not planned';document.querySelector('#transfer').disabled=true;document.querySelector('#blocked').disabled=true;setStatus('Recording synthetic episode: Robot A is crossing the narrow opening.');move('teacher',teacher)};
 document.querySelector('#transfer').onclick=()=>{if(!teacher||shownTeacher<1)return;try{follower=path(followerRadius,teacher);shownFollower=0;document.querySelector('#follower-distance').textContent=((follower.length-1)*S).toFixed(1)+' m';setStatus('Transferred task intent. Replanning around the narrow opening for the wider robot.');move('follower',follower)}catch(e){setStatus('Rejected: '+e.message)}};
 document.querySelector('#blocked').onclick=()=>{if(!teacher)return;let failed=teacher.find(p=>!clear(...p,followerRadius));setStatus(failed?'Unsafe direct replay rejected at cell '+failed.join(',')+'. Different robot footprints require retargeting.':'Source corridor clears follower footprint, but further checks are still required.')};
-document.querySelector('#reset').onclick=()=>{if(timer)cancelAnimationFrame(timer);timer=null;teacher=follower=null;shownTeacher=shownFollower=0;for(let id of ['transfer','blocked','export'])document.querySelector('#'+id).disabled=true;document.querySelector('#teacher-distance').textContent='Not recorded';document.querySelector('#follower-distance').textContent='Not planned';setStatus('Start by recording an authored simulation of Robot A.');draw()};
+function reset(){if(timer)cancelAnimationFrame(timer);timer=null;teacher=follower=null;shownTeacher=shownFollower=0;for(let id of ['transfer','blocked','export'])document.querySelector('#'+id).disabled=true;document.querySelector('#teacher-distance').textContent='Not recorded';document.querySelector('#follower-distance').textContent='Not planned';setStatus('Start by recording an authored simulation of Robot A.');draw()}
+document.querySelector('#reset').onclick=reset;
+// One space: plan the same teacher and follower on the map open in the Workspace. Start is the map's start (or the
+// nearest spot the follower fits); the goal is the farthest floor the follower can reach, so the transfer is meaningful.
+function useScene(next,note,name){({W,H,S,grid,rows,start,goal}=next);sceneName=name;fit();document.querySelector('#grid-note').textContent=note;reset();
+ document.querySelector('#use-example').hidden=next===example;}
+function useSpace(){const space=readSpace();if(!space){setStatus('No space is open yet. Open a map in the Workspace first.');return}
+ try{const g=worldToGrid(space.world,{maxCols:40,maxRows:28,minCell:0.2});const ends=routeEnds(g,[teacherRadius+.01,followerRadius+.01]);  // a hair wider: this page's own check counts touching as blocked
+  if(!ends)throw new Error('Neither robot fits anywhere on this floor at this cell size.');
+  const cells=gridRows(g).map(r=>r.split(''));
+  useScene({W:g.cols,H:g.rows,S:Math.round(g.cell*1000)/1000,grid:cells,rows:gridRows(g),start:ends.start,goal:ends.goal},
+   `${g.cols} × ${g.rows} cells from your space “${space.name}” · ${(Math.round(g.cell*100)/100)} m per cell · not reviewed here`,`space: ${space.name}`);
+  setStatus(ends.reachedBy==='all'?`Your space is loaded: ${space.name}. Record Robot A, then transfer the route to Robot B.`:`Your space is loaded: ${space.name}. Robot B does not fit to the far end; record Robot A and see where the transfer stops.`);
+ }catch(error){setStatus('Your space could not be used here: '+error.message)}}
+document.querySelector('#use-space').onclick=useSpace;
+document.querySelector('#use-example').onclick=()=>{useScene(example,'26 × 18 authored cells · 0.4 m per cell · not a measured or surveyed site','authored-synthetic')};
+const syncSpace=()=>{document.querySelector('#use-space').hidden=!readSpace()};syncSpace();onSpace(syncSpace);
+document.addEventListener(USE_SPACE_EVENT,()=>{useSpace();canvas.scrollIntoView({block:'center'})});
 document.querySelector('#export').onclick=()=>{
- const evidence={schema:'brainsnn.fleet-motion-transfer.demo.v1',task:'deliver to bay',scene:{rows,cell_size_m:S,evidence:'authored-synthetic'},source:{robot:'Teacher A',radius_m:teacherRadius,outcome:'success',review_status:'authored-reviewed-simulation',path_cells:teacher},follower:follower?{robot:'Follower B',radius_m:followerRadius,path_cells:follower,clearance_checked: true}:null,limitations:['No physical robot','No policy learning','No survey accuracy','No dynamic obstacle model']};
+ const evidence={schema:'brainsnn.fleet-motion-transfer.demo.v1',task:'deliver to bay',scene:{rows,cell_size_m:S,evidence:sceneName},source:{robot:'Teacher A',radius_m:teacherRadius,outcome:'success',review_status:'authored-reviewed-simulation',path_cells:teacher},follower:follower?{robot:'Follower B',radius_m:followerRadius,path_cells:follower,clearance_checked: true}:null,limitations:['No physical robot','No policy learning','No survey accuracy','No dynamic obstacle model']};
  const url=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='brainsnn-fleet-learning-synthetic-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 };
 draw();

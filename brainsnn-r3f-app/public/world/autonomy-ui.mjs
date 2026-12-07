@@ -1,6 +1,7 @@
 // Autonomy trial page: a live top-down view of the sense -> map -> plan -> act loop on a reviewed World map, and a
 // paired trial that runs the same tasks clean and broken on purpose. Everything runs in this browser; nothing uploads.
 import {sampleWorld, normalizeWorld, planningGate} from './core.mjs';
+import {readSpace, onSpace, USE_SPACE_EVENT} from './space.mjs';
 import {PLATFORMS, SENSOR_SPECS, OBSTACLE_RANGE, LOOP_VERSION, createEpisode, stepEpisode, requestCrate, sampleTasks, runTrial, verifyTrialReport, footprint, createMap, planPath, fitsAt} from './autonomy.mjs';
 
 const $ = id => document.getElementById(id);
@@ -20,7 +21,9 @@ let image = null, pixels = null;
 function robot() { return PLATFORMS[$('robot').value] ? $('robot').value : 'amr'; }
 function sensors() { return {lidar: $('s-lidar').checked, front: $('s-front').checked, rear: $('s-rear').checked}; }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
-function savedWorld() { try { const raw = localStorage.getItem('brainsnn.world.v1'); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+// "My space" is the one map the whole product shares (space.mjs): the Workspace's open map, else the map saved there.
+function savedWorld() { return readSpace()?.world ?? null; }
+function spaceLabel() { const space = readSpace(); return space ? `My space: ${space.name} (${space.label})` : 'My space (none open yet: open a map in the Workspace)'; }
 
 // A trial belongs to one map and settings selection. Invalidate both pending work and the previous download when
 // that selection changes, including the inline fallback, whose promises can settle after a worker was terminated.
@@ -187,7 +190,23 @@ function draw(now = performance.now()) {
   const X = x => ox + x * s, Z = z => oz + z * s;
   const shape = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Z(p[1])) : ctx.moveTo(X(p[0]), Z(p[1]))); ctx.closePath(); };
   shape(world.floor || [[0, 0], [world.width, 0], [world.width, world.depth], [0, world.depth]]); ctx.fillStyle = C.floor; ctx.fill();
-  if (!ep) { ctx.strokeStyle = C.edge; ctx.stroke(); return; }
+  if (!ep) {
+    // Waiting for the person's review: show what they are asked to review (objects, keep-out areas and the start),
+    // and say that nothing runs yet, rather than leave the last example's numbers on screen.
+    ctx.strokeStyle = C.edge; ctx.lineWidth = 1; ctx.stroke();
+    for (const o of world.objects) {
+      ctx.fillStyle = o.kind === 'obstacle' ? 'rgba(38,60,88,1)' : 'rgba(243,190,110,.10)'; ctx.fillRect(X(o.x), Z(o.z), o.w * s, o.d * s);
+      if (o.kind === 'obstacle') { ctx.strokeStyle = 'rgba(160,190,220,.35)'; ctx.setLineDash([]); } else { ctx.strokeStyle = C.amber; ctx.setLineDash([4, 3]); }
+      ctx.strokeRect(X(o.x), Z(o.z), o.w * s, o.d * s);
+    }
+    ctx.setLineDash([]);
+    if (world.start) {
+      ctx.fillStyle = C.cyan; ctx.beginPath(); ctx.arc(X(world.start.x), Z(world.start.z), Math.max(4, 0.18 * s), 0, Math.PI * 2); ctx.fill();
+      ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('Start', X(world.start.x) + 8, Z(world.start.z) + 6);
+    }
+    $('hud').textContent = 'Not running · confirm the scale and the map to start';
+    return;
+  }
   paintMap(ep); ctx.imageSmoothingEnabled = false; ctx.drawImage(off, X(0), Z(0), ep.map.nx * ep.map.res * s, ep.map.nz * ep.map.res * s);
   shape(world.floor || [[0, 0], [world.width, 0], [world.width, world.depth], [0, world.depth]]); ctx.strokeStyle = C.edge; ctx.lineWidth = 1; ctx.stroke();
   // Reviewed geometry and keep-out rules.
@@ -335,8 +354,14 @@ function init() {
   $('robot').innerHTML = ROBOT_ORDER.map(k => `<option value="${k}">${esc(PLATFORMS[k].name)} · ${PLATFORMS[k].width}×${PLATFORMS[k].depth} m · ${PLATFORMS[k].speed} m/s</option>`).join('');
   $('spec-lidar').textContent = `${SENSOR_SPECS.lidar.basis}: ${SENSOR_SPECS.lidar.hFovDeg}° × ${SENSOR_SPECS.lidar.vMinDeg}°…${SENSOR_SPECS.lidar.vMaxDeg}°, ${SENSOR_SPECS.lidar.minRange}–${SENSOR_SPECS.lidar.maxRange} m, ≤${SENSOR_SPECS.lidar.rangeSigma * 100} cm range noise; returns beyond ${OBSTACLE_RANGE} m are not mapped.`;
   $('spec-depth').textContent = `${SENSOR_SPECS.depth.basis}: ${SENSOR_SPECS.depth.hFovDeg}° × ${SENSOR_SPECS.depth.vFovDeg}°, ${SENSOR_SPECS.depth.minRange}–${SENSOR_SPECS.depth.maxRange} m, ${SENSOR_SPECS.depth.relativeErrorAt2m * 100}% error at 2 m growing with distance squared; front and rear, pitched 30° down.`;
-  const saved = savedWorld(); $('world-source').querySelector('[value=saved]').disabled = !saved;
-  if (!saved) $('world-source').querySelector('[value=saved]').textContent = 'My World Builder map (none saved in this browser)';
+  const syncSpace = () => { const option = $('world-source').querySelector('[value=saved]'); option.disabled = !savedWorld(); option.textContent = spaceLabel(); };
+  syncSpace(); onSpace(syncSpace);
+  // The space bar's "Use it here": the same path as choosing My space in the list, review steps included.
+  document.addEventListener(USE_SPACE_EVENT, () => {
+    if (!savedWorld()) { status('No space is open yet. Open a map in the Workspace first.', true); return; }
+    $('world-source').value = 'saved'; $('world-source').dispatchEvent(new Event('change'));
+    $('world-source').scrollIntoView({block: 'center'});
+  });
   $('world-source').addEventListener('change', e => {
     state.sourceRequest++;
     const v = e.target.value;

@@ -14,6 +14,7 @@ const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="fals
 
 /** One literal picture per chapter. Each sits beside its visible name; none carries meaning alone. */
 import { AREAS, PLAYGROUND_PAGES, isPlaygroundRoute } from './playground-catalog.mjs';
+import { handOff } from './space.mjs';
 
 export const CHAPTER_ICONS = {
   robot: svg('<rect x="6" y="7" width="12" height="10" rx="3"/><path d="M12 7V4"/><circle cx="12" cy="3.2" r="1"/><circle cx="9.5" cy="11.5" r="1.1"/><circle cx="14.5" cy="11.5" r="1.1"/><path d="M8 20h8M9 17v3M15 17v3"/>'),
@@ -168,7 +169,7 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
         }
         // Site links lead into the workspace (/world/?open=<tool>, ?area=<area>): open them here, never nested.
         if ((url.pathname === '/world/' || url.pathname === '/world/index.html') && onOpenLink &&
-            (url.searchParams.has('open') || url.searchParams.has('area') || url.searchParams.has('cabinetPlacement'))) {
+            (url.searchParams.has('open') || url.searchParams.has('area') || url.searchParams.has('cabinetPlacement') || url.searchParams.has('room'))) {
           event.preventDefault();
           onOpenLink(url.searchParams);
           return;
@@ -272,6 +273,8 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
   }
 
   close.addEventListener('click', () => hide());
+  // A new tab starts without this tab's space; leave it for that page (space.mjs) so the tool opens on the same map.
+  ownTab.addEventListener('click', () => { handOff(ownTab.href); });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && event.target === title) hide();
   });

@@ -57,3 +57,11 @@ test('the site nav can open a workspace area, and only a known one', async () =>
   assert.equal(worldDocumentSource('?area=robotics'), '/world/index.html?area=robotics');
   for (const bad of ['?area=admin', '?area=renovation&area=robotics', '?area=Renovation']) assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
 });
+
+test('a robot game room code reaches the Workspace document; anything else in that key does not', () => {
+  const code = 'eyJ2IjoxLCJsIjoiZmlyc3QiLCJtIjpbXSwiciI6MH0';
+  assert.equal(worldDocumentSource(`?room=${code}`), `/world/index.html?room=${code}`);
+  assert.equal(worldDocumentSource(`?room=${code}&open=factory-line`), `/world/index.html?open=factory-line&room=${code}`);
+  for (const bad of ['?room=short', '?room=has%20space1234', `?room=${code}&room=${code}`, `?room=${'a'.repeat(2001)}`, '?room=https://evil.example/x'])
+    assert.equal(worldDocumentSource(bad), '/world/index.html', bad);
+});

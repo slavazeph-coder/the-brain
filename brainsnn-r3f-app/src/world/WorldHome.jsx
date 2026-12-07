@@ -7,6 +7,16 @@ export function WorldHome() {
   const [initialSource] = useState(() => worldDocumentSource(window.location.search, window.location.hash));
 
   useEffect(() => {
+    // A game room is opened once, by the frame's first address. Drop it from this address so a reload keeps the
+    // space the person has since edited (the Workspace reopens it from this tab) instead of the original room.
+    const address = new URL(window.location.href);
+    if (address.searchParams.has('room')) {
+      address.searchParams.delete('room');
+      window.history.replaceState(window.history.state, '', address.pathname + address.search + address.hash);
+    }
+  }, []);
+
+  useEffect(() => {
     const previous = document.title;
     document.title = 'BrainSNN | Workspace';
 

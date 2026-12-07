@@ -1,3 +1,4 @@
+import {readSpace,onSpace,USE_SPACE_EVENT} from './space.mjs';
 import {normalizeWorld,clone,ROBOTS} from './core.mjs';
 import {cabinetExampleWorlds,cabinetCart,cabinetGoal} from './cabinet-placement.mjs';
 import {createRenderer} from './renderer.mjs';
@@ -91,7 +92,7 @@ async function setSource(input,profile,goal,active,ticket=++loading){
   $('gx').value=String(goal?.x??world.width/2);$('gz').value=String(goal?.z??world.depth/2);
   for(const [id,max] of [['x',world.width],['gx',world.width],['z',world.depth],['gz',world.depth],['width',world.width],['depth',world.depth]])$(id).max=String(max);
   setPoint({x:world.width/2,z:world.depth/2});syncAction();
-  $('text').value=active?'':'Move the cabinet to a new location and test the cart route.';
+  $('text').value=active||!world.objects.some(o=>o.id==='service-cabinet')?'':'Move the cabinet to a new location and test the cart route.';
   $('source').textContent=world.name+' · '+world.provenance+' · '+(world.scaleReviewed&&world.mapReviewed?'reviewed map':'review needed')+' · SHA-256 '+hash;
   $('robot').textContent=robot.width+' × '+robot.depth+' m · margin '+robot.margin+' m · '+robot.speed+' m/s';
   $('apply').hidden=!active;
@@ -101,9 +102,17 @@ async function practice(){
   const ticket=++loading;const cases=await cabinetExampleWorlds();if(ticket===loading)await setSource(cases.wall,cabinetCart,cabinetGoal,false,ticket);
 }
 async function current(){
-  const source=bridge()?.spatialIntentSource(window);
-  if(!source)throw Error('Open this tool from World Builder to use the active map.');
-  await setSource(source.world,source.robot,source.goal,true);
+  if(embeddedWorkspace()){
+    const source=bridge()?.spatialIntentSource(window);
+    if(!source)throw Error('The Workspace map is not ready yet.');
+    await setSource(source.world,source.robot,source.goal,true);
+    return;
+  }
+  const space=readSpace();
+  if(!space)throw Error('Open a space in World Builder first.');
+  // An explicit tab snapshot is review-only: no parent mutation authority.
+  await setSource(space.world,{...ROBOTS.cleaner,margin:.1},null,false);
+  status('Loaded the active space snapshot for review. Open inside the Workspace to apply a proposal.');
 }
 async function makeDraft(){
   if(!world||!sourceHash)throw Error('Choose a map first.');
@@ -133,7 +142,10 @@ function setDraft(d){$('action').value=d.action.kind;if(d.action.kind==='add-box
 function handle(fn){return async()=>{try{await fn();}catch(e){status(e.message);}};}
 $('example').onclick=handle(practice);
 $('current').onclick=handle(current);
-$('current').hidden=!embeddedWorkspace();
+$('current').hidden=!embeddedWorkspace()&&!readSpace();
+document.addEventListener(USE_SPACE_EVENT,handle(current));
+const stopSpace=onSpace(space=>{$('current').hidden=!embeddedWorkspace()&&!space;});
+window.addEventListener('pagehide',stopSpace,{once:true});
 $('map-file').onchange=handle(async()=>{const file=$('map-file').files[0];if(!file)return;if(file.size>2*1024*1024)throw Error('Map exceeds 2 MiB.');const ticket=++loading;const input=JSON.parse(await file.text());if(ticket!==loading)return;await setSource(input,{...ROBOTS.cleaner,margin:.1},null,false,ticket);});
 $('action').onchange=()=>{invalidate();syncAction();render();};
 $('object').onchange=()=>{invalidate();syncAction();render();};
