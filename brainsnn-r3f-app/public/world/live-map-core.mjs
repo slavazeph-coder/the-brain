@@ -130,6 +130,6 @@ function liveCore(){
     dv.setUint32(0,0x46546c67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);dv.setUint32(12,jl,true);dv.setUint32(16,0x4e4f534a,true);bytes.fill(32,20,20+jl);for(let i=0;i<json.length;i++)bytes[20+i]=json.charCodeAt(i);const b=20+jl;dv.setUint32(b,offset,true);dv.setUint32(b+4,0x004e4942,true);let p=b+8;for(const c of chunks){bytes.set(c,p);p+=c.length;}return bytes;
   }
   function videoMetrics(gray,w,h,previous=null){if(!Number.isInteger(w)||!Number.isInteger(h)||w<3||h<3||gray.length!==w*h||(previous&&previous.length!==gray.length))throw Error("Invalid frame.");let edge=0,mean=0,diff=0,n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,g=gray[i];mean+=g;edge+=Math.abs(4*g-gray[i-1]-gray[i+1]-gray[i-w]-gray[i+w]);if(previous)diff+=Math.abs(g-previous[i]);n++;}return {brightness:mean/n,detail:edge/n,change:previous?diff/n:null};}
-  return {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics,rigid};
+  return {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics,rigid,align,checkedFrame};
 }
-export const {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics,rigid}=liveCore();
+export const {LiveMap,fixture,imuFixture,rgbdFrame,depthFixture,registeredPly,ply,texturedGLB,videoMetrics,rigid,align,checkedFrame}=liveCore();
