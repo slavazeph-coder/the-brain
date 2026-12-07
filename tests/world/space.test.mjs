@@ -137,7 +137,7 @@ test('every standalone tool page in the Workspace shows the space bar; exactly t
     assert.ok(tag, `${path} is missing the space bar`);
     modes[path] = tag[1];
   }
-  assert.deepEqual(Object.keys(modes).filter(p => modes[p] === 'uses').sort(), ['/arena/index.html', '/platform/index.html', '/world/autonomy.html', '/world/factory-line.html', '/world/fleet-learning.html', '/world/shelf-inventory.html']);
+  assert.deepEqual(Object.keys(modes).filter(p => modes[p] === 'uses').sort(), ['/arena/index.html', '/platform/index.html', '/world/autonomy.html', '/world/engineering-lab.html', '/world/factory-line.html', '/world/fleet-learning.html', '/world/shelf-inventory.html']);
   assert.ok(Object.keys(modes).length >= 30);
 });
 
