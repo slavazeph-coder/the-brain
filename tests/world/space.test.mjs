@@ -120,7 +120,7 @@ test('the space bar says what the space is and whether this tool can use it', ()
   assert.equal(barParts(null, 'own').link, 'Open the Workspace');
 });
 
-test('every standalone tool page in the Workspace shows the space bar; exactly the map tools can use the space', async () => {
+test('every standalone tool page in the Workspace shows the space bar; exactly the floor-map tools can use the space', async () => {
   const tools = classifyTools(chapters).filter(t => t.target.startsWith('/'));
   const pages = new Map();
   for (const t of tools) {
@@ -137,7 +137,7 @@ test('every standalone tool page in the Workspace shows the space bar; exactly t
     assert.ok(tag, `${path} is missing the space bar`);
     modes[path] = tag[1];
   }
-  assert.deepEqual(Object.keys(modes).filter(p => modes[p] === 'uses').sort(), ['/world/autonomy.html', '/world/factory-line.html', '/world/shelf-inventory.html']);
+  assert.deepEqual(Object.keys(modes).filter(p => modes[p] === 'uses').sort(), ['/arena/index.html', '/platform/index.html', '/world/autonomy.html', '/world/factory-line.html', '/world/fleet-learning.html', '/world/shelf-inventory.html']);
   assert.ok(Object.keys(modes).length >= 30);
 });
 

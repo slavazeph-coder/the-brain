@@ -69,8 +69,9 @@ The research the owner asked for found the game already existed in pieces. `docs
 ## One space (7 December)
 
 One map is now shared by the game, the Workspace and every tool page (`docs/one-space.md`). The robot game's rooms open
-in the Workspace. All 32 standalone tool pages show the same thin space bar, with a way back. The three floor-map tools
-also read the space on their own pages.
+in the Workspace. All 32 standalone tool pages show the same thin space bar, with a way back. Six floor-map tools read
+the space on their own pages: autonomy, shelf inventory, factory line, fleet learning, the developer platform's planner
+toy and the Arena site test.
 
 ## Next, in order
 
