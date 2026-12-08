@@ -41,7 +41,7 @@ export async function parseEnvironment(raw){
       req(member.dewPointC[i]<=member.temperatureC[i]+0.01,'Dew point exceeds temperature; source needs review.');
   }
   const body={...snapshot(x),provider:s(x.provider),license:{name:s(x.license.name),attribution:s(x.license.attribution,400),useScope:x.license.useScope},
-    sourceSha256:await digest(raw),limits:['Provider values are not field measurements unless independently evidenced.','Grid cell forecasts do not resolve indoor air flow, gusts, obstacles or localized icing.','No safety thresholds or automated control. License and registration require independent review.'],physicalValidated:false,hardwareCommandsAllowed:false};
+    sourceText:raw,sourceSha256:await digest(raw),limits:['Provider values are not field measurements unless independently evidenced.','Grid cell forecasts do not resolve indoor air flow, gusts, obstacles or localized icing.','No safety thresholds or automated control. License and registration require independent review.'],physicalValidated:false,hardwareCommandsAllowed:false};
   return {...body,gridSha256:await digest(canonical(body))};
 }
 function quantile(a,p){const sorted=[...a].sort((a,b)=>a-b),k=(sorted.length-1)*p,i=Math.floor(k);return sorted[i]+(sorted[Math.min(i+1,sorted.length-1)]-sorted[i])*(k-i);}

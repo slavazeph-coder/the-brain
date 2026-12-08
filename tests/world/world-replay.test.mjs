@@ -53,7 +53,7 @@ test('presentation smoothing is bounded and separate from source',async()=>{
   assert.notDeepEqual(smooth,prior);assert.notDeepEqual(smooth,target);
   assert.deepEqual(smoothCamera(prior,target,1),target);
   assert.deepEqual(frame,before);assert.equal(viewSupport(scene,frame,'chase').basis,'ego-position-distance-only; no view coverage, lens or visibility qualification');
-  const timing=frameTiming([16,17,50]);assert.equal(timing.count,3);assert.equal(timing.over33Ms,1);assert.equal(timing.p95IntervalMs,50);
+  const timing=frameTiming([16,17,50]);assert.equal(timing.count,3);assert.equal(timing.over33Ms,1);assert.equal(timing.p95IntervalMs,50);assert.equal(frameTiming([16,1500]).over1000Ms,1);
 });
 test('alignment uses independent held-out points, sensor timing computes only an illustrative displacement',async()=>{
   const r=await authoredDiagnostics();assert.ok(r.alignment.holdout.after.rmsM<1e-8);assert.ok(r.alignment.holdout.before.rmsM>.1);
@@ -75,6 +75,7 @@ test('environmental context carries ensemble coverage, vector wind and rejects s
   await assert.rejects(environmentAt(grid,{...req,registrationSha256:'b'.repeat(64)}),/registration/);
   await assert.rejects(environmentAt(grid,{...req,validAt:'2026-12-07T02:00:00Z'}),/time mismatch/);
   await assert.rejects(environmentAt({...grid,provider:'forged'},req),/digest mismatch/);
-  const {sourceSha256,gridSha256,limits,physicalValidated,hardwareCommandsAllowed,...raw}=grid;
+  assert.equal(await (await import('../../brainsnn-r3f-app/public/world/world-replay-core.mjs')).digest(grid.sourceText),grid.sourceSha256);
+  const {sourceText,sourceSha256,gridSha256,limits,physicalValidated,hardwareCommandsAllowed,...raw}=grid;
   await assert.rejects(parseEnvironment(JSON.stringify({...raw,issuedAt:'2026-02-30T00:00:00Z'})),/calendar/);
 });

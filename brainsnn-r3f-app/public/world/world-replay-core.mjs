@@ -13,7 +13,7 @@ function text(x,max=200){check(typeof x==='string'&&x.trim()&&x.length<=max&&!/[
 function id(x){check(typeof x==='string'&&ID.test(x),'Invalid ID.');return x;}
 function vector(x,n,lo=-1e6,hi=1e6){check(Array.isArray(x)&&x.length===n,'Invalid vector.');return x.map(v=>number(v,lo,hi));}
 function read(raw){check(typeof raw==='string'&&enc.encode(raw).length<=MAX_BYTES,'Input exceeds 24 MiB.');const data=JSON.parse(raw);check(object(data),'Expected JSON object.');return data;}
-const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+const wrap=x=>x>=-Math.PI&&x<=Math.PI?x:Math.atan2(Math.sin(x),Math.cos(x));
 const mix=(a,b,f)=>a+(b-a)*f;
 const lerp=(a,b,f)=>a.map((v,i)=>mix(v,b[i],f));
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
