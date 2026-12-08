@@ -156,25 +156,39 @@ def run_pipeline(request, source, checkout, out):
 
 def query(request):
     from neo4j import READ_ACCESS,Query
-    fields(request,{"schema","datasetId","type","operation","minimumHeightM","limit"})
+    fields(request,{"schema","datasetId","type","operation","minimumHeightM","limit"},("near",))
     require(request["schema"]=="brainsnn.city-query.v1" and request["type"] in TYPES and request["operation"] in ("list","count"),"Unsupported read-only city query")
     dataset=ident(request["datasetId"]);limit=integer(request["limit"],1,500)
     threshold=request["minimumHeightM"]
     if threshold is not None:number(threshold,0,1000);require(request["type"]=="Building","Height predicate supported on Building only")
+    near=request.get("near")
+    if near is not None:
+        fields(near,{"crs","x","y","radiusM"})
+        text(near["crs"]);number(near["x"],-1e9,1e9);number(near["y"],-1e9,1e9);number(near["radiusM"],.01,100000)
     driver,*_=connection()
     try:
         with driver.session(database="neo4j",default_access_mode=READ_ACCESS) as s:
-            # Label is checked against constant allowlist; all data are parameters.
+            data=s.run(Query("MATCH (d:Dataset {id:$dataset}) RETURN d.crs AS crs",timeout=10),dataset=dataset).data()
+            require(len(data)==1,"Unknown dataset")
+            if near is not None:
+                from pyproj import CRS
+                actual=CRS.from_user_input(data[0]["crs"]);asked=CRS.from_user_input(near["crs"])
+                require(actual==asked and actual.is_projected and all(abs(a.unit_conversion_factor-1)<1e-9 for a in actual.axis_info[:2]),"Near query requires exact projected metre CRS")
+            # All labels are from a constant allowlist; query values are parameters.
             match="MATCH (n:"+request["type"]+")-[:PART_OF]->(d:Dataset {id:$dataset}) "
             known="(n.measured_height IS NOT NULL AND n.measured_height_uom IN ['m','metre','meter','urn:ogc:def:uom:UCUM::m'])"
-            pred="true" if threshold is None else known+" AND n.measured_height >= $height"
-            unknown="false" if threshold is None else "NOT coalesce("+known+",false)"
+            predicates=[] if threshold is None else ["(CASE WHEN "+known+" THEN n.measured_height >= $height ELSE null END)"]
             params={"dataset":dataset,"height":threshold,"limit":limit}
-            require(s.run(Query("MATCH (d:Dataset {id:$dataset}) RETURN count(d) AS n",timeout=10),**params).single()["n"]==1,"Unknown dataset")
-            counts=s.run(Query(match+"RETURN count(n) AS candidates, count(CASE WHEN "+pred+" THEN 1 END) AS matched, count(CASE WHEN "+unknown+" THEN 1 END) AS unknown",timeout=20),**params).single().data()
+            distance="null"
+            if near is not None:
+                distance="sqrt(((n.bbox_min_x+n.bbox_max_x)/2.0-$x)^2+((n.bbox_min_y+n.bbox_max_y)/2.0-$y)^2)"
+                predicates.append("("+distance+" <= $radius)")
+                params.update(x=near["x"],y=near["y"],radius=near["radiusM"])
+            pred=" AND ".join(predicates) if predicates else "true"
+            counts=s.run(Query(match+"WITH ("+pred+") AS matched RETURN count(*) AS candidates, count(CASE WHEN matched THEN 1 END) AS matched, count(CASE WHEN matched IS NULL THEN 1 END) AS unknown",timeout=20),**params).single().data()
             counts["excluded"]=counts["candidates"]-counts["matched"]-counts["unknown"]
-            rows=[] if request["operation"]=="count" else s.run(Query(match+"WHERE "+pred+" RETURN n.id AS id,n.measured_height AS height,n.measured_height_uom AS unit,n.function_code AS functionCode,n.roof_type_code AS roofTypeCode ORDER BY id LIMIT $limit",timeout=20),**params).data()
+            rows=[] if request["operation"]=="count" else s.run(Query(match+"WHERE "+pred+" RETURN n.id AS id,n.measured_height AS height,n.measured_height_uom AS unit,n.function_code AS functionCode,n.roof_type_code AS roofTypeCode,"+distance+" AS distanceM ORDER BY "+("distanceM,id" if near is not None else "id")+" LIMIT $limit",timeout=20),**params).data()
             return {"schema":"brainsnn.city-query-result.v1","query":request,"counts":counts,"rows":rows,
-                    "truncated":request["operation"]=="list" and counts["matched"]>limit,"basis":"native Neo4j source-declared properties; not verified as-built",
+                    "truncated":request["operation"]=="list" and counts["matched"]>limit,"basis":"native Neo4j source-declared properties; near uses horizontal bounding-box midpoints, not boundaries",
                     "reviewRequired":True,"hardwareCommandsAllowed":False,"physicalValidated":False}
     finally:driver.close()

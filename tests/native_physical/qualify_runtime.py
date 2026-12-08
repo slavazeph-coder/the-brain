@@ -77,7 +77,9 @@ def native_city(checkout,cesium,out):
     assert result["nativeIngestExecuted"] and result["tiles"]["glbBytes"]>0
     response=city.query({"schema":"brainsnn.city-query.v1","datasetId":result["dataset"]["id"],"type":"Building","operation":"list","minimumHeightM":20,"limit":10})
     assert response["counts"]["candidates"]==2 and response["counts"]["matched"]==1, response
-    c.write_json(out/"native-query.json",response)
+    near=city.query({"schema":"brainsnn.city-query.v1","datasetId":result["dataset"]["id"],"type":"Building","operation":"list","minimumHeightM":None,"limit":10,"near":{"crs":"EPSG:25832","x":565005,"y":5934005,"radiusM":15}})
+    assert near["counts"]["candidates"]==2 and near["counts"]["matched"]==1,near
+    c.write_json(out/"native-query.json",{"height":response,"near":near})
     if cesium is not None:
         from playwright.sync_api import sync_playwright,expect
         server=city_viewer.make_server(job/"tileset",cesium,0);thread=Thread(target=server.serve_forever,daemon=True);thread.start()
