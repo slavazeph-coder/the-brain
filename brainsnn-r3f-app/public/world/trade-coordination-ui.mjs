@@ -3,6 +3,7 @@ import {coordinationModelSha256,coordinationBCF,coordinationIFC,reportCSV,report
 import {sha256} from './operational-twin.mjs';
 import {mountTradeDesign,tradeDesignMarkup,validateTradeDesignState} from './trade-design-ui.mjs';
 import {createSoftwareTwinView} from './operational-twin-view.mjs';
+import {buildingStudyMarkup,mountBuildingStudy} from './building-coordination-ui.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(id,label,extra='')=>`<button type="button" data-trade-action="${id}" ${extra}>${label}</button>`;
 const field=(key,label,value='',type='text',attrs='')=>`<label>${label}<input data-trade-field="${key}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
@@ -12,6 +13,7 @@ async function renderer(){if(!window.BrainSNNTwinRenderer){rendererPromise||=imp
 
 export function tradeCoordinationMarkup(){return `<div class="trade-coordination">
   <header class="trade-heading"><div><p class="eyebrow">BUILDING DESIGN REVIEW</p><h3>Give every trade room.</h3><p>Bring ducts, pipes and cable routes into one view. Find envelope clashes, try a route around them, then hand the review to your designer.</p></div><span class="trade-local">On this device</span></header>
+  ${buildingStudyMarkup()}
   <div class="trade-intake">${button('example','Open coordination example')}${button('world','Use workspace map')}<label>Review height · m<input data-trade-height type="number" value="3" min="1" max="30" step=".1"></label><label class="trade-file">Open IFC, compiled scene or saved review<input data-trade-file type="file" accept=".ifc,.json,application/json"></label></div>
   <p><a data-trade-cabinet href="/world/?open=cabinet-placement">Compare cabinet placements for a service cart</a></p>
   <div class="trade-intake"><label>Compiled model from this workspace<select data-trade-result><option value="">Choose a completed model</option></select></label>${button('result','Use compiled model')}</div>
@@ -40,6 +42,7 @@ export function mountTradeCoordination({root,getWorld=()=>null,getResults=()=>[]
   const q=s=>root.querySelector(s),abort=new AbortController(),signal=abort.signal;
   let model=null,report=null,selected='',dirty=false,reviewDirty=false,proposal=null,view=null,viewEpoch=0,epoch=0,disposed=false,active=false,busy=false,worker=null,journal=[],truncated=false,stale=false,sourceWorld=null,replayIndex=null,recorder=null,workerReject=null;
   let design=null,intake=null;
+  const study=mountBuildingStudy({root:q('[data-building-study]'),getToken});
   function supersedeIntake(){const wasRunning=Boolean(worker||recorder);intake?.abort();intake=null;epoch++;if(worker){workerReject?.(new DOMException('Search cancelled','AbortError'));workerReject=null;worker.terminate();worker=null;busy=false;}if(recorder){if(recorder.state!=='inactive')recorder.stop();recorder=null;busy=false;}if(wasRunning)say('Search or recording cancelled after newer input. Current design retained.');}
   function beginIntake(){supersedeIntake();intake=new AbortController();lock();return epoch;}
   const read=key=>q(`[data-trade-field="${key}"]`).value;
@@ -171,5 +174,5 @@ export function mountTradeCoordination({root,getWorld=()=>null,getResults=()=>[]
     onApply:(next,action)=>{ready();supersedeIntake();model=normalizeCoordination(next);proposal=null;selected=model.routes.some(r=>r.id===selected)?selected:model.routes[0]?.id||'';history(action);q('[data-trade-proposal]').hidden=true;q('[data-trade-view-label]').textContent='Current design';render();void draw(model,{candidate:null});},
     onExample:async example=>{const intent=beginIntake();await load(example.model,'Opened authored restaurant service example',{intent,designState:{schema:'brainsnn.trade-design-state.v1',context:example.context,brief:'Coordinate these restaurant services using the entered connection points and project requirements. Keep the fixed beam obstruction open for designer review.',roles:[...new Set(example.context.connections.map(c=>c.role))],receipts:[],historyTruncated:false}});},
   });
-  return {open(){active=true;design.open();refresh();void draw();},suspend(){active=false;design.suspend();if(recorder)cancel();clearView();},refresh,clear(){cancel();model=null;report=null;proposal=null;sourceWorld=null;journal=[];dirty=false;reviewDirty=false;stale=false;design.sync(null);clearView();q('[data-trade-work]').hidden=true;q('[data-trade-file]').value='';say('Coordination session cleared.');},dispose(){disposed=true;design.dispose();cancel();abort.abort();clearView();},getReport(){return model?session():null;}};
+  return {open(){active=true;design.open();study.open();refresh();void draw();},suspend(){active=false;design.suspend();study.suspend();if(recorder)cancel();clearView();},refresh,clear(){cancel();model=null;report=null;proposal=null;sourceWorld=null;journal=[];dirty=false;reviewDirty=false;stale=false;design.sync(null);clearView();q('[data-trade-work]').hidden=true;q('[data-trade-file]').value='';say('Coordination session cleared.');},dispose(){disposed=true;design.dispose();study.dispose();cancel();abort.abort();clearView();},getReport(){return model?session():null;}};
 }

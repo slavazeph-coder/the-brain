@@ -487,6 +487,11 @@ jobs:
         env:
           WORLD_BROWSERS: chromium,webkit
         run: python tests/world/retry_transient.py tests/world/trade_coordination_browser_smoke.py
+      - name: Building-scale coordination study, counts drawn and checked
+        timeout-minutes: 5
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: python tests/world/retry_transient.py tests/world/building_coordination_browser_smoke.py
       - name: Source-bound service designers, project rules and independent review
         timeout-minutes: 6
         env:
