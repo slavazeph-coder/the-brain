@@ -10,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v95-dense-object-review/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v96-integrated-dense-arcade/,'Changes to precache need a new cache version');
   for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
@@ -146,5 +146,4 @@ test('a consumed field importer response is still available offline after a dela
 });
 
 test('integrated tactile, motion and spatial workbenches are precached',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ["motion-lab.html","motion-lab.css","motion-lab-core.mjs","motion-lab-example.mjs","motion-lab-ui.mjs","motion-lab-worker.mjs","motion-touch-review.mjs","residual-policy.mjs","touch-lab.html","touch-lab.css","touch-lab.mjs","touch-core.mjs","touch-evidence.mjs","touch-review-tools.mjs","spatial-refine.html","spatial-refine.css","spatial-refine-ui.mjs","spatial-refine-core.mjs","spatial-refine-evidence.mjs","spatial-refine-worker.mjs"]){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
-
 test('dense object review assets are available offline',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const n of ['dense-object-review.html','dense-object-review.css','dense-object-review.mjs','dense-object-review-ui.mjs']){assert.ok(sw.includes("'./"+n+"'"));assert.ok(readFileSync(new URL(n,root)).length>0);}});

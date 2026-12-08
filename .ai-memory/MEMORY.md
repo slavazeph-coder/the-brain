@@ -24,9 +24,10 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [Motion Lab](world-motion-lab-2026-12-06.md) — authored multi-arm schedules, residual simulation policy and reproducible tactile observation review; no dispatch or physical qualification.
-→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, native two-pad simulation, replayable verified bundles and paired Grace/Motion Lab review; physical sensor qualification remains outstanding.
-→ [Spatial refinement](../docs/world-spatial-refinement.md) — original fixed-observation anchored pose graph review; no learned LoopMap weights/code, metric promotion or online SLAM.
+→ [Motion Lab](world-motion-lab-2026-12-06.md) — multi-arm schedules, residual simulation policy and reproducible tactile observation review; no physical qualification or dispatch.
+→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, native two-pad simulation and replayable Grace/Motion Lab review; hardware qualification outstanding.
+→ [Spatial refinement](../docs/world-spatial-refinement.md) and [RGB-D constraints](../docs/world-rgbd-constraints.md) — fixed-observation pose review, registered sensor-derived relative measurements, 2,048-pose authored stress qualification; no learned LoopMap inference or physical accuracy claim.
+→ [Dense object recovery](../docs/world-dense-object-recovery.md) — budgeted native-resolution crops, mask-level reconciliation, source-bound 2-D evidence, bounded semantic fusion, and [research protocol](../docs/research/brainsnn-spatial-study.md). Real detector/held-out physical evaluation and publication approval remain required.
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 → [One bar, one front](../docs/one-product-audit.md) — Dec 7: the space bar's `mode: 'app'` also opens Agent Lab, the Creative Engine and the photo and video studio (`useWorkspaceBar('<name>')` in `src/app/useWorkspaceBar.js` loads `/world/space-bar.mjs` at run time; hidden in the Workspace frame). At ≥1400 px without large text the Workspace pickers, Run a route and tabs share one row (CSS only, `workspace-surface.css`; an open picker falls back to two rows). The Save & share *tab* is now "Download" (IDs unchanged; the area keeps its name). One dark ground `#06060a` (`--b-dark-bg`) on all 48 pages, `theme-color` included; Inter self-hosted in `brand.css` (World SW cache v90, Walk v8). Every page links `/brand/brand.css` as its last stylesheet — `tests/world/brand-coverage.test.mjs` fails otherwise (street export template exempt). Moving it last exposed one same-specificity clash (survey review's file-input width), fixed with a more specific page selector. The studio smoke checks the row at 1440 px; other Workspace smokes run at 1280/1360, below the breakpoint.
@@ -936,3 +937,10 @@ canon: /HACKATHON.md.
 
 - See [huggingface-2026-12-05.md](huggingface-2026-12-05.md): the practice-rooms dataset and the robot game Space, how
   to regenerate and upload them, and the one page other sites may frame.
+
+### Robot arcade stranger test — 2026-12-08
+
+- See [../docs/arena-stranger-test.md](../docs/arena-stranger-test.md): what a first-time visitor could not reach or
+  understand in `/arena/`, the twelve fixes (hero Run button, worker explained, robot-only More menu, one name "Robot
+  arcade", pinch zoom, full-height viewport, restored `gl.clear` with a fake-WebGL regression test) and what is left
+  for the owner (visitor-facing margin field, default pack).

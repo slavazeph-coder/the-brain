@@ -85,7 +85,7 @@ The standalone URLs still work for bookmarks, new tabs, sharing and search.
   - Labs → `/world/?area=labs`
   - Creative Engine → `/world/?open=creative-engine`
   - Agent Lab → `/world/?open=agent-lab`
-  - Robot Arena → `/world/?open=move-blocks-with-a-robot-arm`
+  - Robot arcade → `/world/?open=move-blocks-with-a-robot-arm`
   - Photo and video studio → `/world/?open=photo-video-studio`
   - Robot test pricing → `/world/?open=robot-test-pricing`
   - Review → `/world/?open=review-office`
