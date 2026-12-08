@@ -556,7 +556,9 @@ jobs:
           python tests/world/fleet_learning_browser_smoke.py
           python tests/world/fleet_evaluation_browser_smoke.py
           python tests/world/motion_lab_browser_smoke.py --url http://127.0.0.1:4180/world/motion-lab.html --browser chromium
+          python tests/world/motion_touch_review_browser_smoke.py --url http://127.0.0.1:4180/world/motion-lab.html --browser chromium
           python tests/world/motion_lab_browser_smoke.py --url http://127.0.0.1:4180/world/motion-lab.html --browser webkit
+          python tests/world/motion_touch_review_browser_smoke.py --url http://127.0.0.1:4180/world/motion-lab.html --browser webkit
           # Sense -> map -> A* -> MPPI on the sample floor: crate drop and replan, then a short paired trial whose
           # downloaded report verifies, and a tampered copy that does not. Kinematic simulation only.
           python tests/world/autonomy_browser_smoke.py

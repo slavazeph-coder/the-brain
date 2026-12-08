@@ -23,3 +23,6 @@ Use the existing application startup flow. Open `/world/?open=motion-lab` or `/w
 ## Residual learning experiment
 
 See [Residual policy learning](world-residual-learning.md) for the opt-in simulator policy, actual PPO trainer and paired held-out review protocol. The native arm dynamics and physical deployment remain independently gated.
+
+## Touch Lab companion receiver
+Import a self-contained review bundle in the tactile observations panel. The exact original normalized capture is hashed and the receipt is independently regenerated using the same core modules as Touch Lab. Contacts remain in the declared body frame. They are intentionally not passed into planning/collision checks, and no physical safety or policy promotion is inferred. Simulation/recorded origins remain explicit. This stacked PR depends on #378 and the exact evidence module contract in #384; reconcile the shared service-worker cache and audit on integration.
