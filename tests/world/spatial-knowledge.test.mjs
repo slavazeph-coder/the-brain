@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {buildGraph,queryGraph,querySchema,reviewSemanticAdvice,sha256} from '../../brainsnn-r3f-app/public/world/spatial-knowledge.mjs';
+import {buildGraph,queryGraph,querySchema,reviewSemanticAdvice,sha256,verifySourceBundle,verifyQueryReceipt} from '../../brainsnn-r3f-app/public/world/spatial-knowledge.mjs';
 const query=(operation,fields={})=>({schema:'brainsnn.spatial-query.v1',operation,...fields});
 const map={schema:'brainsnn.world.v1',name:'Authored room',provenance:'authored',width:10,depth:8,scaleReviewed:true,mapReviewed:true,objects:[{id:'cabinet',x:1,z:2,w:2,d:1,h:2,kind:'obstacle'},{id:'blind',x:5,z:5,w:1,d:1,h:0,kind:'unknown'}]};
 const source=JSON.stringify(map);
@@ -64,4 +64,13 @@ test('dual-speed advice is anchored to a fresh frame and never changes the graph
   await assert.rejects(reviewSemanticAdvice(g,frame,{...advice,observations:[{...advice.observations[0],sourceId:'object:blind'}]},{nowMs:now}),/not anchored/);
   await assert.rejects(reviewSemanticAdvice(g,frame,{...advice,observations:[{...advice.observations[0],x:10,velocity:1}]},{nowMs:now}),/fields/);
   await assert.rejects(reviewSemanticAdvice(g,frame,{...advice,command:'move'},{nowMs:now}),/fields/);
+});
+
+test('graph and query receipt replay from exact source, not a rehashed fabricated result',async()=>{
+  const graph=await buildGraph('world-map',source),bundle={schema:'brainsnn.spatial-source-bundle.v1',sourceText:source,graph};
+  assert.deepEqual(await verifySourceBundle(bundle),graph);
+  const receipt=await queryGraph(graph,query('count'));
+  assert.deepEqual(await verifyQueryReceipt(bundle,receipt),receipt);
+  await assert.rejects(verifySourceBundle({...bundle,sourceText:source+' '}),/does not reproduce/);
+  await assert.rejects(verifyQueryReceipt(bundle,{...receipt,counts:{...receipt.counts,matched:200}}),/does not reproduce/);
 });
