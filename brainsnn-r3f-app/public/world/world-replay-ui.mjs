@@ -5,14 +5,14 @@ import {createReplayRenderer} from './world-replay-renderer.mjs';
 const $=id=>document.getElementById(id), MAX=24*1024*1024;
 const view=createReplayRenderer($('replay'));
 let source=null,baseline=null,scene=null,hash=null,variant=null,weather=null,weatherReceipt=null,diagnostics=null,report=null;
-let time=0,playing=false,raf=0,last=0,cam=null,timings=[],lastUI=0,quality=1,loadGen=0,weatherGen=0,variantGen=0,diagnosticGen=0,latestRender=null,latestFrame=null,disposed=false;
+let time=0,playing=false,raf=0,transition=0,last=0,cam=null,timings=[],lastUI=0,quality=1,loadGen=0,weatherGen=0,variantGen=0,diagnosticGen=0,latestRender=null,latestFrame=null,disposed=false;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function readFile(f,budget=MAX){if(!f||!f.size||f.size>budget)throw Error('File missing or exceeds size budget.');return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer());}
 function metrics(target,entries){target.replaceChildren(...entries.map(([name,value])=>{const el=document.createElement('div'),strong=document.createElement('strong'),span=document.createElement('span');el.className='metric';strong.textContent=String(value??'Unknown');span.textContent=name;el.append(strong,span);return el;}));}
 function clearWeather(){weatherGen++;weather=null;weatherReceipt=null;$('weather-status').textContent='No grid attached.';$('weather-note').textContent='';$('weather-metrics').replaceChildren();$('weather-sample').disabled=true;$('weather-download').disabled=true;}
 function invalidateWeatherSample(){weatherGen++;weatherReceipt=null;$('weather-metrics').replaceChildren();$('weather-download').disabled=true;if(weather)$('weather-status').textContent='Grid attached; sample the current replay position.';}
-function play(on){playing=!!(on&&scene&&!disposed&&!document.hidden);cancelAnimationFrame(raf);raf=0;last=0;$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',String(playing));if(playing)raf=requestAnimationFrame(tick);}
+function play(on){cancelAnimationFrame(transition);transition=0;playing=!!(on&&scene&&!disposed&&!document.hidden);cancelAnimationFrame(raf);raf=0;last=0;$('play').textContent=playing?'Pause':'Play';$('play').setAttribute('aria-pressed',String(playing));if(playing){invalidateWeatherSample();raf=requestAnimationFrame(tick);}}
 function render(reset=false,dt=0,update=true){
   if(!scene)return;
   latestFrame=frameAt(scene,time);
@@ -63,7 +63,20 @@ $('roadwork').onchange=()=>{const files=[...$('roadwork').files];if(files.length
 $('play').onclick=()=>{if(!scene)return;if(time>=scene.duration){time=0;render(true);}play(!playing);};
 $('restart').onclick=()=>{play(false);time=0;invalidateWeatherSample();render(true);};
 $('scrub').oninput=()=>{play(false);time=Number($('scrub').value);invalidateWeatherSample();render(true);};
-$('camera').onchange=()=>render(true);$('speed').onchange=()=>{last=0;};
+$('camera').onchange=()=>{
+  cancelAnimationFrame(transition);transition=0;
+  if(!scene)return;
+  if(playing)return; // running replay follows the new target on its existing clock
+  if(reduced.matches||!cam){render(true);return;}
+  const started=performance.now();let previous=started;
+  const animate=now=>{
+    if(playing||disposed||!scene){transition=0;return;}
+    const dt=Math.min(.25,Math.max(0,(now-previous)/1000));previous=now;
+    render(now-started>=950,dt,false);
+    if(now-started<950)transition=requestAnimationFrame(animate);
+    else{transition=0;updateUI();}
+  };transition=requestAnimationFrame(animate);
+};$('speed').onchange=()=>{last=0;};
 $('audit-download').onclick=()=>{if(report)download('world-replay-audit.json',{schema:'brainsnn.replay-audit-bundle.v1',baseline,source,sceneSha256:hash,audit:report});};
 $('timing-download').onclick=()=>{if(scene&&timings.length)download('world-replay-timing.json',{schema:'brainsnn.replay-timing.v1',baselineSceneSha256:hash,variant:variant?.receipt??null,intervalsMs:[...timings],metrics:frameTiming(timings),basis:'requestAnimationFrame intervals on this browser, not renderer-only timing',physicalValidated:false});};
 $('variant').onclick=async()=>{
@@ -87,18 +100,18 @@ $('diagnostics-download').onclick=()=>{if(diagnostics)download('world-reference-
 async function attachWeather(make){if(!baseline)return;const base=baseline;clearWeather();const ticket=weatherGen;
   try{const data=await make();if(ticket!==weatherGen||base!==baseline)return;
     if(data.frame.registrationSha256!==hash)throw Error('Grid must declare the exact baseline scene registration hash.');
-    weather=data;$('weather-sample').disabled=false;$('weather-status').textContent=data.provider+' · '+data.provenance+' · '+data.members.length+' members · valid '+data.validAt;$('weather-note').textContent=data.license.name+' · '+data.license.attribution+' · '+data.license.useScope+'. Independent permission review required.';
+    weather=data;$('weather-sample').disabled=false;$('weather-status').textContent=data.provider+' · '+data.provenance+' · '+data.members.length+' members · valid '+data.validAt;$('weather-note').textContent=data.license.name+' · '+data.license.attribution+' · '+data.license.useScope+'. Independent permission and registration review required. The replay is relative time; no absolute event-time match is inferred.';
   }catch(e){if(ticket===weatherGen)$('weather-status').textContent='Grid rejected: '+e.message;}}
 $('weather-example').onclick=()=>attachWeather(()=>authoredEnvironment(hash));
 $('weather').onchange=()=>{const f=$('weather').files[0];if(f)void attachWeather(async()=>parseEnvironment(await readFile(f,8*1024*1024)));};
 $('weather-sample').onclick=async()=>{
   if(!weather||!latestFrame?.ego)return;play(false);const current=weather,ticket=++weatherGen;weatherReceipt=null;$('weather-download').disabled=true;$('weather-metrics').replaceChildren();const p=latestFrame.ego.position;
-  try{const receipt=await environmentAt(current,{x:p[0],z:p[2],registrationSha256:hash,validAt:current.validAt});if(ticket!==weatherGen||current!==weather)return;weatherReceipt=receipt;
+  try{const receipt=await environmentAt(current,{x:p[0],z:p[2],registrationSha256:hash,validAt:current.validAt});if(ticket!==weatherGen||current!==weather)return;weatherReceipt={...receipt};
     const fmt=x=>x===null?'Unknown':x.toFixed(2);metrics($('weather-metrics'),Object.entries(receipt.values).map(([key,v])=>[key+' · '+v.knownCount+'/'+v.memberCount+' known',fmt(v.mean)+(v.p10===null?'':' ('+fmt(v.p10)+'–'+fmt(v.p90)+')')]));
-    $('weather-status').textContent=(receipt.inside?'Sampled grid cell':'Outside grid — unknown')+' · forecast valid '+receipt.validAt+' · descriptive only.';$('weather-download').disabled=false;
+    $('weather-status').textContent=(receipt.inside?'Sampled grid cell':'Outside grid — unknown')+' · grid valid '+receipt.validAt+' · descriptive only (not matched to event time).';$('weather-download').disabled=false;
   }catch(e){if(ticket===weatherGen)$('weather-status').textContent='Sample rejected: '+e.message;}
 };
-$('weather-download').onclick=()=>{if(weatherReceipt)download('world-environment-review.json',{grid:weather,sample:weatherReceipt});};
+$('weather-download').onclick=()=>{if(weatherReceipt)download('world-environment-review.json',{grid:weather,sample:weatherReceipt,replaySceneSha256:hash,relativeReplayTimeS:time,variant:variant?.receipt??null,absoluteEventTimeVerified:false});};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);});
 window.addEventListener('pagehide',()=>{disposed=true;play(false);view.dispose();},{once:true});
 $('example').click();
