@@ -1,7 +1,7 @@
 /* Public homepage, using the Workspace's dark palette and the site's serif display face. */
 .fd-calm {
   /* The one BrainSNN register: the same calm dark as the Workspace and its tools (brand.css --b-dark-*). */
-  --fd-bg: #0a0e13; --fd-surface: #111821; --fd-ink: #e9eef5; --fd-muted: #a9b4c2; --fd-faint: #8b97a6; --fd-line: #222c38;
+  --fd-bg: var(--b-dark-bg,#06060a); --fd-surface: #111821; --fd-ink: #e9eef5; --fd-muted: #a9b4c2; --fd-faint: #8b97a6; --fd-line: #222c38;
   --fd-line-strong: #34414f; --fd-nav: #b9c4d0; --fd-shadow: rgba(0, 0, 0, .55);
   --fd-accent: #68eaff; --fd-accent-hover: #9af1ff; --fd-on-accent: #04141a; --fd-pill: #17202b; --fd-pill-hover: #1f2a37;
   --fd-band: #0f1c26; --fd-band-text: #e7edf3; --fd-band-muted: #a9b7c4; --fd-band-eyebrow: #7fe3f2;

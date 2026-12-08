@@ -1,4 +1,4 @@
-:root{color-scheme:dark;font:16px/1.45 "Inter",system-ui,sans-serif;color:#ecf4f4;background:#0b151a}
+:root{color-scheme:dark;font:16px/1.45 "Inter",system-ui,sans-serif;color:#ecf4f4;background:var(--b-dark-bg,#06060a)}
 *{box-sizing:border-box}
 body{margin:0} main{max-width:78rem;padding:clamp(1rem,4vw,3rem);margin:auto}
 nav,.note,.axis,#plan-size,#record-count{color:#abbdc2;font-size:.875rem}

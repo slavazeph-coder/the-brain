@@ -12,7 +12,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --pf-bg: #0b0f15; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
+    --pf-bg: #06060a; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
     --pf-text: #e9eef5; --pf-muted: #a9b4c2; --pf-faint: #8592a3;
     --pf-accent: #68eaff; --pf-accent-strong: #9cf2ff; --pf-accent-soft: rgba(104,234,255,.1); --pf-on-accent: #04141a;
     --pf-violet: #a493ff; --pf-on-violet: #12082e; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);
@@ -21,7 +21,7 @@
   }
 }
 :root[data-theme="dark"] {
-  --pf-bg: #0b0f15; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
+  --pf-bg: #06060a; --pf-surface: #121822; --pf-sunk: #0e131b; --pf-line: #232c38; --pf-line-strong: #33404f;
   --pf-text: #e9eef5; --pf-muted: #a9b4c2; --pf-faint: #8592a3;
   --pf-accent: #68eaff; --pf-accent-strong: #9cf2ff; --pf-accent-soft: rgba(104,234,255,.1); --pf-on-accent: #04141a;
   --pf-violet: #a493ff; --pf-on-violet: #12082e; --pf-ok: #5fd3a3; --pf-ok-soft: rgba(95,211,163,.12); --pf-warn: #ffb35c; --pf-warn-soft: rgba(255,179,92,.12); --pf-bad: #ff8a80; --pf-bad-soft: rgba(255,138,128,.12);

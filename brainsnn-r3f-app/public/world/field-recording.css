@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  background: #081018;
+  background: var(--b-dark-bg,#06060a);
   color: #eaf3f9;
-  font: 16px/1.55 system-ui, sans-serif;
+  font: 16px/1.55 Inter, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }

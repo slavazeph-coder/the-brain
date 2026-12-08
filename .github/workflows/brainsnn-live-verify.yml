@@ -6,6 +6,11 @@ name: Verify BrainSNN live deploy
 # release markers, then drives the homepage and developer platform in Chromium
 # (tests/world/live-site-check.mjs). It reads only public URLs and needs no
 # secrets: every write happens in the platform's in-tab sandbox.
+#
+# When Railway reports a production deployment as failed instead (its Wait for
+# CI skipped the commit after a failed GitHub Actions run, or the build failed),
+# deploy-not-live opens one issue saying which commit is not live and why
+# (scripts/deploy-alert.mjs). The next verified deploy closes it.
 
 on:
   deployment_status:
@@ -18,7 +23,7 @@ jobs:
   deployment-target:
     # Railway reports both website and private worker deployments with the same
     # project/environment payload. Read their exact committed build target.
-    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && contains(github.event.deployment.environment, 'production'))
+    if: github.event_name == 'workflow_dispatch' || (contains(fromJSON('["success","failure","error"]'), github.event.deployment_status.state) && contains(github.event.deployment.environment, 'production'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -52,8 +57,11 @@ jobs:
 
   verify-live-deploy:
     needs: deployment-target
-    if: needs.deployment-target.outputs.website == 'true'
+    if: needs.deployment-target.outputs.website == 'true' && (github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     # Only classified website jobs may supersede another website verification.
     # Private worker events never enter this concurrency group.
     concurrency:
@@ -169,3 +177,41 @@ jobs:
           path: ${{ runner.temp }}/live-site-check
           if-no-files-found: ignore
           retention-days: 14
+      - name: Close the issue about a deploy that did not go live
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ github.event.deployment.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/deploy-alert.mjs resolve
+
+  deploy-not-live:
+    # Railway reports "failure" when it does not deploy a commit, and production
+    # quietly stays on an older one. Open (or add to) one issue that says which
+    # commit, which checks failed and what to do. This job must not turn its run
+    # red: Railway reads this run's result too, and a red run could hold back a
+    # manual redeploy of the same commit. Problems show as annotations instead.
+    needs: deployment-target
+    if: needs.deployment-target.outputs.website == 'true' && contains(fromJSON('["failure","error"]'), github.event.deployment_status.state)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+    steps:
+      - name: Checkout the commit that did not go live
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Open or update the issue
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ github.event.deployment.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/deploy-alert.mjs alert

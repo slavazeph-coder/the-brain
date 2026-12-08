@@ -319,6 +319,54 @@ def verify_flow(page):
     return flow
 
 
+ROW_GEOMETRY = """() => {
+  const box = el => el.getBoundingClientRect();
+  const setup = box(document.getElementById('robot-setup'));
+  const journey = box(document.querySelector('#workspace .workspace-journey'));
+  const editor = box(document.getElementById('map-workspace'));
+  const workspace = box(document.getElementById('workspace'));
+  const tabs = [...document.querySelectorAll('#workspace .workspace-journey button')].filter(el => el.getClientRects().length).map(box);
+  return {
+    beside: journey.top < setup.bottom - 1 && journey.left >= setup.right - 1,
+    below: journey.top >= setup.bottom - 1,
+    tabTops: [...new Set(tabs.map(t => Math.round(t.top)))].length,
+    smallTabs: tabs.filter(t => t.height < 44).length,
+    gapToEditor: Math.round(editor.top - journey.bottom),
+    mapOffset: Math.round(document.getElementById('viewport').getBoundingClientRect().top - workspace.top),
+    overflow: document.documentElement.scrollWidth - innerWidth,
+  };
+}"""
+
+
+def verify_one_row(page, narrow_offset):
+    """At 1400 px and wider, the pickers, Run a route and the tool tabs share one row (docs/one-product-audit.md,
+    finding 7). An open picker and larger text fall back to two rows; the DOM order is unchanged throughout."""
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    expect(page.locator('#workspace .workspace-journey')).to_be_visible()
+    row = page.evaluate(ROW_GEOMETRY)
+    assert row['beside'] and row['tabTops'] == 1 and row['smallTabs'] == 0, row
+    assert 0 <= row['gapToEditor'] <= 2 and row['overflow'] <= 1, row
+    assert row['mapOffset'] < narrow_offset, (row, narrow_offset)
+    expect(page.locator('#tab-evidence')).to_have_text('Download')
+    picker = page.locator('#setup-robots-label')
+    picker.click()
+    expect(page.locator('#robot-setup details[open]')).to_have_count(1)
+    opened = page.evaluate(ROW_GEOMETRY)
+    assert opened['below'] and opened['overflow'] <= 1, opened
+    picker.click()
+    expect(page.locator('#robot-setup details[open]')).to_have_count(0)
+    size = page.locator('#playground-text-size')
+    size.click()
+    expect(page.locator('html')).to_have_attribute('data-reading-size', 'large')
+    large = page.evaluate(ROW_GEOMETRY)
+    assert large['below'] and large['overflow'] <= 1, large
+    size.click()
+    expect(page.locator('html')).not_to_have_attribute('data-reading-size', 'large')
+    assert page.evaluate(ROW_GEOMETRY)['beside']
+    page.set_viewport_size({'width': 1360, 'height': 1000})
+    return {'mapOffset': row['mapOffset'], 'narrowMapOffset': narrow_offset}
+
+
 WHAT_IF_WORLD = {'schema': 'brainsnn.world.v1', 'name': 'Mission fixture', 'width': 10, 'depth': 6, 'provenance': 'observed',
                  'scaleReviewed': True, 'mapReviewed': True, 'start': {'x': 1.0, 'z': 3.0},
                  'objects': [{'id': 'cart', 'name': 'golf cart', 'kind': 'obstacle', 'x': 4.0, 'z': 2.0, 'w': 1.2, 'd': 2.0, 'h': 1.8}]}
@@ -451,6 +499,8 @@ def verify_browser(engine, url, output, axe_script):
         sizes = chapter_sizes(page)
         stage = 'workspace-flow'
         flow = verify_flow(page)
+        stage = 'workspace-one-row'
+        flow['oneRow'] = verify_one_row(page, flow['mapOffset'])
         draft = make_map_edit(page)
         stage = 'chapter-controls'
         verify_chapters(page, sizes)
@@ -497,7 +547,7 @@ def verify_browser(engine, url, output, axe_script):
         (output/f'{engine.name}-studio.json').write_text(json.dumps(report, indent=2) + '\n')
         print(f'{engine.name}: {sum(total for _, total in sizes.values())} tools ({sum(core for core, _ in sizes.values())} core) in {len(sizes)} chapters, missions {missions["stars"]}, search, in-page tools, '
               f'{len(WORKBENCH_SAMPLES)} workbench pages, Home during loaded and pending navigation, '
-              'retained map edit, 390/320 px and larger text.', flush=True)
+              'retained map edit, one row at 1440 px, 390/320 px and larger text.', flush=True)
     except Exception as error:
         save_failure_diagnostics(page, output, engine.name, stage, error, errors, writes, frame_events)
         raise

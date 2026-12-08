@@ -1,7 +1,7 @@
 # BrainSNN brand layer
 
 `brainsnn-r3f-app/public/brand/brand.css` is loaded last by every page: the React app (`index.html`) and every
-static page under `public/`. It holds only what must match whichever door a visitor uses. Page layouts, sizes and
+static page under `public/` (`tests/world/brand-coverage.test.mjs` checks this; the street export template is exempt). It holds only what must match whichever door a visitor uses. Page layouts, sizes and
 panel styles stay with each surface.
 
 | Rule | What it does | Why |
@@ -18,7 +18,7 @@ Tokens are available to any page as `--b-*` (light and dark sets).
 
 ## When you change it
 
-- **World and Walk service workers precache this file and its fonts.** Bump `CACHE` in `public/world/sw.js` (and
+- **World and Walk service workers precache this file and its fonts** (Newsreader 300 and 400, Inter). Bump `CACHE` in `public/world/sw.js` (and
   the version the offline test pins in `tests/world/offline-reconstruction-audit.test.mjs`) and in
   `public/walk/sw.js`, or installed copies keep the old one.
 - **Rules that must beat a page's own stylesheet use `!important`.** Each one says why. New rules should use
@@ -36,7 +36,9 @@ behind its theme button for people who choose it; nothing else switches.
 | --- | --- |
 | Page action (start, open, analyze, issue) | Cyan `#68eaff` pill (`border-radius: 999px`), text `#04141a` |
 | Tool control (inside a workbench, toolbar or form) | Rounded rectangle (8-12px), dark surface, cyan only when it is the primary step |
-| Site header | Brand mark, Workspace · Renovation · Robotics · Developers · More, and the Walk a space action; 78px tall on every page that shows it. App pages (Walk, the developer platform, Arena, Agent Lab) keep their own bar with the same mark and a way back to the Workspace |
+| Site header | Brand mark, Workspace · Renovation · Robotics · Developers · More, and the Walk a space action; 78px tall on every page that shows it. Tool pages and the React apps (Agent Lab, Creative Engine, photo and video studio) open with the thin space bar instead (`docs/one-space.md`). Walk, the developer platform and Arena keep their own bar with the same mark and a way back to the Workspace |
+| Page background | `#06060a` (`--b-dark-bg`) on every page: the React app, the Workspace, tool pages, Walk, the site pages, the developer platform and Arena. `theme-color` matches. Panels sit on top in each page's own surface colour; a few tools keep a soft glow over the ground |
+| Interface face | Inter, self-hosted by this file (one variable woff2, weights 100-900). Pages name it in their own font stacks; Walk, the developer platform and Arena use the system face for body text |
 | Name | "Workspace" for the place customers work. "Playground" survives only in recorded video and the Labs toy "Sapient Playground" |
 
 ## Deliberate exceptions

@@ -1,7 +1,7 @@
 /* The API guide, trust and status pages: BrainSNN's one dark register, the same as the Workspace and the developer
    platform. It does not load world.css (the World Builder sheet), so its colours come only from these tokens. */
 :root {
-  --g-bg: #0b0f15; --g-surface: #121822; --g-sunk: #0e131b; --g-line: #232c38; --g-line-strong: #33404f;
+  --g-bg: #06060a; --g-surface: #121822; --g-sunk: #0e131b; --g-line: #232c38; --g-line-strong: #33404f;
   --g-text: #e9eef5; --g-muted: #a9b4c2; --g-faint: #8f9bab;
   --g-accent: #68eaff; --g-accent-strong: #9cf2ff; --g-on-accent: #04141a; --g-code: #b7eef2;
   --g-ok: #5fd3a3; --g-bad: #ff8a80;
