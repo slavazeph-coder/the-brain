@@ -318,7 +318,7 @@ export const chapters = [
       {
         slug: 'trade-coordination',
         label: 'Coordinate building trades',
-        detail: 'Edit ducts, pipes and cable routes in one building view. Check clashes and clearances, review reroutes, and export IFC, BCF and quantities.',
+        detail: 'Edit ducts, pipes and cable routes in one building view. Check clashes and clearances, review reroutes, and export IFC, BCF and quantities. Or watch five trades coordinate a synthetic 8-storey building, round by round.',
         access: 'Has an example',
         target: 'layer:coordination',
         focus: '[data-trade-action="example"]',

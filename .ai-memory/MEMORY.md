@@ -37,6 +37,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [Dynamic surfaces and correction](world-dynamic-surfaces-2026-12-02.md) — Proteus-inspired local clothed-template review, completed 4DAnything conversion checks, bounded research runner and fixed-task Genesis correction/retest. Actual model/GPU qualification remains distinct.
 
+→ [Building-scale coordination study](building-coordination-2026-12-08.md) — Dec 8: synthetic 8-storey office, five rule-based specialists, reviewer loop (2,780 clashes → 0 in 3 rounds), instanced 3D view where drawn = counted, optional consented AI comments.
+
 → [Trade coordination](world-trade-coordination-2026-12-02.md) — Dec 2: shared building/service envelopes, sourced equipment and project rules, bounded trade designers and independent reviewers, IFC4/BCF2.1 exports and release gate fixes. Native tool at `/world/?open=trade-coordination`.
 
 → [Source-bound surface handoff](../docs/world-surface-handoff.md) — operator CLI for aligned depth, world normals, supported textured OBJ patches and derived ray ranges. Not a fused mesh, 4K atlas, physical LiDAR or collision-qualified output. Real-room and integration gates remain.
