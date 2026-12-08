@@ -38,7 +38,7 @@ const exact=(o,required,optional=[])=>{
 const FIELDS=Object.freeze({
   heightM:'number',heightMethod:'string',heightVintageYear:'number',buildingFunction:'string',roofType:'string',yearBuilt:'number',accessibleEntrance:'boolean',
   envelopeWidthM:'number',envelopeDepthM:'number',envelopeHeightM:'number',xM:'number',zM:'number',mapKind:'string',
-  scaleReviewed:'boolean',mapReviewed:'boolean',sourceCodeSpace:'string'
+  scaleReviewed:'boolean',mapReviewed:'boolean'
 });
 const KINDS=Object.freeze({
   'toronto-massing':['massing-form'],
@@ -66,7 +66,7 @@ function complete(kind,fields){
   return Object.fromEntries(KIND_FIELDS[kind].map(k=>[k,fields[k]??unknown(k)]));
 }
 function record(scope,kind,id,name,fields,bbox=null){
-  return {id:scope+'/'+encodeURIComponent(key(id)),scope,kind,sourceRecordId:id,name:label(name)?name:id,facts:complete(kind,fields),bbox};
+  return {id:scope+'/'+kind+'/'+encodeURIComponent(key(id)),scope,kind,sourceRecordId:id,name:label(name)?name:id,facts:complete(kind,fields),bbox};
 }
 function source(scope,format,hash,metaHash,details){
   return {id:scope,format,sourceSha256:hash,provenanceSha256:metaHash,...details,limitations:LIMITATIONS[format]};
@@ -128,7 +128,7 @@ async function world(raw){
     scaleReviewed:fact(w.scaleReviewed===true&&w.provenance!=='generated',basis,'scaleReviewed'),
     mapReviewed:fact(w.mapReviewed===true&&w.provenance!=='generated',basis,'mapReviewed')
   });
-  const nodes=[room],edges=[edge(scope,room.id,'SOURCE_CONTAINS')],seen=new Set(['room']);
+  const nodes=[room],edges=[edge(scope,room.id,'SOURCE_CONTAINS')],seen=new Set();
   for(const o of w.objects){
     need(object(o),'Invalid map object.');
     const id=key(o.id),kind=o.kind??'obstacle';
@@ -191,8 +191,9 @@ async function citygml(raw){
   for(const el of els){
     let parent=el.parentElement,depth=0;
     while(parent&&!ids.has(parent)){need(++depth<=128,'XML nesting exceeds limit.');parent=parent.parentElement;}
-    const child=scope+'/'+encodeURIComponent(ids.get(el));
-    edges.push(parent?edge(scope+'/'+encodeURIComponent(ids.get(parent)),child,'BUILDING_CONTAINS'):edge(scope,child,'SOURCE_CONTAINS'));
+    const nodeId=e=>scope+'/'+(e.localName==='Building'?'building':'building-part')+'/'+encodeURIComponent(ids.get(e));
+    const child=nodeId(el);
+    edges.push(parent?edge(nodeId(parent),child,'BUILDING_CONTAINS'):edge(scope,child,'SOURCE_CONTAINS'));
   }
   return {src,nodes,edges};
 }
@@ -278,8 +279,9 @@ export function executeQuery(graph,q){
     interpretation:q.operation==='coverage'?'Matched means a value is provided, not verified.':q.operation==='bbox'?'Envelope intersection only; not exact polygon intersection.':'Unknown values are excluded from both matches and nonmatches.'};
 }
 export async function answer(graph,q){
-  const result=executeQuery(graph,q);
-  return {schema:RECEIPT,graphSha256:await hashObject(graph),querySha256:await hashObject(q),resultSha256:await hashObject(result),query:q,result,reviewRequired:true};
+  const snapshot=canonical(graph),query=JSON.parse(canonical(q));
+  const result=executeQuery(JSON.parse(snapshot),query);
+  return {schema:RECEIPT,graphSha256:await sha256(snapshot),querySha256:await hashObject(query),resultSha256:await hashObject(result),query,result,reviewRequired:true};
 }
 export async function verifyAnswer(inputs,receipt){
   need(receipt?.schema===RECEIPT,'Expected spatial answer receipt.');
@@ -298,8 +300,8 @@ export function compileQuestion(scope,kind,question){
   const coverage=/^(?:coverage of|what do we know about) (height|roof type|building function|year built|accessible entrance|map kind)$/u.exec(s);
   const fields={'height':'heightM','roof type':'roofType','building function':'buildingFunction','year built':'yearBuilt','accessible entrance':'accessibleEntrance','map kind':'mapKind'};
   if(coverage)return {...base,operation:'coverage',kind,field:fields[coverage[1]]};
-  const h=/^(?:how many|list) (?:forms|buildings|building parts) (?:are )?(taller than|at least|shorter than) (\d+(?:\.\d+)?) m$/u.exec(s);
-  if(h)return {...base,operation:'filter',kind,field:'heightM',comparison:({'taller than':'gt','at least':'gte','shorter than':'lt'})[h[1]],value:Number(h[2])};
+  const h=/^(?:how many|list) (forms|buildings|building parts) (?:are )?(taller than|at least|shorter than) (\d+(?:\.\d+)?) m$/u.exec(s);
+  if(h){need(kind===({'forms':'massing-form','buildings':'building','building parts':'building-part'})[h[1]],'Question record type does not match the selected source/kind.');return {...base,operation:'filter',kind,field:'heightM',comparison:({'taller than':'gt','at least':'gte','shorter than':'lt'})[h[2]],value:Number(h[3])};}
   if(s==='list unknown regions')return {...base,operation:'filter',kind:'map-object',field:'mapKind',comparison:'eq',value:'unknown'};
   if(s==='list no-go regions')return {...base,operation:'filter',kind:'map-object',field:'mapKind',comparison:'eq',value:'no-go'};
   fail('Unsupported question. Use a listed question or the typed query contract; no answer was invented.');
