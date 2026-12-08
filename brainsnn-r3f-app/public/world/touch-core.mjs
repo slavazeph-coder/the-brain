@@ -66,7 +66,7 @@ const core = (function touchCore() {
     check(Array.isArray(c.frames)&&c.frames.length<=MAX_FRAMES,"Invalid capture frame count.");
     const frames=[];for(const f of c.frames)appendFrame(frames,f,profile);
     const unloaded=c.unloaded===undefined||c.unloaded===null?null:normalizeFrame(c.unloaded,profile);
-    check(!unloaded||!frames.length||unloaded.tMs<=frames[0].tMs,"Unloaded check must precede the capture.");
+    check(!unloaded||!frames.length||(unloaded.tMs<frames[0].tMs&&unloaded.seq<frames[0].seq),"Unloaded check must precede the capture.");
     const context=c.context==null?null:normalizeContext(c.context,profile,c.clockId);
     return {schema:CAPTURE,origin:c.origin,sourceKind:c.sourceKind,clockId:c.clockId,profile,unloaded,frames,context};
   }

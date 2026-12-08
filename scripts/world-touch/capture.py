@@ -19,7 +19,9 @@ def valid_frame(frame, profile, last=None):
     for value,taxel in zip(raw,profile["taxels"]):
         if value is not None and (type(value) not in (int,float) or not math.isfinite(value) or not taxel["rawMin"]<=value<=taxel["rawMax"]):
             raise ValueError("Invalid ADC")
-    return dict(schema=frame["schema"],origin="recorded",deviceId=frame["deviceId"],seq=seq,tMs=t,raw=raw)
+    temp=frame.get("tempC")
+    if temp is not None and (type(temp) not in (int,float) or not math.isfinite(temp) or not -80<=temp<=200):raise ValueError("Invalid temperature")
+    return dict(schema=frame["schema"],origin="recorded",deviceId=frame["deviceId"],seq=seq,tMs=t,raw=raw,tempC=temp)
 
 def main():
     p=argparse.ArgumentParser()

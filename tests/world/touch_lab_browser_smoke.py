@@ -30,10 +30,8 @@ def exercise(browser, origin, width):
         expect(page.locator("#origin")).to_contain_text("SIMULATED")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         page.goto(origin+"/world/?open=touch-lab&nosw=1",wait_until="domcontentloaded")
-        # Find the actual tool iframe by its URL, not a hard-coded workbench DOM structure.
-        page.wait_for_function("Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('touch-lab.html'))",timeout=30000)
-        frame=next(f for f in page.frames if "touch-lab.html" in f.url)
-        expect(frame.locator("#origin")).to_contain_text("SIMULATED")
+        wait_for_workbench_document(page,"/world/touch-lab.html")
+        expect(page.frame_locator("#studio-workbench-frame").locator("#origin")).to_contain_text("SIMULATED")
         assert not errors,errors
     finally:page.close()
 def main():

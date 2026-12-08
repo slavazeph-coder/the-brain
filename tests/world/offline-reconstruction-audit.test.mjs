@@ -145,4 +145,4 @@ test('a consumed field importer response is still available offline after a dela
   await Promise.all(next.lifetime);
 });
 
-test('Touch Lab assets are precached',()=>{for(const name of ['touch-lab.html','touch-lab.css','touch-lab.mjs','touch-core.mjs'])assert.ok(sw.includes("'./"+name+"'"),name);});
+test('Touch Lab assets are precached',()=>{const sw=readFileSync(new URL("sw.js",root),"utf8");for(const name of ['touch-lab.html','touch-lab.css','touch-lab.mjs','touch-core.mjs']){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
