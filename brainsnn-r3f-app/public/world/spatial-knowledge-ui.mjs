@@ -13,7 +13,7 @@ const examples={
 function option(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 function scope(){return graph?.sources.find(s=>s.id===$('scope').value);}
 function clearAnswer(){
-  epoch++;last=null;$('receipt').disabled=true;$('summary').textContent='No answer for this selection.';$('rows').replaceChildren();$('detail').hidden=true;$('detail').textContent='';$('map').hidden=true;$('map-note').textContent='';$('verify-status').textContent='';$('query-status').textContent='';
+  epoch++;last=null;$('receipt').disabled=true;$('summary').textContent='No answer for this selection.';$('rows').replaceChildren();$('detail').hidden=true;$('detail').textContent='';$('map').setAttribute('hidden','');$('map-note').textContent='';$('verify-status').textContent='';$('query-status').textContent='';
 }
 function setBusy(v){loading=v;for(const id of ['toronto','world','citygml','scope','kind','preset','question','ask','run','query','verify'])$(id).disabled=v; $('graph').disabled=v||!graph;}
 function chooseKind(){
@@ -80,7 +80,7 @@ $('schema').onclick=()=>download('spatial-query-schema.json',schema);
 $('graph').onclick=()=>{if(graph)download('spatial-graph.json',graph);};
 $('receipt').onclick=()=>{if(last)download('spatial-answer.json',last);};
 function draw(result){
-  const svg=$('map');svg.replaceChildren();svg.hidden=true;$('map-note').textContent='';
+  const svg=$('map');svg.replaceChildren();svg.setAttribute('hidden','');$('map-note').textContent='';
   const src=result.source,all=graph.nodes.filter(n=>n.scope===src.id);
   let shapes=[];
   if(src.format==='toronto-massing'){
@@ -107,7 +107,7 @@ function draw(result){
     if(['unknown','no-go'].includes(n.facts.mapKind?.value))rect.setAttribute('stroke-dasharray','4 3');
     const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=n.name;rect.append(title);svg.append(rect);
   }
-  svg.hidden=false;
+  svg.removeAttribute('hidden');
 }
 function render(receipt){
   last=receipt;const r=receipt.result;
