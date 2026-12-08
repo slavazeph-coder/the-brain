@@ -3,8 +3,8 @@
   --text: #e8eef6;
   --muted: #aec1d4;
   --accent: #68eaff;
-  font: 100%/1.56 system-ui, sans-serif;
-  background: #070b12;
+  font: 100%/1.56 Inter, system-ui, sans-serif;
+  background: var(--b-dark-bg,#06060a);
   color: var(--text);
 }
 body { margin: 0; }

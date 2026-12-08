@@ -145,7 +145,7 @@ function renderSurvey() {
   if (!ctx || !Number.isFinite(midX) || !Number.isFinite(midY) || !Number.isFinite(scale) || scale <= 0) return;
   ctx.clearRect(0, 0, 600, 344);
   const px = n => 308 + (n - midX) * scale, py = n => 152 - (n - midY) * scale;
-  ctx.strokeStyle = '#afc2b7'; ctx.fillStyle = '#365654'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2b3b4f'; ctx.fillStyle = '#a9b4c2'; ctx.lineWidth = 1;
   ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
   for (const gx of [82, 195, 308, 421, 534]) {
     ctx.beginPath(); ctx.moveTo(gx, 24); ctx.lineTo(gx, 278); ctx.stroke();
@@ -156,20 +156,20 @@ function renderSurvey() {
     ctx.beginPath(); ctx.moveTo(68, gy); ctx.lineTo(550, gy); ctx.stroke();
     ctx.fillText((midY + (152 - gy) / scale).toFixed(2), 61, gy + 4);
   }
-  ctx.textAlign = 'left'; ctx.fillStyle = '#183d37'; ctx.fillText(axes[1] + ' (m)', 12, 18);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#e9eef5'; ctx.fillText(axes[1] + ' (m)', 12, 18);
   ctx.fillText(axes[0] + ' (m)', 550, 296);
   points.forEach((point, i) => {
     const cx = px(x[i]), cy = py(y[i]), camera = i === points.length - 1;
     if (camera) {
-      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 2 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = '#a44728'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 2 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = '#ff9a6b'; ctx.stroke();
     } else {
-      ctx.fillStyle = '#146758'; ctx.fillRect(cx - 4, cy - 4, 8, 8);
+      ctx.fillStyle = '#68eaff'; ctx.fillRect(cx - 4, cy - 4, 8, 8);
       if (points.length <= 7) ctx.fillText(point.name.slice(0,20), Math.min(465,cx + 8), cy - 9);
     }
   });
-  ctx.fillStyle = '#146758'; ctx.fillRect(80, 318, 8, 8); ctx.fillText('Surveyed dock marker', 97, 326);
-  ctx.strokeStyle = '#a44728'; ctx.beginPath(); ctx.arc(328, 322, 6, 0, 2 * Math.PI); ctx.stroke();
-  ctx.fillStyle = '#183d37'; ctx.fillText('Scrubber camera', 345, 326);
+  ctx.fillStyle = '#68eaff'; ctx.fillRect(80, 318, 8, 8); ctx.fillText('Surveyed dock marker', 97, 326);
+  ctx.strokeStyle = '#ff9a6b'; ctx.beginPath(); ctx.arc(328, 322, 6, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = '#e9eef5'; ctx.fillText('Scrubber camera', 345, 326);
   const list = node('ul');
   points.forEach(point => list.append(node('li', point.name + ' · ' + point.position.map(n => n.toFixed(3)).join(', ') + ' m')));
   byId('survey-readings').replaceChildren(node('p', survey.frame + ' · survey ' + survey.survey + ' · XYZ coordinates'), list);

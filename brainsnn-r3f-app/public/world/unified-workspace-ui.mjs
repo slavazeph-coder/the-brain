@@ -20,7 +20,7 @@ export function mountUnifiedWorkspace({getSnapshot, actions}) {
   const $ = id => document.getElementById(id);
   // One toolbar: keep the existing control IDs and handlers, and bring model review alongside them.
   const tabs = document.querySelector('.sandbox-tools');
-  const labels = {capture:['Add files','capture'],world:['Edit world','explore'],test:['Robot routes','robots'],evidence:['Save & share','save'],understand:['Details','checks']};
+  const labels = {capture:['Add files','capture'],world:['Edit world','explore'],test:['Robot routes','robots'],evidence:['Download','save'],understand:['Details','checks']};
   for (const button of tabs.querySelectorAll('[data-tab]')) {
     const [title, alias] = labels[button.dataset.tab];
     button.innerHTML = `<span class="step-icon" aria-hidden="true">${ICONS[alias]}</span><strong id="workspace-step-${alias}">${title}</strong>`;

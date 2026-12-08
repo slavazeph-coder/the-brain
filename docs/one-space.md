@@ -34,6 +34,7 @@ go into the space. Nothing about the space is uploaded.
 | Workspace | Publishes its map as the space. On arrival it reopens the space this tab already had. It does not do this for the guided tour, which starts from the example. |
 | Robot game | "Open this room in the Workspace" (under *For work: the numbers*) sends `/world/?room=<code>`. The code is the game's own challenge code, so only its authored rooms and legal moves can arrive this way. Inside the Workspace frame the room opens in place. The game is now in the Workspace list, under Robotics. |
 | Space bar (`space-bar.mjs`, `space-bar.css`) | One thin line on all 32 standalone tool pages. It shows the space name, size, object count and where it came from, says whether this tool can use it, and links back to the Workspace. It is hidden inside the Workspace frame, which has its own bar. |
+| App bar (`mode: 'app'`) | The same bar opens the Agent Lab, the Creative Engine and the photo and video studio: brand mark, "Workspace / <app name>" and "Back to the Workspace". Each app keeps its own controls in the row below it. The React apps mount it with `useWorkspaceBar('<name>')` (`src/app/useWorkspaceBar.js`), which loads this same file at run time and removes the bar when the person leaves the app. Inside the Workspace frame it stays out, like every site header there. An app has no floor map, so this bar never reads or offers the space. |
 | Tools that take a floor map | Six tools read the space on their own pages, not only inside the frame. The bar's "Use it here" runs each tool's own control. See the next table. |
 | Own tab | "Open in its own tab" leaves the space in `localStorage` for at most a minute, addressed to that page's path. That page takes it once and deletes it. |
 
@@ -91,3 +92,7 @@ Arena's planner finds a route.
   Workspace → own tab → game inside the Workspace → a fresh tab. Separately, all 32 bar
   pages were checked at 1440 px and on a phone: the bar is on top and styled, with no sideways scroll and no page
   errors.
+- `tests/world/one_space_browser_smoke.py` also opens the three React apps (34 checks in all). Each one shows exactly
+  one bar, first on the page, in app mode, with its own name and the way back. Agent Lab's duplicate brand is hidden
+  and its own action stays. The Creative Engine's sidebar starts under the bar and still ends at the bottom of the
+  screen. The bar leaves when the person goes from an app to Labs. Agent Lab inside the Workspace frame shows no bar.

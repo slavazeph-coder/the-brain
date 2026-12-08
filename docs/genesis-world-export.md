@@ -1,6 +1,6 @@
 # Physics test for Genesis World
 
-Status: 30 November 2026. Workspace → Save and share → **Download a physics test for Genesis World**.
+Status: 30 November 2026. Workspace → Download tab → **Download a physics test for Genesis World**.
 
 ## What it is
 

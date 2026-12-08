@@ -1,4 +1,4 @@
-:root { color-scheme: dark; font: 100%/1.5 "Inter", system-ui, sans-serif; color: #e5edf6; background: #080e17; }
+:root { color-scheme: dark; font: 100%/1.5 "Inter", system-ui, sans-serif; color: #e5edf6; background: var(--b-dark-bg,#06060a); }
 body { margin: 0; }
 main { max-width: 76rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
 h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.1; }
