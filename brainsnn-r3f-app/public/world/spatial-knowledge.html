@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask the Space | BrainSNN</title><link rel="stylesheet" href="./spatial-knowledge.css">
+<script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
+<script type="module" src="./spatial-knowledge-ui.mjs"></script></head>
+<body><main>
+<nav aria-label="Workspace"><a href="/world/">World Builder</a> / Spatial intelligence</nav>
+<header><p class="eyebrow">BRAIN SNN · EVIDENCE-FIRST SPATIAL INTELLIGENCE</p><h1>Ask the Space</h1><p>Query the actual source records. Every answer distinguishes known values from missing evidence. No language model or hardware commands run on this page.</p></header>
+<section><h2>1. Choose your evidence</h2>
+<div class="actions"><button id="toronto" type="button">Load Toronto reference</button><button id="world" type="button">Snapshot active space</button><label class="file">Import CityGML metadata <input id="citygml" type="file" accept=".gml,.xml,application/xml,text/xml"></label></div>
+<p id="source-status" role="status">Loading the bundled Toronto reference…</p>
+<label for="scope">Source scope</label><select id="scope"></select>
+<p id="source-details" class="note"></p>
+<label for="kind">Record kind</label><select id="kind"></select>
+</section>
+<section><h2>2. Ask a supported question</h2>
+<label for="preset">Question examples</label><select id="preset"></select>
+<label for="question">Question (limited, deterministic grammar)</label><input id="question" maxlength="240" value="How many forms are taller than 20 m?">
+<button id="ask" type="button">Ask</button>
+<details><summary>Typed query for agents and developers</summary><p class="note">Grace can propose this contract. It cannot submit arbitrary Cypher or change geometry. Live Grace connectivity is not enabled.</p><label for="query">Read-only query JSON</label><textarea id="query" rows="9" spellcheck="false"></textarea><button id="run" type="button">Run typed query</button><button id="schema" type="button">Download query schema</button></details>
+<p id="query-status" role="status"></p>
+</section>
+<section><h2>3. Review answer and source evidence</h2>
+<p id="summary" role="status">No answer yet.</p>
+<svg id="map" role="img" aria-label="Source record envelopes, with returned records highlighted" viewBox="0 0 600 360" hidden></svg>
+<p id="map-note" class="note"></p>
+<div id="rows"></div>
+<pre id="detail" hidden></pre>
+<p id="limitations" class="note"></p>
+<div class="actions"><button id="receipt" disabled type="button">Download answer receipt</button><button id="graph" disabled type="button">Download graph snapshot</button></div>
+<label for="verify">Replay a receipt against the exact loaded sources</label><input id="verify" type="file" accept=".json,application/json"><p id="verify-status" role="status"></p>
+<p class="note">A matching replay verifies consistency with the loaded bytes, not source authenticity, physical safety, legal survey or engineering approval. The graph does not automatically join local maps to city buildings.</p>
+</section>
+</main></body></html>
