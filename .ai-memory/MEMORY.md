@@ -24,6 +24,10 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Motion Lab](world-motion-lab-2026-12-06.md) — authored multi-arm schedules, residual simulation policy and reproducible tactile observation review; no dispatch or physical qualification.
+
+→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, replayable verified bundles, and paired Grace/Motion Lab review; actual hardware and world registration remain unqualified.
+
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 
 → [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
