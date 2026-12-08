@@ -55,7 +55,7 @@ const FORMATS = ['USD', 'glTF', 'IFC4', 'Nav2 map', 'DXF', 'GeoPackage'];
 
 const MORE = [
   { href: '/world/?open=agent-lab', label: 'Agent Lab' },
-  { href: '/world/?open=move-blocks-with-a-robot-arm', label: 'Robot Arena' },
+  { href: '/world/?open=move-blocks-with-a-robot-arm', label: 'Robot arcade' },
   { href: '/world/?open=photo-video-studio', label: 'Photo and video studio' },
   { href: '/world/?open=review-office', label: 'Review' },
   { href: '/world/?open=held-out-evidence', label: 'Evidence' },

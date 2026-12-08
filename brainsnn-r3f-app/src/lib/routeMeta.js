@@ -243,7 +243,7 @@ const ROUTES = [
       'Your files are not uploaded automatically. The Workspace can send a capture to a connected reconstruction worker once you choose it there, then propose a robot planning map for review.',
       'Dense 3D outputs, object-level intelligence and precision measurements are not yet available as a public self-serve service. Metric accuracy requires reference measurements and validation.',
     ],
-    links: [{ path: '/', label: 'World Builder' }, { path: '/arena/', label: 'Robot Arena' }],
+    links: [{ path: '/', label: 'World Builder' }, { path: '/arena/', label: 'Robot arcade' }],
   },
   {
     path: '/office',
