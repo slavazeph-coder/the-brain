@@ -126,7 +126,7 @@ export const chapters = [
       },
       {
         label: 'Move blocks with a robot arm',
-        detail: 'Try the tabletop task in Robot Arena. Watch the simulated arm reach, grasp and place a block.',
+        detail: 'Try the tabletop task in the robot arcade. Watch the simulated arm reach, grasp and place a block.',
         access: 'Has an example',
         target: '/arena/index.html',
       },

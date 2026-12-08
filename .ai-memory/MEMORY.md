@@ -932,3 +932,10 @@ canon: /HACKATHON.md.
 
 - See [huggingface-2026-12-05.md](huggingface-2026-12-05.md): the practice-rooms dataset and the robot game Space, how
   to regenerate and upload them, and the one page other sites may frame.
+
+### Robot arcade stranger test — 2026-12-08
+
+- See [../docs/arena-stranger-test.md](../docs/arena-stranger-test.md): what a first-time visitor could not reach or
+  understand in `/arena/`, the twelve fixes (hero Run button, worker explained, robot-only More menu, one name "Robot
+  arcade", pinch zoom, full-height viewport, restored `gl.clear` with a fake-WebGL regression test) and what is left
+  for the owner (visitor-facing margin field, default pack).

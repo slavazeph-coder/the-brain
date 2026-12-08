@@ -131,3 +131,10 @@
 .deformable-entry{display:flex;justify-content:space-between;align-items:center;gap:18px;border:1px solid #47d9e84a;background:linear-gradient(110deg,#0b202a,#121428);border-radius:18px;padding:16px 20px;margin:0 0 22px;text-decoration:none;color:#dffbff}
 .deformable-entry strong{display:block;font-size:16px}.deformable-entry small{display:block;margin-top:5px;line-height:1.5;color:#a8b9cd}.deformable-entry>span:last-child{font-weight:700;white-space:nowrap;color:#63e9f5}.deformable-entry:hover{border-color:#62e2f5}.deformable-entry:focus-visible{outline:3px solid #ad95ff;outline-offset:4px}
 @media(max-width:600px){.deformable-entry{padding:14px;gap:12px;margin-bottom:16px}.deformable-entry small{font-size:12px}.deformable-entry>span:last-child{font-size:13px}}
+/* Stranger-test fixes: hero emphasis, the Rope strike banner after the arcade, full-width pickers on phones. */
+.experiment-heading p b{color:var(--bh-text,#eef3fa);font-weight:650}
+.deformable-entry.deformable-entry-after{margin:30px 0 0}
+@media(max-width:480px){.experiment-selection .experiment-robot-picker,.experiment-selection .experiment-model-picker{grid-column:1/-1}}
+/* Hero button that brings the demo arm into view and runs it. */
+.experiment-try-demo{flex-shrink:0;background:#68eaff;border-color:#68eaff;color:#03252c}.experiment-try-demo:hover{background:#a1f3ff;border-color:#a1f3ff}
+@media(max-width:560px){.experiment-try-demo{width:100%;margin-top:14px}}
