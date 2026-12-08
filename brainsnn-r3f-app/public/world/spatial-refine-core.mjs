@@ -3,7 +3,7 @@ const core=(function graphFactory(){
  const check=(v,m)=>{if(!v)throw Error(m)},finite=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,id=x=>typeof x==="string"&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,95}$/.test(x)&&!x.includes(".."),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  const vec=(v)=>{check(Array.isArray(v)&&v.length===3&&v.every(x=>finite(x,-1e6,1e6)),"Invalid bounded XYZ position.");return [...v];};
  const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),norm=a=>Math.hypot(...a);
- const qnorm=q=>{check(Array.isArray(q)&&q.length===4&&q.every(x=>finite(x,-1.000001,1.000001)),"Invalid XYZW quaternion.");const n=norm(q);check(Math.abs(n-1)<=1e-5,"Quaternion must be unit length.");return q.map(x=>x/n);};
+ const qnorm=q=>{check(Array.isArray(q)&&q.length===4&&q.every(x=>finite(x,-1.000001,1.000001)),"Invalid XYZW quaternion.");const n=norm(q);check(Math.abs(n-1)<=1e-5,"Quaternion must be unit length.");return Math.abs(n-1)<=1e-14?[...q]:q.map(x=>x/n);};
  const unit=q=>{const n=norm(q);check(n>1e-12&&Number.isFinite(n),"Degenerate rotation.");return q.map(x=>x/n);};
  const mul=(a,b)=>unit([a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]);
  const inverse=q=>[-q[0],-q[1],-q[2],q[3]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
