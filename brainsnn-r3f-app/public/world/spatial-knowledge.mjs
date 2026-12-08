@@ -147,6 +147,20 @@ export async function buildGraph(kind,text,{parser}={}){
   const graph={schema:GRAPH_SCHEMA,sourceSha256,sourceKind:parsed.sourceKind,frame:parsed.frame,scope:parsed.scope,attribution:parsed.attribution,nodes,relationships,limitations:parsed.limitations,hardwareCommandsAllowed:false,physicalValidated:false};
   return {...graph,graphSha256:await sha256(canonical(graph))};
 }
+export async function verifySourceBundle(bundle,options={}){
+  keys(bundle,['schema','sourceText','graph']);
+  check(bundle.schema==='brainsnn.spatial-source-bundle.v1'&&obj(bundle.graph),'Invalid source bundle.');
+  const rebuilt=await buildGraph(bundle.graph.sourceKind,bundle.sourceText,options);
+  check(canonical(rebuilt)===canonical(bundle.graph),'Graph does not reproduce from retained source.');
+  return rebuilt;
+}
+export async function verifyQueryReceipt(bundle,receipt,options={}){
+  const rebuilt=await verifySourceBundle(bundle,options);
+  check(obj(receipt)&&obj(receipt.query),'Invalid query receipt.');
+  const result=await queryGraph(rebuilt,receipt.query);
+  check(canonical(result)===canonical(receipt),'Query receipt does not reproduce.');
+  return result;
+}
 export function querySchema(){return {schema:QUERY_SCHEMA,operations:['list','count','get','near'],types:TYPES,attributes:ATTRS,filters:['eq','gt','gte','lt','lte','unknown'],limit:MAX_RESULTS,readOnly:true,hardwareCommandsAllowed:false};}
 function haversine(lon1,lat1,lon2,lat2){
   const rad=Math.PI/180,dlat=(lat2-lat1)*rad,dlon=(lon2-lon1)*rad;
@@ -164,6 +178,7 @@ export async function queryGraph(graph,query){
   const limit=query.limit===undefined?100:num(query.limit,1,MAX_RESULTS);check(Number.isInteger(limit),'Limit must be integer.');
   check(query.type===undefined||TYPES.includes(query.type),'Unknown node type.');
   check((query.operation==='get')===(query.id!==undefined),'Get requires exactly a source ID.');
+  if(query.id!==undefined)id(query.id);
   check((query.operation==='near')===(query.near!==undefined),'Near requires exactly one search centre.');
   const filters=query.filters??[];check(Array.isArray(filters)&&filters.length<=8,'Too many filters.');
   for(const f of filters){
