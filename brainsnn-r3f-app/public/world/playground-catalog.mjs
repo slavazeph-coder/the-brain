@@ -34,6 +34,7 @@ export const siteTools = [
   tool('api-explorer', 'developers', 'API explorer', 'Every endpoint with its request, response and the same call in curl, JavaScript and Python.', '/platform/#/explorer', 'No key needed', { core: true }),
   tool('client-review', 'developers', 'Client review', 'See a site the way a client does: what is ready, what waits on them, and approve with a reason.', '/platform/#/projects', 'No key needed'),
   tool('evaluation-worker', 'developers', 'Run a ten-episode evaluation', 'Set up the worker kit that runs a saved policy pilot and writes a verified recording.', '/arena/evaluation-setup.html', 'Needs setup'),
+  tool('spatial-knowledge', 'developers', 'Ask the space', 'Query source-bound indoor and municipal graph facts, import CityGML semantics and review frame-linked model hypotheses.', '/world/spatial-knowledge.html', 'Local evidence only'),
   tool('scan-worker', 'developers', 'Connect a site scan worker', 'Turn a phone walkthrough into a reviewable 3D reconstruction on your own machine.', '/arena/site-scan-worker.html', 'Needs setup'),
   tool('agent-lab', 'labs', 'Agent Lab', 'How BrainSNN analyzes, improves and tests agent work, with recorded evidence.', '/agent-lab', 'Has an example', { group: 'Content engine', core: true }),
   tool('creative-engine', 'labs', 'Check a draft before publishing', 'Scan a post, page or recording for attention, trust and pressure signals with the evidence.', '/app', 'On this device', { group: 'Content engine' }),
