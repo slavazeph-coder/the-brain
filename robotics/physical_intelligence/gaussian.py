@@ -120,7 +120,8 @@ def execute(request,root,out):
     from PIL import Image
     selected=validate_sequence(request,root);reports=[]
     for i,(row,path,count) in enumerate(selected):
-        params=load_ply(read_file(path,MAX_PLY),count)
+        raw=read_file(path,MAX_PLY);require(digest(raw)==row["frameSha256"],"Frame changed after verification")
+        params=load_ply(raw,count)
         rgb,alpha,depth,runtime=render_native(params,row["camera"])
         name=f"view-{i:03d}"
         Image.fromarray(np.rint(rgb*255).astype(np.uint8),"RGB").save(Path(out)/(name+"-rgb.png"))
@@ -143,3 +144,23 @@ def execute(request,root,out):
     return {"schema":"brainsnn.native-gaussian-report.v1","metadataSha256":request["metadataSha256"],"registrationSha256":request["registrationSha256"],
             "views":reports,"nativeRendererExecuted":True,"trainingExecuted":False,"interpolatedGaussians":False,
             "physicalValidated":False,"hardwareCommandsAllowed":False,"scaleBasis":request["scaleBasis"]}
+
+def loop_views(request, raw_report):
+    """Bind neural rendering to actual mesh-driven simulated camera poses.
+    Neural outputs do not feed back into the mesh policy or establish safety.
+    """
+    fields(request,{"schema","loopReportSha256","registrationSha256","metadataSha256","scaleBasis","frames"})
+    require(request["schema"]=="brainsnn.loop-gaussian-request.v1" and digest(raw_report)==sha(request["loopReportSha256"]),"Loop report digest mismatch")
+    report=parse(raw_report)
+    require(report.get("schema")=="brainsnn.closed-loop-mesh-report.v1" and report.get("closedLoopExecuted") is True and report.get("physicalValidated") is False,"Expected mesh simulation report")
+    require(report.get("registrationSha256")==sha(request["registrationSha256"]),"Loop/appearance registration mismatch")
+    rows=request["frames"];require(isinstance(rows,list) and 1<=len(rows)<=32,"Frame mapping count")
+    steps=report.get("steps");require(isinstance(steps,list) and len(steps)<=120,"Malformed loop steps")
+    seen=set();views=[]
+    for row in rows:
+        fields(row,{"step","frameNumber","frameSha256","timeS"})
+        i=integer(row["step"],0,len(steps)-1);require(i not in seen and steps[i].get("step")==i,"Duplicate or mismatched loop step");seen.add(i)
+        cam=dict(steps[i]["camera"]);cam.pop("id",None);camera(cam)
+        views.append({"frameNumber":row["frameNumber"],"frameSha256":row["frameSha256"],"timeS":row["timeS"],"camera":cam})
+    return {"schema":"brainsnn.native-gaussian-views.v1","metadataSha256":sha(request["metadataSha256"]),"coordinateFrame":"export-native",
+            "cameraAxes":"camera-x-right-y-down-z-forward","scaleBasis":text(request["scaleBasis"]),"registrationSha256":request["registrationSha256"],"views":views}

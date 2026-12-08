@@ -63,6 +63,12 @@ def run_job(args):
         elif operation=="gaussian":
             from .gaussian import execute
             result=execute(req,args.frames,stage)
+        elif operation=="loop-gaussian":
+            from .gaussian import execute,loop_views
+            bound=loop_views(req,read_file(args.loop_report,MAX_JSON))
+            write_json(stage/"bound-views.json",bound)
+            result=execute(bound,args.frames,stage)
+            result.update(loopReportSha256=req["loopReportSha256"],simulatedPoseSource=True,neuralClosedLoopPolicyExecuted=False)
         elif operation=="semantic":
             from .semantic import infer
             result=infer(req,args.image,args.model,args.device)
@@ -92,7 +98,7 @@ def main(argv=None):
     check=sub.add_parser("verify");check.add_argument("directory",type=Path);check.add_argument("--expected-receipt-sha256")
     bridge=sub.add_parser("serve-grace");bridge.add_argument("--root",type=Path,required=True);bridge.add_argument("--registry",type=Path,required=True);bridge.add_argument("--port",type=int,default=8769)
     viewer=sub.add_parser("serve-city");viewer.add_argument("--tiles",type=Path,required=True);viewer.add_argument("--cesium",type=Path,required=True);viewer.add_argument("--port",type=int,default=8770)
-    for name,params in (("weather-train",()),("weather-predict",("model",)),("closed-loop",("mesh",)),("gaussian",("frames",)),("semantic",("image","model")),("city-import",("source","checkout")),("city-query",()),("engineering",())):
+    for name,params in (("weather-train",()),("weather-predict",("model",)),("closed-loop",("mesh",)),("gaussian",("frames",)),("loop-gaussian",("frames","loop-report")),("semantic",("image","model")),("city-import",("source","checkout")),("city-query",()),("engineering",())):
         q=sub.add_parser(name);q.add_argument("request",type=Path);q.add_argument("--out",type=Path,required=True)
         for param in params:q.add_argument("--"+param,type=Path,required=True)
         if name=="semantic":q.add_argument("--device",choices=("cpu","cuda"),default="cpu")

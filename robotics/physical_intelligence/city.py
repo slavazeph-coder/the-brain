@@ -83,7 +83,13 @@ def tile_inventory(directory):
             p=root/uri
             require(not p.parent.is_symlink() and not p.is_symlink(),"Symlink tile rejected")
             data=file_hash(p,GLB_LIMIT)
-            with p.open("rb") as stream:header=stream.read(12)
+            with p.open("rb") as stream:
+                header=stream.read(12)
+                chunk=stream.read(8)
+                size=int.from_bytes(chunk[:4],"little")
+                require(chunk[4:]==b"JSON" and 0<size<=16*1024**2,"Invalid or oversized GLB JSON chunk")
+                doc=parse(stream.read(size),16*1024**2)
+                require(all("uri" not in item for item in doc.get("buffers",[])) and all("uri" not in item for item in doc.get("images",[])),"External GLB assets prohibited")
             require(header[:4]==b"glTF" and int.from_bytes(header[4:8],"little")==2 and int.from_bytes(header[8:12],"little")==data["bytes"],"Invalid GLB tile")
             if uri not in files:files[uri]=data;total+=data["bytes"]
         children=node.get("children",[])
@@ -135,7 +141,7 @@ def run_pipeline(request, source, checkout, out):
         return {"schema":"brainsnn.pykci-native-report.v1","upstreamRevision":PYKCI_REV,"dataset":dataset,"source":info,"census":census,
                 "roundtrip":exported,"lossReport":file_hash(out/"roundtrip.loss.json",16*1024**2),"tiles":tiles,
                 "license":request["license"],"nativeIngestExecuted":True,"roundtripLosslessVerified":False,
-                "cesiumRuntimeVerified":False,"physicalValidated":False,"hardwareCommandsAllowed":False}
+                "verticalDatumVerified":False,"cesiumRuntimeVerified":False,"physicalValidated":False,"hardwareCommandsAllowed":False}
     finally:
         driver.close()
 

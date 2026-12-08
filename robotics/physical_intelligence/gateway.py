@@ -17,6 +17,7 @@ OPERATIONS={
     "engineering":{"schema":"brainsnn.engineering-job.v1","description":"Prepare an operator-reviewed engineering study"},
     "semantic":{"schema":"brainsnn.local-semantic-request.v1","description":"Offline non-personal semantic annotation"},
     "gaussian":{"schema":"brainsnn.native-gaussian-views.v1","description":"Render authorized exact Gaussian frames"},
+    "loop-gaussian":{"schema":"brainsnn.loop-gaussian-request.v1","description":"Render neural views at mesh-driven simulated poses"},
     "city-import":{"schema":"brainsnn.pykci-import.v1","description":"Dedicated local CityGML graph import"},
     "weather-train":{"schema":"brainsnn.weather-residual-training.v1","description":"Fit authorized residual weather data"},
     "weather-predict":{"schema":"brainsnn.weather-residual-prediction.v1","description":"Produce a registered environmental study grid"},

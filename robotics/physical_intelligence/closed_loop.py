@@ -57,10 +57,11 @@ def validate_world(w):
 
 def run_study(request, triangles):
     from robotics.world_worker.mesh_views import rasterize
-    fields(request,{"schema","meshSha256","worldSha256","world","registrationBasis","start","goal","cameraHeightM","radiusM","steps","stepM"})
+    fields(request,{"schema","meshSha256","worldSha256","world","registrationBasis","registrationSha256","start","goal","cameraHeightM","radiusM","steps","stepM"})
     require(request["schema"]=="brainsnn.closed-loop-study.v1","Unsupported closed-loop study")
     sha(request["meshSha256"]);require(request["worldSha256"]==digest(json_bytes(request["world"])),"World hash mismatch")
     require(request["registrationBasis"]=="operator-declared-common-local-metric-frame","Explicit common-frame declaration required")
+    sha(request["registrationSha256"])
     world=validate_world(request["world"])
     def point(p):
         require(isinstance(p,list) and len(p)==2,"Expected X/Z point")
@@ -97,6 +98,6 @@ def run_study(request, triangles):
         record["decision"]=state;samples.append(record);break
     if math.hypot(goal[0]-p[0],goal[1]-p[1])<=.03:state="goal-reached"
     return {"schema":"brainsnn.closed-loop-mesh-report.v1","meshSha256":request["meshSha256"],"worldSha256":request["worldSha256"],
-            "terminal":state,"finalXZ":p,"steps":samples,"renderedViews":len(frames),
+            "registrationSha256":request["registrationSha256"],"terminal":state,"finalXZ":p,"steps":samples,"renderedViews":len(frames),
             "closedLoopExecuted":True,"policy":"goal-directed bounded geometric simulation only",
             "metricAccuracyVerified":False,"physicalValidated":False,"hardwareCommandsAllowed":False},frames
