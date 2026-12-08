@@ -401,3 +401,6 @@ H100/A100 observation, not a GB10 measurement or minimum; it exceeds the existin
 isolated ARM64 port and service coexistence remain open gates. See the
 [pinned generative qualification review and acceptance plan](world-generative-qualification.md).
 Available host memory does not establish that either model fits or runs here.
+
+## Iterative spatial refinement (Dec 8, 2026)
+See [independent anchored pose-graph review](world-spatial-refinement.md) for the source-bound candidate, held-out constraints and explicit metric/geometry promotion limits. No LoopMap code or weights used.

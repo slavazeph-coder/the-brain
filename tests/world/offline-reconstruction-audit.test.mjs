@@ -10,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v92-touch-motion-one-space/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v93-spatial-refinement/,'Changes to precache need a new cache version');
   for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
@@ -150,3 +150,5 @@ test('a consumed field importer response is still available offline after a dela
 });
 
 test('Touch Lab assets are precached',()=>{const sw=readFileSync(new URL("sw.js",root),"utf8");for(const name of ['touch-lab.html','touch-lab.css','touch-lab.mjs','touch-core.mjs','touch-evidence.mjs','touch-review-tools.mjs']){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
+
+test('spatial refinement workbench assets are available offline',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ['spatial-refine.html','spatial-refine.css','spatial-refine-ui.mjs','spatial-refine-core.mjs','spatial-refine-evidence.mjs','spatial-refine-worker.mjs']){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});

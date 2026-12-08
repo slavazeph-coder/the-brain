@@ -44,6 +44,7 @@ on:
       - "scripts/world-motion/**"
       - "scripts/world-residual/**"
       - "scripts/world-touch/**"
+      - "scripts/world-spatial-refine/**"
       - "scripts/world-beckmann/**"
       - "scripts/world-zed-depth/**"
       - "robotics/site_camera_detector/**"
@@ -158,6 +159,8 @@ jobs:
           python tests/world/refill_bay_browser_smoke.py
           node --test tests/world/touch-core.test.mjs tests/world/touch-evidence.test.mjs
           python tests/world/touch_lab_browser_smoke.py
+          node --test tests/world/spatial-refine.test.mjs
+          python tests/world/spatial_refine_browser_smoke.py
       - name: Robot encounters and evidence in directed camera shots
         timeout-minutes: 5
         env:
