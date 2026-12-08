@@ -1,0 +1,41 @@
+name: Dense object evidence qualification
+on:
+  pull_request:
+    paths:
+      - 'robotics/world_worker/dense_object_recovery.py'
+      - 'robotics/world_worker/dense_detection_eval.py'
+      - 'robotics/world_worker/instance_mask_detector.py'
+      - 'robotics/world_worker/semantic_room_job.py'
+      - 'scripts/world_dense_objects/**'
+      - 'tests/world/test_dense_objects.py'
+      - 'tests/world/test_semantic_room_job.py'
+      - 'brainsnn-r3f-app/public/world/dense-object-*'
+      - 'tests/world/dense-object-*.test.mjs'
+      - '.github/workflows/dense-object-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dense-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: python -m pip install numpy==2.2.6 Pillow==13.0.0 opencv-python-headless==4.12.0.88 pytest==9.1.1
+      - run: python -m pytest -q tests/world/test_dense_objects.py tests/world/test_semantic_instances.py tests/world/test_semantic_room_job.py
+      - run: |
+          mkdir -p output/dense-objects
+          python -m scripts.world_dense_objects.authored_benchmark output/dense-objects/fixture-results.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: dense-object-qualification
+          path: output/dense-objects/
+          if-no-files-found: warn
+          retention-days: 7
