@@ -45,16 +45,17 @@ def authored_detector(image):
 
 def run():
     image,truth=fixture();f=truth["frames"][0];rows=[]
-    for mode,calls in (("full-frame",1),("coverage-crops",32)):
+    for mode,calls,policy in (("full-frame",1,"raster"),("coverage-crops",32,"coverage"),
+                              ("uniform-budget-9",9,"raster"),("coverage-budget-9",9,"coverage")):
         t=perf_counter()
-        result=recover(image,authored_detector,tile=512,max_calls=calls,pixel_budget=16_000_000)
+        result=recover(image,authored_detector,tile=512,max_calls=calls,pixel_budget=16_000_000,policy=policy)
         result.update({"frameId":f["frameId"],"imageSha256":f["imageSha256"]})
         pred={"schema":"brainsnn.dense-object-evidence.v1","origin":"authored","frames":[result]}
         report=evaluate(truth,pred,.5)
         rows.append({"mode":mode,"runtimeSeconds":perf_counter()-t,"metrics":report,
                      "detections":len(result["instances"]),"duplicatesSuppressed":result["suppressedDuplicates"]})
     return {"schema":"brainsnn.dense-authored-contract-study.v1","objects":len(f["objects"]),"rows":rows,
-            "qualification":"Authored marker fixture, fixed-resolution toy backend. Unequal call/pixel budgets explicitly reported; no real model or external leaderboard comparison."}
+            "qualification":"Authored marker fixture, fixed-resolution toy backend. Full-frame versus full-crop costs differ; uniform and coverage budget-9 conditions share identical call/pixel ceilings. No real model or external leaderboard comparison."}
 
 
 if __name__=="__main__":

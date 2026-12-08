@@ -45,6 +45,7 @@ on:
       - "scripts/world-residual/**"
       - "scripts/world-touch/**"
       - "scripts/world-spatial-refine/**"
+      - "scripts/world_dense_objects/**"
       - "scripts/world-beckmann/**"
       - "scripts/world-zed-depth/**"
       - "robotics/site_camera_detector/**"
@@ -171,6 +172,13 @@ jobs:
           node --test tests/world/touch-core.test.mjs tests/world/touch-evidence.test.mjs tests/world/spatial-refine.test.mjs
           python tests/world/retry_transient.py tests/world/touch_lab_browser_smoke.py
           python tests/world/retry_transient.py tests/world/spatial_refine_browser_smoke.py
+      - name: Dense object evidence review on desktop and phone
+        timeout-minutes: 5
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: |
+          node --test tests/world/dense-object-review.test.mjs
+          python tests/world/retry_transient.py tests/world/dense_object_review_browser_smoke.py
       - name: Robot encounters and evidence in directed camera shots
         timeout-minutes: 5
         env:

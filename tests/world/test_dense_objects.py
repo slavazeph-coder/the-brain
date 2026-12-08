@@ -30,13 +30,15 @@ def test_fragment_replacement_and_disagreement():
 
 
 def test_dense_fixture_and_contract():
-    result=run();a,b=result["rows"]
+    result=run();a,b,*matched=result["rows"]
     assert result["objects"]==441
     assert b["metrics"]["overall"]["recall"]>a["metrics"]["overall"]["recall"]
     assert b["metrics"]["overall"]["recall"]>=.85
     assert b["metrics"]["overall"]["precision"]>=.85
     assert b["metrics"]["density"]["401+"]["groundTruth"]==441
     assert b["duplicatesSuppressed"]>0
+    assert matched[0]["metrics"]["totalCalls"]==matched[1]["metrics"]["totalCalls"]==9
+    assert matched[0]["metrics"]["totalInputPixels"]==matched[1]["metrics"]["totalInputPixels"]
     image,truth=fixture()
     r=d.recover(image,authored_detector,tile=512,max_calls=32,pixel_budget=16_000_000)
     with pytest.raises(ValueError,match="32-mask"):list(d.fusion_masks(r))

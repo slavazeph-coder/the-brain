@@ -154,13 +154,16 @@ def recover(image, detect, *, tile=512, overlap=.2, max_calls=32,
     require(1<=w*h<=MAX_PIXELS and max(w,h)<=8192,'Raster exceeds review limit.')
     image=image.convert("RGB")
     plan=windows(image,tile,overlap,max_calls,pixel_budget,policy)
-    selected=None if labels is None else {x.casefold() for x in labels}
+    require(labels is None or isinstance(labels,(list,tuple)) and 1<=len(labels)<=128
+            and all(isinstance(x,str) and 1<=len(x.strip())<=100 and x.isprintable() for x in labels),
+            "Invalid target vocabulary.")
+    selected=None if labels is None else {x.strip().casefold() for x in labels}
     candidates=[];retained_pixels=0;attempts=0;calls=[]
     for i,(x,y,X,Y) in enumerate(plan):
         crop=image.crop((x,y,X,Y))
-        count=0
+        count=0;raw_count=0
         for label,score,mask in detect(crop):
-            attempts+=1
+            attempts+=1;raw_count+=1
             require(attempts<=MAX_CANDIDATES,"Detector candidate budget exhausted; no truncated inventory is published.")
             require(isinstance(label,str) and 1<=len(label.strip())<=100 and label.isprintable()
                     and type(score) in (float,int) and math.isfinite(score) and 0<=score<=1,
@@ -178,7 +181,8 @@ def recover(image, detect, *, tile=512, overlap=.2, max_calls=32,
             candidates.append(Candidate(label,float(score),(x+lx,y+ly,x+rx,y+ry),
                                         a[ly:ry,lx:rx].copy(),bool(partial),i,[i]))
             count+=1
-        calls.append({"id":i,"box":[x,y,X,Y],"candidateCount":count,"pixels":(X-x)*(Y-y)})
+        calls.append({"id":i,"box":[x,y,X,Y],"candidateCount":count,"rawDetectorCount":raw_count,
+                      "detectorCapMayBeReached":raw_count>=96,"pixels":(X-x)*(Y-y)})
     merged=consolidate(candidates)
     results=[]
     for i,c in enumerate(merged):

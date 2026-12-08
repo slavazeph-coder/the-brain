@@ -109,3 +109,7 @@ benchmark and qualified touch remain outstanding.
   then use arXiv submission/endorsement as applicable; verify current
   IEEE RA-L or IROS author guidelines before a formal submission.
 No submission, model comparison or peer-review acceptance is claimed.
+
+## Manuscript and reproducibility
+
+The [manuscript draft](brainsnn-spatial-manuscript.md) records the proposed method, explicit unresolved experiments and claims ledger. The authored fixture includes matched nine-call uniform/coverage runs in addition to the one-pass versus complete-crop comparison. These are implementation checks, not evidence of superiority on RF-ODv2 or real environments.
