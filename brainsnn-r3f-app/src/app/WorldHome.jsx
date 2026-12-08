@@ -123,7 +123,7 @@ export function WorldHome() {
 
       <section className="world-final" aria-labelledby="world-final-title">
         <div><p className="world-section-kicker">START WITH THE SPACE IN FRONT OF YOU</p><h2 id="world-final-title">The real world is<br /><span>your starting point.</span></h2><p>Capture once. Build what comes next.</p></div>
-        <div className="world-final-actions"><a href="/scan" className="world-button world-button-primary"><ScanLine size={18} aria-hidden="true"/> Start scanning <ArrowRight size={17} aria-hidden="true"/></a><a href="/arena/" className="world-button world-button-outline">Explore Robot Arena <Bot size={17} aria-hidden="true" /></a></div>
+        <div className="world-final-actions"><a href="/scan" className="world-button world-button-primary"><ScanLine size={18} aria-hidden="true"/> Start scanning <ArrowRight size={17} aria-hidden="true"/></a><a href="/arena/" className="world-button world-button-outline">Explore the robot arcade <Bot size={17} aria-hidden="true" /></a></div>
       </section>
     </main>
     <PublicFooter />

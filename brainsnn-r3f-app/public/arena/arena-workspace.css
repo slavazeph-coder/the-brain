@@ -31,3 +31,10 @@
 
 /* The workspace mounts after load; keep the footer below the first screen until it does (CLS 0.04 before). */
 main.workspace{min-height:100vh}
+/* Stranger-test fixes: the viewport fills the stage on desktop, touch hint, worker copy, preview fallback. */
+@media(min-width:761px){.arena-viewport{flex:1 0 auto}}
+.arena-canvas-hint b{font-weight:inherit}.arena-canvas-hint .hint-coarse{display:none}
+@media(pointer:coarse){.arena-canvas-hint .hint-fine{display:none}.arena-canvas-hint .hint-coarse{display:inline}}
+.arena-profile-actions{display:flex;gap:16px;flex-wrap:wrap}
+.arena-connect-panel>p.arena-worker-what{color:#c9d8ea}.arena-worker-what strong{color:#eef3fa;font-weight:600}
+.arena-viewer-note{position:absolute;left:12px;bottom:12px;margin:0;max-width:calc(100% - 24px);font-size:11px;line-height:1.5;color:#b4c4d8;background:#0b1018e6;border:1px solid #2c3948;border-radius:8px;padding:7px 10px}.arena-viewer-note a{color:var(--aw-cyan)}

@@ -52,14 +52,15 @@ const server = http.createServer((req, res) => {
       await page.locator('#experiment-robot').waitFor({state:'visible'});
       assert.deepEqual(await page.locator('.app-nav button').allTextContents(), ['Arcade', 'Pricing']);
       await page.screenshot({path:`/tmp/arena-selection-startup-${viewport.width}.png`,fullPage:true});
-      assert.equal(await page.locator('.arena-overflow a[href="/office"]').isVisible(), false, 'Review stays in the public overflow');
+      assert.equal(await page.locator('.arena-overflow a[href="/arena/worker-setup.html"]').isVisible(), false, 'Robot destinations stay in the overflow');
+      assert.equal(await page.locator('.arena-overflow a[href="/office"], .arena-overflow a[href="/lab"]').count(), 0, 'text-review tools are not in the robot menu');
       assert.equal(await page.locator('.arena-overflow').getAttribute('open'), null);
       assert.equal(await page.locator('.arena-overflow [data-page="catalog"]').isVisible(), false);
       assert.equal(await page.locator('.experiment-more-tools').getAttribute('open'), null);
       assert.equal(await page.locator('[data-experiment-action="demo"]').isVisible(), false, 'Classic connector stays behind More tools');
       await page.locator('.arena-overflow > summary').click();
       assert.equal(await page.locator('.arena-overflow [data-page="catalog"]').isVisible(), true);
-      assert.equal(await page.locator('.arena-overflow a[href="/arena/tasks"]').isVisible(), true);
+      for (const href of ['/arena/deformable/', '/arena/evaluation-setup.html', '/arena/worker-setup.html', '/world/', '/arena/tasks']) assert.equal(await page.locator(`.arena-overflow a[href="${href}"]`).isVisible(), true, href);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.arena-overflow').getAttribute('open'), null);
       assert.equal(await page.locator('.arena-overflow > summary').evaluate(element => element === document.activeElement), true);

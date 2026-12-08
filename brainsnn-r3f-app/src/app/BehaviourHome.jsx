@@ -25,7 +25,7 @@ export function BehaviourHome() {
           <p className="bh-kicker"><Bot size={16} aria-hidden="true" /> THE ROBOT ARENA</p>
           <h2 id="bh-arena-title">A brain. A body. <span>A world to test them in.</span></h2>
           <p>Play a practice mission, introduce a surprise and rewind the response. Connect a matched simulation worker to test a robot and its policy together.</p>
-          <a className="bh-button bh-primary" href="/arena/">Enter Robot Arena <ArrowRight size={16} aria-hidden="true" /></a>
+          <a className="bh-button bh-primary" href="/arena/">Enter the robot arcade <ArrowRight size={16} aria-hidden="true" /></a>
           <small>Local practice is scripted. Named robot policies run through connected workers.</small>
         </div>
         <div className="bh-arena-entry-preview" aria-hidden="true">
