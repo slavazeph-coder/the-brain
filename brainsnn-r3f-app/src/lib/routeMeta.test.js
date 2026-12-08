@@ -43,7 +43,7 @@ describe('per-route social previews', () => {
     expect(body).not.toContain('70%');
 
     const scan = resolveRouteMeta('/scan');
-    expect(scan.title).toBe('Capture a space | BrainSNN World Engine');
+    expect(scan.title).toBe('Photo and video studio | BrainSNN');
     expect(scan.body.join(' ')).toContain('not uploaded automatically');
     expect(resolveRouteMeta('/scan/').title).toBe(scan.title);
 

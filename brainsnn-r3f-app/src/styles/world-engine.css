@@ -1,6 +1,6 @@
 /* World Engine flagship. Preserve BrainSNN's existing cyan/violet on near-black
    identity; these styles are scoped so Arena and research tools are unaffected. */
-.world-site{--world-cyan:#68eaff;--world-violet:#947cff;--world-line:rgba(173,207,227,.14);--world-muted:#a2b1c4;--world-glass:#0b111a;background:radial-gradient(ellipse 50% 32% at 82% 7%,rgba(148,124,255,.105),transparent 78%),radial-gradient(ellipse 42% 28% at 9% 26%,rgba(104,234,255,.045),transparent 85%),#05070b;min-height:100vh;color:#f4f7fb}
+.world-site{--world-cyan:#68eaff;--world-violet:#947cff;--world-line:rgba(173,207,227,.14);--world-muted:#a2b1c4;--world-glass:#0b111a;background:radial-gradient(ellipse 50% 32% at 82% 7%,rgba(148,124,255,.105),transparent 78%),radial-gradient(ellipse 42% 28% at 9% 26%,rgba(104,234,255,.045),transparent 85%),var(--b-dark-bg,#06060a);min-height:100vh;color:#f4f7fb}
 .world-site main,.world-site .bh-footer{width:min(1260px,calc(100% - 56px));max-width:none}
 .world-site a:focus-visible,.world-site button:focus-visible,.world-site select:focus-visible,.world-site input:focus-visible{outline:2px solid var(--world-cyan);outline-offset:4px}
 .world-site h1,.world-site h2,.world-site h3{font-family:"Space Grotesk",Inter,ui-sans-serif,system-ui,sans-serif}

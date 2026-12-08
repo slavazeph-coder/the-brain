@@ -10,7 +10,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v93-spatial-refinement/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v94-senses-spatial-one-bar/,'Changes to precache need a new cache version');
   for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
@@ -20,10 +20,6 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   }
   for (const asset of readdirSync(root).filter(name => name.startsWith('survey-'))) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
-  }
-  for (const asset of ['motion-lab.html','motion-lab.css','motion-lab-core.mjs','motion-lab-example.mjs','motion-lab-ui.mjs','motion-lab-worker.mjs','motion-touch-review.mjs','residual-policy.mjs']) {
-    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
-    assert.ok(readFileSync(new URL(asset, root)).length > 0);
   }
   for (const workbench of ['impact-review', 'skill-training']) {
     for (const suffix of ['.html', '.css', '-data.mjs', '-ui.mjs', '-worker.mjs']) {
@@ -149,6 +145,4 @@ test('a consumed field importer response is still available offline after a dela
   await Promise.all(next.lifetime);
 });
 
-test('Touch Lab assets are precached',()=>{const sw=readFileSync(new URL("sw.js",root),"utf8");for(const name of ['touch-lab.html','touch-lab.css','touch-lab.mjs','touch-core.mjs','touch-evidence.mjs','touch-review-tools.mjs']){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
-
-test('spatial refinement workbench assets are available offline',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ['spatial-refine.html','spatial-refine.css','spatial-refine-ui.mjs','spatial-refine-core.mjs','spatial-refine-evidence.mjs','spatial-refine-worker.mjs']){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
+test('integrated tactile, motion and spatial workbenches are precached',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ["motion-lab.html","motion-lab.css","motion-lab-core.mjs","motion-lab-example.mjs","motion-lab-ui.mjs","motion-lab-worker.mjs","motion-touch-review.mjs","residual-policy.mjs","touch-lab.html","touch-lab.css","touch-lab.mjs","touch-core.mjs","touch-evidence.mjs","touch-review-tools.mjs","spatial-refine.html","spatial-refine.css","spatial-refine-ui.mjs","spatial-refine-core.mjs","spatial-refine-evidence.mjs","spatial-refine-worker.mjs"]){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});

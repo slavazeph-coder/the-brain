@@ -2,7 +2,8 @@
 
 Game room -> Workspace -> the six floor-map tools on their own pages (autonomy, shelf inventory, factory line, fleet
 learning, the platform planner toy, the Arena site test) -> an example-only tool -> back to the Workspace -> the
-workbench frame -> own tab by handoff -> the game inside the Workspace -> a fresh tab with no space.
+workbench frame -> own tab by handoff -> the game inside the Workspace -> a fresh tab with no space -> the React apps
+(Agent Lab, Creative Engine, photo and video studio) open with the same bar, naming the app instead of the space.
 WORLD_SITE_URL (default http://127.0.0.1:4180); screenshots in output/playwright/world/one-space.
 """
 import os, re, sys
@@ -170,6 +171,38 @@ with sync_playwright() as p:
     t = fresh.locator('.space-bar').inner_text()
     check('no space yet: bar says so and links to the Workspace', 'No space open yet' in t, t[:100])
     check('My space option disabled with no space', fresh.locator('#world-source option[value=saved]').is_disabled())
+
+    # 8. The React apps open with the same bar, naming the app; their own controls stay in the row below.
+    apps = fresh.context.new_page()
+    apps.on('pageerror', lambda e: errors.append(f'{apps.url}: {e}'))
+    for path, app in [('/agent-lab', 'Agent Lab'), ('/app', 'Creative Engine'), ('/scan', 'Photo and video studio')]:
+        apps.goto(f'{B}{path}', wait_until='domcontentloaded')
+        bar = apps.locator('.space-bar')
+        expect(bar).to_be_visible(timeout=15000)
+        t = bar.inner_text()
+        check(f'{app}: one bar, naming the app, leading back to the Workspace',
+              apps.locator('.space-bar').count() == 1 and bar.get_attribute('data-mode') == 'app' and app in t
+              and 'Back to the Workspace' in t and 'space' not in t.lower().replace('workspace', ''), t[:100])
+        check(f'{app}: the bar comes first on the page', apps.evaluate("document.body.firstElementChild.classList.contains('space-bar')"))
+        apps.screenshot(path=str(OUT / f'app-bar{path.replace("/", "-")}.png'))
+    apps.goto(f'{B}/agent-lab', wait_until='domcontentloaded')
+    expect(apps.locator('.space-bar')).to_be_visible(timeout=15000)
+    check('Agent Lab: its own row keeps its links, not a second brand',
+          apps.locator('.al-header .al-brand').is_hidden() and apps.get_by_role('link', name='Open the Creative Engine').is_visible())
+    apps.goto(f'{B}/app', wait_until='domcontentloaded')
+    expect(apps.locator('.space-bar')).to_be_visible(timeout=15000)
+    side = apps.locator('.desktop-sidebar').bounding_box()
+    height = apps.viewport_size['height']
+    check('Creative Engine: the sidebar ends at the bottom of the screen under the bar',
+          side and side['y'] >= 37 and abs(side['y'] + side['height'] - height) <= 1, f"{side} in {height}")
+    apps.evaluate("history.pushState({}, '', '/lab'); dispatchEvent(new PopStateEvent('popstate'))")
+    expect(apps.locator('.lab-index')).to_be_visible(timeout=15000)
+    check('leaving the app in the same page removes its bar', apps.locator('.space-bar').count() == 0)
+    page.goto(f'{B}/world/?open=agent-lab', wait_until='domcontentloaded')
+    framed = ws(page).frame_locator('#studio-workbench-frame')
+    expect(framed.locator('#al-main')).to_be_visible(timeout=20000)
+    page.wait_for_timeout(800)
+    check('Agent Lab inside the Workspace: no second bar', framed.locator('.space-bar').count() == 0)
 
     check('no page errors', not errors, '; '.join(errors)[:400])
     b.close()

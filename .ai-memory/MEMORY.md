@@ -25,10 +25,11 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 ## Current BrainSNN direction
 
 → [Motion Lab](world-motion-lab-2026-12-06.md) — authored multi-arm schedules, residual simulation policy and reproducible tactile observation review; no dispatch or physical qualification.
-
-→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, replayable verified bundles, and paired Grace/Motion Lab review; actual hardware and world registration remain unqualified.
+→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, native two-pad simulation, replayable verified bundles and paired Grace/Motion Lab review; physical sensor qualification remains outstanding.
+→ [Spatial refinement](../docs/world-spatial-refinement.md) — original fixed-observation anchored pose graph review; no learned LoopMap weights/code, metric promotion or online SLAM.
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
+→ [One bar, one front](../docs/one-product-audit.md) — Dec 7: the space bar's `mode: 'app'` also opens Agent Lab, the Creative Engine and the photo and video studio (`useWorkspaceBar('<name>')` in `src/app/useWorkspaceBar.js` loads `/world/space-bar.mjs` at run time; hidden in the Workspace frame). At ≥1400 px without large text the Workspace pickers, Run a route and tabs share one row (CSS only, `workspace-surface.css`; an open picker falls back to two rows). The Save & share *tab* is now "Download" (IDs unchanged; the area keeps its name). One dark ground `#06060a` (`--b-dark-bg`) on all 48 pages, `theme-color` included; Inter self-hosted in `brand.css` (World SW cache v90, Walk v8). Every page links `/brand/brand.css` as its last stylesheet — `tests/world/brand-coverage.test.mjs` fails otherwise (street export template exempt). Moving it last exposed one same-specificity clash (survey review's file-input width), fixed with a more specific page selector. The studio smoke checks the row at 1440 px; other Workspace smokes run at 1280/1360, below the breakpoint.
 
 → [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
 

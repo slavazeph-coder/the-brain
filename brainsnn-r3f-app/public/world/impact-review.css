@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   font: 100%/1.5 Inter, system-ui, sans-serif;
-  background: #0a1019;
+  background: var(--b-dark-bg,#06060a);
   color: #edf3f8;
   --edge: #344657;
   --muted: #afc2d1;

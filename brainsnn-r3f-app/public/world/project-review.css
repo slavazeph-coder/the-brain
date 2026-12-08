@@ -1,6 +1,6 @@
-.project-review-page{background:#05070b}
+.project-review-page{background:var(--b-dark-bg,#06060a)}
 .project-review-page-main{max-width:1500px;padding:0 4.2% 48px}
-.pr-studio{--pr-bg:#05070b;--pr-panel:#0b111a;--pr-panel-2:#111925;--pr-line:#243040;--pr-text:#edf5ff;--pr-muted:#a8b5c8;--pr-cyan:#68eaff;--pr-violet:#a898ff;--pr-good:#91e1b6;--pr-warn:#edc080;color:var(--pr-text);font:15px/1.6 var(--font,system-ui,sans-serif);min-width:0}
+.pr-studio{--pr-bg:var(--b-dark-bg,#06060a);--pr-panel:#0b111a;--pr-panel-2:#111925;--pr-line:#243040;--pr-text:#edf5ff;--pr-muted:#a8b5c8;--pr-cyan:#68eaff;--pr-violet:#a898ff;--pr-good:#91e1b6;--pr-warn:#edc080;color:var(--pr-text);font:15px/1.6 var(--font,system-ui,sans-serif);min-width:0}
 .pr-studio *, .pr-studio *::before,.pr-studio *::after{box-sizing:border-box}
 .pr-studio [hidden]{display:none!important}
 .pr-studio h1,.pr-studio h2,.pr-studio h3,.pr-studio h4{color:var(--pr-text);letter-spacing:-.03em;line-height:1.2}
