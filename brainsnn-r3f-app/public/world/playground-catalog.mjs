@@ -39,6 +39,7 @@ export const siteTools = [
   tool('evaluation-worker', 'developers', 'Run a ten-episode evaluation', 'Set up the worker kit that runs a saved policy pilot and writes a verified recording.', '/arena/evaluation-setup.html', 'Needs setup'),
   tool('spatial-knowledge', 'developers', 'Ask the space', 'Query source-bound indoor and municipal graph facts, import CityGML semantics and review frame-linked model hypotheses.', '/world/spatial-knowledge.html', 'Local evidence only'),
   tool('engineering-workbench', 'developers', 'Engineering Workbench', 'Prepare bounded CAD, physics, electronics, control, telemetry and requirements jobs and verify their receipts.', '/world/engineering-lab.html', 'Local Python operator'),
+  tool('native-intelligence', 'developers', 'Native physical intelligence', 'Review source-bound model, city, sensor, weather and operator-approved Grace runtime receipts.', '/world/native-intelligence.html', 'Local operator runtimes'),
   tool('scan-worker', 'developers', 'Connect a site scan worker', 'Turn a phone walkthrough into a reviewable 3D reconstruction on your own machine.', '/arena/site-scan-worker.html', 'Needs setup'),
   tool('agent-lab', 'labs', 'Agent Lab', 'How BrainSNN analyzes, improves and tests agent work, with recorded evidence.', '/agent-lab', 'Has an example', { group: 'Content engine', core: true }),
   tool('creative-engine', 'labs', 'Check a draft before publishing', 'Scan a post, page or recording for attention, trust and pressure signals with the evidence.', '/app', 'On this device', { group: 'Content engine' }),

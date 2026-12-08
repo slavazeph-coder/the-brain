@@ -121,7 +121,14 @@ def run_pipeline(request, source, checkout, out):
             module="pykci."+name
             boot="import sys,runpy;sys.path.insert(0,sys.argv.pop(1));name=sys.argv.pop(1);sys.argv[0]=name;runpy.run_module(name,run_name='__main__')"
             with (out/(name+".log")).open("w",encoding="utf-8") as log:
-                subprocess.run([sys.executable,"-I","-c",boot,str(root/"src"),module,*map(str,args)],cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=900)
+                try:
+                    subprocess.run([sys.executable,"-I","-c",boot,str(root/"src"),module,*map(str,args)],cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=900)
+                except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as exc:
+                    log.flush()
+                    with (out/(name+".log")).open("rb") as report:
+                        report.seek(max(0,report.seek(0,2)-2500))
+                        tail=report.read().decode("utf-8",errors="replace").replace(password,"[redacted]")
+                    raise ValueError(name+" native stage failed: "+tail) from exc
         # Copy exact validated source into the output staging directory before native ingest.
         local=out/"source.gml";local.write_bytes(read_file(source,GML_LIMIT))
         require(file_hash(local,GML_LIMIT)["sha256"]==info["sha256"],"Input changed during copy")
