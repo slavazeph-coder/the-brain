@@ -97,6 +97,7 @@ def main(argv=None):
     prep=sub.add_parser("prepare-vlm");prep.add_argument("--out",type=Path,required=True);prep.add_argument("--accept-model-terms",action="store_true")
     check=sub.add_parser("verify");check.add_argument("directory",type=Path);check.add_argument("--expected-receipt-sha256")
     bridge=sub.add_parser("serve-grace");bridge.add_argument("--root",type=Path,required=True);bridge.add_argument("--registry",type=Path,required=True);bridge.add_argument("--port",type=int,default=8769)
+    review=sub.add_parser("review-proposal");review.add_argument("proposal",type=Path);review.add_argument("--expected-proposal-sha256",required=True);review.add_argument("--root",type=Path,required=True);review.add_argument("--registry",type=Path,required=True);review.add_argument("--out",type=Path,required=True)
     viewer=sub.add_parser("serve-city");viewer.add_argument("--tiles",type=Path,required=True);viewer.add_argument("--cesium",type=Path,required=True);viewer.add_argument("--port",type=int,default=8770)
     for name,params in (("weather-train",()),("weather-predict",("model",)),("closed-loop",("mesh",)),("gaussian",("frames",)),("loop-gaussian",("frames","loop-report")),("semantic",("image","model")),("city-import",("source","checkout")),("city-query",()),("engineering",())):
         q=sub.add_parser(name);q.add_argument("request",type=Path);q.add_argument("--out",type=Path,required=True)
@@ -115,6 +116,12 @@ def main(argv=None):
         elif args.command=="serve-grace":
             from .gateway import serve
             serve(args.root,parse(read_file(args.registry,1024*1024)),args.port);return 0
+        elif args.command=="review-proposal":
+            from .gateway import Registry,reviewed_request
+            registry=Registry(args.root,parse(read_file(args.registry,1024*1024)))
+            result=reviewed_request(registry,parse(read_file(args.proposal,65536)),args.expected_proposal_sha256)
+            with output_dir(args.out) as stage:
+                write_json(stage/"review.json",result);write_json(stage/"approved-request.json",result["request"])
         elif args.command=="serve-city":
             from .city_viewer import serve
             serve(args.tiles,args.cesium,args.port);return 0

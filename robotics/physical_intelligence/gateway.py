@@ -146,3 +146,16 @@ def serve(root, config, port):
     print("BrainSNN review gateway listening on loopback",flush=True)
     try:server.serve_forever()
     finally:server.server_close()
+
+
+def reviewed_request(registry, proposal, expected):
+    """Operator review of an exact proposal; emit a request without executing it."""
+    fields(proposal,{"schema","operation","request","evidence","approvalStatus","jobExecuted","hardwareCommandsAllowed","physicalValidated","proposalSha256"})
+    require(proposal["schema"]=="brainsnn.grace-review-proposal.v1" and proposal["proposalSha256"]==sha(expected),"Exact proposal digest required")
+    require(isinstance(proposal["evidence"],list),"Evidence list missing")
+    for row in proposal["evidence"]:fields(row,{"id","receiptSha256"})
+    regenerated=registry.propose({"schema":"brainsnn.grace-proposal.v1","operation":proposal["operation"],"evidenceIds":[r["id"] for r in proposal["evidence"]],"request":proposal["request"]})
+    require(regenerated==proposal,"Proposal or evidence changed since review")
+    return {"schema":"brainsnn.operator-review-handoff.v1","proposalSha256":expected,"operation":proposal["operation"],
+            "request":proposal["request"],"requestSha256":digest(json_bytes(proposal["request"])),"operatorReviewDeclared":True,
+            "jobExecuted":False,"hardwareCommandsAllowed":False,"physicalValidated":False}

@@ -85,7 +85,10 @@ def train(request):
            "mean":mu.tolist(),"scale":sigma.tolist(),"coefficients":coef.tolist(),
            "residualMembers":members,"provider":request["provider"],"license":request["license"],
            "trainingSha256":digest(json_bytes(request)),"automaticPromotion":False}
-    result={"model":model,"modelSha256":digest(json_bytes(model)),
+    lower=np.quantile(residual,.1,axis=0);upper=np.quantile(residual,.9,axis=0)
+    inside=(ty-tp>=lower)&(ty-tp<=upper)
+    coverage={k:float(inside[:,i].mean()) for i,k in enumerate(VARIABLES)}
+    result={"model":model,"modelSha256":digest(json_bytes(model)),"heldOutEmpiricalP10P90Coverage":coverage,
             "calibration":scores(cb,cp,cy),"heldOut":scores(tb,tp,ty),
             "split":{"training":len(x),"calibration":len(cx),"test":len(tx),"stationAndTimeDisjoint":True},
             "qualification":"learned linear residual fit; no field qualification without independently retained real inputs"}

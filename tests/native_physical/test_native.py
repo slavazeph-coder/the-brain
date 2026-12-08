@@ -99,6 +99,11 @@ class NativeContracts(unittest.TestCase):
         # Wall moved behind the camera: misses are unknown, never free.
         stopped,_=closed_loop.run_study(request,wall()-np.array([10,0,0]))
         self.assertEqual(stopped["terminal"],"sensor-unknown")
+        moving={**request,"stepSeconds":.2,"maxActorGapS":.5,"dynamicTracks":[{"id":"cart","samples":[{"timeS":0,"centre":[2.5,1.5,5],"size":[.5,3,3]},{"timeS":.4,"centre":[2.5,1.5,5],"size":[.5,3,3]},{"timeS":.8,"centre":[2.5,1.5,5],"size":[.5,3,3]}]}]}
+        dynamic,_=closed_loop.run_study(moving,wall())
+        self.assertEqual(dynamic["dynamicActors"],1);self.assertIn(dynamic["terminal"],("sensor-obstacle","dynamic-envelope-stop","dynamic-track-unknown"))
+        self.assertEqual(dynamic["steps"][0]["visibleDynamicBoxes"],1)
+        self.assertLess(dynamic["steps"][0]["nearestOpticalZM"],report["steps"][0]["nearestOpticalZM"])
         raw=c.json_bytes(report)
         req={"schema":"brainsnn.loop-gaussian-request.v1","loopReportSha256":c.digest(raw),"registrationSha256":"b"*64,"metadataSha256":"c"*64,
              "scaleBasis":"authored common local frame","frames":[{"step":1,"frameNumber":0,"frameSha256":"d"*64,"timeS":0}]}
@@ -148,6 +153,8 @@ class NativeContracts(unittest.TestCase):
                           "request":{"schema":"brainsnn.engineering-job.v1","operation":"beam-study","params":{}}}
                 p=request("/v1/proposal",proposal)
                 self.assertEqual(p["approvalStatus"],"pending-operator-review");self.assertFalse(p["jobExecuted"])
+                handoff=gateway.reviewed_request(reg,p,p["proposalSha256"]);self.assertTrue(handoff["operatorReviewDeclared"]);self.assertFalse(handoff["jobExecuted"])
+                with self.assertRaises(ValueError):gateway.reviewed_request(reg,{**p,"request":{**p["request"],"operation":"rc-step"}},p["proposalSha256"])
                 with self.assertRaises(HTTPError):request("/v1/proposal",{**proposal,"operation":"exec"})
                 with self.assertRaises(HTTPError):request("/v1/receipt/unregistered")
                 self.assertFalse((root/"engineering").exists())

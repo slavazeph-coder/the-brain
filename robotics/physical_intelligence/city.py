@@ -33,7 +33,8 @@ def connection():
 def checked_xml(path):
     from lxml import etree
     raw=read_file(path,GML_LIMIT)
-    require(not re.search(br"<!\s*(DOCTYPE|ENTITY)\b",raw,re.I),"DTD/entity declarations prohibited")
+    decoded=raw.decode("utf-8-sig",errors="strict")
+    require("\x00" not in decoded and not re.search(r"<!\s*(DOCTYPE|ENTITY)\b",decoded,re.I),"Use UTF-8 without DTD or entity declarations")
     parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False,recover=False)
     root=etree.fromstring(raw,parser)
     require(root.tag in ("{http://www.opengis.net/citygml/2.0}CityModel","{http://www.opengis.net/citygml/3.0}CityModel"),"CityGML 2.0/3.0 root required")
