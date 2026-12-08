@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4D World Replay | BrainSNN</title>
+<link rel="stylesheet" href="./world-replay.css">
+<script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+<script type="module" src="./world-replay-ui.mjs"></script></head>
+<body><main>
+<nav><a href="/world/">World Builder</a> / 4D Replay</nav>
+<header><div class="eyebrow">SOURCE-BOUND PHYSICAL INTELLIGENCE</div><h1>Replay the world in motion.</h1><p>Inspect synchronized tracks, review a timing variation, audit registration, and attach environmental context without replacing source measurements.</p></header>
+<section class="viewer-section" aria-labelledby="replay-title"><h2 id="replay-title">1 · Replay studio</h2>
+<div class="actions"><button id="example">Load authored work-zone scene</button><label class="file-label">Open registered metric replay <input id="registered" type="file" accept=".json,application/json"></label><label class="file-label">Import ROADWork4D core JSON files <input id="roadwork" type="file" multiple accept=".json,application/json"></label></div>
+<p id="source-status" role="status">Loading authored example…</p>
+<figure><canvas id="replay" aria-label="Perspective geometric replay of recorded track representations"></canvas><figcaption>Geometric visualization, not neural novel-view synthesis. Dashed edges represent interpolated display poses. Missing tracks are not inferred.</figcaption></figure>
+<div class="transport"><button id="play" disabled>Play</button><button id="restart" disabled>Restart</button><label>Camera <select id="camera"><option value="chase">Chase</option><option value="ego">Ego</option><option value="overhead">Overhead</option></select></label><label>Playback <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><output id="time">0.00 s</output></div>
+<label for="scrub">Source timeline</label><input id="scrub" type="range" min="0" max="1" value="0" step=".01" disabled>
+<div id="metrics" class="metrics" aria-label="Replay metrics"></div><p id="replay-status" class="note" role="status"></p>
+<div class="actions"><button id="audit-download" disabled>Download source and replay audit</button><button id="timing-download" disabled>Download measured presentation timing</button></div>
+</section>
+<section><h2>2 · Counterfactual timing</h2><p>Change the presentation timing of a dynamic track. The retained baseline is never modified; this is not a closed-loop simulation.</p><div class="transport"><label>Track <select id="track"></select></label><label>Offset (s) <input id="offset" type="number" min="-5" max="5" step=".25" value="-1"></label></div>
+<div class="actions"><button id="variant" disabled>Preview timing variation</button><button id="baseline" disabled>Return to baseline</button><button id="variant-download" disabled>Download variation receipt</button></div><p id="variant-status" role="status">No variation active.</p></section>
+<section><h2>3 · Reference alignment and sensor clocks</h2><p>Use explicit, independent correspondences and held-out control points. No automatic calibration or geometry mutation.</p><div class="actions"><button id="diagnostics">Run authored diagnostic example</button><label class="file-label">Alignment JSON <input id="alignment" type="file" accept=".json"></label><label class="file-label">Clock-pair JSON <input id="clock" type="file" accept=".json"></label><button id="diagnostics-download" disabled>Download report</button></div><p id="diagnostics-status" role="status">No report.</p><pre id="diagnostics-result" hidden></pre></section>
+<section><h2>4 · Environmental context</h2><p>Import an independently authorized, registered local grid with ensemble members, valid time and attribution. Authored conditions are not forecasts. Weather is descriptive evidence only and does not drive the scene.</p><div class="actions"><button id="weather-example" disabled>Load authored weather grid</button><label class="file-label">Import environmental grid <input id="weather" type="file" accept=".json,application/json"></label><button id="weather-sample" disabled>Sample current replay position</button><button id="weather-download" disabled>Download grid and sample receipt</button></div><p id="weather-status" role="status">No grid attached.</p><div id="weather-metrics" class="metrics"></div><p id="weather-note" class="note"></p></section>
+<section><h2>5 · Existing reconstruction preview</h2><p>For imported Gaussian sequences, use the existing <a href="/world/?open=open4dgs">dynamic surface preview</a>. This replay studio neither trains a neural scene nor claims calibrated novel-view rendering.</p></section>
+</main></body></html>
