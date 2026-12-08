@@ -26,6 +26,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 
+→ [Motion Lab](world-motion-lab-2026-12-06.md) — Dec 6: independent multi-arm geometric scheduling, review-only Grace handoff, motion references and native simulation export; integration and field qualification outstanding.
+
 → [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
 
 → [Impact and skill comparison](../docs/world-simulation-comparison.md) — Dec 4: exact matched nodal solver-result playback, repeatable simulation-only docking training and cross-body held-out evaluation.
