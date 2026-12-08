@@ -1,0 +1,47 @@
+name: World spatial knowledge
+on:
+  pull_request:
+    paths:
+      - 'brainsnn-r3f-app/public/world/spatial-knowledge*'
+      - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-massing-2025.geojson'
+      - 'tests/world/spatial-knowledge.test.mjs'
+      - 'tests/world/spatial_knowledge_browser_smoke.py'
+      - '.github/workflows/world-spatial-knowledge.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'brainsnn-r3f-app/public/world/spatial-knowledge*'
+      - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-massing-2025.geojson'
+      - 'tests/world/spatial-knowledge.test.mjs'
+      - 'tests/world/spatial_knowledge_browser_smoke.py'
+      - '.github/workflows/world-spatial-knowledge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd5f6820020
+        with:
+          node-version: '22'
+      - run: node --test tests/world/spatial-knowledge.test.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python -m pip install playwright==1.64.0
+      - name: Real source and query receipts, both browsers and viewport sizes
+        run: python tests/world/spatial_knowledge_browser_smoke.py
