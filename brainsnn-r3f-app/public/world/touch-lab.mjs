@@ -1,7 +1,7 @@
 import {FRAME,CAPTURE,MAX_FRAMES,normalizeProfile,calibrate,normalizeCapture,normalizeContext,appendFrame,normalizeFrame,demo,reviewAt,summarizeWindow,compareReference} from './touch-core.mjs';
-import {sha256} from './projects-sha256.mjs';
+import {health,tracks,makeBundle,verifyBundle,benchmark} from './touch-evidence.mjs';
 const $=id=>document.getElementById(id),text=(id,v)=>{$(id).textContent=v;},NS='http://www.w3.org/2000/svg';
-let capture=demo(),selected=0,playing=false,playTimer=null,port=null,reader=null,connecting=false,tarePending=false,reference=null,loadToken=0;
+let capture=demo(),healthCache=null,selected=0,playing=false,playTimer=null,port=null,reader=null,connecting=false,tarePending=false,reference=null,loadToken=0;
 const error=e=>text('status',e?.message||String(e));
 const svg=(tag,attrs)=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;};
 function list(id,values){$(id).replaceChildren(...(values.length?values:['None in this frame']).map(value=>{const li=document.createElement('li');li.textContent=value;return li;}));}
@@ -18,6 +18,7 @@ function draw(){
   text('origin',capture.origin.toUpperCase()+' · '+capture.sourceKind+' · '+p.id+' · '+p.frameId+' · clock '+capture.clockId+(port?' · LIVE CAPTURE':''));
   text('time',r?'Frame '+(selected+1)+' / '+capture.frames.length+' · '+r.observation.tMs+' ms':'No samples');text('summary',r?r.observation.contacts.length+' contact cluster(s) · '+r.observation.forceN.toFixed(2)+' N observed estimate · '+r.observation.unknown+' invalid taxels · '+r.observation.state:'Load a capture or connect a calibrated sensor.');
   text('quality',r?r.qualification+' Unloaded check: '+r.unloadedCheck+'.':'No observations.');
+  if(!port){if(!healthCache||healthCache.capture!==capture||healthCache.length!==capture.frames.length)healthCache={capture,length:capture.frames.length,report:health(capture)};const h=healthCache.report;text('health',h.sampleCount+' frames · '+(h.observedRateHz===null?'rate unavailable':h.observedRateHz.toFixed(1)+' Hz')+' · '+h.gaps+' timing gaps · '+h.missingTaxelSamples+' missing / '+h.saturatedTaxelSamples+' saturated samples. Interval is not end-to-end latency.');}else text('health','Capture health calculated when recording stops.');
   const map=$('map');map.replaceChildren(svg('rect',{x:24,y:24,width:432,height:282,rx:18,fill:'none',stroke:'#91a49a','stroke-dasharray':'5 5'}));
   points.map((v,i)=>({v,i})).sort((a,b)=>a.v[2]-b.v[2]).forEach(({v,i})=>{const [x,y]=screen(v),row=rows[i],color=!row?'#8e9b96':row.forceN===null?'#be493e':row.active?(row.forceN>5?'#d68428':'#078a76'):'#a3ada8';const c=svg('circle',{cx:x,cy:y,r:row?.active?10+Math.min(8,row.forceN):7,fill:color,stroke:'#213430','stroke-width':1});const title=svg('title',{});title.textContent=p.taxels[i].id+' '+(row?.forceN==null?'unknown':row.forceN.toFixed(2)+' N');c.append(title);map.append(c);});
   for(const contact of r?.observation.contacts??[]){const [x,y]=screen(project(contact.centroidM));map.append(svg('circle',{cx:x,cy:y,r:22,fill:'none',stroke:'#07584b','stroke-width':2,'stroke-dasharray':'4 4'}));}
@@ -29,7 +30,7 @@ function replace(value){stopReplay();capture=normalizeCapture(value);selected=0;
 async function readFile(input){const file=input.files?.[0];if(!file)throw Error('Choose a file.');if(file.size>8*1024*1024)throw Error('File exceeds 8 MiB.');return JSON.parse(await file.text());}
 function importFile(id,apply){$(id).addEventListener('change',async()=>{const token=++loadToken;try{const value=await readFile($(id));if(token!==loadToken||port||connecting)return;apply(value);text('status','File accepted.');}catch(e){if(token===loadToken)error(e);}finally{$(id).value='';}});}
 $('demo').onclick=()=>{++loadToken;replace(demo());text('status','Authored simulation loaded.');};
-importFile('capture',v=>replace(v));
+importFile('capture',v=>{if(v?.bundleSchema==='brainsnn-touch-bundle/v1'){const checked=verifyBundle(v);replace(checked.capture);selected=checked.review.selectedIndex;draw();}else replace(v);});
 importFile('profile',v=>{const p=v.schema==='brainsnn-tactile-calibration/v1'?calibrate(v):normalizeProfile(v);replace({schema:CAPTURE,origin:p.origin,sourceKind:'file',clockId:'profile-clock',profile:p,frames:[],unloaded:null,context:null});});
 importFile('context',v=>{const ctx=normalizeContext(v,capture.profile,capture.clockId);capture={...capture,context:ctx};draw();});
 importFile('reference',v=>{reference=v;text('comparison','Reference loaded; validated against protocol when compared.');});
@@ -37,7 +38,9 @@ $('compare').onclick=()=>{try{const feature=summarizeWindow(capture,$('window-st
 $('rotation').oninput=draw;$('timeline').oninput=()=>{stopReplay();selected=Number($('timeline').value);draw();};
 $('play').onclick=()=>{if(playing){stopReplay();return;}if(!capture.frames.length)return;if(selected===capture.frames.length-1)selected=0;playing=true;$('play').textContent='Pause replay';const tick=()=>{draw();if(!playing||selected>=capture.frames.length-1){stopReplay();return;}const delay=Math.max(10,Math.min(1000,capture.frames[selected+1].tMs-capture.frames[selected].tMs));playTimer=setTimeout(()=>{selected++;tick();},delay);};tick();};
 $('export').onclick=()=>{try{download('brainsnn-touch-capture.json',normalizeCapture(capture));}catch(e){error(e);}};
-$('grace').onclick=()=>{try{const c=normalizeCapture(capture),raw=JSON.stringify(c),digest=Array.from(sha256(new TextEncoder().encode(raw)),b=>b.toString(16).padStart(2,'0')).join('');download('brainsnn-touch-review.json',{...reviewAt(c,selected),captureSha256:digest,canonicalization:'normalized-capture-json-v1',motionLab:{origin:c.origin,robotId:c.profile.robotId,bodyFrame:c.profile.frameId,contactCentroidsM:reviewAt(c,selected).observation.contacts.map(x=>x.centroidM),dispatchAllowed:false}});}catch(e){error(e);}};
+$('grace').onclick=()=>{try{download('brainsnn-touch-review.json',makeBundle(capture,selected));}catch(e){error(e);}};
+$('track').onclick=()=>{try{const t=tracks(capture,$('window-start').valueAsNumber,$('window-end').valueAsNumber);text('tracks',t.tracks.length+' observed tracks. Gaps and ambiguous splits are not bridged.');download('brainsnn-touch-tracks.json',t);}catch(e){text('tracks',e.message);}};
+$('benchmark').onclick=()=>{try{const b=benchmark();text('benchmark-result',b.passed+'/'+b.total+' authored cases passed. p95 computation '+b.p95ComputeMs.toFixed(3)+' ms (not acquisition-to-render).');download('brainsnn-touch-benchmark.json',b);}catch(e){text('benchmark-result',e.message);}};
 $('tare').onclick=()=>{if(!port||tarePending)return;const prompt=capture.frames.length?'Confirm the skin is physically unloaded. The next valid frame starts a new capture, replacing the previous samples. Export them first if needed.':'Confirm the skin is physically unloaded. The next valid frame is retained as a declared baseline check.';if(!confirm(prompt))return;tarePending=true;text('status','Waiting for the next valid unloaded frame.');controls();};
 async function closePort(){if(!port)return;const current=port;connecting=true;port=null;tarePending=false;controls();try{await reader?.cancel();}catch{}return current;}
 $('stop').onclick=()=>{void closePort();};

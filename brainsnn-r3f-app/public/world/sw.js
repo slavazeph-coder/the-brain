@@ -25,7 +25,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './skill-training.html', './skill-training.css', './skill-training-data.mjs', './skill-training-ui.mjs', './skill-training-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
   './factory-line.html', './factory-line.css', './factory-line.mjs', './factory-oip.mjs',
-  './touch-lab.html', './touch-lab.css', './touch-lab.mjs', './touch-core.mjs',
+  './touch-lab.html', './touch-lab.css', './touch-lab.mjs', './touch-core.mjs', './touch-evidence.mjs', './touch-review-tools.mjs',
   './refill-bay.html', './robot-handshake/refill.css', './robot-handshake/refill-ui.mjs', './robot-handshake/refill-policy.mjs', './robot-handshake/refill-trials.mjs', './robot-handshake/refill-handoff.mjs',
   './shelf-inventory.html', './shelf-inventory.css', './shelf-inventory-ui.mjs', './shelf-inventory-data.mjs', './shelf-barcode.mjs', './shelf-panorama.mjs', './shelf-route.mjs', './fixtures/shelf-inventory-example.svg',
   './camera-capture-support.mjs', './camera-capture-support-ui.mjs',

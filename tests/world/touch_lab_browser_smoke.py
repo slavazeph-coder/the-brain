@@ -20,6 +20,14 @@ def exercise(browser, origin, width):
         with page.expect_download() as d:page.locator("#grace").click()
         result=json.loads(d.value.path().read_text())
         assert result["mode"]=="review-only" and result["motionLab"]["dispatchAllowed"] is False and len(result["captureSha256"])==64
+        assert result["bundleSchema"]=="brainsnn-touch-bundle/v1"
+        page.locator("#capture").set_input_files({"name":"bundle.json","mimeType":"application/json","buffer":json.dumps(result).encode()})
+        expect(page.locator("#status")).to_contain_text("File accepted")
+        expect(page.locator("#summary")).to_contain_text("2 invalid taxels")
+        page.locator("#capture").set_input_files({"name":"altered.json","mimeType":"application/json","buffer":json.dumps(dict(result,mode="dispatch")).encode()})
+        expect(page.locator("#status")).to_contain_text("Review differs")
+        with page.expect_download() as d:page.locator("#benchmark").click()
+        assert json.loads(d.value.path().read_text())["passed"]==48
         with page.expect_download() as d:page.locator("#export").click()
         raw=json.loads(d.value.path().read_text())
         page.locator("#capture").set_input_files({"name":"replay.json","mimeType":"application/json","buffer":json.dumps(raw).encode()})

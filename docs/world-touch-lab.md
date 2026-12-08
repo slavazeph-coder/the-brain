@@ -26,3 +26,6 @@ Open `/world/?open=touch-lab` or `/world/touch-lab.html`. This is a review-only 
 - Benchmark target, not result: p95 visualization update latency <=50 ms on chosen hardware, report acquisition-to-render separately from display; report dropped/reordered/invalid frames and clocks. Hardware timestamp synchronization, real 3D shell registration, shear/temperature compensation and vendor-specific ROS drivers require bench work.
 - Reference classification: independent held-out labels, fixed acquisition protocol and explicit abstention; report coverage, accuracy and false claims. A force pattern alone cannot establish slip, texture, stiffness, material or safety.
 - Protect real robots with independent local safety controllers. No auto-dispatch, fleet command, force limit certification or safety approvals.
+
+## Qualification and portable receipt
+The review embeds normalized source capture JSON and SHA-256. Import rederives every field and refuses mismatches; this is not device authentication. Tracks continue only across complete, adjacent frames and mutually unique overlapping groups. Splits, merges, gaps and unknown readings break tracks. Health reports sample intervals and faults. The 48-case authored benchmark reports compute time only. Grace and Motion Lab receivers are separately reviewed; no automatic dispatch or world registration claim.
