@@ -73,6 +73,10 @@ def main():
                         frame.locator('#intent-object').select_option('storage')
                         frame.locator('#intent-x').fill('15.5')
                         frame.locator('#intent-z').fill('4')
+                        # The preceding gate now reaches the correct live map. The destination
+                        # controls are in a collapsed native disclosure; exercise the real UI.
+                        frame.get_by_text('Robot and destination', exact=True).click()
+                        expect(frame.locator('#intent-gx')).to_be_visible()
                         frame.locator('#intent-gx').fill('2')
                         frame.locator('#intent-gz').fill('4')
                         frame.locator('#intent-text').fill('Move storage for review.')
