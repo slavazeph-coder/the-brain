@@ -161,12 +161,16 @@ export function laneCentreDistance(position,lanes){
 }
 function percentile(values,p){if(!values.length)return null;const v=[...values].sort((a,b)=>a-b);return v[Math.min(v.length-1,Math.ceil(p*v.length)-1)];}
 export function auditScene(scene){
-  const gaps=scene.ego.slice(1).map((p,i)=>p.t-scene.ego[i].t),dist=scene.ego.map(e=>laneCentreDistance(e.position,scene.lanes)).filter(x=>x!==null);
+  const gaps=scene.ego.slice(1).map((p,i)=>p.t-scene.ego[i].t);
+  const segments=scene.lanes.reduce((sum,row)=>sum+row.length-1,0),budget=2000000;
+  const stride=Math.max(1,Math.ceil(scene.ego.length*Math.max(1,segments)/budget));
+  const sampled=scene.ego.filter((_,i)=>i%stride===0||i===scene.ego.length-1);
+  const dist=sampled.map(e=>laneCentreDistance(e.position,scene.lanes)).filter(x=>x!==null);
   let missingIntervals=0,sourceSamples=0;for(const tr of scene.tracks){sourceSamples+=tr.samples.length;for(let i=1;i<tr.samples.length;i++)if(tr.samples[i].t-tr.samples[i-1].t>scene.maxGapS+1e-9)missingIntervals++;}
   let distance=0;for(let i=1;i<scene.ego.length;i++)distance+=Math.hypot(...scene.ego[i].position.map((v,j)=>v-scene.ego[i-1].position[j]));
   return {schema:'brainsnn.replay-audit.v1',durationS:scene.duration,egoSamples:scene.ego.length,trackCount:scene.tracks.length,objectSamples:sourceSamples,
     egoGapCount:gaps.filter(x=>x>scene.maxGapS+1e-9).length,missingTrackIntervals:missingIntervals,egoDistanceM:distance,
-    laneCentreDistanceM:{sampleCount:dist.length,p50:percentile(dist,.5),p95:percentile(dist,.95),max:dist.length?Math.max(...dist):null},
+    laneCentreDistanceM:{sampleCount:dist.length,eligibleEgoSamples:scene.ego.length,sampleStride:stride,p50:percentile(dist,.5),p95:percentile(dist,.95),max:dist.length?Math.max(...dist):null},
     sourceProvenance:scene.provenance,sources:scene.sources,limits:['Lane-centre distance is not lane occupancy or safety.','No continuous collision, closed-loop simulator, physical or novel-view qualification.','Interpolation is display-only; no synthesized measurements.'],physicalValidated:false,hardwareCommandsAllowed:false};
 }
 /** Separate camera rig: critically damped-like exponential following. Never modifies replay coordinates. */
@@ -185,7 +189,7 @@ export function smoothCamera(previous,target,dt,halfLife=.14){
   return {eye:lerp(previous.eye,target.eye,a),target:lerp(previous.target,target.target,a)};
 }
 export function frameTiming(samples){
-  const intervals=samples.filter(v=>Number.isFinite(v)&&v>0&&v<1000);
+  const intervals=samples.filter(v=>Number.isFinite(v)&&v>0);
   const average=intervals.length?intervals.reduce((s,v)=>s+v,0)/intervals.length:null;
-  return {count:intervals.length,meanFps:average?1000/average:null,p95IntervalMs:percentile(intervals,.95),over33Ms:intervals.filter(v=>v>33.34).length};
+  return {count:intervals.length,meanFps:average?1000/average:null,p95IntervalMs:percentile(intervals,.95),over33Ms:intervals.filter(v=>v>33.34).length,over1000Ms:intervals.filter(v=>v>=1000).length};
 }
