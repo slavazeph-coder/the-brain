@@ -29,3 +29,5 @@ Open `/world/?open=touch-lab` or `/world/touch-lab.html`. This is a review-only 
 
 ## Qualification and portable receipt
 The review embeds normalized source capture JSON and SHA-256. Import rederives every field and refuses mismatches; this is not device authentication. Tracks continue only across complete, adjacent frames and mutually unique overlapping groups. Splits, merges, gaps and unknown readings break tracks. Health reports sample intervals and faults. The 48-case authored benchmark reports compute time only. Grace and Motion Lab receivers are separately reviewed; no automatic dispatch or world registration claim.
+
+See [field qualification and held-out learning protocol](world-touch-field-qualification.md) for the new offline benchmark, registration and reference-model CLI. The separate Grace receiver is implemented in XIO-CO PR #69; deployment is a distinct release gate.
