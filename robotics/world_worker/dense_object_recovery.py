@@ -150,8 +150,9 @@ def consolidate(candidates):
 
 def recover(image, detect, *, tile=512, overlap=.2, max_calls=32,
             pixel_budget=32_000_000, policy="coverage", labels=None):
-    image=image.convert("RGB")
     w,h=image.size
+    require(1<=w*h<=MAX_PIXELS and max(w,h)<=8192,'Raster exceeds review limit.')
+    image=image.convert("RGB")
     plan=windows(image,tile,overlap,max_calls,pixel_budget,policy)
     selected=None if labels is None else {x.casefold() for x in labels}
     candidates=[];retained_pixels=0;attempts=0;calls=[]

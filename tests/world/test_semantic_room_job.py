@@ -80,3 +80,17 @@ def test_manifest_selects_exact_frame_ids_and_encodes_row_major_runs(tmp_path):
     with pytest.raises(FileExistsError):
         frame_mask_source.generate_manifest(job,out,producer='authored',detect=detect,frame_ids=ids)
     assert before == out.read_bytes()
+
+
+def test_opt_in_dense_masks_keep_original_fusion_and_evidence(tmp_path,monkeypatch):
+    body,detect,out=setup_room(tmp_path)
+    monkeypatch.setattr(semantic_room_job.instance_mask_detector,'scored_detector',
+                        lambda *a,**kw: lambda image: ((label,.9,pixels) for label,pixels in detect(image)))
+    result=semantic_room_job.run(body,None,small_objects=True,calls=1)
+    assert [v['pointIndices'] for v in result['instances']]==[[0,1,2],[3,4,5]]
+    dense=json.loads((out/'dense-object-evidence.json').read_bytes())
+    assert dense['schema']=='brainsnn.dense-object-evidence.v1'
+    gap=json.loads((out/'object-recovery-review.json').read_bytes())
+    assert gap['denseSha256']==sha256((out/'dense-object-evidence.json').read_bytes()).hexdigest()
+    assert gap['maskSha256']==result['maskInput']['sha256']
+    assert gap['dispatchAllowed'] is False

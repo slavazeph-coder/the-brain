@@ -18,6 +18,7 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 export const siteTools = [
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
   tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
+  tool('dense-object-review', 'capture', 'Inspect small and crowded objects', 'Review source-bound high-resolution crop evidence and unresolved 2-D proposals.', '/world/dense-object-review.html', 'Authored example'),
   tool('spatial-refine', 'capture', 'Refine camera poses', 'Compare fixed relative measurements, iterative pose refinement and independent held-out links.', '/world/spatial-refine.html', 'Authored example'),
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
   // The game's rooms are BrainSNN World maps: "Open this room in the Workspace" makes one the space every tool uses.

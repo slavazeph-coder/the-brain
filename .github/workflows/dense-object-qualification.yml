@@ -29,6 +29,7 @@ jobs:
           node-version: 22
       - run: python -m pip install numpy==2.2.6 Pillow==13.0.0 opencv-python-headless==4.12.0.88 pytest==9.1.1
       - run: python -m pytest -q tests/world/test_dense_objects.py tests/world/test_semantic_instances.py tests/world/test_semantic_room_job.py
+      - run: node --test tests/world/dense-object-review.test.mjs
       - run: |
           mkdir -p output/dense-objects
           python -m scripts.world_dense_objects.authored_benchmark output/dense-objects/fixture-results.json
