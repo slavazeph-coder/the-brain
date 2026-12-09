@@ -30,3 +30,13 @@ test('map reference keeps unknowns blocked and refuses unreviewed geometry',()=>
  const world={schema:'brainsnn.world.v1',name:'Reviewed sample',width:20,depth:12,provenance:'observed',scaleReviewed:true,mapReviewed:true,objects:[{id:'unknown',name:'unknown area',x:2.1,z:2.2,w:1,d:1,h:1,kind:'unknown'}],start:{x:1,z:1}};
  const t=mapTemplate(world,2);assert.equal(t.blocks[0].kind,'unknown');assert.equal(t.blocks[0].x,1);assert.equal(t.blocks[0].w,1);assert.equal(t.dispatchAllowed,false);assert.equal(t.sourceMapSha256.length,64);assert.throws(()=>mapTemplate({...world,mapReviewed:false},2),/Review obstacles/);
 });
+
+test('independent replay detects forged move records and capacity overloads stay unqualified',()=>{
+ const p=M.example(),r=E.run(p,{trials:60,seeds:[11]});
+ const c=r.candidates.find(x=>x.feasible);assert.ok(c);assert.equal(c.relocationReplay.valid,true);
+ assert.equal(E.verifyMoveSequence(p,c.assignment,c.relocation).valid,true);
+ const altered=structuredClone(c.relocation);altered.steps[0].cost+=1;assert.equal(E.verifyMoveSequence(p,c.assignment,altered).valid,false);
+ assert.equal(c.productDistances.reduce((n,x)=>n+x.annualLoadedM,0),c.normal.annualLoadedM);
+ assert.equal(c.productDistances.reduce((n,x)=>n+x.deltaAnnualLoadedM,0),c.normal.annualLoadedM-r.baseline.normal.annualLoadedM);
+ const over=E.run({...p,machines:p.machines.map(m=>({...m,availableMinutes:100}))},{trials:30,seeds:[11]});assert.equal(over.baseline.capacityWithinDemand,false);assert.ok(over.candidates.every(x=>!x.feasible));assert.ok(over.candidates.some(x=>x.layoutFeasible));
+});

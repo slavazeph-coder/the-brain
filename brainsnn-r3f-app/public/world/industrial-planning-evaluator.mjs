@@ -80,6 +80,33 @@ const evaluator=(function independentEvaluator(model){
   const lead=finished.map(x=>x.leadMinutes).sort((a,b)=>a-b),mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
   return {batches:finished.length,loadedM:loaded,emptyM:empty,transportMoves:transport,meanLeadMinutes:mean(lead),p95LeadMinutes:lead[Math.ceil(.95*lead.length)-1],machineWaitMinutes:processWait,forkliftWaitMinutes:truckWait,lastCompletionMinutes:Math.max(...finished.map(x=>x.done))};
  }
+ function verifyMoveSequence(p,target,plan){
+  try{
+   check(plan.complete===true&&Array.isArray(plan.steps)&&plan.steps.length<=p.machines.length*3,"No complete bounded relocation sequence.");
+   const state=model.baseline(p),slots=new Map(p.slots.map(s=>[s.id,s]));let cost=0,hours=0;
+   for(const step of plan.steps){
+    const m=p.machines.find(x=>x.id===step.machine),to=slots.get(step.to),from=slots.get(step.from);
+    check(m&&from&&to&&!m.fixed&&state[m.id]===step.from&&!Object.values(state).includes(step.to),"Move replay has stale or occupied slot.");
+    const department=p.departments.find(x=>x.id===m.department),running=p.machines.filter(x=>x.department===m.department).length-1;
+    check(running>=department.minRunning&&m.w<=to.w&&m.d<=to.d,"Move replay violates declared fit or continuity.");
+    check(typeof step.temporary==="boolean"&&(!step.temporary?target[m.id]===step.to:!Object.values(target).includes(step.to)&&!model.overlap(to,p.reserve)),"Invalid staging or destination.");
+    const distance=grid(p,state,false).dist(from.dock,to.dock);
+    check(distance!==null&&distance===step.accessDistanceM&&step.cost===m.moveCost&&step.downtimeHours===m.moveHours&&step.departmentRunning===running,"Move receipt values differ from the declared inputs.");
+    cost+=m.moveCost;hours+=m.moveHours;check(cost<=p.moveBudget,"Move budget exceeded.");
+    state[m.id]=step.to;validateAssignment(p,state,false);check(routes(p,state,false).connected,"Intermediate access disconnected.");
+   }
+   check(p.machines.every(m=>state[m.id]===target[m.id])&&cost===plan.cost&&hours===plan.downtimeMachineHours,"Move replay differs from final assignment or totals.");
+   return {valid:true,reason:null};
+  }catch(err){return {valid:false,reason:err.message};}
+ }
+ function productDistances(p,normal){
+  const by=new Map(normal.rows.map(x=>[x.from+"|"+x.to,x.distanceM]));
+  return p.products.map(product=>{let perBatch=0;
+   for(let i=1;i<product.route.length;i++){const v=by.get(product.route[i-1].machine+"|"+product.route[i].machine);if(v===null||v===undefined){perBatch=null;break;}perBatch+=v;}
+   const annualTrips=Math.ceil(product.annualUnits/product.batchUnits);
+   return {product:product.id,label:product.label,annualTrips,perBatchM:perBatch,annualLoadedM:perBatch===null?null:perBatch*annualTrips};
+  });
+ }
  function evaluate(input,proposal,orders){
   const p=model.normalize(input),a=proposal.assignment,isBase=proposal.id==="baseline";validateAssignment(p,a,!isBase);
   const normal=routes(p,a,!isBase),resilience=p.disruptions.map(s=>{const r=routes(p,a,!isBase,s.blocks);return {id:s.id,label:s.label,connected:r.connected,annualLoadedM:r.annualLoadedM,missing:r.missing};});
@@ -92,7 +119,11 @@ const evaluator=(function independentEvaluator(model){
   if(!relocation.complete)warnings.push(relocation.reason);
   for(const s of resilience)if(!s.connected)warnings.push("Declared obstruction disconnects layout: "+s.label);
   for(const m of model.capacity(p))if(m.overloaded)warnings.push("Annual workload exceeds entered capacity at "+m.machine);
-  return {id:proposal.id,strategy:proposal.strategy,assignment:a,normal,resilience,relocation,freeReserveM2:freeArea,simulation:aggregate,seedResults:valid?simulations:[],warnings,feasible:normal.connected&&relocation.complete&&valid,safetyCertified:false,dispatchAllowed:false};
+  const relocationReplay=isBase?{valid:true,reason:null}:verifyMoveSequence(p,a,relocation);
+  if(relocation.complete&&!relocationReplay.valid)warnings.push("Relocation replay rejected: "+relocationReplay.reason);
+  const layoutFeasible=normal.connected&&relocation.complete&&relocationReplay.valid&&valid;
+  const capacityWithinDemand=model.capacity(p).every(m=>!m.overloaded);
+  return {id:proposal.id,strategy:proposal.strategy,assignment:a,normal,resilience,relocation,relocationReplay,productDistances:productDistances(p,normal),freeReserveM2:freeArea,simulation:aggregate,seedResults:valid?simulations:[],warnings,layoutFeasible,capacityWithinDemand,feasible:layoutFeasible&&capacityWithinDemand,safetyCertified:false,dispatchAllowed:false};
  }
  function run(input,{seed=17,trials=800,seeds=[11,23,37,53,79]}={}){
   const p=model.normalize(input);check(Array.isArray(seeds)&&seeds.length>=1&&seeds.length<=8&&seeds.every(s=>Number.isSafeInteger(s)&&s>=0&&s<=2147483647)&&new Set(seeds).size===seeds.length,"Invalid fixed evaluation seeds.");
@@ -100,11 +131,16 @@ const evaluator=(function independentEvaluator(model){
   const orders=seeds.map(s=>frozenOrders(p,s));const proposals=model.candidates(p,seed,trials);
   const baseline=evaluate(p,{id:"baseline",strategy:"as-is",assignment:model.baseline(p)},orders);
   const candidates=proposals.map(a=>evaluate(p,a,orders));
+  const byProduct=new Map(baseline.productDistances.map(x=>[x.product,x.annualLoadedM]));
+  for(const c of [baseline,...candidates]){
+   c.productDistances=c.productDistances.map(x=>{const before=byProduct.get(x.product),delta=before===null||x.annualLoadedM===null?null:x.annualLoadedM-before;return {...x,baselineAnnualLoadedM:before,deltaAnnualLoadedM:delta};});
+   for(const x of c.productDistances)if(x.deltaAnnualLoadedM>0)c.warnings.push("Annual loaded travel increases for "+x.label+" by "+(x.deltaAnnualLoadedM/1000).toFixed(1)+" km.");
+  }
   const feasible=candidates.filter(x=>x.feasible);
   const dominates=(a,b)=>a.normal.annualLoadedM<=b.normal.annualLoadedM&&a.relocation.cost<=b.relocation.cost&&a.resilience.filter(x=>!x.connected).length<=b.resilience.filter(x=>!x.connected).length&&(a.normal.annualLoadedM<b.normal.annualLoadedM||a.relocation.cost<b.relocation.cost||a.resilience.filter(x=>!x.connected).length<b.resilience.filter(x=>!x.connected).length);
   const frontier=feasible.filter(a=>!feasible.some(b=>b!==a&&dominates(b,a))).map(x=>x.id);
   return {schema:"brainsnn.industrial-study/v1",origin:p.origin,options:{seed,trials,seeds},baseline,candidates,frontier,capacity:model.capacity(p),flow:model.flow(p),reserveTargetM2:p.reserve.w*p.reserve.d*p.cellM*p.cellM,orders,qualification:"Independent fixed-order finite batch/grid simulation of declared assumptions. Not surveyed layout, throughput forecast, certified circulation or physical relocation approval.",physicalValidated:false,dispatchAllowed:false};
  }
- return {grid,routes,validateAssignment,movePlan,frozenOrders,simulate,evaluate,run};
+ return {grid,routes,validateAssignment,movePlan,verifyMoveSequence,productDistances,frozenOrders,simulate,evaluate,run};
 })(model);
-export const {grid,routes,validateAssignment,movePlan,frozenOrders,simulate,evaluate,run}=evaluator;
+export const {grid,routes,validateAssignment,movePlan,verifyMoveSequence,productDistances,frozenOrders,simulate,evaluate,run}=evaluator;
