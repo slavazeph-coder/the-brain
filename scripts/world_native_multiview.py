@@ -230,11 +230,33 @@ def pose(job,out):
     require(sha(checkpoint)==job["checkpointSha256"] and sha(config)==job["configSha256"], "pose asset changed")
     return dict(schema="brainsnn.native-rtmw.v1",cameraId=c["cameraId"],sourceSha256=c["sourceSha256"],configSha256=job["configSha256"],checkpointSha256=job["checkpointSha256"],device=device,runtime={"torch":torch.__version__,"mmpose":version("mmpose")},frames=rows,limits=["Single consenting subject only; no detection, cross-person association or identification."])
 
+def lidar_points(path):
+    import numpy as np
+    path=Path(path)
+    require(path.stat().st_size<=256*1024*1024,"registered LiDAR cloud exceeds budget")
+    if path.suffix.lower()==".npy":
+        points=np.load(path,allow_pickle=False,mmap_mode="r")
+    elif path.suffix.lower()==".ply":
+        from plyfile import PlyData
+        vertices=PlyData.read(str(path),mmap="r")["vertex"]
+        require(4<=vertices.count<=2_000_000,"LiDAR vertex budget")
+        points=np.column_stack([vertices[k] for k in ("x","y","z")])
+    else:
+        raise ValueError("registered metric PLY or Nx3 NPY point cloud required")
+    require(points.ndim==2 and points.shape[1]==3 and 4<=len(points)<=2_000_000 and np.isfinite(points).all() and np.max(np.abs(points))<=10000,"invalid registered point cloud")
+    return points
+
 def calibrate(job,out):
     import cv2
     import numpy as np
     authorization(job)
     room = checked(job["lidar"],job["roomSha256"])
+    from scipy.spatial import cKDTree
+    cloud=lidar_points(room)
+    tree=cKDTree(cloud)
+    anchor_gate=float(job.get("anchorToleranceM",.04))
+    require(.005<=anchor_gate<=.15,"invalid LiDAR anchor gate")
+    anchor_errors=[]
     survey = read(checked(job["survey"],job["surveySha256"]))
     require(survey.get("frame")=="right-handed-y-up-local-m" and survey.get("roomSha256")==job["roomSha256"], "registered metric LiDAR survey required")
     c,root = capture(job["capture"])
@@ -252,6 +274,9 @@ def calibrate(job,out):
             continue
         xyz=np.asarray(marker["cornersM"],dtype=np.float64)
         require(xyz.shape==(4,3) and np.isfinite(xyz).all() and np.max(np.abs(xyz))<10000, "invalid survey corners")
+        distance,_=tree.query(xyz,k=1)
+        require(np.all(distance<=anchor_gate),"surveyed marker corner lacks nearby registered LiDAR return")
+        anchor_errors.extend(distance.tolist())
         require(marker["role"] in ("fit","holdout"), "explicit survey split required")
         a,b=(X,Y) if marker["role"]=="fit" else (H,J)
         a.extend(xyz);b.extend(corners2.reshape(4,2));marker_ids.add(int(marker_id))
@@ -276,7 +301,7 @@ def calibrate(job,out):
     offset=float(job["offsetS"])
     require(math.isfinite(offset) and abs(offset)<=30,"invalid reviewed offset")
     cam=dict(id=c["cameraId"],sourceSha256=c["sourceSha256"],width=f["width"],height=f["height"],fx=fx,fy=fy,cx=cx,cy=cy,centreM=(-R.T@tv).ravel().tolist(),cameraToWorldRotation=R.T.tolist(),offsetS=offset,lens="undistorted-pinhole")
-    return dict(schema="brainsnn.native-calibration.v1",camera=cam,roomSha256=job["roomSha256"],surveySha256=job["surveySha256"],frameSha256=f["frameSha256"],fitPx=fit.tolist(),holdoutPx=hold.tolist(),holdoutP95Px=p95,passed=p95<=gate and float(np.percentile(fit[ix],95))<=gate,detectedMarkerIds=sorted(marker_ids),limits=["Automatically detected surveyed fiducials and extrinsic pose only. Intrinsics and LiDAR survey supplied, not markerless calibration or independent survey validation."])
+    return dict(schema="brainsnn.native-calibration.v1",camera=cam,roomSha256=job["roomSha256"],surveySha256=job["surveySha256"],frameSha256=f["frameSha256"],fitPx=fit.tolist(),holdoutPx=hold.tolist(),holdoutP95Px=p95,passed=p95<=gate and float(np.percentile(fit[ix],95))<=gate,detectedMarkerIds=sorted(marker_ids),lidarPointCount=len(cloud),anchorNearestP95M=float(np.percentile(anchor_errors,95)),anchorToleranceM=anchor_gate,limits=["Automatically detected surveyed fiducials and extrinsic pose with registered cloud proximity checks. Intrinsics and fiducial correspondences supplied, not markerless calibration or independent survey validation."])
 
 def texture(job,out):
     import cv2
