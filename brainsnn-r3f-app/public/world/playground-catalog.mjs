@@ -29,6 +29,7 @@ export const siteTools = [
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),
   tool('motion-lab', 'robot', 'Coordinate multiple robot arms', 'Compare simultaneous and staggered joint trajectories, inspect conflicts and export simulation-only evidence.', '/world/motion-lab.html', 'Authored example · local'),
+  tool('multiview-lab', 'robot', 'Reconstruct synchronized camera views', 'Review authorized local recordings, calibrated metric correspondences, held-out reprojection, audio clock alignment and explicit mask evidence.', '/world/multiview-lab.html', 'Local evidence · authored example'),
   tool('world-replay', 'robot', 'Replay a world in motion', 'Review timestamped metric tracks with cinematic cameras, reference alignment, environmental evidence and hypothetical variations.', '/world/world-replay.html', 'Local source · authored example'),
   // Organization: access, the audit log and deletion (platform/platform-organization.mjs), and the trust page.
   tool('team-and-audit', 'share', 'Team, access and audit log', 'See who can reach your workspace and what changed, download the log, or delete a project.', '/platform/#/team', 'No key needed'),
