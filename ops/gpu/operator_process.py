@@ -41,13 +41,45 @@ def artifact_budget(root, *, max_file_bytes=512 * 1024**2, max_total_bytes=8 * 1
     return {"files": count, "directories": directories, "bytes": total}
 
 
+def _live_group_members(group):
+    """Linux procfs snapshot of live members of our original session/process group.
+
+    A successful wait for the leader does not wait for its orphaned workers.
+    Read each stat once, since the kernel may reap a task during enumeration.
+    This is a bounded operator cleanup check, not a hostile-code sandbox.
+    """
+    require(Path("/proc/self/stat").is_file(), "Linux procfs is required for group cleanup.")
+    members = []
+    with os.scandir("/proc") as entries:
+        for entry in entries:
+            if not entry.name.isdecimal():
+                continue
+            try:
+                fields = (Path(entry.path) / "stat").read_text().rsplit(") ", 1)[1].split()
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                continue
+            # stat fields after comm: state, ppid, pgrp, session.
+            if int(fields[2]) == group and int(fields[3]) == group and fields[0] not in ("Z", "X"):
+                members.append(int(entry.name))
+    return members
+
+
 def _stop_group(process):
-    # A child may exit before its workers. Always signal the original group too.
+    # A child may exit before its workers. Signal the owned group and verify
+    # non-zombie descendants actually stopped before returning success.
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
     process.wait(timeout=5)
+    deadline = time.monotonic() + 2
+    while True:
+        members = _live_group_members(process.pid)
+        if not members:
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Owned process-group cleanup could not be verified.")
+        time.sleep(0.01)
 
 
 def _child_limits(max_file_bytes):
@@ -87,6 +119,7 @@ def _command(args, cwd, timeout, env=None, *, log_path, artifact_root=None,
     report = {"log": "logs/" + log_path.name, "timeoutSeconds": timeout,
               "completed": False, "exitCode": None}
     process = None
+    group_stopped = False
     failure = None
     log_bytes = 0
     created_log = False
@@ -123,8 +156,9 @@ def _command(args, cwd, timeout, env=None, *, log_path, artifact_root=None,
                     artifact_budget(artifact_root, max_file_bytes=max_file_bytes, max_total_bytes=max_total_bytes, max_files=max_files)
                     next_budget = now + 0.25
                 # Detached work within this process group must not outlive its leader.
-                if process.poll() is not None:
+                if process.poll() is not None and not group_stopped:
                     _stop_group(process)
+                    group_stopped = True
                 for key, _ in selector.select(min(0.1, max(0, timeout - (now - started)))):
                     chunk = os.read(key.fileobj.fileno(), 65536)
                     if not chunk:
@@ -144,10 +178,18 @@ def _command(args, cwd, timeout, env=None, *, log_path, artifact_root=None,
         failure = error
     finally:
         if process is not None:
-            _stop_group(process)
-            if process.stdout is not None:
-                process.stdout.close()
-            report["exitCode"] = process.returncode
+            try:
+                if not group_stopped:
+                    _stop_group(process)
+            except BaseException as cleanup_error:
+                report["completed"] = False
+                report["cleanupFailure"] = str(cleanup_error)
+                if failure is None:
+                    failure = cleanup_error
+            finally:
+                if process.stdout is not None:
+                    process.stdout.close()
+                report["exitCode"] = process.returncode
         report["elapsedSeconds"] = round(time.monotonic() - started, 6)
         report["peakObservedProcessRssBytes"] = peak_observed_rss
         if created_log and log_path.is_file():
