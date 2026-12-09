@@ -124,6 +124,23 @@ def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
     assert not _running(pid)
 
 
+def test_command_stops_silent_orphan_before_return(tmp_path):
+    pidfile = tmp_path / "worker.pid"
+    child = ("import os, pathlib, sys, time; "
+             "os.close(1); os.close(2); pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); "
+             "time.sleep(30)")
+    code = ("import pathlib, subprocess, sys, time; "
+            "p=subprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[2]]); "
+            "path=pathlib.Path(sys.argv[2]); "
+            "deadline=time.monotonic()+2; "
+            "exec('while not path.exists() and time.monotonic()<deadline:\\n time.sleep(.005)'); "
+            "assert path.exists(); print(p.pid,flush=True)")
+    log = tmp_path / "silent-orphan.log"
+    report = runner.command([sys.executable, "-c", code, child, str(pidfile)], tmp_path, 5, log_path=log)
+    assert report["completed"] and report["elapsedSeconds"] < 3
+    assert not _running(int(pidfile.read_text()))
+
+
 def test_artifacts_keep_being_monitored_after_child_closes_both_output_streams(tmp_path, monkeypatch):
     artifacts = tmp_path / "artifacts"
     artifacts.mkdir()
