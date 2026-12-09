@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-07
+> Last updated: 2026-12-09
 
 ## Purpose
 
@@ -23,6 +23,9 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+→ [Staged plan review](world-plan-review-2026-12-09.md) — source-bound architectural/structural inputs, reserved-volume routing, staged review and expert corrections in the existing Trade coordination tool.
+→ [Interactive physical inputs](world-interactive-physics-2026-12-09.md) — explicit sourced part properties, proxy contact/joint checks, native MuJoCo audit and authored cabinet example in the existing Operational Twin.
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 → [One bar, one front](../docs/one-product-audit.md) — Dec 7: the space bar's `mode: 'app'` also opens Agent Lab, the Creative Engine and the photo and video studio (`useWorkspaceBar('<name>')` in `src/app/useWorkspaceBar.js` loads `/world/space-bar.mjs` at run time; hidden in the Workspace frame). At ≥1400 px without large text the Workspace pickers, Run a route and tabs share one row (CSS only, `workspace-surface.css`; an open picker falls back to two rows). The Save & share *tab* is now "Download" (IDs unchanged; the area keeps its name). One dark ground `#06060a` (`--b-dark-bg`) on all 48 pages, `theme-color` included; Inter self-hosted in `brand.css` (World SW cache v90, Walk v8). Every page links `/brand/brand.css` as its last stylesheet — `tests/world/brand-coverage.test.mjs` fails otherwise (street export template exempt). Moving it last exposed one same-specificity clash (survey review's file-input width), fixed with a more specific page selector. The studio smoke checks the row at 1440 px; other Workspace smokes run at 1280/1360, below the breakpoint.

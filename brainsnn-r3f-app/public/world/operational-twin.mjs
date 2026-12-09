@@ -5,6 +5,9 @@
 export const TWIN_SCHEMA='brainsnn.operational-twin.v1';
 export const TWIN_BYTES=2*1024*1024;
 export const TWIN_VALIDATION=Object.freeze({metricVerified:false,jointsMeasured:false,physicsValidated:false,physicalRobotValidated:false});
+export const PHYSICS_SCHEMA='brainsnn.operational-physics.v1';
+export const PHYSICAL_BASES=Object.freeze(['authored-example','operator-measured','manufacturer-supplied','inferred']);
+export const emptyPhysics=()=>({schema:PHYSICS_SCHEMA,scaleEvidence:null,parts:[],supports:[]});
 const SHA=/^[a-f0-9]{64}$/, UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const fail=message=>{throw Error(message);};
@@ -71,7 +74,7 @@ export function safeSourceUrl(value){
   return value;
 }
 export async function validateTwin(value,scene,sceneSha256){
-  bounded(value);keys(value,['schema','source','authorship','assets','documents','joints','issues','validation']);
+  bounded(value);keys(value,['schema','source','authorship','assets','documents','joints','issues','validation','physics']);
   if(value.schema!==TWIN_SCHEMA||value.authorship!=='operator-authored')fail('Unsupported operational overlay.');
   const binding=sceneBinding(scene,sceneSha256);
   keys(value.source,Object.keys(binding));
@@ -112,7 +115,51 @@ export async function validateTwin(value,scene,sceneSha256){
   }
   if(!unique(issues.map(i=>i.id)))fail('Issue IDs must be unique.');
   for(const i of issues){keys(i,['id','componentId','symptom','status','documentId','locator','note']);recordId(i.id);text(i.symptom,500);text(i.note,2000,true);text(i.locator,160,true);if(!ids.has(i.componentId)||!['open','resolved'].includes(i.status))fail('Issue needs an existing component and status.');if(i.documentId!==null&&(!assetById.get(i.componentId).documentIds.includes(i.documentId)||!i.locator))fail('Issue evidence needs a linked document and source locator.');}
+  if(value.physics!==undefined)validatePhysicalRecords(value.physics,inventory,assets,docs,joints);
   return structuredClone(value);
+}
+
+/** Physical inputs are declarations with source locators, never a validation upgrade. */
+function validatePhysicalRecords(physics,inventory,assets,docs,joints){
+  keys(physics,['schema','scaleEvidence','parts','supports']);
+  if(physics.schema!==PHYSICS_SCHEMA)fail('Unsupported physical-input schema.');
+  const byId=new Map(inventory.map(p=>[p.componentId,p])),byAsset=new Map(assets.map(a=>[a.componentId,a]));
+  function evidence(e,componentId=null){
+    keys(e,['basis','documentId','locator']);
+    if(!PHYSICAL_BASES.includes(e.basis)||!docs.some(d=>d.id===e.documentId))fail('Physical evidence needs an origin and retained source document.');
+    text(e.locator,160);
+    if(componentId&&!byAsset.get(componentId).documentIds.includes(e.documentId))fail('Physical evidence must be linked to this component.');
+  }
+  if(physics.scaleEvidence!==null)evidence(physics.scaleEvidence);
+  const parts=list(physics.parts,128,'Physical parts');
+  if(!unique(parts.map(p=>p.componentId)))fail('Physical part IDs must be unique.');
+  for(const p of parts){
+    keys(p,['componentId','mode','mass','friction','material']);
+    const part=byId.get(p.componentId),joint=joints.find(j=>j.componentId===p.componentId);
+    if(!part?.centre||!part?.size)fail('Physical inputs require an existing bounded component.');
+    if(!['fixed','free','jointed'].includes(p.mode))fail('Choose fixed, free or jointed motion explicitly.');
+    if((p.mode==='jointed')!==Boolean(joint))fail('Jointed physical parts must match the authored joints.');
+    if(p.mode==='free'&&(part.floor||part.kind!=='object'||byAsset.get(p.componentId).parentComponentId))fail('A free body must be a non-floor root object.');
+    if(part.floor&&p.mode!=='fixed')fail('The floor must remain fixed.');
+    for(const [name,unit] of [['mass','kg'],['friction','mu,m,m'],['material','label']]){
+      const property=p[name];keys(property,['value','unit','evidence']);
+      if(property.unit!==unit)fail(`Physical ${name} uses ${unit}.`);
+      if(property.value===null){if(property.evidence!==null)fail('An unknown property cannot have evidence for an invented value.');continue;}
+      evidence(property.evidence,p.componentId);
+      if(name==='mass')num(property.value,.000001,1e9);
+      if(name==='friction'){vec(property.value,0,10);if(property.value[1]>1||property.value[2]>1)fail('Torsional and rolling friction lengths must be at most one metre.');}
+      if(name==='material')text(property.value,160);
+    }
+  }
+  const supports=list(physics.supports,128,'Support relations');
+  if(!unique(supports.map(s=>s.componentId)))fail('Use one declared primary support per component.');
+  for(const s of supports){
+    keys(s,['componentId','supportComponentId','evidence']);
+    if(s.componentId===s.supportComponentId||!byId.get(s.componentId)?.centre||!byId.get(s.supportComponentId)?.centre)fail('Support relations need two different bounded components.');
+    evidence(s.evidence,s.componentId);
+  }
+  const supportById=new Map(supports.map(s=>[s.componentId,s.supportComponentId]));
+  for(const s of supports){const seen=new Set();let id=s.componentId;while(supportById.has(id)){if(seen.has(id))fail('Cyclic support relationship.');seen.add(id);id=supportById.get(id);}}
 }
 
 const stop=new Set('a an the what which where when how do does is are can i we it this that for to of and or with in on at me please tell show about maintain maintenance'.split(' '));
@@ -138,7 +185,7 @@ export function dependencyTrace(twin,componentId){
 export const identity=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 export function multiply(a,b){return Array.from({length:16},(_,i)=>{const row=i%4,col=Math.floor(i/4);return [0,1,2,3].reduce((s,k)=>s+a[k*4+row]*b[col*4+k],0);});}
 export function jointMatrix(j,value){
-  num(value,j.min,j.max);const delta=value-j.home,[x,y,z]=j.axis;
+  num(value,j.min,j.max);const delta=value-j.home,length=Math.hypot(...j.axis),[x,y,z]=j.axis.map(v=>v/length);
   if(j.type==='prismatic'){const m=identity();m[12]=x*delta;m[13]=y*delta;m[14]=z*delta;return m;}
   const rad=delta*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),t=1-c;
   const m=[t*x*x+c,t*x*y+s*z,t*x*z-s*y,0,t*x*y-s*z,t*y*y+c,t*y*z+s*x,0,t*x*z+s*y,t*y*z-s*x,t*z*z+c,0,0,0,0,1];

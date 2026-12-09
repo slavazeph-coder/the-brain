@@ -1,0 +1,90 @@
+name: World design and interactive scene qualification
+
+on:
+  pull_request:
+    paths:
+      - 'brainsnn-r3f-app/public/world/trade-*'
+      - 'brainsnn-r3f-app/public/world/operational-*'
+      - 'brainsnn-r3f-app/public/world/twin.html'
+      - 'scripts/world-mujoco/audit_operational_twin.py'
+      - 'tests/world/trade*'
+      - 'tests/world/operational*'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts-and-native-physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install the native CPU physics and workflow parser
+        run: python -m pip install mujoco-core==4.0.1 numpy==2.3.5 PyYAML==6.0.2
+      - name: Parse every workflow and reject commands parsed as YAML mappings
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          for path in Path('.github/workflows').glob('*.yml'):
+              workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+              for job in workflow.get('jobs', {}).values():
+                  for step in job.get('steps', []):
+                      if 'run' in step and not isinstance(step['run'], str):
+                          raise ValueError(f'{path}: run must be a string')
+          print('All workflow YAML parses and all run commands are strings.')
+          PY
+      - name: Staged plan edits, correction records, physical provenance and proxy geometry
+        run: |
+          node --test tests/world/trade-design.test.mjs tests/world/trade-plan-review.test.mjs
+          node --test tests/world/operational-twin.test.mjs tests/world/operational-physics.test.mjs
+      - name: Execute exported MJCF and independently verify contacts, frames and source binding
+        run: python tests/world/operational_native_qualification.py
+
+  desktop-and-phone:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 15
+    env:
+      WORLD_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python -m pip install playwright==1.64.0
+      - name: Build the actual application and rendering modules
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Edit floor plans, run the local route worker and verify staged approvals
+        run: python tests/world/trade_plan_review_browser_smoke.py
+      - name: Preserve the operational twin workflow and verify physical input edits and downloads
+        run: |
+          python tests/world/operational_twin_browser_smoke.py
+          python tests/world/operational_physics_browser_smoke.py
+      - name: Retain browser screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staged-design-interactive-scene-browser
+          path: output/playwright/world/
+          if-no-files-found: warn
+          retention-days: 7

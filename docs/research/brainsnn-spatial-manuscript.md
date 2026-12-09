@@ -1,6 +1,6 @@
 # BrainSNN-Spatial: Budgeted, Evidence-Grounded Object Recovery for Embodied Spatial Intelligence
 
-**Internal manuscript draft — December 8, 2026. Not submitted.**  
+**Internal manuscript draft — December 8, 2026. Not submitted.**
 Proposed affiliation: XIO AI Solutions Inc. Confirm author list and contributions before dissemination.
 
 ## Abstract (draft — results intentionally incomplete)
