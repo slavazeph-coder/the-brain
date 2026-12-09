@@ -3,7 +3,8 @@
 
 Usage: python scripts/world_native_model_smoke.py sam|pose job.json fresh-output
 The job supplies a reviewed local image and imageSha256, plus the same model assets,
-parameters and authorization fields as the corresponding native operation.
+parameters and authorization fields as the corresponding native operation. For pose,
+authoredFigure:true can replace the image fields with a procedural drawing.
 No files, weights, packages or recordings are downloaded by this command.
 """
 import argparse
@@ -21,6 +22,17 @@ def smoke(kind, job, out):
     n.require(kind in ('sam', 'pose'), 'SAM or RTMW pose operation required')
     n.authorization(job, pose=(kind == 'pose'))
     runner_sha = n.sha(n.__file__)
+    if kind == 'pose' and job.get('authoredFigure') is True:
+        # A drawing has no real person's identity or data. This only tests execution.
+        image = np.full((426,640,3), 235, np.uint8)
+        cv2.circle(image,(320,70),32,(130,170,210),-1)
+        cv2.rectangle(image,(278,110),(362,242),(170,75,30),-1)
+        for a,b in [((282,125),(240,205)),((358,125),(400,205)),
+                    ((300,240),(275,372)),((340,240),(365,372))]:
+            cv2.line(image,a,b,(45,45,55),25)
+        source = str(out / 'authored-figure.png')
+        n.require(cv2.imwrite(source,image), 'fixture write failed')
+        job = dict(job, image=source, imageSha256=n.sha(source))
     source = n.checked(job['image'], job['imageSha256'])
     image = cv2.imread(source)
     n.require(image is not None and image.ndim == 3, 'image could not be decoded')
