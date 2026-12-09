@@ -22,7 +22,7 @@ def _running(pid):
     """True while the process exists and is not a zombie. A process can be reaped between
     any two reads of /proc, so a vanished entry at any point counts as stopped."""
     try:
-        state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1]
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1]
     except (FileNotFoundError, ProcessLookupError):
         return False
     return not state.startswith("Z ")
@@ -87,6 +87,19 @@ def test_command_captures_bounded_log_and_exit(tmp_path):
     assert not failure.value.report["completed"]
 
 
+@pytest.mark.parametrize("error", [FileNotFoundError, ProcessLookupError])
+def test_stopped_process_accepts_reaping_during_proc_read(monkeypatch, error):
+    def reaped(_):
+        raise error("authored reaping race")
+    monkeypatch.setattr(Path, "read_text", reaped)
+    assert not _running(123)
+
+
+def test_stopped_process_rejects_running_worker(monkeypatch):
+    monkeypatch.setattr(Path, "read_text", lambda _: "123 (worker) S 1 2 3")
+    assert _running(123)
+
+
 def test_command_kills_descendants_at_deadline(tmp_path):
     code = ("import subprocess,sys,time; "
             "child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)']); "
@@ -109,6 +122,23 @@ def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
     assert report["completed"] and report["elapsedSeconds"] < 3
     pid = int(log.read_text().strip())
     assert not _running(pid)
+
+
+def test_command_stops_silent_orphan_before_return(tmp_path):
+    pidfile = tmp_path / "worker.pid"
+    child = ("import os, pathlib, sys, time; "
+             "os.close(1); os.close(2); pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); "
+             "time.sleep(30)")
+    code = ("import pathlib, subprocess, sys, time; "
+            "p=subprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[2]]); "
+            "path=pathlib.Path(sys.argv[2]); "
+            "deadline=time.monotonic()+2; "
+            "exec('while not path.exists() and time.monotonic()<deadline:\\n time.sleep(.005)'); "
+            "assert path.exists(); print(p.pid,flush=True)")
+    log = tmp_path / "silent-orphan.log"
+    report = runner.command([sys.executable, "-c", code, child, str(pidfile)], tmp_path, 5, log_path=log)
+    assert report["completed"] and report["elapsedSeconds"] < 3
+    assert not _running(int(pidfile.read_text()))
 
 
 def test_artifacts_keep_being_monitored_after_child_closes_both_output_streams(tmp_path, monkeypatch):

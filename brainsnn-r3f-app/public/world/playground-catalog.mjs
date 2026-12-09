@@ -16,6 +16,7 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 
 /** Tools outside World Builder's own pages. All open in the workbench beside the world. */
 export const siteTools = [
+  tool('spatial-intent', 'scan', 'Point, instruct and test', 'Mark a map object or location, preview a proposed change and return it for human review.', '/world/spatial-intent.html', 'Has an example'),
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
   tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
@@ -27,6 +28,8 @@ export const siteTools = [
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),
+  tool('motion-lab', 'robot', 'Coordinate multiple robot arms', 'Compare simultaneous and staggered joint trajectories, inspect conflicts and export simulation-only evidence.', '/world/motion-lab.html', 'Authored example · local'),
+  tool('world-replay', 'robot', 'Replay a world in motion', 'Review timestamped metric tracks with cinematic cameras, reference alignment, environmental evidence and hypothetical variations.', '/world/world-replay.html', 'Local source · authored example'),
   // Organization: access, the audit log and deletion (platform/platform-organization.mjs), and the trust page.
   tool('team-and-audit', 'share', 'Team, access and audit log', 'See who can reach your workspace and what changed, download the log, or delete a project.', '/platform/#/team', 'No key needed'),
   tool('security-and-trust', 'share', 'Security and trust', 'How captures and projects are stored, protected, audited, exported and deleted, and what is not certified yet.', '/trust/', 'Public page'),
@@ -34,6 +37,8 @@ export const siteTools = [
   tool('api-explorer', 'developers', 'API explorer', 'Every endpoint with its request, response and the same call in curl, JavaScript and Python.', '/platform/#/explorer', 'No key needed', { core: true }),
   tool('client-review', 'developers', 'Client review', 'See a site the way a client does: what is ready, what waits on them, and approve with a reason.', '/platform/#/projects', 'No key needed'),
   tool('evaluation-worker', 'developers', 'Run a ten-episode evaluation', 'Set up the worker kit that runs a saved policy pilot and writes a verified recording.', '/arena/evaluation-setup.html', 'Needs setup'),
+  tool('spatial-knowledge', 'developers', 'Ask the space', 'Query source-bound indoor and municipal graph facts, import CityGML semantics and review frame-linked model hypotheses.', '/world/spatial-knowledge.html', 'Local evidence only'),
+  tool('engineering-workbench', 'developers', 'Engineering Workbench', 'Prepare bounded CAD, physics, electronics, control, telemetry and requirements jobs and verify their receipts.', '/world/engineering-lab.html', 'Local Python operator'),
   tool('scan-worker', 'developers', 'Connect a site scan worker', 'Turn a phone walkthrough into a reviewable 3D reconstruction on your own machine.', '/arena/site-scan-worker.html', 'Needs setup'),
   tool('agent-lab', 'labs', 'Agent Lab', 'How BrainSNN analyzes, improves and tests agent work, with recorded evidence.', '/agent-lab', 'Has an example', { group: 'Content engine', core: true }),
   tool('creative-engine', 'labs', 'Check a draft before publishing', 'Scan a post, page or recording for attention, trust and pressure signals with the evidence.', '/app', 'On this device', { group: 'Content engine' }),
