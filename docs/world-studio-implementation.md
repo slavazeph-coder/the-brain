@@ -167,6 +167,17 @@ The pipeline runs in two stages:
 - **Before the deploy: "BrainSNN app release checks"** (`.github/workflows/brainsnn-app-deploy.yml`). It runs the World checks, lint, the analysis tests, the build, the engine smoke and the server boot checks. It never deploys and needs no Railway secret.
 - **After the deploy: "Verify BrainSNN live deploy"** (`.github/workflows/brainsnn-live-verify.yml`). It runs when Railway posts a successful `deployment_status`, and can also be started by hand. It checks that the live World Builder and Arena files are byte-identical to the deployed commit. It also checks the healthz endpoint and the Home/World, Classic, Arena and analysis release markers.
 - Sponsor and GT3 live acceptance (`sponsor-live.yml`, the `verify-live` job in `sponsor-launch.yml`, and `gt3-live.yml`) now follow the verify workflow, so they test the site only after the new build is actually live.
+- **When a deploy does not happen (December 7, 2026).** Railway reports a skipped or failed production deployment as `failure`. The verify workflow's `deploy-not-live` job then opens one issue, "Production deploy skipped: <commit> is not live". The issue lists the failed checks and what to do: fix and merge, or re-run failed jobs and then deploy the latest commit in Railway. Later skips add to that issue; the next deploy that passes the live check closes it (`scripts/deploy-alert.mjs`). This job never turns its run red, because Railway reads that run too. It was added after #376 (the Hugging Face framing fix) sat skipped for about 11 hours over one test timeout, with nothing saying so.
+
+**Browser smokes get one retry only when they were slow or hung.** Every browser smoke in `world-builder-checks.yml` runs through `tests/world/retry_transient.py`. It runs a smoke a second time only when the first attempt's last error was one of these:
+- a Playwright timeout;
+- an `expect()` whose element never appeared;
+- a lost browser connection or a dropped network connection;
+- a run past `--hang-after` (used for the 4D preview step, whose WebKit run once hung for its whole 4 minutes). The whole process group is stopped first.
+
+A wrong value, a Python error or a refused connection fails at once. Each retry appears as a GitHub warning and in the job summary with the first attempt's error. Rule tests: `tests/world/test_retry_transient.py`.
+
+On main nobody reads those warnings, so `smoke-retry-report.yml` runs after each release-check run there and adds every retried smoke to one open issue, **Browser smoke retried on main** (`scripts/smoke-retry-alert.mjs`, tests in `tests/world/smoke-retry-alert.test.mjs`). The issue counts how often each smoke has needed a retry since it opened. One retry is a slow runner; the same smoke again is a race to fix. Close the issue once it is fixed. The job can never fail, because Railway waits for every workflow run on a main commit; it usually adds about a minute to that wait.
 
 History before this split:
 - The workflow used to run `railway up` itself, and Railway rejected its `RAILWAY_TOKEN` as Unauthorized.

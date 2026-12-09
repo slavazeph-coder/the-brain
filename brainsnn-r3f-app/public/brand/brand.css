@@ -14,6 +14,13 @@
   src: url("/brand/fonts/newsreader-latin-400-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+/* The interface face, one variable file for every weight. Self-hosted so the static pages get Inter too (they used
+   to fall back to the system sans) and the React app no longer asks Google for it. */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/brand/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 :root {
   --b-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -24,7 +31,7 @@
   --b-bg: #f8f8f7; --b-surface: #ffffff; --b-sunk: #eef0f1; --b-ink: #121417; --b-muted: #50565d; --b-faint: #626870;
   --b-line: #e1e3e5; --b-accent: #0b6b7d; --b-accent-hover: #08525f; --b-on-accent: #ffffff;
   /* Calm dark: the one BrainSNN register, used by every page. The same teal, lifted for dark grounds. */
-  --b-dark-bg: #0a0e13; --b-dark-surface: #111821; --b-dark-line: #222c38; --b-dark-ink: #e9eef5; --b-dark-muted: #a9b4c2;
+  --b-dark-bg: #06060a; --b-dark-surface: #111821; --b-dark-line: #222c38; --b-dark-ink: #e9eef5; --b-dark-muted: #a9b4c2;
   --b-dark-accent: #68eaff; --b-dark-on-accent: #04141a;
   --b-violet: #947cff;
   --b-mark: linear-gradient(145deg, #68eaff, #947cff);

@@ -1,4 +1,4 @@
-:root {color-scheme:dark;--bg:#101722;--panel:#172332;--border:#39485a;--muted:#aebdce;--ink:#f2f6fc;--accent:#78e2c4}
+:root {color-scheme:dark;--bg:var(--b-dark-bg,#06060a);--panel:#172332;--border:#39485a;--muted:#aebdce;--ink:#f2f6fc;--accent:#78e2c4}
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
@@ -10,7 +10,7 @@ h2 {font-size:1.35rem;line-height:1.25;overflow-wrap:anywhere} h3 {font-size:1.1
 section,.source {background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:clamp(15px,2vw,25px);margin-bottom:1rem;min-width:0}
 label {display:flex;flex-direction:column;gap:.25rem;color:var(--muted);font-size:.88rem;min-width:0}
 input,button,select {font:inherit;color:var(--ink);border:1px solid var(--border);border-radius:6px;min-height:42px;padding:7px 10px;max-width:100%;background:#101a27}
-input,select {width:100%} input[type=file] {max-width:36rem} input[type=checkbox] {width:auto}
+input,select {width:100%} label>input[type=file] {max-width:36rem} /* beats brand.css's max-width:100%, which loads after this file */ input[type=checkbox] {width:auto}
 button {cursor:pointer;background:var(--accent);border-color:var(--accent);color:#122521;font-weight:650}
 button.secondary, #survey-denoise button, #survey-control button {background:#233345;border-color:#50637a;color:var(--ink)}
 button:disabled {opacity:.5;cursor:default} :focus-visible {outline:3px solid #f8c878;outline-offset:2px}

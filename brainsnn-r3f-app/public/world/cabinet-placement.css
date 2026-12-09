@@ -1,5 +1,5 @@
 @import url('/brand/brand.css');
-:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #e6edf3; background: #0a1018; }
+:root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; color: #e6edf3; background: var(--b-dark-bg,#06060a); }
 * { box-sizing: border-box; }
 body { margin: 0; }
 main { max-width: 1050px; padding: clamp(1rem,4vw,3rem); margin: auto; }

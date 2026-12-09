@@ -1,11 +1,13 @@
-:root {color-scheme:light;--ink:#162d32;--muted:#4b6265;--paper:#f2f1e8;--surface:#fbfbf4;--line:#c4cec4;--teal:#0d665b;--mono:'IBM Plex Mono',Consolas,monospace;font:16px/1.45 'Instrument Sans','Helvetica Neue',Arial,sans-serif;color:var(--ink);background:var(--paper)}
+/* The one dark register (docs/brand-layer.md). The bay's own names stay; the values are the brand's. */
+:root {color-scheme:dark;--ink:#e9eef5;--muted:#a9b4c2;--paper:var(--b-dark-bg,#06060a);--surface:#111821;--raised:#18212c;--sunk:#0b1118;--line:#222c38;--line-strong:#33404f;--teal:#68eaff;--mono:var(--b-mono,ui-monospace,Consolas,monospace);font:16px/1.45 var(--b-sans,Inter,ui-sans-serif,system-ui,sans-serif);color:var(--ink);background:var(--paper)}
 * {box-sizing:border-box}
 body,h1,h2,h3,p,ul,ol,dl,dd {margin:0}
 [hidden] {display:none!important}
 header {border-bottom:1px solid var(--line)}
 .topbar,main {max-width:1280px;margin:0 auto;padding-inline:clamp(16px,4vw,62px)}
 .topbar {display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:62px}
-.brand {display:flex;gap:12px;align-items:baseline;text-decoration:none;color:var(--ink)}
+.brand {display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink)}
+.brand .mark {display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font-size:14px;line-height:1} /* the one BrainSNN mark; brand.css draws the tile */
 .brand b {font-size:1.25rem;letter-spacing:-.055em}
 .brand span,nav,.intro p,.section-intro p,.annotation label,.field-trials>p {color:var(--muted)}
 nav {display:flex;gap:20px;font-size:.875rem}
@@ -14,30 +16,31 @@ nav a {color:inherit}
 main {padding-bottom:72px}
 .intro {margin:clamp(24px,4vw,52px) 0 24px}
 h1 {font-size:clamp(2.8rem,7vw,5.2rem);letter-spacing:-.08em;line-height:.99;font-weight:650}
-h1 span {color:#b64f2c}
+h1 span {color:#ff9a6b}
 .intro p {font-size:clamp(1rem,2vw,1.18rem);margin-top:12px}
 h2 {font-size:1.3rem;letter-spacing:-.035em;line-height:1.18}
 h3 {font-size:.91rem}
 button,select,textarea,input {font:inherit;color:inherit}
-button,.file-button,select,input,textarea {background:var(--surface);border:1px solid #9baea5;border-radius:7px}
+button,.file-button,select,input,textarea {background:var(--sunk);border:1px solid var(--line-strong);border-radius:7px}
+button,.file-button {background:var(--raised)}
 button,.file-button,select {cursor:pointer}
 button,.file-button {display:inline-flex;justify-content:center;align-items:center;min-height:41px;padding:8px 13px;font-size:.9rem;font-weight:600}
-button:hover:not(:disabled),.file-button:hover {background:#e3eee5;border-color:#658779}
+button:hover:not(:disabled),.file-button:hover {background:#1f2a36;border-color:#4a5a6d}
 button:disabled {opacity:.52;cursor:default}
-button.primary {background:var(--teal);border-color:var(--teal);color:white}
-button.primary:hover:not(:disabled) {background:#084b43}
+button.primary {background:var(--teal);border-color:var(--teal);color:#04141a}
+button.primary:hover:not(:disabled) {background:#9cf2ff}
 select,input {max-width:100%;min-width:0;padding:8px;min-height:41px}
 label {display:grid;min-width:0;gap:4px;font-size:.83rem;font-weight:600}
 button,summary,a,select {touch-action:manipulation}
-:focus-visible,.file-button:focus-within {outline:3px solid #9a451d;outline-offset:3px}
+:focus-visible,.file-button:focus-within {outline:2px solid var(--teal);outline-offset:3px}
 .skip {position:absolute;left:-999em;z-index:5}
-.skip:focus {left:12px;top:8px;padding:8px;background:white}
+.skip:focus {left:12px;top:8px;padding:8px;background:var(--surface);color:var(--ink)}
 .toolbar,.file-actions,.bench-controls {display:flex;align-items:end;gap:8px;flex-wrap:wrap}
 .toolbar {border-top:1px solid var(--line);padding:16px 0}
 .file-actions {margin-left:auto}
 .file-button {position:relative}
 .file-button input {position:absolute;width:1px;height:1px;min-height:0;opacity:0;overflow:hidden;padding:0;border:0}
-.message:not(:empty) {font-size:.9rem;padding:8px 0;color:#364e51}
+.message:not(:empty) {font-size:.9rem;padding:8px 0;color:var(--muted)}
 .review-grid {display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:14px;align-items:start}
 .decision-panel,.evidence-panel,.replay,.blind {border:1px solid var(--line);border-radius:15px;padding:clamp(16px,2.3vw,28px);min-width:0}
 .decision-panel {background:#133f40;color:#edf5e9}
@@ -67,7 +70,7 @@ summary {cursor:pointer}
 .sense-row summary small,.readout small,.sense-record small {font-size:.78rem;color:var(--muted);font-weight:400}
 .sense-row summary strong {font-size:1rem}
 .readout {font-size:.92rem;overflow-wrap:anywhere}
-.sense-record {padding:8px 10px;margin-bottom:6px;background:#eef1e8;border-radius:6px;overflow-wrap:anywhere;font-size:.86rem}
+.sense-record {padding:8px 10px;margin-bottom:6px;background:var(--sunk);border-radius:6px;overflow-wrap:anywhere;font-size:.86rem}
 .sense-record small {display:block}
 .reference,.comparison,.annotation,.field-trials {border-top:1px solid var(--line);padding:12px 0}
 .reference {font-size:.88rem}
@@ -101,7 +104,7 @@ caption {text-align:left;padding:10px;font-weight:600;background:var(--surface)}
 
 #survey-map {margin:12px 0 16px;border-top:1px solid var(--line);padding-top:12px}
 #survey-map figcaption {font-weight:650}
-#survey-plot {display:block;width:100%;height:auto;max-height:330px;object-fit:contain;background:#eef1e8;border:1px solid var(--line);border-radius:7px;margin:8px 0}
+#survey-plot {display:block;width:100%;height:auto;max-height:330px;object-fit:contain;background:var(--sunk);border:1px solid var(--line);border-radius:7px;margin:8px 0}
 #survey-readings {overflow-wrap:anywhere;font-size:.85rem}
 #survey-readings ul {padding-left:22px}
 
@@ -110,6 +113,6 @@ caption {text-align:left;padding:10px;font-weight:600;background:var(--surface)}
 .peer-exchange ul {padding:0;list-style:none}
 .peer-exchange li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding:8px 0}
 .peer-exchange .file-actions {margin-top:10px}
-.peer-pending {padding:8px 10px;border-left:3px solid var(--teal);background:#e3eee4;overflow-wrap:anywhere}
+.peer-pending {padding:8px 10px;border-left:3px solid var(--teal);background:rgba(104,234,255,.08);overflow-wrap:anywhere}
 .peer-pending li {border:0}
 .peer-exchange .file-hint {font-size:.82rem}

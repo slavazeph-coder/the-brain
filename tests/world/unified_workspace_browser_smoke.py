@@ -440,12 +440,16 @@ def hosted_semantic_flow(page, worker_url, first_job_id, photo):
     finally:
         page.remove_listener('request',track)
     consent.check()
-    with page.expect_response(lambda res: res.request.method=='POST' and res.url==worker_url+'/v1/jobs') as prepared:
+    with page.expect_response(lambda res: res.request.method=='POST' and res.url==worker_url+'/v1/jobs') as prepared, \
+            page.expect_request(lambda req: req.method=='POST' and req.url.startswith(worker_url+'/v1/jobs/') and
+                                req.url.endswith('/start')) as started:
         button.click()
     response = prepared.value
     assert response.status==201 and response.request.post_data_json['source_job']==first_job_id
     assert response.request.post_data_json['engine']=='registered-semantic-room'
-    job_id = response.json()['id']
+    # The id from the start request, as for the first job: Chromium can drop a response body it no longer buffers.
+    # The review below still checks it against the result the Workspace recorded.
+    job_id = started.value.url.split('/')[-2]
     expect(page.locator('#status')).to_contain_text('ready in Your files and results',timeout=60000)
     page.locator('#workspace-step-save').click()
     library = page.locator('#workspace-library')

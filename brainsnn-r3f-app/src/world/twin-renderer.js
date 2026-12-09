@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {BRAND_3D,hexNumber,styleRenderer,styleScene,addLightRig,brandGrid} from '../lib/brand3d.js';
 import {componentRestMatrix} from '../../public/world/operational-twin.mjs';
+import {createBuildingView} from './building-view.js';
 import {renderFrame,rebasePoint,sourcePoint,rebaseRestMatrix,rebaseWorldTransform,checkedClip,insideClip} from '../../public/world/render-frame.mjs';
 
 /** Bounded component proxies and retained source points. No scan inference or dynamics. */
@@ -78,4 +79,6 @@ export function create(container,{parts,onSelect=()=>{},onView=()=>{},frame:shar
     dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.removeEventListener('change',changed);controls.dispose();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',draw);group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});dots?.geometry.dispose();dots?.material.dispose();grid.geometry.dispose();grid.material.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();},
   };
 }
-window.BrainSNNTwinRenderer={create};
+/** The building-scale coordination study (src/world/building-view.js), drawn with this bundle's three. */
+export const createBuilding=(container,options)=>createBuildingView(THREE,OrbitControls,container,options);
+window.BrainSNNTwinRenderer={create,createBuilding};

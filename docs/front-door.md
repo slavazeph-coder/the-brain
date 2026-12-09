@@ -21,7 +21,7 @@ The deploy boot check and the live verify workflow look for those markers.
 ## Navigation
 
 - Primary: World Builder, API and Lab, with **Walk a space** as the button (`src/app/navigation.js`).
-- More: Robot Arena, Capture studio, Robot test pricing, Review and Evidence.
+- More: Robot Arena, Photo and video studio, Robot test pricing, Review and Evidence.
 - Each door states its limitation in the same terms as its destination. Keep `DOORS` in `FrontDoor.jsx` in step with
   `/walk/`, `/world/` and `/world/api.html`.
 

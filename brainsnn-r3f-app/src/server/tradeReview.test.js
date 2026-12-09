@@ -5,6 +5,7 @@ import { createTradeReviewService } from './tradeReview.js';
 import {
   DESIGN_ROLES, prepareTradeDesign, tradeModelSha256, validateTradeRun,
 } from '../../public/world/trade-design.mjs';
+import { runBuildingCoordination, buildingSummary } from '../../public/world/building-coordination.mjs';
 
 // These are authored provider contracts against the real HTTP service and real
 // design tools. They make no live model request or model-performance claim.
@@ -410,4 +411,59 @@ it('trade review: client cancellation aborts the transport and retains the reser
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(calls, 1); assert.equal((await web.call(body)).data.code, 'review-limit');
   } finally { controller.abort(); await web.close(); }
+});
+
+// The building-scale study: the server runs the synthetic study itself, three reviewers comment on its summary.
+const buildingCritique = (extra = {}) => ({ summary: 'Counts come from geometry; hydraulic design is not assessed.',
+  findings: [{ severity: 'warning', message: 'Round pipes are tested as their bounding squares.', rounds: [1], checks: ['heads'] }], needsRevision: false, ...extra });
+
+it('building review: owner, consent and an exact body come before any provider call; three independent comments return', async () => {
+  const seen = [];
+  const generate = async args => {
+    seen.push(args);
+    const payload = JSON.parse(args.prompt);
+    assert.equal(payload.study.synthetic, true); assert.equal(payload.study.agents, 'rule-based');
+    assert.ok(args.system.includes('untrusted data')); assert.ok(args.system.includes('Never claim code compliance'));
+    return { text: JSON.stringify(buildingCritique()), model: 'authored-building-model' };
+  };
+  const web = await serve({ generate });
+  try {
+    assert.equal((await web.call({ consent: true }, { path: '/building', token: null })).status, 401);
+    assert.equal((await web.call({ consent: false }, { path: '/building' })).data.code, 'consent-required');
+    assert.equal((await web.call({ consent: true, summary: { conflicts: 0 } }, { path: '/building' })).data.code, 'invalid-project');
+    assert.equal((await web.call(undefined, { path: '/building' })).status, 405);
+    assert.equal(seen.length, 0, 'no provider work before authorization, consent and an exact body');
+    const answer = await web.call({ consent: true }, { path: '/building' });
+    assert.equal(answer.status, 200, JSON.stringify(answer.data));
+    const report = answer.data.report;
+    assert.equal(report.schema, 'brainsnn.building-review.v1'); assert.equal(report.codeCompliance, 'not-assessed');
+    assert.deepEqual(report.reviews.map(r => r.role), ['geometry', 'systems', 'evidence']);
+    assert.equal(report.execution.callCount, 3); assert.equal(seen.length, 3);
+    assert.equal(new Set(seen.map(call => call.prompt)).size, 1, 'every reviewer reads the same summary and no other reviewer');
+    assert.equal(new Set(seen.map(call => call.system)).size, 3);
+    assert.deepEqual(report.summary, buildingSummary(runBuildingCoordination()), 'the reviewed summary is the deterministic study');
+    assert.equal(report.reviews[0].output.findings[0].checks[0], 'heads');
+  } finally { await web.close(); }
+});
+
+it('building review: invented references or a failing provider stop the run, leak nothing and keep the quota spent', async () => {
+  let calls = 0;
+  const invented = await serve({ generate: async () => { calls++; return JSON.stringify(buildingCritique({
+    findings: [{ severity: 'info', message: 'Round 99 approved.', rounds: [99], checks: [] }] })); } });
+  try {
+    const answer = await invented.call({ consent: true }, { path: '/building' });
+    assert.equal(answer.data.code, 'invalid-model-output'); assert.equal(calls, 1, 'no further reviewer after an invalid answer');
+  } finally { await invented.close(); }
+  const failing = await serve({ perSessionRuns: 1, generate: async () => { throw new Error('secret-provider-key private-upstream-url'); } });
+  try {
+    const answer = await failing.call({ consent: true }, { path: '/building' });
+    assert.equal(answer.data.code, 'provider-failed'); assert.ok(!JSON.stringify(answer.data).includes('secret'));
+    assert.equal((await failing.call({ consent: true }, { path: '/building' })).data.code, 'review-limit');
+  } finally { await failing.close(); }
+  let consumed = 0;
+  const ceiling = await serve({ tryConsume: () => ++consumed <= 2, generate: async () => JSON.stringify(buildingCritique()) });
+  try {
+    assert.equal((await ceiling.call({ consent: true }, { path: '/building' })).data.code, 'provider-limit');
+    assert.equal(consumed, 3, 'each call is charged before it is made and an exhausted ceiling is not retried');
+  } finally { await ceiling.close(); }
 });

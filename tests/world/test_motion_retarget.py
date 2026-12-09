@@ -6,16 +6,20 @@ No fixture substitutes for upstream IK, and no restricted motion examples are us
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
 import json
 import math
 import os
 from pathlib import Path
 import subprocess
+import urllib.error
 
 import pytest
 
 from robotics.motion_retarget.validation import BVH, options_from_bytes, parse_bvh, sha256, validate_source
 from robotics.world_worker.motion_retarget import run_request, validate_upload
+from robotics.motion_retarget import setup_runtime
 from robotics.motion_retarget.setup_runtime import G1, ZERO, runtime_file_allowed
 
 OPTIONS = {'schema': 'brainsnn.motion-retarget-options.v1', 'target': 'unitree_g1',
@@ -29,6 +33,63 @@ def test_runtime_allowlist_excludes_restricted_non_lfs_csv_and_git_objects():
     for path in ('assets/motions/csv/unitree_g1/walk.csv', 'assets/motions/bvh/walk.bvh',
                  'assets/motions/optimizer/walk.bvh', '.git/objects/pack/data.pack', 'README.md'):
         assert not runtime_file_allowed(path)
+
+
+def lfs_pointer(payload):
+    return (f'version https://git-lfs.github.com/spec/v1\n'
+            f'oid sha256:{hashlib.sha256(payload).hexdigest()}\nsize {len(payload)}\n').encode()
+
+
+def test_lfs_direct_media_requires_exact_bytes(tmp_path, monkeypatch):
+    payload = b'authored LFS transport fixture'
+    pointer = lfs_pointer(payload)
+    monkeypatch.setattr(setup_runtime.urllib.request, 'urlopen', lambda *_args, **_kw: io.BytesIO(payload))
+    assert setup_runtime.materialize_lfs(tmp_path, ZERO, pointer) == payload
+    monkeypatch.setattr(setup_runtime.urllib.request, 'urlopen', lambda *_args, **_kw: io.BytesIO(b'x' * len(payload)))
+    with pytest.raises(ValueError, match='checksum failed'):
+        setup_runtime.materialize_lfs(tmp_path, ZERO, pointer)
+
+
+def test_lfs_media_404_fallback_is_pinned_and_fails_closed(tmp_path, monkeypatch):
+    payload = b'authored LFS transport fixture'
+    pointer = lfs_pointer(payload)
+    def missing(url, **_kw):
+        raise urllib.error.HTTPError(url, 404, 'Not Found', None, None)
+    monkeypatch.setattr(setup_runtime.urllib.request, 'urlopen', missing)
+    calls = []
+    def smudge(args, **kwargs):
+        calls.append(args)
+        assert kwargs['input'] == pointer
+        assert kwargs['check'] and kwargs['timeout'] == 120
+        assert args[-3:] == ['lfs', 'smudge', ZERO]
+        assert f'lfs.url={setup_runtime.REPO}/info/lfs' in args
+        return subprocess.CompletedProcess(args, 0, stdout=payload)
+    monkeypatch.setattr(setup_runtime.subprocess, 'run', smudge)
+    assert setup_runtime.materialize_lfs(tmp_path, ZERO, pointer) == payload
+    assert len(calls) == 1
+    with pytest.raises(ValueError, match='not allowlisted'):
+        setup_runtime.materialize_lfs(tmp_path, 'assets/motions/bvh/restricted.bvh', pointer)
+    assert len(calls) == 1
+    for invalid in (pointer, b'x' * len(payload), payload + b'x'):
+        monkeypatch.setattr(setup_runtime.subprocess, 'run',
+                            lambda args, **kw: subprocess.CompletedProcess(args, 0, stdout=invalid))
+        with pytest.raises(ValueError, match='checksum failed'):
+            setup_runtime.materialize_lfs(tmp_path, ZERO, pointer)
+    def failed(args, **_kw):
+        raise subprocess.CalledProcessError(1, args)
+    monkeypatch.setattr(setup_runtime.subprocess, 'run', failed)
+    with pytest.raises(RuntimeError, match='Unable to resolve pinned'):
+        setup_runtime.materialize_lfs(tmp_path, ZERO, pointer)
+
+
+def test_lfs_rejects_excessive_asset_before_any_transport(tmp_path, monkeypatch):
+    pointer = lfs_pointer(b'').replace(b'size 0', b'size 33554433')
+    def unexpected(*_args, **_kw):
+        pytest.fail('A rejected pointer must not start a download')
+    monkeypatch.setattr(setup_runtime.urllib.request, 'urlopen', unexpected)
+    monkeypatch.setattr(setup_runtime.subprocess, 'run', unexpected)
+    with pytest.raises(ValueError, match='download budget'):
+        setup_runtime.materialize_lfs(tmp_path, ZERO, pointer)
 
 
 def small_bvh():

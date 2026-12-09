@@ -13,6 +13,18 @@
   let worker = null, workerJob = null, workerFile = null, pollTimer = 0, workerStatus = '', workerBusy = false;
   let operationsAssumptions = null, operationsEstimate = null, operationsOpen = false, operationsRenderKey = '';
   const requests = new Set();
+  // One space (world/space.mjs): the floor map open in the Workspace in this tab. Loaded lazily; this is a classic script.
+  let spaceApi = null, useSpaceOnMount = false;
+  import('/world/space.mjs').then(api => {
+    spaceApi = api;
+    api.onSpace(() => { if (host && step === 'capture') renderInspector(); });
+    document.addEventListener(api.USE_SPACE_EVENT, () => {
+      if (host) { useSpace(); return; }
+      useSpaceOnMount = true;  // another Arena view: open the site test, which then loads the space
+      location.hash = '#playground?robot=g1&model=groot&task=Supported+reach&seed=42&view=site';
+    });
+    if (host && step === 'capture') renderInspector();
+  }).catch(() => { /* Without the space module, the import button still works. */ });
   const $ = id => host?.querySelector('#' + id);
   const core = () => window.BrainSNNSiteCore;
   const operations = () => window.BrainSNNSiteOperations;
@@ -96,6 +108,7 @@
       '<div class="site-import-grid"><label class="site-button">Import floor map<input id="site-map-input" type="file" accept=".json,application/json"></label><label class="site-button">Add 3D visual<input id="site-asset-input" type="file" accept=".glb,.usdz,.json"></label></div><p class="site-note">Floor map: BrainSNN or RoomPlan JSON. Visual: GLB, ASCII USDZ or a World Builder point-cloud JSON. Binary RoomPlan USDZ needs GLB conversion.</p>' +
       (hasAppearance() ? '<div class="site-asset-row"><span><b>Visual only</b>' + esc(appearanceName()) + '</span><button class="site-link" data-site-action="remove-asset">Remove</button></div>' +
         (floorEstimate() ? '<p class="site-note">Estimated floor band: ' + floorEstimate().width.toFixed(1) + ' × ' + floorEstimate().depth.toFixed(1) + (metricCloud() ? ' m (your measured scale, unverified)' : ' cloud units') + ', ' + Math.round(floorEstimate().support * 100) + '% of points. Not a measurement.</p><button class="site-button site-wide" data-site-action="floor-from-cloud">Start ' + (metricCloud() ? 'measured-scale' : 'unscaled') + ' floor map from this cloud →</button>' : '') : '') +
+      (spaceApi?.readSpace() ? '<button class="site-button site-wide" data-site-action="use-space">Use my space: ' + esc(spaceApi.readSpace().name) + '</button>' : '') +
       '<button class="site-button site-wide" data-site-action="new-map">Draw my floor map →</button><button class="site-link" data-site-action="sample">Explore the sample space</button>' +
       '<details class="site-help"><summary>How to capture a useful gym</summary><ol><li>Capture one floor, walking slowly along usable aisles and through doorways.</li><li>Measure floor dimensions and narrow passages. Mark equipment, mats, stairs, drains and areas the robot must avoid.</li><li>Mirrors, glass and repetitive equipment can confuse reconstruction. Check the map against the actual gym.</li><li>Confirm one real measurement and the robot dimensions before estimating. Keep people out of the capture where possible.</li></ol><p>Supported RoomPlan JSON can provide a starting floor map. A raw video requires your connected reconstruction worker and manual floor review. Reconstruction produces an unscaled visual reference, not a ready collision map.</p><a href="gym-pilot.html" target="_blank" rel="noopener noreferrer">One-gym pilot checklist ↗</a></details>' + workerPanel();
   }
@@ -259,6 +272,20 @@
     if (!result) return;
     download('brainsnn-site-route-report.json', { schema: 'brainsnn.site.report.v1', createdAt: new Date().toISOString(), execution: { kind: 'deterministic-2d-planning-preview', policyExecuted: false, benchmarkResult: null, physicsValidated: false, capturedRealityValidated: false }, selected: resultSelection, planningBody: robot(), scene, mode, result, operations: operationsEstimate, operationsAssumptions: assumptions(), visualAsset: hasAppearance() ? { filename: appearanceName(), included: false, collisionGeometry: false, transform: assetTransform } : null, notes: ['Imported appearance is separate from collision geometry.', 'Speeds and body envelopes are illustrative. Confirm them against the actual robot.', 'Coverage does not measure cleaning quality.', 'Cleaning time, human help and cost are estimates from user supplied assumptions; rates are not market quotes.'] }); tell('Route report downloaded with map-bound estimates and selected policy marked as not executed.');
   }
+  async function useSpace() {
+    const version = generation, operation = ++mapEpoch;
+    const current = () => version === generation && operation === mapEpoch && Boolean(host);
+    try {
+      const [api, grid] = await Promise.all([spaceApi || import('/world/space.mjs'), import('/world/space-grid.mjs')]);
+      if (!current()) return;
+      const space = api.readSpace();
+      if (!space) { tell('No space is open yet. Open a map in the Workspace first.', true); return; }
+      const r = robot();
+      const next = grid.arenaScene(space.world, r, { accepts: scene => core().plan({ ...scene, scaleConfirmed: true }, r, { mode: 'navigation' }).status === 'complete' });
+      clearAppearance(); selectedObstacle = '';
+      applyScene(next, 'Your space is loaded: ' + space.name + '. Confirm the floor dimensions, then run the path preview.'); setStep('review');
+    } catch (error) { if (current()) tell('Your space: ' + error.message, true); }
+  }
   async function importMap(file) {
     if (!file) return; const version = generation, operation = ++mapEpoch;
     const current = () => version === generation && operation === mapEpoch && Boolean(host);
@@ -331,6 +358,7 @@
       case 'edit-operations': operationsOpen = true; setStep('test'); $('site-operations-assumptions')?.scrollIntoView?.({ behavior: 'auto', block: 'nearest' }); break;
       case 'run': run(); break;
       case 'reset': if (planning) { invalidate(); update(); tell('Planning cancelled. Your reviewed map is unchanged.'); break; } stop(); cursor = 0; simTime = 0; renderer?.setTrace(result?.trace || [], 0); update(); tell('Playback reset. Your map and route are unchanged.'); break;
+      case 'use-space': useSpace(); break;
       case 'sample': clearAppearance(); selectedObstacle = ''; proxy = 'selected'; body = null; mode = 'navigation'; applyScene(core().sampleScene(), 'Sample space loaded. This is an authored example, not a customer scan.'); setStep('test'); break;
       case 'new-map': clearAppearance(); selectedObstacle = ''; applyScene({ ...core().sampleScene(), name: 'My space', width: 10, depth: 8, floor: [[0, 0], [10, 0], [10, 8], [0, 8]], start: [1, 1], goal: [9, 7], obstacles: [], scaleConfirmed: false, source: { kind: 'manual', name: 'Manual floor map', warnings: [] } }, 'Set your floor dimensions and add obstacles. Your reference remains in Capture.'); setStep('review'); break;
       case 'delete-obstacle': mutate(next => { next.obstacles = next.obstacles.filter(o => o.id !== selectedObstacle); }, 'Obstacle removed. Run again to update the route.'); selectedObstacle = ''; renderInspector(); break;
@@ -531,6 +559,7 @@
     suspend(); host = element; updateSelection(next);
     if (!core()) { host.innerHTML = '<p class="site-status is-error">The site planning layer did not load. Reload to try again.</p>'; return; }
     initialScene(); render(); document.addEventListener('keydown', keyDown); document.addEventListener('visibilitychange', visibility); schedulePoll();
+    if (useSpaceOnMount) { useSpaceOnMount = false; useSpace(); }
   }
   function getState() { return clone({ selection: { robotId: selection.robotId, modelId: selection.modelId, task: selection.task, seed: selection.seed }, scene, step, view, placement, mode, proxy, body, running, cursor, policyExecuted: false, result, resultSelection, planning, operations: { assumptions: assumptions(), estimate: operationsEstimate }, referenceCount: references.length, visualAsset: hasAppearance() ? { name: appearanceName(), metadata: assetMeta, transform: assetTransform } : null, reconstruction: workerJob ? { id: workerJob.id, status: workerJob.status, stage: workerJob.stage } : null, workerConnected: Boolean(worker), message }); }
   window.BrainSNNSiteWorkspace = { mount, suspend, updateSelection, getState };

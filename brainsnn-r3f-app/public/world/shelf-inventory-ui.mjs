@@ -5,6 +5,7 @@ import {
 import { detectShelfBarcodes, supportsBarcodeDetection } from './shelf-barcode.mjs';
 import { renderShelfPanorama, panoramaPointAt } from './shelf-panorama.mjs';
 import { planShelfVisit } from './shelf-route.mjs';
+import { readSpace, onSpace, USE_SPACE_EVENT } from './space.mjs';
 
 const el = id => document.getElementById(id);
 const val = id => el(id).value;
@@ -259,16 +260,18 @@ async function loadJson(id, max, parse) {
 }
 on('import-review','change',()=>loadJson('import-review', INVENTORY_LIMITS.jsonBytes, parseInventory));
 on('world-file','change',()=>loadJson('world-file',2*1024**2,createInventoryFromWorld));
-try {
-  const host = window.parent.document.getElementById('studio-workbench-frame');
-  el('workspace-map').hidden = window.parent === window || host?.contentWindow !== window;
-} catch { /* Cross-origin embeds can still import a local World file. */ }
+// "Use my space": the map open in the Workspace (live inside its tool frame, else this tab's space, else the map saved
+// in this browser; space.mjs). Shown whenever there is one, in the Workspace frame or on this page alone.
+const syncSpace = () => { el('workspace-map').hidden = !readSpace(); };
+syncSpace(); onSpace(syncSpace);
 on('workspace-map','click', () => {
-  const current = window.parent.brainsnnWorkspace?.exportFactoryMap;
-  if (typeof current !== 'function') throw Error('Wait for the World Builder map to finish opening, then try again.');
-  const next = createInventoryFromWorld(current());
-  if (mayReplace()) { replace(next); message('Current workspace map opened.'); }
+  const space = readSpace();
+  if (!space) throw Error('No space is open yet. Open a map in the Workspace, then try again.');
+  const next = createInventoryFromWorld(space.world);
+  if (mayReplace()) { replace(next); message(`Your space opened: ${space.name}.`); }
 });
+// The button lives in the collapsed "New plan or saved inventory" section: open it so the person sees what happened.
+document.addEventListener(USE_SPACE_EVENT, () => { el('project-tools').open = true; el('workspace-map').click(); el('workspace-map').scrollIntoView({block:'center'}); });
 on('export-review','click',()=>{
   const data=new Blob([JSON.stringify(inventory,null,2)],{type:'application/json'}),url=URL.createObjectURL(data),a=document.createElement('a');
   a.href=url;a.download='shelf-inventory.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);dirty=false;message('Inventory JSON downloaded. Keep the original media alongside it.');

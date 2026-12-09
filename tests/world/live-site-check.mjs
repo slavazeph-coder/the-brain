@@ -1,6 +1,6 @@
 // Post-deploy check of the live site (www.brainsnn.com by default): the homepage, the developer platform end to end
-// in its in-tab sandbox, the API guide, the SDK files the quickstart downloads, the public API status, axe WCAG A/AA,
-// phone layout and console errors. It reads public URLs only and writes nothing to the live API: everything that
+// in its in-tab sandbox, the API guide, the SDK files the quickstart downloads, the public API status, the one space
+// (a tool page shows the tab's map and the Workspace reopens it), axe WCAG A/AA, phone layout and console errors. It reads public URLs only and writes nothing to the live API: everything that
 // writes happens in the browser sandbox. Run by .github/workflows/brainsnn-live-verify.yml after each website deploy.
 //
 //   node tests/world/live-site-check.mjs                     # www.brainsnn.com
@@ -34,7 +34,8 @@ await mkdir(OUT, { recursive: true });
 const VERBATIM = ['platform/platform.mjs', 'platform/platform-sandbox.mjs', 'platform/platform-catalog.mjs', 'platform/platform-explorer.mjs',
   'platform/platform-workspace.mjs', 'platform/platform-organization.mjs', 'platform/platform-planner.mjs', 'platform/platform-snippets.mjs', 'platform/platform-dom.mjs',
   'platform/platform.css', 'brand/brand.css', 'companies/index.html', 'world/api.html', 'world/api-waitlist.mjs',
-  'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json', 'world/game.mjs'];
+  'world/projects-client.mjs', 'world/projects-sha256.mjs', 'world/world-update-plan.mjs', 'world/projects-api.openapi.json', 'world/game.mjs',
+  'world/space.mjs', 'world/space-bar.mjs', 'world/space-bar.css', 'world/space-grid.mjs'];
 
 const results = [];
 const check = async (name, fn) => {
@@ -150,6 +151,25 @@ await check('robot game opens on level 1; the page for companies lists five outp
   assert.equal(await p.locator('table tbody tr').count(), 5);
   await p.close();
   return 'ok';
+});
+await check('one space: a tool page shows this tab\'s map, and the Workspace reopens it', async () => {
+  // docs/one-space.md. The map lives in this tab's sessionStorage only; nothing is sent anywhere.
+  const p = await desk.newPage(); watch(p, 'one space');
+  const world = { schema: 'brainsnn.world.v1', name: 'Live check room', width: 6, depth: 4, provenance: 'own', start: { x: 0.6, z: 0.6 },
+    objects: [{ id: 'rack', name: 'Rack', x: 2.5, z: 1.2, w: 1, d: 1.6, h: 2 }] };
+  await p.goto(`${BASE}/world/autonomy.html`, { waitUntil: 'domcontentloaded' });
+  await p.evaluate(space => sessionStorage.setItem('brainsnn.space.v1', JSON.stringify(space)),
+    { schema: 'brainsnn.space.v1', source: 'workspace', updatedAt: new Date().toISOString(), world });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  const bar = p.locator('.space-bar');
+  await bar.waitFor({ state: 'visible', timeout: 20000 });
+  assert.match(await bar.innerText(), /Live check room[\s\S]*6 × 4 m[\s\S]*This tool can use it/);
+  await p.goto(`${BASE}/world/`, { waitUntil: 'domcontentloaded' });
+  const ws = p.frameLocator('iframe[title^="BrainSNN World Builder"]');
+  await ws.locator('#world-title', { hasText: 'Live check room' }).waitFor({ timeout: 45000 });
+  assert.match(await ws.locator('#status').innerText(), /Your space is open: Live check room/);
+  await p.close();
+  return 'bar and reopen';
 });
 await check('API guide links the platform and the pilot', async () => {
   const p = await desk.newPage(); watch(p, 'api.html');

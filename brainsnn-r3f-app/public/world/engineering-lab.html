@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Engineering Workbench | BrainSNN</title>
+  <link rel="stylesheet" href="./engineering-lab.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
+  <script type="module" src="./engineering-lab.mjs"></script>
+<link rel="stylesheet" href="/brand/brand.css"><meta name="theme-color" content="#06060a"></head>
+<body>
+<main>
+  <nav aria-label="Site"><a href="/world/">World Builder</a> / Engineering</nav>
+  <header><p class="eyebrow">REVIEW-ONLY ENGINEERING</p><h1>Engineering Workbench</h1>
+    <p>Prepare an exact engineering request, run it in the operator-owned Python environment, then inspect the source-bound result. No hardware commands, automatic approvals or remote execution.</p></header>
+  <section aria-labelledby="prepare">
+    <h2 id="prepare">1. Prepare a job</h2>
+    <label for="operation">Operation</label><select id="operation"></select>
+    <div class="actions"><button id="example" type="button">Load authored example</button><button id="use-space" type="button">Use active space</button></div>
+    <p id="space-status" class="note" role="status">The active map is read only when requested.</p>
+    <label for="request">Job JSON — review all dimensions and units</label>
+    <textarea id="request" rows="13" spellcheck="false"></textarea>
+    <button id="download" type="button">Download request.json</button>
+    <p id="request-status" role="status"></p>
+  </section>
+  <section aria-labelledby="run">
+    <h2 id="run">2. Run the selected adapter locally</h2>
+    <p>From the repository root, in a Python environment with the selected library installed:</p>
+    <pre>python -m robotics.engineering run request.json --out job
+python -m robotics.engineering verify job</pre>
+    <p class="note">The browser does not execute the solver or send anything to Grace, the cloud or an instrument. Missing runtimes fail rather than substituting a result.</p>
+  </section>
+  <section aria-labelledby="review">
+    <h2 id="review">3. Inspect the evidence</h2>
+    <label for="bundle">Select every file in the completed job directory (including request.json, receipt.json, result.json and any native artifact)</label>
+    <input id="bundle" type="file" multiple>
+    <p id="review-status" role="status">No receipt checked.</p>
+    <pre id="result" hidden></pre>
+    <p class="note">Matching hashes establish file consistency, not authorship, solver execution, physical safety or engineering sign-off. Retain an independently trusted receipt hash for provenance.</p>
+  </section>
+</main>
+</body>
+</html>

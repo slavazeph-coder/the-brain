@@ -45,6 +45,7 @@ import {mountRobotSetup} from './robot-setup.mjs';
 import {createRobotCapability,normalizeRobotCapability,profileEnvelope} from './robot-capability.mjs';
 import {mountCameraDock} from './playground-controls.mjs';
 import {createTour} from './tour.mjs';
+import {readSpace,writeSpace} from './space.mjs';
 // A deep link's tool loads first (doorway.mjs): the workspace boots once it has, at most 2.5 s later. Without one,
 // nothing is awaited and the workspace boots before DOMContentLoaded, as it always has.
 if(window.brainsnnDoorway)await window.brainsnnDoorway;
@@ -59,6 +60,9 @@ function setAutoOpenResults(enabled){
 }
 let sourceBindings=new WeakMap(),sourceSequence=0,viewRevision=0,jobExecution=null,unifiedWorkspace=null,sceneContext=null,layerTools=null;
 // Robot-first setup and camera buttons. worldOrigin says which world choice made the current map; edits keep it.
+// Only the sample itself is 'sample'. Other authored maps (a robot game room, an imported practice room) are 'authored',
+// so choosing the example room still replaces them.
+const SAMPLE_NAME=sampleWorld().name;
 let robotSetup=null,cameraDock=null,worldOrigin='sample',nextOrigin=null,runIssue=null;
 // Undo/redo for map edits only (mutate). Replacing the map clears it; an undone map always needs review again.
 const editHistory={undo:[],redo:[]};
@@ -152,7 +156,10 @@ function stopReplay(){cancelAnimationFrame(replayFrame);replayFrame=null;$('repl
 // that comparison is no longer like for like, so it is dropped rather than shown as "same robot". Returns true if it was.
 function dropStaleWhatIf(){if(!whatIf||sameRobot(whatIf,robot))return false;whatIf=null;renderer?.setGhost(null);return true;}
 function invalidate(){bayRouteOpenId++;bayRouteDialog?.close();bayRouteDialog=null;runIssue=null;epoch++;planner?.terminate();planner=null;planning=false;result=null;receipt=null;stopReplay();renderer?.setResult(null);$('scrub').value=0;update();renderMedia();}
-function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?'sample':(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
+// One space (space.mjs): every tool page in this tab reads the map open here. Only the map is shared, never media or tokens.
+let spaceTimer=0;
+function publishSpace(){clearTimeout(spaceTimer);spaceTimer=setTimeout(()=>{if(world)writeSpace(world,{source:'workspace'});},150);}
+function apply(next,message,{review=false,proposal}={}){const w=normalizeWorld(next);viewRevision++;if(!review){whatIf=null;renderer?.setGhost(null);worldOrigin=w.provenance==='authored'?(w.name===SAMPLE_NAME?'sample':'authored'):(nextOrigin||'own');editHistory.undo=[];editHistory.redo=[];}nextOrigin=null;mapProposal=proposalAfterApply(mapProposal,{review,proposal});if(located?.url)URL.revokeObjectURL(located.url);located=null;renderer?.setMarks(null);if(review){w.mapReviewed=false;}measurements.mapChanged(w,{replaced:!review});world=w;publishSpace();invalidate();renderInspector();renderPanel();renderer?.setWorld(world);updateUndo();if(message)status(message);}
 function mutate(fn,kind='edited'){try{const next=clone(world);fn(next);const prior={world:clone(world),selected};const before=captureBefore({goal:result?.goal,result,world,selected,kind,robot});apply(next,'Map updated. Review changed geometry before planning.',{review:true});editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];updateUndo();whatIf=before||whatIf;if(whatIf&&!before)whatIf.after=null;renderer?.setGhost(null);renderPanel();event('geometry_edit',selected||'floor');}catch(e){status(e.message,true);renderInspector();renderPanel();}}
 function updateUndo(){const street=!!sandbox?.isStreet();for(const [id,list] of [['undo-edit',editHistory.undo],['redo-edit',editHistory.redo]]){const b=$(id);if(!b)continue;b.hidden=street;b.disabled=street||!world||!list.length;}}
 // Undo and redo restore the map geometry. The restored map is never marked reviewed: a person checks it again before planning.
@@ -328,7 +335,7 @@ function renderPanel(){
   }else if(tab==='test'){
     p.innerHTML=whatIfCard(whatIf,planningGate(world))+`<h3>Try a robot.</h3><p>Choose a robot for the planning preview. These example sizes can be changed to match your robot.</p><label>Robot shape<select id="robot">${robotId==='custom'?`<option value="custom" selected>${esc(robot.name)} · custom profile</option>`:''}${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}" ${id===robotId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Width · m','robot-width',robot.width,.1,5)}${numericField('Depth · m','robot-depth',robot.depth,.1,5)}${numericField('Speed · m/s','robot-speed',robot.speed,.01,3,.01)}${numericField('Extra clearance · m','robot-margin',robot.margin,0,2,.01)}</div><button type="button" class="wide" data-action="bay-route" ${world?'':'disabled'}>Compare delivery bay routes</button><details class="goal-spot"><summary>Route to a spot</summary><div class="field-row">${numericField('Goal x · m','goal-x',goalSpot?.x??'',0,world?.width??80,.1)}${numericField('Goal z · m','goal-z',goalSpot?.z??'',0,world?.depth??80,.1)}</div><button class="wide" data-action="route-spot" ${world?'':'disabled'}>Route to the spot</button><button class="wide" data-action="record-map-route" ${world?'':'disabled'}>Record this robot going here</button><p class="micro">Shortest route on the reviewed grid, this robot's footprint and margin. Edit the map afterwards and route again to compare.</p></details><details class="fleet-edit"><summary>Add more robots to this map${world?.fleet?.length?` · ${world.fleet.length}`:''}</summary>${(world?.fleet||[]).map(f=>`<div class="field-row fleet-row"><span>${esc(f.name)} · ${esc(ROBOTS[f.robot]?.name||f.robot)} at (${f.start.x}, ${f.start.z})</span><button data-action="fleet-remove" data-value="${esc(f.id)}">Remove</button></div>`).join('')}<label>Robot<select id="fleet-robot">${Object.entries(ROBOTS).map(([id,r])=>`<option value="${id}">${esc(r.name)}</option>`).join('')}</select></label><div class="field-row">${numericField('Start x · m','fleet-x','',0,world?.width??80,.1)}${numericField('Start z · m','fleet-z','',0,world?.depth??80,.1)}</div><button class="wide" data-action="fleet-add" ${world?'':'disabled'}>Add robot at this start</button><p class="micro">Adding or removing a robot sends the map back to review. Route to a spot to check fleet separation. Each robot occupies its start until it departs.</p></details>${receiptCard(receipt)}<h4>Optional time and cost estimates</h4><p class="micro">Use your own times and hourly rates. Leave rates blank if you do not need a cost estimate.</p><div class="field-row">${numericField('Setup time · min','setupMinutes',assumptions.setupMinutes,0,240,1)}${numericField('Time per turn · sec','turnSeconds',assumptions.turnSeconds,0,120,.1)}${numericField('Help needed · min','assistanceMinutes',assumptions.assistanceMinutes,0,240,1)}${numericField('Robot · C$/h','robotRate',assumptions.robotRate,0,10000,1)}${numericField('Labour · C$/h','labourRate',assumptions.labourRate,0,10000,1)}</div>${result?`<p>${estimate(result,assumptions).minutes.toFixed(1)} min including your allowances.<br>Unreachable free grid: ${result.unreachableArea.toFixed(1)} m².</p>`:''}${baseline?`<p class="note">Baseline saved${result?`: route ${(result.distance-baseline.result.distance).toFixed(1)} m; time ${(estimate(result,assumptions).minutes-estimate(baseline.result,baseline.assumptions).minutes).toFixed(1)} min versus baseline.`:'. Run this scenario to compare.'}</p>`:''}<p class="note">This preview checks routes on a flat map. It does not run a real robot, test balance or optimize cleaning. Check the settings for your robot.</p>${mapProposal?locatorCard():''}`;
   }else{
-    p.innerHTML=`<h3>Save and share.</h3><p>Make a short video, or download the map, assumptions and route. File checks detect changes; they do not verify accuracy.</p><button class="wide${result?' primary':''}" data-action="share-video" ${world?'':'disabled'}>${videoAbort?'Cancel the share video':'Make a share video ↗'}</button><p class="micro" id="share-video-status">${videoAbort?'Recording… keep this tab open.':`About 25 s, made on this device: the map, its largest obstacles with their sizes${result?', and this robot run':''}, with the scale labelled as it is.`}</p><button class="wide" data-action="proof">Download evidence pack ↗</button><button class="wide" data-action="arena-export">Download Robot Arena map ↗</button><button class="wide" data-action="usd-export">Download 3D scene (OpenUSD) ↗</button><button class="wide" data-action="genesis-export">Download a physics test for Genesis World ↗</button><p class="micro">A Python file for Genesis World, a free robot simulator. It builds this room, drives ${result?'this robot along this route':'this robot around the floor'} with real physics, and says if it bumps into anything.</p><button class="wide" data-action="scenario-export" ${baseline?'':'disabled'}>Download scenario comparison ↗</button>${job?.status==='complete'?`<h4>Your processed files</h4><p class="micro">Created with ${esc(job.engine)}. Choose a file to download or explore.</p>${(job.artifacts||[]).map((a,i)=>`<button class="wide" data-artifact="${i}">Download ${esc(a.name)} ↗</button>${a.name==='observations.json'&&a.kind==='observations'?`<button class="wide" data-review-artifact="${i}">Review model observations</button>`:''}${job.engine==='locate-photo'&&a.name==='localization.json'&&located?.url?`<button class="wide" data-locate-artifact="${i}">Place this photo on the map</button>`:''}${/\.(ply|splat)$/i.test(a.name)?`<button class="wide" data-preview-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}${/\.glb$/i.test(a.name)?`<button class="wide" data-scene-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}`).join('')}`:''}<div>${events.slice(-5).reverse().map(e=>`<div class="event"><b>${esc(e.type.replaceAll('_',' '))}</b>${esc(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail))}</div>`).join('')}</div><button class="wide" data-action="clear">Clear this local session</button>`;
+    p.innerHTML=`<h3>Download.</h3><p>Make a short video, or download the map, assumptions and route. File checks detect changes; they do not verify accuracy.</p><button class="wide${result?' primary':''}" data-action="share-video" ${world?'':'disabled'}>${videoAbort?'Cancel the share video':'Make a share video ↗'}</button><p class="micro" id="share-video-status">${videoAbort?'Recording… keep this tab open.':`About 25 s, made on this device: the map, its largest obstacles with their sizes${result?', and this robot run':''}, with the scale labelled as it is.`}</p><button class="wide" data-action="proof">Download evidence pack ↗</button><button class="wide" data-action="arena-export">Download Robot Arena map ↗</button><button class="wide" data-action="usd-export">Download 3D scene (OpenUSD) ↗</button><button class="wide" data-action="genesis-export">Download a physics test for Genesis World ↗</button><p class="micro">A Python file for Genesis World, a free robot simulator. It builds this room, drives ${result?'this robot along this route':'this robot around the floor'} with real physics, and says if it bumps into anything.</p><button class="wide" data-action="scenario-export" ${baseline?'':'disabled'}>Download scenario comparison ↗</button>${job?.status==='complete'?`<h4>Your processed files</h4><p class="micro">Created with ${esc(job.engine)}. Choose a file to download or explore.</p>${(job.artifacts||[]).map((a,i)=>`<button class="wide" data-artifact="${i}">Download ${esc(a.name)} ↗</button>${a.name==='observations.json'&&a.kind==='observations'?`<button class="wide" data-review-artifact="${i}">Review model observations</button>`:''}${job.engine==='locate-photo'&&a.name==='localization.json'&&located?.url?`<button class="wide" data-locate-artifact="${i}">Place this photo on the map</button>`:''}${/\.(ply|splat)$/i.test(a.name)?`<button class="wide" data-preview-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}${/\.glb$/i.test(a.name)?`<button class="wide" data-scene-artifact="${i}">Explore ${esc(a.name)} in 3D</button>`:''}`).join('')}`:''}<div>${events.slice(-5).reverse().map(e=>`<div class="event"><b>${esc(e.type.replaceAll('_',' '))}</b>${esc(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail))}</div>`).join('')}</div><button class="wide" data-action="clear">Clear this local session</button>`;
   }
   if(tab==='evidence'&&job?.status==='complete'&&client&&job.artifacts?.some(a=>['reconstruction.json','scene.json'].includes(a.name))){
     const sourceJob=job,sourceClient=client;
@@ -1229,6 +1236,12 @@ const studioBar=mountStudioBar({root:$('studio-sticky'),chapters:playgroundChapt
 // A site link followed inside a tool (or called by a React page through brainsnnWorkspace.open) opens its tool or
 // area here instead of loading a second workspace in the frame.
 function openFromLink(params,{focus=true}={}){
+  // The game, open in the workbench, sends its room here rather than opening a second Workspace.
+  if(params.has('room')){
+    workbench.hide({restoreFocus:false});
+    void openGameRoom(params.get('room')).then(opened=>{if(opened)$('workspace')?.scrollIntoView({block:'start'});}).catch(error=>status(error.message,true));
+    return;
+  }
   const placement = params.get('cabinetPlacement');
   if (['wall','aisle'].includes(placement)) {
     if (world && JSON.stringify(world) !== JSON.stringify(sampleWorld()) && !confirm('Replace the current planning map and robot with the authored service bay and cart?')) return;
@@ -1244,7 +1257,32 @@ function openFromLink(params,{focus=true}={}){
   else if(wanted)showcaseNavigator.openInPlace(wanted.feature).catch(error=>studioStatus(error?.message||'That tool could not open. Try it again.'));
 }
 // Only workspace links (/world/, with or without ?open= or ?area=) are handled; anything else navigates as usual.
-window.brainsnnWorkspace=Object.freeze({takeSurveySource,compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),open(href){
+function spatialIntentFrame(sender){
+  return workbench.isOpen&&workbench.current==='/world/spatial-intent.html'&&sender===$('studio-workbench-frame')?.contentWindow&&sender.location.pathname==='/world/spatial-intent.html';
+}
+function spatialIntentSource(sender){
+  if(!spatialIntentFrame(sender)||!world||sandbox?.isStreet())return null;
+  return {world:clone(world),robot:clone(robot),goal:goalSpot?clone(goalSpot):null};
+}
+async function applySpatialIntent(sender,report){
+  if(!spatialIntentFrame(sender)||!world||sandbox?.isStreet())throw Error('The spatial instruction workbench is no longer active.');
+  const revision=viewRevision,intent=epoch,source=world;
+  const {verifySpatialPreview,spatialRobot}=await import('./spatial-intent.mjs');
+  const verified=await verifySpatialPreview(clone(source),report);
+  if(!spatialIntentFrame(sender)||revision!==viewRevision||intent!==epoch||source!==world||sandbox?.isStreet()||
+     JSON.stringify(spatialRobot(robot))!==JSON.stringify(verified.robot))throw Error('The map or robot changed. Reload the current workspace map.');
+  if(!verified.candidate)throw Error('An annotation is not a geometry change.');
+  const prior={world:clone(world),selected};
+  selected=verified.intent.action.objectId;
+  apply(verified.candidate,'Spatial proposal imported. Review changed geometry before planning.',{review:true});
+  editHistory.undo.push(prior);if(editHistory.undo.length>60)editHistory.undo.shift();editHistory.redo=[];
+  goalSpot=clone(verified.goal);renderer?.setMarks({goal:goalSpot});renderInspector();renderPanel();updateUndo();
+  event('geometry_edit','Spatial intent '+verified.previewSha256);
+  workbench.hide({restoreFocus:false});
+  return {status:'review-required',previewSha256:verified.previewSha256};
+}
+
+window.brainsnnWorkspace=Object.freeze({takeSurveySource,compareDeliveryBay:showBayRoute,exportFactoryMap:()=>clone(world),spatialIntentSource,applySpatialIntent,open(href){
   try{const url=new URL(href,location.href);if(url.origin!==location.origin||!/^\/world\/(?:index\.html)?$/u.test(url.pathname))return false;openFromLink(url.searchParams);return true;}catch{return false;}
 }});
 // The guided tour: the whole loop in six real tools (tour.mjs). /world/?tour=1 starts it, so the homepage can link to it.
@@ -1272,9 +1310,40 @@ else if(['wall','aisle'].includes(new URLSearchParams(location.search).get('cabi
 else if(openBayRouteOnLoad)void sandbox.select('map','simulate').then(()=>showBayRoute()).catch(error=>status(error.message,true));
 else {
   const entry = new URLSearchParams(location.search);
-  void sandbox.start().then(() => {
+  void enterSpace(entry).then(() => sandbox.start()).then(() => {
     if (entry.has('open') || entry.has('area')) openFromLink(entry, {focus:false});
   });
+}
+// Other arrivals replace the map themselves; until they do, tools in this tab see what is open here.
+if(handoffId||openBayRouteOnLoad||['wall','aisle'].includes(new URLSearchParams(location.search).get('cabinetPlacement')))publishSpace();
+// One space on arrival: a room sent from the robot game (?room=, the game's own challenge code, so only its authored
+// rooms and legal moves can arrive this way), else the space this tab already had open, else the example map.
+// The guided tour always starts from the example map. Never rejects: the workspace starts either way.
+// A room from the robot game, by its challenge code. Returns whether it opened.
+async function openGameRoom(code){
+  const {decodeChallenge,roomFor}=await import('./game-core.mjs');
+  const found=decodeChallenge(code);
+  if(!found){status('That room link could not be read, so the map stays as it was.',true);return false;}
+  // Never drop a person's own map without asking: examples can be replaced, their space cannot.
+  const current=readSpace();
+  if(current?.source==='workspace'&&current.world.provenance!=='authored'&&!confirm(`Replace your space (${current.name}) with this room from the robot game? Use "Save map in this browser" first to keep it.`)){status('Your space stays open. The game room was not loaded.');return false;}
+  apply(roomFor(found.level,found.moves),`${found.level.room().name} from the robot game is open. Pick a robot and press Run, or edit the room.`);
+  event('space_opened','robot game: '+found.level.id);return true;
+}
+async function enterSpace(params){
+  try{
+    const room=params.get('room');
+    if(room){
+      const url=new URL(location.href);url.searchParams.delete('room');history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+      if(await openGameRoom(room))return;
+    }
+    const space=params.get('tour')==='1'?null:readSpace();
+    if(space?.source==='workspace'&&JSON.stringify(space.world)!==JSON.stringify(world)){
+      apply(space.world,`Your space is open: ${space.name}. The same map every tool in this tab uses.`);
+      event('space_opened','this tab');return;
+    }
+  }catch(error){status(error?.message||'Your space could not open, so the example map is open.',true);}
+  publishSpace();
 }
 // Arriving from the homepage's install button: show the iOS steps on the page they apply to.
 if(new URLSearchParams(location.search).has('install')&&!standalone())void installApp();

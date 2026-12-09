@@ -1,5 +1,6 @@
 import { LIMITS } from './core.mjs';
 import { createPackagingExample, exportFactoryLayout } from './factory-oip.mjs';
+import { readSpace, onSpace, USE_SPACE_EVENT } from './space.mjs';
 
 const $ = id => document.getElementById(id);
 let latest = null;
@@ -38,22 +39,16 @@ async function prepare(read) {
   }
 }
 
-function isWorkspaceFrame() {
-  try {
-    return window.parent !== window &&
-      window.parent.document.getElementById('studio-workbench-frame')?.contentWindow === window;
-  } catch {
-    return false;
-  }
-}
-
-$('use-map').hidden = !isWorkspaceFrame();
+// "Use my space": the map open in the Workspace (live inside its tool frame, else this tab's space, else the map saved
+// in this browser; space.mjs), on this page alone as well as in the Workspace.
+const syncSpace = () => { $('use-map').hidden = !readSpace(); };
+syncSpace(); onSpace(syncSpace);
 $('use-map').onclick = () => prepare(() => {
-  // Direct-linked workbenches can load before the parent's Workspace API is registered.
-  const readCurrentMap = window.parent.brainsnnWorkspace?.exportFactoryMap;
-  if (typeof readCurrentMap !== 'function') throw Error('Wait for the Workspace map to finish loading, then try again.');
-  return new TextEncoder().encode(JSON.stringify(readCurrentMap()));
+  const space = readSpace();
+  if (!space) throw Error('No space is open yet. Open a map in the Workspace, then try again.');
+  return new TextEncoder().encode(JSON.stringify(space.world));
 });
+document.addEventListener(USE_SPACE_EVENT, () => { $('use-map').click(); $('use-map').scrollIntoView({ block: 'center' }); });
 $('world-file').onchange = event => {
   const file = event.currentTarget.files?.[0];
   event.currentTarget.value = '';

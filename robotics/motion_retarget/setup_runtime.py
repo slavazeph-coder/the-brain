@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 
 from . import UPSTREAM_COMMIT, UPSTREAM_VERSION
@@ -27,6 +28,41 @@ REQUIRED_DISTRIBUTIONS = ('newton', 'warp-lang', 'numpy', 'scipy', 'tqdm', 'trim
 
 def git(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], text=True, timeout=60).strip()
+
+
+def materialize_lfs(source: Path, path: str, pointer_bytes: bytes) -> bytes:
+    """Resolve only a pinned, allowlisted LFS object; both transports must match its OID."""
+    if not runtime_file_allowed(path):
+        raise ValueError(f'Runtime asset is not allowlisted: {path}')
+    pointer = dict(line.split(' ', 1) for line in pointer_bytes.decode().splitlines())
+    oid = pointer['oid']
+    digest, size = oid.removeprefix('sha256:'), int(pointer['size'])
+    if (not oid.startswith('sha256:') or len(digest) != 64 or
+            any(ch not in '0123456789abcdef' for ch in digest) or not 0 <= size <= 32 * 1024**2):
+        raise ValueError(f'Invalid pinned runtime asset or download budget: {path}')
+    url = f'https://media.githubusercontent.com/media/NVIDIA/soma-retargeter/{UPSTREAM_COMMIT}/{path}'
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            current = response.read(size + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise RuntimeError(f'Pinned media request failed for {path}: HTTP {exc.code}') from exc
+        # Media URLs can fail even when the content-addressed LFS object exists.
+        # Ask the official upstream LFS endpoint for this exact pointer only.
+        # Never checkout, fetch a dataset, change the pin, or accept a pointer as payload.
+        print(f'Pinned media URL returned HTTP 404 for {path}; trying exact object via Git LFS.', flush=True)
+        env = dict(os.environ, GIT_LFS_SKIP_SMUDGE='0', GIT_LFS_SKIP_DOWNLOAD_ERRORS='0')
+        try:
+            current = subprocess.run(
+                ['git', '-C', str(source), '-c', f'lfs.url={REPO}/info/lfs',
+                 '-c', 'lfs.fetchinclude=', '-c', 'lfs.fetchexclude=', 'lfs', 'smudge', path],
+                input=pointer_bytes, stdout=subprocess.PIPE, check=True, timeout=120, env=env,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as lfs_error:
+            raise RuntimeError(f'Unable to resolve pinned Git LFS object: {path}') from lfs_error
+    if len(current) != size or hashlib.sha256(current).hexdigest() != digest:
+        raise ValueError(f'Pinned asset checksum failed: {path}')
+    return current
 
 
 def install(root: Path):
@@ -58,15 +94,7 @@ def install(root: Path):
         def materialize(path):
             current = blobs[path]
             if current.startswith(b'version https://git-lfs.github.com/spec/v1\n'):
-                pointer = dict(line.split(' ', 1) for line in current.decode().splitlines())
-                digest, size = pointer['oid'].split(':')[1], int(pointer['size'])
-                if size > 32 * 1024**2:
-                    raise ValueError('Pinned runtime asset exceeds the download budget.')
-                url = f'https://media.githubusercontent.com/media/NVIDIA/soma-retargeter/{UPSTREAM_COMMIT}/{path}'
-                with urllib.request.urlopen(url, timeout=60) as response:
-                    current = response.read(size + 1)
-                if len(current) != size or hashlib.sha256(current).hexdigest() != digest:
-                    raise ValueError(f'Pinned asset checksum failed: {path}')
+                current = materialize_lfs(source, path, current)
             target = payload / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(current)

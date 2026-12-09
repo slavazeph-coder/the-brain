@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bot, Camera, CircleHelp, FileVideo, LockKeyhole, ScanLine, Type, UploadCloud, Volume2 } from 'lucide-react';
-import { PublicNav, PublicFooter } from './PublicNav.jsx';
+import { ArrowRight, Bot, Camera, CircleHelp, FileVideo, LockKeyhole, ScanLine, Type, UploadCloud, Volume2 } from 'lucide-react';
+import { PublicFooter } from './PublicNav.jsx';
+import { useWorkspaceBar } from './useWorkspaceBar.js';
 import { track } from '../lib/analytics.js';
 import { WORLD_GOALS, goalById, goalFromSearch } from './worldGoals.js';
 import '../styles/world-engine.css';
@@ -46,6 +47,7 @@ function videoSeconds(file) {
 }
 
 export function WorldScan() {
+  useWorkspaceBar('Photo and video studio');
   const [goal, setGoal] = useState(() => goalFromSearch(typeof window === 'undefined' ? '' : window.location.search));
   const [useCase, setUseCase] = useState(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('use')) return useCaseFromURL();
@@ -65,7 +67,7 @@ export function WorldScan() {
   const previews = useMemo(() => files.map(file => ({ file, url: URL.createObjectURL(file) })), [files]);
 
   useEffect(() => {
-    document.title = 'Capture a space | BrainSNN World Engine';
+    document.title = 'Photo and video studio | BrainSNN';
     track('world_capture_opened');
   }, []);
   useEffect(() => () => previews.forEach(item => URL.revokeObjectURL(item.url)), [previews]);
@@ -152,11 +154,9 @@ export function WorldScan() {
   const workerUrl = '/world/index.html#workspace';
   return <div className={'bh-site world-site world-capture-page' + (largeText ? ' is-large-text' : '')} data-build-marker="world-engine-capture-v1">
     <a className="bh-skip" href="#capture-main">Skip to capture</a>
-    <PublicNav active="scan" />
     <main id="capture-main" className="world-capture-main">
-      <a className="world-capture-back" href="/"><ArrowLeft size={15} aria-hidden="true"/> World Engine</a>
       <header className="world-capture-header">
-        <p className="world-section-kicker">BRAINSNN CAPTURE STUDIO / EARLY ACCESS</p>
+        <p className="world-section-kicker">PHOTO AND VIDEO STUDIO / EARLY ACCESS</p>
         <h1>Capture a space.<br/><span>Make it a world.</span></h1>
         <p>Take a photo or video. Choose what you want to do, follow a few simple steps and explore your space. Advanced reconstruction, building models and robot planning require a connected worker and review.</p>
       </header>

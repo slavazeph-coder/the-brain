@@ -25,6 +25,11 @@ validate the source's model-performance or NYC/NFPA claims. The other supplied
 short link, `https://lnkd.in/p/gK9_ZbJm`, exposed only a LinkedIn sign-in page during
 research. Its author, project and feature claims remain unverified.
 
+## Building-scale study
+
+The same tool also runs a synthetic 8-storey study: five rule-based specialists and a reviewer, with clashes
+resolved round by round and every count taken from the geometry. See [building-coordination.md](building-coordination.md).
+
 ## Use the tool
 
 1. Open the authored service-bay example, use the current rectangular workspace

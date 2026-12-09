@@ -85,8 +85,8 @@ The standalone URLs still work for bookmarks, new tabs, sharing and search.
   - Labs → `/world/?area=labs`
   - Creative Engine → `/world/?open=creative-engine`
   - Agent Lab → `/world/?open=agent-lab`
-  - Robot Arena → `/world/?open=move-blocks-with-a-robot-arm`
-  - Capture studio → `/world/?open=photo-video-studio`
+  - Robot arcade → `/world/?open=move-blocks-with-a-robot-arm`
+  - Photo and video studio → `/world/?open=photo-video-studio`
   - Robot test pricing → `/world/?open=robot-test-pricing`
   - Review → `/world/?open=review-office`
   - Evidence → `/world/?open=held-out-evidence`
@@ -131,6 +131,8 @@ Both are allow-listed in `src/world/worldRoute.js`. Unknown values open nothing.
 - The Creative Engine itself. It is one click further away: More → Creative Engine, or Workspace → Labs.
 
 ## Implementation
+
+One map is shared across the game, the Workspace and every tool page: see `docs/one-space.md`.
 
 | Piece | Files |
 | --- | --- |
