@@ -17,6 +17,8 @@ sys.path.insert(0,str(ROOT/"scripts"))
 import world_native_multiview as m
 import world_native_grace as g
 import world_native_multiview_qualify as q
+import world_native_texture_sequence as seq
+import struct
 
 AUTH=dict(authorized_recording=True,no_identity_tracking=True,consented_single_subject=True)
 def saved(path,value):
@@ -70,7 +72,10 @@ class NativeTests(unittest.TestCase):
             xyz=[[(u-319.5)*z/500,-(v-239.5)*z/500,-z] for u,v in [(x,y),(x+99,y),(x+99,y+99),(x,y+99)]]
             markers[str(i)]={"cornersM":xyz,"role":"holdout" if i==3 else "fit"}
         cpath,c,_=self.capture("cam-cal",im)
-        lidar=self.p/"room.ply";lidar.write_text("synthetic fixture, not measured LiDAR")
+        lidar=self.p/"room.npy"
+        # Authored registered points include a second misleading surveyed surface; the holdout test rejects the wrong match.
+        cloud=[v for marker in markers.values() for v in marker["cornersM"]]+[[x+.3,y,z] for x,y,z in markers["3"]["cornersM"]]
+        np.save(lidar,np.array(cloud,dtype=float))
         survey=self.p/"survey.json";m.write(survey,{"frame":"right-handed-y-up-local-m","roomSha256":m.sha(lidar),"markers":markers})
         job={**AUTH,"capture":cpath,"frameIndex":0,"lidar":str(lidar),"roomSha256":m.sha(lidar),"survey":str(survey),"surveySha256":m.sha(survey),"intrinsics":{"fx":500,"fy":500,"cx":319.5,"cy":239.5},"lens":"undistorted-pinhole","offsetS":0,"gatePx":3}
         r=m.calibrate(job,self.folder("cal"))
@@ -100,6 +105,25 @@ class NativeTests(unittest.TestCase):
         self.assertEqual((r["coveredTexels"],r["multiViewTexels"]),(1,1))
         self.assertEqual(atlas[0,0,3],255);self.assertEqual(atlas[0,1,3],0)
         self.assertGreater(int(atlas[0,0,0]),120);self.assertGreater(int(atlas[0,0,2]),120)
+    def test_glb_texture_asset_and_topology(self):
+        f=self.p/"mesh.npz"
+        vertices=np.array([[0,0,0],[1,0,0],[0,1,0]],dtype=float)
+        uv=np.array([[0,0],[1,0],[0,1]],dtype=float)
+        np.savez(f,vertices=vertices,uv=uv,triangles=np.array([[0,1,2]],dtype=int))
+        atlas=self.p/"atlas.png";cv2.imwrite(str(atlas),np.full((2,2,4),255,np.uint8))
+        glb=self.p/"mesh.glb"
+        topology=seq.glb(glb,f,atlas)
+        data=glb.read_bytes()
+        magic,version,size=struct.unpack("<4sII",data[:12])
+        self.assertEqual((magic,version,size),(b"glTF",2,len(data)))
+        size,tag=struct.unpack("<I4s",data[12:20])
+        doc=json.loads(data[20:20+size]);self.assertEqual(tag,b"JSON")
+        self.assertEqual(doc["images"][0]["mimeType"],"image/png")
+        self.assertEqual(doc["materials"][0]["alphaMode"],"MASK")
+        np.savez(f,vertices=vertices+.1,uv=uv,triangles=np.array([[0,1,2]],dtype=int))
+        self.assertEqual(seq.glb(self.p/"next.glb",f,atlas,topology),topology)
+        np.savez(f,vertices=vertices,uv=uv*.5,triangles=np.array([[0,1,2]],dtype=int))
+        with self.assertRaises(ValueError):seq.glb(self.p/"bad.glb",f,atlas,topology)
     def test_pose_assembly_uses_real_contract_and_holdout(self):
         views=[]
         for i in range(3):
