@@ -16,15 +16,21 @@ const tool = (slug, area, label, detail, target, access, extra = {}) => ({ slug,
 
 /** Tools outside World Builder's own pages. All open in the workbench beside the world. */
 export const siteTools = [
+  tool('site-fusion', 'capture', 'Fuse aerial and ground captures', 'Align multi-source site geometry with held-out controls, source visibility, cutaway review and compact export.', '/world/site-fusion.html', 'Has an example'),
+  tool('live-spatial-map', 'capture', 'Live spatial mapping', 'Replay incremental raw scans, review local video, export point clouds, Gaussian seeds and a textured RGB-D surface. Research preview.', '/world/live-map.html', 'Has an example'),
   tool('spatial-intent', 'scan', 'Point, instruct and test', 'Mark a map object or location, preview a proposed change and return it for human review.', '/world/spatial-intent.html', 'Has an example'),
   tool('walk', 'capture', 'Walk a space with your phone', 'Record a GPS track, tapped features, photos and video, then export a map you can trust.', '/walk/', 'On this device', { core: true }),
   tool('survey-review', 'capture', 'Measure a walkthrough', 'Inspect labeled objects across registered views, measure source points and export metric CAD sections.', '/world/survey-review.html', 'Has an example'),
+  tool('dense-object-review', 'capture', 'Inspect small and crowded objects', 'Review source-bound high-resolution crop evidence and unresolved 2-D proposals.', '/world/dense-object-review.html', 'Authored example'),
+  tool('spatial-refine', 'capture', 'Refine camera poses', 'Compare fixed relative measurements, iterative pose refinement and independent held-out links.', '/world/spatial-refine.html', 'Authored example'),
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
   // The game's rooms are BrainSNN World maps: "Open this room in the Workspace" makes one the space every tool uses.
   tool('robot-game', 'robot', 'Play: can the robot get through?', 'Move furniture, press Go and earn up to three stars, then open the room in the Workspace.', '/world/game.html', 'Free to play', { core: true }),
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('cabinet-placement', 'robot', 'Compare cabinet placements', 'Move the service-bay cabinet and check the cart route through the aisle.', '/world/cabinet-placement.html', 'Has an example'),
+  tool('touch-lab', 'robot', 'Touch Lab', 'Review calibrated body-frame tactile readings, multi-contact replay and correlated sensory evidence.', '/world/touch-lab.html', 'Simulated example'),
   tool('shelf-inventory', 'robot', 'Find a product on a shelf', 'Review a frame from a store walk, locate its SKU and plan a simulated aisle visit.', '/world/shelf-inventory.html', 'Has an example'),
+  tool('industrial-planning', 'robot', 'Plan a factory layout', 'Compare material flow, capacity, relocation and independently evaluated factory alternatives.', '/world/industrial-planning.html', 'Authored example'),
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),
@@ -40,6 +46,7 @@ export const siteTools = [
   tool('evaluation-worker', 'developers', 'Run a ten-episode evaluation', 'Set up the worker kit that runs a saved policy pilot and writes a verified recording.', '/arena/evaluation-setup.html', 'Needs setup'),
   tool('spatial-knowledge', 'developers', 'Ask the space', 'Query source-bound indoor and municipal graph facts, import CityGML semantics and review frame-linked model hypotheses.', '/world/spatial-knowledge.html', 'Local evidence only'),
   tool('engineering-workbench', 'developers', 'Engineering Workbench', 'Prepare bounded CAD, physics, electronics, control, telemetry and requirements jobs and verify their receipts.', '/world/engineering-lab.html', 'Local Python operator'),
+  tool('native-intelligence', 'developers', 'Native physical intelligence', 'Review source-bound model, city, sensor, weather and operator-approved Grace runtime receipts.', '/world/native-intelligence.html', 'Local operator runtimes'),
   tool('scan-worker', 'developers', 'Connect a site scan worker', 'Turn a phone walkthrough into a reviewable 3D reconstruction on your own machine.', '/arena/site-scan-worker.html', 'Needs setup'),
   tool('agent-lab', 'labs', 'Agent Lab', 'How BrainSNN analyzes, improves and tests agent work, with recorded evidence.', '/agent-lab', 'Has an example', { group: 'Content engine', core: true }),
   tool('creative-engine', 'labs', 'Check a draft before publishing', 'Scan a post, page or recording for attention, trust and pressure signals with the evidence.', '/app', 'On this device', { group: 'Content engine' }),
@@ -140,6 +147,7 @@ export function isPlaygroundRoute(pathname) {
 /** The tool a deep link asks for: /world/?open=<slug>. Unknown or malformed slugs open nothing. */
 export function findToolBySlug(chapters, slug) {
   if (!/^[a-z0-9-]{2,48}$/u.test(String(slug || ''))) return null;
+  if (slug === 'ask-the-space') slug = 'spatial-knowledge';
   for (const chapter of chapters) {
     for (const feature of chapter.features) {
       if ((feature.slug || slugify(feature.label)) === slug) return { chapter, feature };

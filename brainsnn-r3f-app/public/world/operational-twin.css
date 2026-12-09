@@ -3,3 +3,5 @@
 
 /* The twin mounts into #twin-host after load; hold its space so the footer does not jump (CLS 0.07-0.18 before). */
 #twin-host:empty{min-height:100vh}
+
+.twin-physics-check{display:flex;align-items:flex-start;gap:10px;margin:16px 0;line-height:1.5}.twin-physics-check input{flex-shrink:0}.twin-physics-result{margin:18px 0;padding:18px;border:1px solid #35465e;border-radius:8px;overflow-wrap:anywhere}.twin-physics-result ul{padding-left:20px;font-size:12px;color:#a5b6cb;line-height:1.8}

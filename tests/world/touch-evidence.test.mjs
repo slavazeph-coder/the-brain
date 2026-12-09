@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demo,normalizeCapture} from '../../brainsnn-r3f-app/public/world/touch-core.mjs';
+import {health,tracks,makeBundle,verifyBundle,benchmark} from '../../brainsnn-r3f-app/public/world/touch-evidence.mjs';
+test('receipt rederives every claim',()=>{const c=demo(),b=makeBundle(c,100);assert.equal(verifyBundle(b).review.observation.contacts.length,2);assert.throws(()=>verifyBundle({...b,mode:'dispatch'}),/differs/);assert.throws(()=>verifyBundle({...b,sourceText:b.sourceText+' '}),/digest/);assert.throws(()=>verifyBundle({...b,motionLab:{...b.motionLab,worldRegistrationVerified:true}}),/differs/);assert.throws(()=>verifyBundle({...b,selectedIndex:20}),/differs/);});
+test('track gaps and health',()=>{const c=demo(),t=tracks(c,20,160);assert.equal(t.tracks.length,3);assert.ok(t.tracks.every(x=>x.observedDurationMs===x.endMs-x.startMs));assert.equal(t.frames.at(-1).contacts.length,0);const g=normalizeCapture({...c,frames:c.frames.filter((_,i)=>i!==40)});assert.equal(health(g).missingSequenceCount,1);assert.equal(tracks(g,30,50).tracks.length,2);const h=health(c);assert.equal(h.observedRateHz,50);assert.equal(h.missingTaxelSamples,25);assert.equal(h.saturatedTaxelSamples,25);});
+test('authored 48-case campaign',()=>{const b=benchmark();assert.equal(b.passed,48);assert.equal(b.total,48);assert.equal(b.renderLatencyMs,null);});

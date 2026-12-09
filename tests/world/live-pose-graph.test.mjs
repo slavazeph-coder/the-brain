@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {optimize,relative,evaluateLoop,rebuild} from '../../brainsnn-r3f-app/public/world/live-pose-graph.mjs';
+import {LiveMap,imuFixture} from '../../brainsnn-r3f-app/public/world/live-map-core.mjs';
+const I=[1,0,0,0,1,0,0,0,1];
+test('reviewed loop corrects a drifted graph while anchoring the first pose',()=>{const p=Array.from({length:12},(_,i)=>({R:I,t:[i/11*.42,Math.sin(i/11*2*Math.PI),0]})),edges=p.slice(1).map((a,i)=>({i,j:i+1,weight:1,kind:'odometry',measurement:relative(p[i],a)}));edges.push({i:0,j:11,weight:4,kind:'loop',measurement:{R:I,t:[0,0,0]}});const s=optimize(p,edges);assert.ok(s.after<s.before*.5);assert.ok(Math.abs(s.poses.at(-1).t[0])<.08);assert.deepEqual(s.poses[0],p[0]);assert.throws(()=>optimize(p,edges.slice(0,1)),/connect/);assert.throws(()=>optimize(p,[...edges,edges[0]]),/edge/);});
+test('authored scanner replay yields checked loop candidates and rebuilds a separate preview',()=>{const f=imuFixture(),m=new LiveMap({mode:f.mode,gravity:f.gravity,initialVelocity:f.initialVelocity}),history=f.frames.map(x=>m.ingest(x)),original=m.points(),review=evaluateLoop(f,history);assert.ok(review.loops.length>=1);assert.ok(review.loops.every(l=>l.forwardOverlap>=.75&&l.reverseOverlap>=.75&&l.cycleMeters<=.035));assert.throws(()=>rebuild(review,[]),/Choose/);const r=rebuild(review,[0]);assert.ok(r.points.length>0);assert.ok(r.receipt.costAfter<=r.receipt.costBefore);assert.equal(r.receipt.metricVerified,false);assert.deepEqual(m.points(),original);});

@@ -103,3 +103,5 @@ original capture/registration/scale provenance and source hashes, and record
 load time, render time, peak memory and section responsiveness on the target
 devices. Check independently measured held-out dimensions and component
 completeness separately. This feature alone adds no such measurement result.
+
+For material flow, production capacity and alternative equipment layouts, open [Industrial Planning](world-industrial-planning.md). The active reviewed rectangular map can be exported as a conservative reference; a planner must supply equipment slots and operating data. No facility geometry is automatically modified.

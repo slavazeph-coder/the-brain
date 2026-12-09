@@ -96,3 +96,53 @@ limitations. No current as-built verification, physical validation,
 hardware action, deployment, or NVIDIA certification is claimed.
 XIO AI Solutions is a member of NVIDIA Inception (company-confirmed);
 membership grants no product endorsement or third-party asset rights.
+# Retained source comparison (December 9 integration)
+
+The existing spatial intelligence page now also contains **Compare retained
+source scopes**. This folds the independent Ask the Space work into the same
+page while preserving the existing single-source queries and frame-bound
+semantic advisory review. `/world/?open=spatial-knowledge` and the earlier
+`/world/?open=ask-the-space` link open this same workbench.
+
+Open the comparison panel to retain the bundled Toronto municipal reference,
+a snapshot of the current space, and CityGML 2.0 or 3.0 building metadata.
+Select one source scope before asking a supported question or running typed
+query JSON. The graph has explicit containment edges, source and provenance
+hashes, field locators, units, code spaces and unknown values. It never assumes
+that a room map is aligned to a city building. The panel retains one snapshot
+per supported format; the programmatic graph accepts up to eight distinct
+source snapshots within its combined 16 MiB budget.
+
+The panel provides inventory, filters, attribute coverage, record details,
+containment relationships, geographic envelope filtering, source envelope
+views and answer receipt download/replay. Missing roof/accessibility data is
+unknown. CityGML import in this panel covers building metadata and containment,
+not native geometry, CRS conversion, XLink resolution or a lossless round trip.
+
+The original `spatial-knowledge.mjs` API and its schema remain unchanged.
+The additional `spatial-knowledge-multisource.mjs` API exports `buildGraph`,
+`executeQuery`, `answer`, `verifyAnswer`, `compileQuestion` and `querySchema`.
+The separate module prevents an incompatible overload of the released
+single-source `buildGraph(kind, text)` contract. Input buffers and incoming
+receipts are copied before asynchronous hashing/replay.
+
+The operator CLI uses the additional API:
+
+```sh
+node scripts/world-knowledge/query.mjs --toronto --question 'How many forms are taller than 20 m?'
+node scripts/world-knowledge/query.mjs --world world.json --kind map-object --question 'List unknown regions'
+node scripts/world-knowledge/query.mjs --toronto --world world.json --query query.json
+node scripts/world-knowledge/query.mjs --toronto --verify answer.json
+```
+
+The first command returns five matching forms from the retained 168-feature
+municipal reference. These are source records, not a current as-built census.
+Receipt verification rebuilds the result from the exact loaded source bytes
+and metadata; a hash does not establish source authenticity or field accuracy.
+
+The integrated browser workflow exercises both the original queries/advisory
+review and the added Toronto, room, CityGML 2/3, envelope, evidence and tamper
+replay paths in Chromium and WebKit at desktop and phone widths. Local
+December 9 qualification passed 36 related Node tests and the actual CLI
+answer/replay. Local browser binaries were unavailable, so inspect fresh CI
+before reporting browser qualification for this integration.

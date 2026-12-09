@@ -3,8 +3,11 @@ import {
   checkTradeSemantics, prepareTradeDesign, localTradeDesign, validateTradeRun,
   tradeDesignExample, tradeDesignCanonical, tradeModelSha256,
 } from './trade-design.mjs';
+import {createPlanReview, validatePlanReview, validatePlanReviewForDesign} from './trade-plan-review.mjs';
+import {planReviewMarkup, mountPlanReview} from './trade-plan-review-ui.mjs';
 
 const STATE_SCHEMA = 'brainsnn.trade-design-state.v1';
+const PLAN_STATE_SCHEMA = 'brainsnn.trade-design-state.v2';
 const MAX_RECEIPTS = 4;
 const validatedStates = new WeakMap();
 const esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({38:'&amp;',60:'&lt;',62:'&gt;',34:'&quot;',39:'&#39;'}[c.charCodeAt(0)]));
@@ -24,6 +27,7 @@ export function tradeDesignMarkup(){
     <header class='trade-design-heading'><div><p class='trade-kicker'>SERVICE DESIGN & REVIEW</p><h3>Give each trade the same brief.</h3><p>Describe the connections and project requirements. Compare proposed routes, then review their effect on the whole model.</p></div>${button('example','Open restaurant design example')}</header>
     <div class='trade-design-intro' data-design-empty>Open a building or the authored restaurant example to begin. Connections use explicit equipment ports and dimensions.</div>
     <div data-design-work hidden>
+      ${planReviewMarkup()}
       <div class='trade-design-top'><label>Design brief<textarea data-design-field='brief' maxlength='2000' rows='3' placeholder='What should these trades achieve? Include known constraints and open questions.'></textarea></label>
       <fieldset class='trade-design-roles'><legend>Trade designers to include</legend>${Object.entries(DESIGN_ROLES).map(([key,role])=>`<label><input type='checkbox' data-design-role='${key}' checked> ${esc(role.label)}</label>`).join('')}</fieldset></div>
       <p class='trade-hint'>Only trades with defined connections can run. The AI team uses separate model calls for each selected designer and three independent reviewers. The local planner uses geometry calculations.</p>
@@ -76,11 +80,12 @@ async function designTask(task,{input,report},signal){
 }
 
 export async function validateTradeDesignState(model, saved, {signal}={}){
-  if(!saved || saved.schema !== STATE_SCHEMA || !boundedText(saved.brief,2000) || !Array.isArray(saved.roles)
+  const withPlan=saved?.schema===PLAN_STATE_SCHEMA;
+  if(!saved || ![STATE_SCHEMA,PLAN_STATE_SCHEMA].includes(saved.schema) || !boundedText(saved.brief,2000) || !Array.isArray(saved.roles)
     || saved.roles.some(r=>!Object.hasOwn(DESIGN_ROLES,r)) || new Set(saved.roles).size!==saved.roles.length
-    || typeof saved.historyTruncated!=='boolean' || Object.keys(saved).length!==6
+    || typeof saved.historyTruncated!=='boolean' || Object.keys(saved).length!==(withPlan?7:6)
     || !Array.isArray(saved.receipts) || saved.receipts.length>MAX_RECEIPTS) throw Error('Invalid saved service design state.');
-  if(Object.keys(saved).some(k=>!['schema','context','brief','roles','receipts','historyTruncated'].includes(k))) throw Error('Unknown saved service design field.');
+  if(Object.keys(saved).some(k=>!['schema','context','brief','roles','receipts','historyTruncated',...(withPlan?['planReview']:[])].includes(k))) throw Error('Unknown saved service design field.');
   const context=normalizeTradeContext(model,saved.context), receipts=[];
   for(const receipt of saved.receipts){
     if(!receipt || Object.keys(receipt).length!==4 || Object.keys(receipt).some(k=>!['input','report','decision','decidedAt'].includes(k))
@@ -94,7 +99,7 @@ export async function validateTradeDesignState(model, saved, {signal}={}){
     if(receipt.decidedAt!==null&&Date.parse(receipt.decidedAt)<Date.parse(report.execution.completedAt))throw Error('A recorded decision cannot precede its design run.');
     receipts.push({input,report,decision:receipt.decision,decidedAt:receipt.decidedAt});
   }
-  const state={schema:STATE_SCHEMA,context,brief:saved.brief,roles:[...saved.roles],receipts,historyTruncated:saved.historyTruncated};validatedStates.set(state,tradeModelSha256(model));return state;
+  const state={schema:withPlan?PLAN_STATE_SCHEMA:STATE_SCHEMA,context,brief:saved.brief,roles:[...saved.roles],receipts,historyTruncated:saved.historyTruncated,...(withPlan?{planReview:validatePlanReviewForDesign(saved.planReview,model,context,saved.brief,saved.roles,receipts)}:{})};validatedStates.set(state,tradeModelSha256(model));return state;
 }
 
 async function responseJSON(response,limit=2*1024*1024){
@@ -113,7 +118,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
   const abort=new AbortController();let disposed=false,active=true,epoch=0,controller=null,busy=false,dirty=false,enabled=false;
   let context=null,modelKey='',sourceKey='',receipts=[],historyTruncated=false,api=null,ownerToken=null,selectedConnection='',selectedZone='',selectedVolume='',candidateCurrent=false,applying=false;
   let brief='Coordinate these services using the entered connection points and project requirements. Keep unresolved engineering questions visible.';
-  let roles=Object.keys(DESIGN_ROLES);
+  let roles=Object.keys(DESIGN_ROLES),planLedger=null;
   const say=(text,error=false)=>{q('[data-design-status]').textContent=text;q('[data-design-status]').classList.toggle('error',error);};
   const number=key=>read(key).trim()===''?null:Number(read(key));
   const point=key=>{const values=read(key).trim().split(/[,\s]+/);if(values.length!==3||values.some(v=>!v||!Number.isFinite(Number(v))))throw Error('Enter three finite X, Y, Z coordinates.');return values.map(Number);};
@@ -123,6 +128,11 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
   const nextId=(prefix,values)=>{let n=1;const used=new Set(values.map(v=>v.id));while(used.has(`${prefix}-${n}`))n++;return `${prefix}-${n}`;};
   const download=(name,data,type)=>{const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
   const attempt=fn=>{let intent;return Promise.resolve().then(()=>{try{return fn();}finally{intent=epoch;}}).catch(error=>{if(!disposed&&intent===epoch&&error.name!=='AbortError')say(error.message,true);});};
+  const planUI=mountPlanReview({host:q('[data-plan-review]'),assertReady:options=>{if(options?.designEdits&&dirty)throw Error('Apply or discard the equipment and rule edits before saving a plan requirement.');assertReady(options);},
+    getState:()=>{const active=roles.filter(role=>presentRoles().has(role));return {model:getModel(),context,brief,roles:active.length?active:roles.length?roles:Object.keys(DESIGN_ROLES),receipts,ledger:planLedger};},
+    onContext:saveContext,onLedger:ledger=>{planLedger=ledger;if(ledger.entries.length)enabled=true;controls();},
+    onDirty:pending=>{if(pending===false)controls();else invalidate('Plan inputs have unapplied edits.');},
+  });
   function invalidate(message,{pending=false}={}){
     epoch++;controller?.abort();controller=null;busy=false;candidateCurrent=false;
     if(pending){dirty=true;q('[data-design-dirty]').hidden=false;}
@@ -133,8 +143,8 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     for(const element of host.querySelectorAll('[data-design-action]')){
       const action=element.dataset.designAction;
       element.disabled=busy&&!['cancel'].includes(action);
-      if(['local','ai','accept','preview','export','report','check'].includes(action))element.disabled||=!model||dirty;
-      if(['local','ai'].includes(action))element.disabled||=!hasConnections||!roles.some(r=>presentRoles().has(r));
+      if(['local','ai','accept','preview','export','report','check'].includes(action))element.disabled||=!model||dirty||planUI.hasPendingEdits();
+      if(['local','ai'].includes(action))element.disabled||=!hasConnections||!roles.some(r=>presentRoles().has(r))||!planUI.canRun();
       if(action==='ai')element.disabled||=!api?.available;
       if(['accept','preview','reject'].includes(action))element.disabled||=!candidateCurrent;
       if(['export','report'].includes(action))element.disabled||=!enabled;
@@ -142,7 +152,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     q('[data-design-action=cancel]').hidden=!busy;
     for(const element of host.querySelectorAll('input,textarea,select'))element.disabled=busy;
     for(const box of host.querySelectorAll('[data-design-role]'))box.disabled=busy||!presentRoles().has(box.dataset.designRole);
-    q('[data-design-work]').hidden=!model;q('[data-design-empty]').hidden=Boolean(model);onStateChange();
+    planUI.lock(busy);q('[data-design-work]').hidden=!model;q('[data-design-empty]').hidden=Boolean(model);onStateChange();
   }
   function renderConnection(){
     const connection=context?.connections.find(c=>c.id===selectedConnection), model=getModel();if(!model)return;
@@ -167,7 +177,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     q('[data-design-field=volume-port]').innerHTML=context.ports.map(p=>option(p.id,p.name)).join('');
     put('brief',brief);put('context',JSON.stringify(context,null,2));
     for(const box of host.querySelectorAll('[data-design-role]'))box.checked=roles.includes(box.dataset.designRole);
-    renderConnection();renderZone();renderVolume();dirty=false;q('[data-design-dirty]').hidden=true;controls();renderChecks();
+    renderConnection();renderZone();renderVolume();dirty=false;q('[data-design-dirty]').hidden=true;planUI.refresh({reset:true});controls();renderChecks();
   }
   function renderZone(){const zone=context?.zones.find(z=>z.id===selectedZone);put('zone-name',zone?.name||'');put('zone-min',zone?.min.join(', ')||'');put('zone-max',zone?.max.join(', ')||'');put('zone-temperature',zone?.temperatureC??'');put('zone-evidence',zone?.evidence.label||'');}
   function renderVolume(){const rule=context?.rules.find(r=>r.id===selectedVolume&&r.type==='protected-volume');put('volume-port',rule?.portId||context?.ports[0]?.id||'');put('volume-min',rule?.min.join(', ')||'');put('volume-max',rule?.max.join(', ')||'');put('volume-exclusions',rule?.excludeConnectionIds.join(', ')||'');put('volume-evidence',rule?.evidence.label||'');}
@@ -177,12 +187,14 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     q('[data-design-checks]').innerHTML=`<p class='trade-design-totals'>${checks.totals.passed} passed · ${checks.totals.failed} failed · ${checks.totals.notEvaluated} not evaluated</p>`+checks.checks.map(c=>`<article class='trade-design-finding' data-status='${esc(c.status)}'><strong>${esc(c.status.replaceAll('-',' '))} · ${esc(c.type.replaceAll('-',' '))}</strong><p>${esc(c.message)}</p>${c.ruleId?`<small>Project requirement: ${esc(c.ruleId)}</small>`:''}</article>`).join('');
   }
   function renderResults(){
+    planUI.refresh();
     const receipt=latest();if(!receipt){q('[data-design-results]').innerHTML='';return;}
     const report=receipt.report, isAI=report.execution.mode==='ai-team';
     q('[data-design-results]').innerHTML=`<section class='trade-design-proposal'><div class='trade-editor-title'><h4>${isAI?'AI design team review':'Local route proposal'}</h4><span>${esc(receipt.decision.toUpperCase())}${!candidateCurrent&&receipt.decision==='pending'?' · EARLIER INPUTS':''}</span></div><p>${isAI?`${report.execution.callCount} recorded provider calls. Three independent review roles evaluate the combined candidate.`:'Geometry planner only. No AI provider was called and no independent AI review is claimed.'}</p><p>${report.geometry?.totals?.openIssues??0} geometric issues · ${report.semantics?.totals?.failed??0} failed project checks · ${report.semantics?.totals?.notEvaluated??0} checks not evaluated.</p><div class='trade-buttons'>${button('preview','Preview proposed design')}${button('accept','Accept design proposal','class=primary')}${button('reject','Reject proposal')}</div><p class='trade-hint'>Acceptance records a design choice. It does not approve code compliance or equipment performance. Open findings stay in the review.</p><details class='trade-design-open-findings'><summary>Open findings in this proposal</summary>${report.semantics.checks.filter(c=>c.status!=='pass').map(c=>`<p><strong>${esc(c.status)} · ${esc(c.type)}</strong><br>${esc(c.message)}</p>`).join('')}${report.geometry.issues.slice(0,100).map(i=>`<p>${esc(i.kind)}: ${esc(i.message)}</p>`).join('')}${report.geometry.issues.length>100?'<p>The complete geometry findings are retained in the review package.</p>':''}${!report.semantics.findings.length&&!report.geometry.issues.length?'<p>No open computed findings. Engineering review remains required.</p>':''}</details><div class='trade-design-transcript'>${report.stages.map(stage=>`<article><strong>${esc(DESIGN_ROLES[stage.role]?.label||REVIEW_ROLES[stage.role]?.label||stage.role)}${stage.revision?' · revision':''}</strong><p>${esc(stage.output.summary)}</p>${stage.toolResults.map(t=>`<p class='trade-design-tool'>${esc(t.routeId)} · ${esc(t.status)}: ${esc(t.reason)}</p>`).join('')}${(stage.output.requests||[]).map(r=>`<p class='trade-design-request'>To ${esc(DESIGN_ROLES[r.toRole]?.label||r.toRole)}: ${esc(r.message)}</p>`).join('')}${(stage.output.findings||[]).map(f=>`<p class='trade-design-request'>${esc(f.severity)}: ${esc(f.message)}</p>`).join('')}${(stage.output.questions||[]).map(s=>`<p>Open question: ${esc(s)}</p>`).join('')}</article>`).join('')}</div><small>Input ${esc(report.inputSha256)}<br>Candidate ${esc(report.candidateModelSha256)}<br>Provider identity and imported decisions are declarations, not signed attestations.</small></section>`;
     controls();
   }
   function saveContext(value,message){
+    if(planUI.hasPendingEdits())throw Error('Save or discard plan edits before changing the equipment and rule inputs.');
     assertReady({designEdits:true});const next=normalizeTradeContext(getModel(),value);invalidate();context=next;enabled=true;roles=roles.filter(r=>presentRoles().has(r));if(!roles.length)roles=[...presentRoles()];renderInputs();say(message);
   }
   function saveConnection(){
@@ -229,6 +241,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
   }
   async function prepared(){assertReady();if(dirty)throw Error('Apply or discard the equipment and rule edits first.');return prepareTradeDesign({model:getModel(),context,brief,roles:roles.filter(r=>presentRoles().has(r))});}
   async function run(mode){
+    if(!planUI.canRun())throw Error('Read and check the current plan inputs before building a proposal.');
     const startedEpoch=epoch,input=await prepared();if(disposed||!active||startedEpoch!==epoch)return;if(mode==='ai'&&!q('[data-design-consent]').checked)throw Error('Approve sending this design and its requirements before running the AI team.');
     const token=mode==='ai'?(ownerToken||await getToken()):null;if(disposed||!active||startedEpoch!==epoch)return;if(mode==='ai'&&!token)throw Error('Connect an owner session before running the AI team.');
     invalidate();const intent=epoch;busy=true;controller=new AbortController();const signal=controller.signal;controls();say(mode==='ai'?'The selected trade designers and independent reviewers are working on one proposed model…':'Calculating routes and checking the entered project requirements…');
@@ -238,6 +251,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
       else{const response=await fetch('/api/world/trade-review/run',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({model:input.model,context:input.context,brief:input.brief,roles:input.roles,inputSha256:input.inputSha256,consent:true}),signal});const result=await responseJSON(response);report=result.report;}
       if(mode!=='local')report=await designTask('validate',{input,report},signal);if(disposed||intent!==epoch||signal.aborted)return;
       const fresh=await prepareTradeDesign({model:getModel(),context,brief,roles:roles.filter(r=>presentRoles().has(r))});if(fresh.inputSha256!==input.inputSha256)throw Error('The design changed during review. Run again using the current inputs.');
+      await planUI.recordBuild(input,report);if(disposed||intent!==epoch||signal.aborted)return;
       receipts.push({input,report,decision:'pending',decidedAt:null});if(receipts.length>MAX_RECEIPTS){receipts.shift();historyTruncated=true;}candidateCurrent=true;enabled=true;renderResults();say(mode==='ai'?'AI design review complete. Inspect the proposed geometry and all open findings.':'Local route proposal ready. Review the geometry and unresolved project requirements.');
     }catch(error){if(!disposed&&intent===epoch&&error.name!=='AbortError')say(error.message,true);}
     finally{if(intent===epoch){busy=false;controller=null;controls();}}
@@ -248,8 +262,8 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     receipt.decision='accepted';receipt.decidedAt=stamp();candidateCurrent=false;modelKey=tradeModelSha256(getModel());renderChecks();renderResults();say('Proposed routes accepted. Remaining geometric and engineering findings stay open.');
   }
   function savedState(){
-    if(!enabled)return null;if(dirty)throw Error('Apply or discard equipment and rule edits before exporting.');
-    const checkedContext=normalizeTradeContext(getModel(),context);return structuredClone({schema:STATE_SCHEMA,context:checkedContext,brief,roles,receipts,historyTruncated});
+    if(!enabled)return null;if(dirty||planUI.hasPendingEdits())throw Error('Apply or discard equipment and rule edits before exporting.');
+    const checkedContext=normalizeTradeContext(getModel(),context),withPlan=Boolean(planLedger?.entries.length);return structuredClone({schema:withPlan?PLAN_STATE_SCHEMA:STATE_SCHEMA,context:checkedContext,brief,roles,receipts,historyTruncated,...(withPlan?{planReview:validatePlanReview(planLedger,getModel())}:{})});
   }
   async function exportPackage(html=false){
     assertReady();const intent=epoch,snapshot=savedState();if(!snapshot)throw Error('Add service design inputs first.');const model=structuredClone(getModel());
@@ -259,7 +273,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     if(new TextEncoder().encode(JSON.stringify(packet)).length>8*1024*1024)throw Error('The design review package exceeds 8 MiB. Export a smaller model slice.');
     if(!html){download('service-design-review.json',JSON.stringify(packet),'application/json');say('Equipment, requirements and actual review receipts exported.');return;}
     const checks=checkTradeSemantics(model,state.context),receipt=state.receipts.at(-1);
-    const content=`<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content="default-src 'none'; style-src 'unsafe-inline'"><title>Service design review · BrainSNN</title><style>body{max-width:1000px;margin:40px auto;padding:0 24px;font:16px/1.6 system-ui;color:#172536}h1{font-size:36px}article{padding:14px 0;border-bottom:1px solid #ccd5df}small{overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd}table{border-collapse:collapse;width:100%}@media print{details{display:none}}</style></head><body><h1>${esc(model.name)} · service design review</h1><p>${esc(state.brief)}</p><p>Design study. Engineering design and code compliance remain unassessed. Requirements are supplied project inputs; recorded decisions and provider identity are declarations.</p><h2>Service connections</h2><table><tr><th>Connection</th><th>Trade</th><th>Route</th></tr>${state.context.connections.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(DESIGN_ROLES[c.role].label)}</td><td>${esc(c.routeId)}</td></tr>`).join('')}</table><h2>Computed project checks</h2>${checks.checks.map(c=>`<article><strong>${esc(c.status)} · ${esc(c.type)}</strong><p>${esc(c.message)}</p></article>`).join('')}${receipt?`<h2>Latest recorded run · ${esc(receipt.decision)}</h2><p>${receipt.report.execution.callCount} model calls; ${esc(receipt.report.execution.mode)}. Findings below belong to the input hash recorded with that run.</p>${receipt.report.stages.map(s=>`<article><strong>${esc(s.role)}</strong><p>${esc(s.output.summary)}</p>${(s.output.findings||[]).map(f=>`<p>${esc(f.severity)}: ${esc(f.message)}</p>`).join('')}</article>`).join('')}`:''}<h2>Source</h2><small>Source SHA-256: ${esc(model.source.sha256)}<br>Current model SHA-256: ${esc(packet.modelSha256)}</small><details><summary>Complete source-bound review data</summary><pre>${esc(JSON.stringify(packet,null,2))}</pre></details></body></html>`;
+    const content=`<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content="default-src 'none'; style-src 'unsafe-inline'"><title>Service design review · BrainSNN</title><style>body{max-width:1000px;margin:40px auto;padding:0 24px;font:16px/1.6 system-ui;color:#172536}h1{font-size:36px}article{padding:14px 0;border-bottom:1px solid #ccd5df}small{overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd}table{border-collapse:collapse;width:100%}@media print{details{display:none}}</style></head><body><h1>${esc(model.name)} · service design review</h1><p>${esc(state.brief)}</p><p>Design study. Engineering design and code compliance remain unassessed. Requirements are supplied project inputs; recorded decisions and provider identity are declarations.</p><h2>Service connections</h2><table><tr><th>Connection</th><th>Trade</th><th>Route</th></tr>${state.context.connections.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(DESIGN_ROLES[c.role].label)}</td><td>${esc(c.routeId)}</td></tr>`).join('')}</table><h2>Computed project checks</h2>${checks.checks.map(c=>`<article><strong>${esc(c.status)} · ${esc(c.type)}</strong><p>${esc(c.message)}</p></article>`).join('')}${receipt?`<h2>Latest recorded run · ${esc(receipt.decision)}</h2><p>${receipt.report.execution.callCount} model calls; ${esc(receipt.report.execution.mode)}. Findings below belong to the input hash recorded with that run.</p>${receipt.report.stages.map(s=>`<article><strong>${esc(s.role)}</strong><p>${esc(s.output.summary)}</p>${(s.output.findings||[]).map(f=>`<p>${esc(f.severity)}: ${esc(f.message)}</p>`).join('')}</article>`).join('')}`:''}${state.planReview?`<h2>Plan review and expert corrections</h2><p>Named declarations bound to exact inputs; not engineering certification.</p>${state.planReview.entries.map(entry=>`<article><strong>${esc(entry.kind==='stage'?entry.stage+' · '+entry.decision:'Correction · '+entry.ruleId)}</strong><p>${esc(entry.reviewer)} · ${esc(entry.note)}</p><small>${esc(entry.binding.inputSha256)}</small></article>`).join('')}`:''}<h2>Source</h2><small>Source SHA-256: ${esc(model.source.sha256)}<br>Current model SHA-256: ${esc(packet.modelSha256)}</small><details><summary>Complete source-bound review data</summary><pre>${esc(JSON.stringify(packet,null,2))}</pre></details></body></html>`;
     download('service-design-review.html',content,'text/html');say('Printable service design report exported.');
   }
   async function connect(){
@@ -272,16 +286,16 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     catch(error){if(disposed)return;api={available:false};q('[data-design-availability]').textContent='AI service unavailable. Local design and project checks remain available.';}controls();
   }
   function sync(model){
-    if(!model){invalidate();context=null;modelKey='';sourceKey='';receipts=[];enabled=false;controls();return;}
+    if(!model){invalidate();planLedger=null;context=null;modelKey='';sourceKey='';receipts=[];enabled=false;controls();return;}
     const key=tradeModelSha256(model),source=tradeDesignCanonical(model.source);if(key===modelKey)return;
-    if(source!==sourceKey){invalidate();sourceKey=source;context=blankTradeContext(model);receipts=[];historyTruncated=false;enabled=false;selectedConnection='';selectedZone='';selectedVolume='';}
+    if(source!==sourceKey){invalidate();sourceKey=source;context=blankTradeContext(model);planLedger=createPlanReview(model);receipts=[];historyTruncated=false;enabled=false;selectedConnection='';selectedZone='';selectedVolume='';}
     else if(!applying||latest()?.report.candidateModelSha256!==key){invalidate('The building or route design changed. Previous team proposals require a new run.');}
     modelKey=key;renderInputs();renderResults();
   }
   async function restore(model,state){
     const intent=epoch,key=tradeModelSha256(model),validated=state?(validatedStates.get(state)===key?state:await validateTradeDesignState(model,state,{signal:abort.signal})):null;
     if(disposed||intent!==epoch||!getModel()||tradeModelSha256(getModel())!==key)return;
-    invalidate();const restoredEpoch=epoch;modelKey=key;sourceKey=tradeDesignCanonical(model.source);context=validated?.context||blankTradeContext(model);brief=validated?.brief||brief;roles=validated?.roles||Object.keys(DESIGN_ROLES);receipts=validated?.receipts||[];historyTruncated=validated?.historyTruncated||false;enabled=Boolean(validated);selectedConnection=context.connections[0]?.id||'';selectedZone='';selectedVolume='';renderInputs();
+    invalidate();const restoredEpoch=epoch;modelKey=key;sourceKey=tradeDesignCanonical(model.source);context=validated?.context||blankTradeContext(model);planLedger=validated?.planReview||createPlanReview(model);brief=validated?.brief||brief;roles=validated?.roles||Object.keys(DESIGN_ROLES);receipts=validated?.receipts||[];historyTruncated=validated?.historyTruncated||false;enabled=Boolean(validated);selectedConnection=context.connections[0]?.id||'';selectedZone='';selectedVolume='';renderInputs();
     const receipt=latest();if(receipt?.decision==='pending'){
       try{const input=await prepareTradeDesign({model,context,brief,roles:roles.filter(r=>presentRoles().has(r))});if(disposed||restoredEpoch!==epoch)return;candidateCurrent=input.inputSha256===receipt.input.inputSha256;}catch{candidateCurrent=false;}
     }
@@ -301,6 +315,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
   host.addEventListener('click',event=>{
     const action=event.target.closest('[data-design-action]')?.dataset.designAction;if(!action)return;
     void attempt(async()=>{
+      if(['save-connection','remove-connection','from-routes','apply-context','save-zone','remove-zone','save-volume','remove-volume','discard-inputs'].includes(action)&&planUI.hasPendingEdits())throw Error('Save or discard plan edits before changing the equipment and rule inputs.');
       if(action==='example'){invalidate();const intent=epoch;const example=await tradeDesignExample();if(disposed||intent!==epoch)return;await onExample(example);return;}
       if(action==='cancel'){invalidate('Design run cancelled. Current model retained.');return;}
       if(action==='connect'){await connect();return;}
@@ -311,7 +326,7 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
       if(action==='apply-context'){saveContext(JSON.parse(read('context')),'Equipment and project requirements applied.');return;}
       if(action==='remove-connection'){
         const next=structuredClone(context),connection=next.connections.find(c=>c.id===selectedConnection);if(!connection)throw Error('Choose a connection first.');
-        next.connections=next.connections.filter(c=>c.id!==connection.id);next.rules=next.rules.filter(r=>r.connectionId!==connection.id).map(r=>r.type==='protected-volume'?{...r,excludeConnectionIds:r.excludeConnectionIds.filter(id=>id!==connection.id)}:r);
+        next.connections=next.connections.filter(c=>c.id!==connection.id);next.rules=next.rules.filter(r=>r.connectionId!==connection.id).map(r=>['protected-volume','plan-reservation'].includes(r.type)?{...r,excludeConnectionIds:r.excludeConnectionIds.filter(id=>id!==connection.id)}:r);
         selectedConnection='';saveContext(next,'Connection inputs removed. Existing geometry stays in the route editor.');return;
       }
       if(action==='save-zone'){
@@ -333,11 +348,11 @@ export function mountTradeDesign({host,getModel,getToken=()=>null,assertReady=()
     });
   },{signal:abort.signal});
   void checkAvailability();
-  return {sync,restore,exportState:savedState,hasPendingEdits:()=>dirty,isBusy:()=>busy,
+  return {sync,restore,exportState:savedState,hasPendingEdits:()=>dirty||planUI.hasPendingEdits(),isBusy:()=>busy,
     cancel(){invalidate('Design run cancelled.');},
     changed(message){invalidate(message||'Building inputs changed. Run a new design review.');},
     suspend(){active=false;if(busy)invalidate('Design run cancelled while leaving the tool.');},
     open(){active=true;controls();},
-    dispose(){disposed=true;controller?.abort();abort.abort();},
+    dispose(){disposed=true;controller?.abort();planUI.dispose();abort.abort();},
   };
 }

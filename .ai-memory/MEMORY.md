@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-07
+> Last updated: 2026-12-09
 
 ## Purpose
 
@@ -24,12 +24,17 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Staged plan review](world-plan-review-2026-12-09.md) — source-bound architectural/structural inputs, reserved-volume routing, staged review and expert corrections in the existing Trade coordination tool.
+→ [Interactive physical inputs](world-interactive-physics-2026-12-09.md) — explicit sourced part properties, proxy contact/joint checks, native MuJoCo audit and authored cabinet example in the existing Operational Twin.
 → [Native multi-camera processing](world-native-multiview-2026-12-09.md) — Dec 9: PR399 native SAM2.1/RTMW, LiDAR fiducial calibration, observed moving UV/GLB assets, agent advisories and source-reproducing qualification; software checks and field evidence remain distinct.
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
 → [One bar, one front](../docs/one-product-audit.md) — Dec 7: the space bar's `mode: 'app'` also opens Agent Lab, the Creative Engine and the photo and video studio (`useWorkspaceBar('<name>')` in `src/app/useWorkspaceBar.js` loads `/world/space-bar.mjs` at run time; hidden in the Workspace frame). At ≥1400 px without large text the Workspace pickers, Run a route and tabs share one row (CSS only, `workspace-surface.css`; an open picker falls back to two rows). The Save & share *tab* is now "Download" (IDs unchanged; the area keeps its name). One dark ground `#06060a` (`--b-dark-bg`) on all 48 pages, `theme-color` included; Inter self-hosted in `brand.css` (World SW cache v90, Walk v8). Every page links `/brand/brand.css` as its last stylesheet — `tests/world/brand-coverage.test.mjs` fails otherwise (street export template exempt). Moving it last exposed one same-specificity clash (survey review's file-input width), fixed with a more specific page selector. The studio smoke checks the row at 1440 px; other Workspace smokes run at 1280/1360, below the breakpoint.
 
-→ [Motion Lab](world-motion-lab-2026-12-06.md) — Dec 6: independent multi-arm geometric scheduling, review-only Grace handoff, motion references and native simulation export; integration and field qualification outstanding.
+→ [Motion Lab](world-motion-lab-2026-12-06.md) — multi-arm schedules, residual simulation policy and reproducible tactile observation review; no physical qualification or dispatch.
+→ [Touch Lab](../docs/world-touch-lab.md) — calibrated taxel interfaces, native two-pad simulation and replayable Grace/Motion Lab review; hardware qualification outstanding.
+→ [Spatial refinement](../docs/world-spatial-refinement.md) and [RGB-D constraints](../docs/world-rgbd-constraints.md) — fixed-observation pose review, registered sensor-derived relative measurements, 2,048-pose authored stress qualification; no learned LoopMap inference or physical accuracy claim.
+→ [Dense object recovery](../docs/world-dense-object-recovery.md) — budgeted native-resolution crops, mask-level reconciliation, source-bound 2-D evidence, bounded semantic fusion, and [research protocol](../docs/research/brainsnn-spatial-study.md). Real detector/held-out physical evaluation and publication approval remain required.
 
 → [Shelf inventory](../docs/world-shelf-inventory.md) and [shot capture support](../docs/world-camera-studio.md) connect reviewed SKUs to aisle visits and camera paths to recorded viewpoints. The two workflows retain their respective source files and coordinate frames.
 

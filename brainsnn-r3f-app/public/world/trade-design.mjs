@@ -162,6 +162,25 @@ export function normalizeTradeContext(input, value) {
   const zoneIds = new Set(zones.map(row => row.id));
   const rules = list(value.rules, DESIGN_LIMITS.rules, 'rules').map(row => {
     const common = {id: identifier(row?.id), type: row?.type};
+    if (['plan-dimension', 'plan-reservation', 'required-input'].includes(row?.type)) {
+      if (!['architecture', 'structure'].includes(row.discipline)) fail('Choose architecture or structure for a plan requirement.');
+      const named = {...common, name: text(row.name), discipline: row.discipline};
+      if (row.type === 'plan-dimension') {
+        object(row, ['id', 'type', 'name', 'discipline', 'from', 'to', 'expectedLengthM', 'toleranceM', 'evidence'], 'plan-dimension rule');
+        const from = point(row.from), to = point(row.to);
+        if (!inside(from, model.bounds) || !inside(to, model.bounds) || samePoint(from, to)) fail('A plan dimension needs two distinct points inside the source review bounds.');
+        return {...named, from, to, expectedLengthM: row.expectedLengthM === null ? null : number(row.expectedLengthM, .001, 1e7),
+          toleranceM: row.toleranceM === null ? null : number(row.toleranceM, 0, 100), evidence: evidence(row.evidence)};
+      }
+      if (row.type === 'plan-reservation') {
+        object(row, ['id', 'type', 'name', 'discipline', 'min', 'max', 'allowedObstacleIds', 'excludeConnectionIds', 'evidence'], 'plan-reservation rule');
+        return {...named, ...volume(row, model.bounds),
+          allowedObstacleIds: references(row.allowedObstacleIds, obstacles, 128, 'allowed source obstacles'),
+          excludeConnectionIds: references(row.excludeConnectionIds, connectionsById, DESIGN_LIMITS.connections, 'excluded connections'), evidence: evidence(row.evidence)};
+      }
+      object(row, ['id', 'type', 'name', 'discipline', 'value', 'evidence'], 'required-input rule');
+      return {...named, value: row.value === null ? null : text(row.value, 1000), evidence: evidence(row.evidence)};
+    }
     if (row?.type === 'protected-volume') {
       object(row, ['id', 'type', 'portId', 'min', 'max', 'excludeConnectionIds', 'evidence'], 'protected-volume rule');
       if (!portsById.has(row.portId)) fail('A protected volume needs a known port.');
@@ -248,14 +267,36 @@ export function checkTradeSemantics(rawModel, rawContext) {
     const refs = connection ? [connection.id] : [];
     const result = (status, message, details = {}, connectionIds = refs) => add('rule:' + rule.id, rule.type, status, message, connectionIds, rule.id, {evidence: copy(rule.evidence), ...details});
     if (!evidencePresent(rule.evidence)) { result('not-evaluated', 'The entered requirement needs an evidence label and source locator.'); continue; }
-    if (rule.type !== 'protected-volume' && !route) { result('not-evaluated', 'No route is available to evaluate this requirement.'); continue; }
-    if (rule.type !== 'protected-volume') {
+    const planRule = ['plan-dimension', 'plan-reservation', 'required-input'].includes(rule.type);
+    if (!planRule && rule.type !== 'protected-volume' && !route) { result('not-evaluated', 'No route is available to evaluate this requirement.'); continue; }
+    if (!planRule && rule.type !== 'protected-volume') {
       const from = ports.get(connection.fromPortId), to = ports.get(connection.toPortId);
       if (!samePoint(route.points[0], from.point) || !samePoint(route.points.at(-1), to.point)) {
         result('not-evaluated', 'Connect the route to its declared ports before evaluating this requirement.'); continue;
       }
     }
-    if (rule.type === 'maximum-length') {
+    if (rule.type === 'plan-dimension') {
+      const actualLengthM = Math.hypot(...rule.to.map((n, i) => n - rule.from[i]));
+      const details = {discipline: rule.discipline, actualLengthM, expectedLengthM: rule.expectedLengthM, toleranceM: rule.toleranceM};
+      if (rule.expectedLengthM === null || rule.toleranceM === null) result('not-evaluated', `${rule.name}: enter both the source dimension and its review tolerance.`, details);
+      else {
+        const differenceM = Math.abs(actualLengthM - rule.expectedLengthM), pass = differenceM <= rule.toleranceM + EPS;
+        result(pass ? 'pass' : 'fail', `${rule.name}: ${actualLengthM.toFixed(3)} m between the entered points; source dimension ${rule.expectedLengthM} m ± ${rule.toleranceM} m.`, {...details, differenceM});
+      }
+    } else if (rule.type === 'required-input') {
+      result(rule.value === null ? 'not-evaluated' : 'pass', rule.value === null
+        ? `${rule.name}: the required ${rule.discipline} input is missing. No typical value has been substituted.`
+        : `${rule.name}: an explicit value and source reference are recorded; engineering adequacy is not assessed.`, {discipline: rule.discipline, value: rule.value});
+    } else if (rule.type === 'plan-reservation') {
+      const allowed = new Set(rule.allowedObstacleIds), excluded = new Set(rule.excludeConnectionIds.map(id => connectionById.get(id).routeId));
+      const obstacleIds = model.obstacles.filter(obstacle => !allowed.has(obstacle.id) && intersects(obstacle, rule)).map(row => row.id);
+      const routeIds = model.routes.filter(candidate => !excluded.has(candidate.id) && routeSegments(candidate).some(segment => intersects(segment, rule))).map(row => row.id);
+      const affected = context.connections.filter(row => routeIds.includes(row.routeId)).map(row => row.id);
+      result(obstacleIds.length || routeIds.length ? 'fail' : 'pass', obstacleIds.length || routeIds.length
+        ? `${rule.name}: a represented source or service envelope enters the reserved ${rule.discipline} volume.`
+        : `${rule.name}: no non-exempt represented envelope enters the reserved volume.`,
+      {discipline: rule.discipline, obstacleIds, routeIds}, affected);
+    } else if (rule.type === 'maximum-length') {
       const actualLengthM = routeLength(route), pass = actualLengthM <= rule.maxLengthM + EPS;
       result(pass ? 'pass' : 'fail', `${connection.name}: ${actualLengthM.toFixed(3)} m of centreline against the entered ${rule.maxLengthM} m limit.`, {actualLengthM, maxLengthM: rule.maxLengthM});
     } else if (rule.type === 'gravity-fall') {
@@ -368,7 +409,7 @@ export function validateDesignerOutput(input, rawModel, role, raw) {
 function constraintVolumes(context, connection) {
   const volumes = [];
   for (const rule of context.rules) {
-    if (rule.type === 'protected-volume' && !rule.excludeConnectionIds.includes(connection.id)) volumes.push(rule);
+    if (['protected-volume', 'plan-reservation'].includes(rule.type) && !rule.excludeConnectionIds.includes(connection.id)) volumes.push(rule);
     if (rule.type === 'freeze-exposure' && rule.connectionId === connection.id
         && !(rule.protection === 'reviewed' && evidencePresent(rule.protectionEvidence))) {
       for (const zone of context.zones.filter(zone => rule.zoneIds.includes(zone.id))) {

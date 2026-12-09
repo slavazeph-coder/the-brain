@@ -1,6 +1,6 @@
 # BrainSNN Motion Lab — fixed-base articulated coordination
 
-Status: integration branch implementation, not merged, deployed, or qualified on a physical robot. Stacked on integration PR #375 at `7203f974a088ab25989b4b21510acea63085d6d1`. The prior World Builder integration and its outstanding CI checks remain intact. No NVIDIA GRAIL or cuArms code or datasets are included: both have non-commercial research/evaluation restrictions. Independent research reference: [cuArms](https://research.nvidia.com/publication/2026-11_cuarms-gpu-accelerated-conflict-based-planning-multi-arm-manipulation), [cuArms license](https://github.com/NVlabs/cuarms/blob/main/LICENSE), [GRAIL](https://research.nvidia.com/labs/dair/grail/).
+Status: review branch implementation, not merged, deployed, or qualified on a physical robot. Based on main after integration PR #375 merged; the base tree matches its reviewed integration head. Existing World Builder acceptance criteria remain intact. No NVIDIA GRAIL or cuArms code or datasets are included: both have non-commercial research/evaluation restrictions. Independent research reference: [cuArms](https://research.nvidia.com/publication/2026-11_cuarms-gpu-accelerated-conflict-based-planning-multi-arm-manipulation), [cuArms license](https://github.com/NVlabs/cuarms/blob/main/LICENSE), [GRAIL](https://research.nvidia.com/labs/dair/grail/).
 
 ## Run in the application
 
@@ -19,3 +19,10 @@ Use the existing application startup flow. Open `/world/?open=motion-lab` or `/w
 1. Run all existing integration and new workbench gates against the exact updated branch; verify the actual arm/world kernels and desktop and phone-width Chromium and WebKit.
 2. Execute the pinned native MuJoCo study with reviewed inertials and actuators, measure tracking/contact, and independently verify calibration. Authored model physics does not establish physical safety.
 3. Develop a commercially permissible GPU planner backend and compare wall-clock time, scale, success rate and independent geometry checks against CPU. Full task-and-motion planning, dynamic obstacles, sensor simulation, video-to-motion, actual policy training, cross-body policy transfer, authenticated Grace task integration and physical OEM qualification remain open. Do not report the synthetic benchmark as a comparison with NVIDIA or a physical trial.
+
+## Residual learning experiment
+
+See [Residual policy learning](world-residual-learning.md) for the opt-in simulator policy, actual PPO trainer and paired held-out review protocol. The native arm dynamics and physical deployment remain independently gated.
+
+## Touch Lab companion receiver
+Import a self-contained review bundle in the tactile observations panel. The exact original normalized capture is hashed and the receipt is independently regenerated using the same core modules as Touch Lab. Contacts remain in the declared body frame. They are intentionally not passed into planning/collision checks, and no physical safety or policy promotion is inferred. Simulation/recorded origins remain explicit. This stacked PR depends on #378 and the exact evidence module contract in #384; reconcile the shared service-worker cache and audit on integration.
