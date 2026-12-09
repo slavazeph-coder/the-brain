@@ -28,7 +28,9 @@ def exercise(page,url):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1")
     page.goto(url+"/world/?open=industrial-planning&nosw=1")
     wait_for_workbench_document(page,"/world/industrial-planning.html")
-    frame=page.frame_locator('iframe[src="/world/industrial-planning.html"]')
+    # The shared workbench propagates nosw=1; verify its exact admitted document.
+    expect(page.locator("#studio-workbench-frame")).to_have_attribute("src", "/world/industrial-planning.html?nosw=1")
+    frame=page.frame_locator("#studio-workbench-frame")
     expect(frame.locator("h1")).to_have_text("Industrial planning")
 def main():
     server=StaticServer(("127.0.0.1",0),partial(QuietHandler,directory=str(PUBLIC)))
