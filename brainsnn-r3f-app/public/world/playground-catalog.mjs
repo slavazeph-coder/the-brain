@@ -27,6 +27,7 @@ export const siteTools = [
   tool('cabinet-placement', 'robot', 'Compare cabinet placements', 'Move the service-bay cabinet and check the cart route through the aisle.', '/world/cabinet-placement.html', 'Has an example'),
   tool('touch-lab', 'robot', 'Touch Lab', 'Review calibrated body-frame tactile readings, multi-contact replay and correlated sensory evidence.', '/world/touch-lab.html', 'Simulated example'),
   tool('shelf-inventory', 'robot', 'Find a product on a shelf', 'Review a frame from a store walk, locate its SKU and plan a simulated aisle visit.', '/world/shelf-inventory.html', 'Has an example'),
+  tool('industrial-planning', 'robot', 'Plan a factory layout', 'Compare material flow, capacity, relocation and independently evaluated factory alternatives.', '/world/industrial-planning.html', 'Authored example'),
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),

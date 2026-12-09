@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v97-dense-building-study';
+const CACHE = 'world-shell-front-door-workbenches-v98-industrial-planning';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
   './gaussian-material-data.mjs', './gaussian-material-ui.mjs', './gaussian-material-worker.mjs', './gaussian-material.css',
@@ -24,6 +24,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './impact-review.html', './impact-review.css', './impact-review-data.mjs', './impact-review-ui.mjs', './impact-review-worker.mjs',
   './skill-training.html', './skill-training.css', './skill-training-data.mjs', './skill-training-ui.mjs', './skill-training-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
+  './industrial-planning.html', './industrial-planning.css', './industrial-planning-core.mjs', './industrial-planning-evaluator.mjs', './industrial-planning-review.mjs', './industrial-planning-worker.mjs', './industrial-planning-ui.mjs',
   './factory-line.html', './factory-line.css', './factory-line.mjs', './factory-oip.mjs',
   './motion-lab.html', './motion-lab.css', './motion-lab-core.mjs', './motion-lab-example.mjs', './motion-lab-ui.mjs', './motion-lab-worker.mjs', './motion-touch-review.mjs', './residual-policy.mjs',
   './touch-lab.html', './touch-lab.css', './touch-lab.mjs', './touch-core.mjs', './touch-evidence.mjs', './touch-review-tools.mjs',
