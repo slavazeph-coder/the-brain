@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 -m venv .native-venv
-      - run: .native-venv/bin/python -m pip install numpy==1.26.4 opencv-contrib-python-headless==4.11.0.86 av==14.4.0 scipy==1.13.1 plyfile==1.1.2
+      - run: .native-venv/bin/python -m pip install --only-binary=:all: numpy==1.26.4 opencv-contrib-python-headless==4.11.0.86 av==19.0.2 scipy==1.13.1 plyfile==1.1.2
       - run: .native-venv/bin/python -m py_compile scripts/world_native_multiview.py scripts/world_native_multiview_qualify.py scripts/world_native_grace.py scripts/world_native_texture_sequence.py
       - run: .native-venv/bin/python tests/world/native_multiview_test.py -v
       - run: node --test tests/world/multiview-evidence.test.mjs
