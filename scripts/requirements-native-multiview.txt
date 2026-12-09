@@ -1,0 +1,7 @@
+# CPU codec, calibration, texture and qualification runtime (Python 3.12).
+# SAM 2.1 and RTMW each use their reviewed upstream model environment.
+numpy==1.26.4
+opencv-contrib-python-headless==4.11.0.86
+av==19.0.2
+scipy==1.13.1
+plyfile==1.1.2

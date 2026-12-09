@@ -1,0 +1,33 @@
+name: Native multi-view contracts
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/world_native_*.py'
+      - 'tests/world/native_*_test.py'
+      - 'scripts/requirements-native-multiview.txt'
+      - 'brainsnn-r3f-app/public/world/multiview-evidence.mjs'
+      - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
+      - '.github/workflows/world-native-multiview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python3 -m venv .native-venv
+      - run: |
+          .native-venv/bin/python -m pip install --only-binary=:all: -r scripts/requirements-native-multiview.txt
+      - run: .native-venv/bin/python -m py_compile scripts/world_native_*.py
+      - run: .native-venv/bin/python -m unittest discover -s tests/world -p 'native_*_test.py' -v
+      - run: node --test tests/world/multiview-evidence.test.mjs

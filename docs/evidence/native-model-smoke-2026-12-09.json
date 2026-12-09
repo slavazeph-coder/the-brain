@@ -1,0 +1,111 @@
+{
+  "schema": "brainsnn.native-model-execution-record.v1",
+  "date": "2026-12-09",
+  "runs": [
+    {
+      "accuracyQualified": false,
+      "checkpointSha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69",
+      "config": "configs/sam2.1/sam2.1_hiera_t.yaml",
+      "configSha256": "f932eac1c6241e910031b2f000a81cd9f8a8d4896e2277ab5ffb721f378b188d",
+      "device": "cpu",
+      "elapsedS": 18.697666815999582,
+      "frames": 2,
+      "imageSha256": "941715e721c8864324a1425b445ea4dde0498b995c45ddce0141a58971c6ff99",
+      "inputKind": "authored-two-frame-image-pan",
+      "modelExecutionVerified": true,
+      "multiCameraQualified": false,
+      "nativeRunnerSha256": "54e8ac18247750ceb946518d3569c642b57ab9f826b1d5d9f8cb3793d8e25f86",
+      "operation": "sam",
+      "outputCounts": [
+        1,
+        1
+      ],
+      "parameters": {
+        "chunkFrames": 2,
+        "maxObjects": 3,
+        "pointsPerBatch": 4,
+        "pointsPerSide": 4
+      },
+      "physicalSafetyCertified": false,
+      "realFootageQualified": false,
+      "receiptSha256": "c363f5c225ca79b9d64c251460e5784da0cb7323fb75fe6d94e6fd15e615d31e",
+      "resolvedConfigSha256": null,
+      "runtime": {
+        "sam2": "1.0",
+        "torch": "2.5.1+cpu",
+        "python": "3.12.16",
+        "torchvision": "0.20.1+cpu",
+        "numpy": "1.26.4",
+        "opencv": "4.11.0",
+        "av": "19.0.2"
+      },
+      "schema": "brainsnn.native-model-smoke.v1",
+      "sourceSha256": "4affc2f9d569ccd20a6847edc58448e708c2d03623c94ffad39f048602b8a4d6",
+      "sourceRepository": "https://github.com/facebookresearch/sam2",
+      "sourceRevision": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "checkpointUrl": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt",
+      "imageUrl": "https://github.com/facebookresearch/sam2/blob/2b90b9f5ceec907a1c18123530e92e794ad901a4/notebooks/images/truck.jpg",
+      "optionalCudaPostprocessing": "Unavailable; upstream skipped CUDA mask-hole fill on CPU",
+      "inputProvenance": "Authored two-frame four-pixel pan of the official SAM truck photograph; not real recorded video.",
+      "sourceImageSha256": "941715e721c8864324a1425b445ea4dde0498b995c45ddce0141a58971c6ff99",
+      "maskPixelCounts": [
+        80391,
+        80269
+      ]
+    },
+    {
+      "accuracyQualified": false,
+      "checkpointSha256": "6c481e4f9d3bed228984cf274289378151332ac7932812ad16de77749ae2cfaf",
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py",
+      "configSha256": "760808674c8080d83271e8eff7308e51b1a068ca71750233bbb9de45c2d18742",
+      "device": "cpu",
+      "elapsedS": 13.162188975999925,
+      "frames": 2,
+      "imageSha256": "d731a97944ef77c7bbdb3f9e343f6bd00ef06b2e9dd0e299c68a37850da3c131",
+      "inputKind": "authored-two-frame-image-pan",
+      "modelExecutionVerified": true,
+      "multiCameraQualified": false,
+      "nativeRunnerSha256": "54e8ac18247750ceb946518d3569c642b57ab9f826b1d5d9f8cb3793d8e25f86",
+      "operation": "pose",
+      "outputCounts": [
+        133,
+        133
+      ],
+      "parameters": null,
+      "physicalSafetyCertified": false,
+      "realFootageQualified": false,
+      "receiptSha256": "a4883a41555a0c81bbfea652621c3ef492a7b46bd77f7e7d259daf4fb1fcef6f",
+      "resolvedConfigSha256": "edbe545fd0ed8c5929fbf3fc47de5977b35881fecbdf2dc7788c062fef66257a",
+      "runtime": {
+        "mmcv": "2.1.0",
+        "mmengine": "0.10.7",
+        "mmpose": "1.3.2",
+        "torch": "2.1.0+cpu",
+        "python": "3.11.18",
+        "torchvision": "0.16.0+cpu",
+        "mmdet": "3.3.0",
+        "numpy": "1.26.4",
+        "opencv": "4.11.0",
+        "av": "18.1.1"
+      },
+      "schema": "brainsnn.native-model-smoke.v1",
+      "sourceSha256": "ade67e3fb13846e4266c8a15b6445d1efb08a5766bcf107e45bb50babb79dea9",
+      "sourceRepository": "https://github.com/open-mmlab/mmpose",
+      "sourceRevision": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+      "checkpointUrl": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
+      "configUrl": "https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py",
+      "inputProvenance": "Procedural drawing created by scripts/world_native_model_smoke.py with authoredFigure:true; no real person or camera recording.",
+      "checkpointStrict": true,
+      "keypointsPerFrame": [
+        133,
+        133
+      ],
+      "finiteScoresPerFrame": [
+        133,
+        133
+      ],
+      "executionOnly": true
+    }
+  ],
+  "summary": "Actual learned-model CPU execution passed for SAM2.1 tiny and RTMW medium on authored two-frame inputs. These tests do not establish GPU performance, real multi-camera reconstruction accuracy or photorealism."
+}
