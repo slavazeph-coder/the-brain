@@ -1,0 +1,72 @@
+name: World multi-view evidence
+on:
+  pull_request:
+    paths:
+      - 'brainsnn-r3f-app/public/world/multiview-*'
+      - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
+      - 'tests/world/multiview-evidence.test.mjs'
+      - 'tests/world/multiview_browser_smoke.py'
+      - 'scripts/world_native_*.py'
+      - 'tests/world/native_multiview_test.py'
+      - 'docs/world-native-multiview.md'
+      - '.github/workflows/world-native-multiview.yml'
+      - '.github/workflows/world-multiview-qualification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'brainsnn-r3f-app/public/world/multiview-*'
+      - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
+      - 'tests/world/multiview-evidence.test.mjs'
+      - 'tests/world/multiview_browser_smoke.py'
+      - 'scripts/world_native_*.py'
+      - 'tests/world/native_multiview_test.py'
+      - 'docs/world-native-multiview.md'
+      - '.github/workflows/world-native-multiview.yml'
+      - '.github/workflows/world-multiview-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test tests/world/multiview-evidence.test.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python -m pip install playwright==1.64.0
+      - run: python tests/world/multiview_browser_smoke.py
+
+  native-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python3 -m venv .native-venv
+      - run: |
+          .native-venv/bin/python -m pip install --only-binary=:all: numpy==1.26.4 opencv-contrib-python-headless==4.11.0.86 av==19.0.2 scipy==1.13.1 plyfile==1.1.2
+      - run: .native-venv/bin/python -m py_compile scripts/world_native_multiview.py scripts/world_native_multiview_qualify.py scripts/world_native_grace.py scripts/world_native_texture_sequence.py
+      - run: .native-venv/bin/python tests/world/native_multiview_test.py -v
+      - run: node --test tests/world/multiview-evidence.test.mjs

@@ -4,16 +4,20 @@ on:
     paths:
       - 'brainsnn-r3f-app/public/world/spatial-knowledge*'
       - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-massing-2025.geojson'
-      - 'tests/world/spatial-knowledge.test.mjs'
-      - 'tests/world/spatial_knowledge_browser_smoke.py'
+      - 'tests/world/spatial-knowledge*.test.mjs'
+      - 'scripts/world-knowledge/**'
+      - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-source-provenance.json'
+      - 'tests/world/spatial_knowledge*browser_smoke.py'
       - '.github/workflows/world-spatial-knowledge.yml'
   push:
     branches: [main]
     paths:
       - 'brainsnn-r3f-app/public/world/spatial-knowledge*'
       - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-massing-2025.geojson'
-      - 'tests/world/spatial-knowledge.test.mjs'
-      - 'tests/world/spatial_knowledge_browser_smoke.py'
+      - 'tests/world/spatial-knowledge*.test.mjs'
+      - 'scripts/world-knowledge/**'
+      - 'brainsnn-r3f-app/public/world/street/assets/reference/municipal-source-provenance.json'
+      - 'tests/world/spatial_knowledge*browser_smoke.py'
       - '.github/workflows/world-spatial-knowledge.yml'
   workflow_dispatch:
 permissions:
@@ -30,7 +34,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: node --test tests/world/spatial-knowledge.test.mjs
+      - run: node --test tests/world/spatial-knowledge.test.mjs tests/world/spatial-knowledge-multisource.test.mjs
   browser:
     runs-on: ubuntu-24.04
     container:
@@ -44,4 +48,4 @@ jobs:
           persist-credentials: false
       - run: python -m pip install playwright==1.64.0
       - name: Real source and query receipts, both browsers and viewport sizes
-        run: python tests/world/spatial_knowledge_browser_smoke.py
+        run: python tests/world/spatial_knowledge_multisource_browser_smoke.py

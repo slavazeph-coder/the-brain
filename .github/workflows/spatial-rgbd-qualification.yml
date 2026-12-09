@@ -1,0 +1,37 @@
+name: Spatial RGB-D constraint qualification
+on:
+  pull_request:
+    paths:
+      - 'scripts/world-spatial-refine/**'
+      - 'tests/world/test_rgbd_constraints.py'
+      - 'brainsnn-r3f-app/public/world/spatial-refine-*.mjs'
+      - '.github/workflows/spatial-rgbd-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rgbd-constraints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: python -m pip install numpy==2.2.6 Pillow==13.0.0 opencv-python-headless==4.12.0.88 pytest==9.1.1
+      - run: python -m pytest -q tests/world/test_rgbd_constraints.py
+      - run: node --test tests/world/spatial-refine.test.mjs
+      - name: 2048-pose authored capacity check
+        run: |
+          mkdir -p output/spatial-rgbd
+          node scripts/world-spatial-refine/long-context.mjs 2048 output/spatial-rgbd/long-context.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: spatial-rgbd-qualification
+          path: output/spatial-rgbd/
+          if-no-files-found: warn
+          retention-days: 7

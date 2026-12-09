@@ -4,14 +4,41 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const root=new URL('../../brainsnn-r3f-app/public/world/',import.meta.url);
+test('the complete integrated shell can install without duplicate cache requests', async () => {
+  let install;
+  let installed = false;
+  let activated = false;
+  runInNewContext(readFileSync(new URL('sw.js', root), 'utf8'), {
+    self: {
+      addEventListener(name, handler) { if (name === 'install') install = handler; },
+      skipWaiting() { activated = true; },
+    },
+    caches: {
+      async open() {
+        return { async addAll(paths) {
+          const urls = Array.from(paths, path => new URL(path, root).href);
+          assert.equal(new Set(urls).size, urls.length, 'Cache.addAll rejects duplicate request URLs');
+          for (const url of urls) assert.ok(readFileSync(new URL(url)).length > 0, `Missing shell asset: ${url}`);
+          installed = true;
+        } };
+      },
+    },
+  });
+  let completion;
+  install({ waitUntil(promise) { completion = promise; } });
+  await completion;
+  assert.equal(installed, true);
+  assert.equal(activated, true);
+});
+
 test('the installed World Builder shell precaches every reconstruction audit import',()=>{
   const app=readFileSync(new URL('app.mjs',root),'utf8');
   const sw=readFileSync(new URL('sw.js',root),'utf8');
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v93-unified-physical-intelligence/,'Changes to precache need a new cache version');
-  for (const asset of ['spatial-knowledge.html','spatial-knowledge.css','spatial-knowledge.mjs','spatial-knowledge-ui.mjs','street/assets/reference/municipal-massing-2025.geojson']) {
+  assert.match(sw,/world-shell-front-door-workbenches-v100-linked-spatial-release/,'Changes to precache need a new cache version');
+  for (const asset of ['spatial-knowledge.html','spatial-knowledge.css','spatial-knowledge.mjs','spatial-knowledge-ui.mjs','spatial-knowledge-multisource.mjs','spatial-knowledge-multisource-ui.mjs','street/assets/reference/municipal-source-provenance.json','street/assets/reference/municipal-massing-2025.geojson']) {
     assert.ok(sw.includes(`'./${asset}'`));assert.ok(readFileSync(new URL(asset,root)).length>0);
   }
   for (const asset of ['spatial-intent.html','spatial-intent.css','spatial-intent.mjs','spatial-intent-ui.mjs']) {
@@ -21,10 +48,17 @@ test('the installed World Builder shell precaches every reconstruction audit imp
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
     assert.ok(readFileSync(new URL(asset, root)).length > 0);
   }
+  for (const asset of ["multiview-lab.html","multiview-lab.css","multiview-lab.mjs","multiview-evidence.mjs","multiview-example.mjs","multiview-sync.mjs","multiview-sync-worker.mjs"]) {
+    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+    assert.ok(readFileSync(new URL(asset,root)).length>0);
+  }
   for (const asset of ["engineering-lab.html","engineering-lab.css","engineering-lab.mjs","world-replay.html","world-replay.css","world-replay-core.mjs","world-replay-studies.mjs","world-replay-renderer.mjs","world-replay-ui.mjs","world-environment.mjs"]) {
     assert.ok(sw.includes(`'./${asset}'`),`${asset} must open offline`);assert.ok(readFileSync(new URL(asset,root)).length>0);
   }
-  for (const asset of ['cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
+  for (const asset of ['native-intelligence.html','native-intelligence.css','native-intelligence.mjs']) {
+    assert.ok(sw.includes(`'./${asset}'`));assert.ok(readFileSync(new URL(asset,root)).length>0);
+  }
+  for (const asset of ['live-map.html', 'live-map.css', 'live-map-ui.mjs', 'live-map-core.mjs', 'live-pose-graph.mjs', 'live-pose-graph-worker.mjs', 'sensor-preparation.mjs', 'site-fusion.html', 'site-fusion.css', 'site-fusion-ui.mjs', 'site-fusion-core.mjs', 'cabinet-placement.html', 'cabinet-placement.css', 'cabinet-placement.mjs', 'cabinet-placement-ui.mjs',
     'api-guide.css', 'forma/capture-kit.html', 'forma/capture-kit.css', 'forma/room-target.pdf',
     'forma/service-cabinet.glb', 'forma/service-cabinet.png',
     ...['landscape-cradle', 'accessory-bay'].flatMap(name => ['glb', '3mf', 'png'].map(ext => `forma/${name}.${ext}`))]) {
@@ -157,3 +191,8 @@ test('a consumed field importer response is still available offline after a dela
   assert.equal(await (await next.response).text(), source);
   await Promise.all(next.lifetime);
 });
+
+test('integrated tactile, motion and spatial workbenches are precached',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ["motion-lab.html","motion-lab.css","motion-lab-core.mjs","motion-lab-example.mjs","motion-lab-ui.mjs","motion-lab-worker.mjs","motion-touch-review.mjs","residual-policy.mjs","touch-lab.html","touch-lab.css","touch-lab.mjs","touch-core.mjs","touch-evidence.mjs","touch-review-tools.mjs","spatial-refine.html","spatial-refine.css","spatial-refine-ui.mjs","spatial-refine-core.mjs","spatial-refine-evidence.mjs","spatial-refine-worker.mjs"]){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});
+test('dense object review assets are available offline',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const n of ['dense-object-review.html','dense-object-review.css','dense-object-review.mjs','dense-object-review-ui.mjs']){assert.ok(sw.includes("'./"+n+"'"));assert.ok(readFileSync(new URL(n,root)).length>0);}});
+
+test('industrial planning assets are available offline',()=>{const sw=readFileSync(new URL('sw.js',root),'utf8');for(const name of ["industrial-planning.html","industrial-planning.css","industrial-planning-core.mjs","industrial-planning-evaluator.mjs","industrial-planning-review.mjs","industrial-planning-worker.mjs","industrial-planning-ui.mjs"]){assert.ok(sw.includes("'./"+name+"'"),name);assert.ok(readFileSync(new URL(name,root)).length>0,name);}});

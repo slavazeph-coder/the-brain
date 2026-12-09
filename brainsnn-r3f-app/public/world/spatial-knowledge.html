@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="./spatial-knowledge.css">
 <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 <script type="module" src="./spatial-knowledge-ui.mjs"></script>
+<script type="module" src="./spatial-knowledge-multisource-ui.mjs"></script>
 <link rel="stylesheet" href="/brand/brand.css"><meta name="theme-color" content="#06060a"></head>
 <body><main>
 <nav><a href="/world/">World Builder</a> / Spatial intelligence</nav>
@@ -25,4 +26,30 @@
 <div class="actions"><button id="advice-example" disabled>Load authored contract example</button><button id="advice-run" disabled>Validate advisory</button><button id="advice-download" disabled>Download review</button></div>
 <p id="advice-status" role="status">No model has been run.</p><pre id="advice-result" hidden></pre>
 <p class="note">Advisory descriptions are hypotheses. They never mutate the map, assign metric positions, transmit commands, or grant physical safety approval. Actual SmolVLM and Vision Pilot execution require a separately qualified runtime.</p></section>
+<section id="multi-source"><h2>4. Compare retained source scopes</h2><p>Keep a room snapshot, municipal records and CityGML metadata together. Each question selects one exact source; local maps and city coordinates stay separate.</p><details id="multi-panel"><summary>Open source comparison</summary><section><h3>1. Choose your evidence</h3>
+<div class="actions"><button id="multi-toronto" type="button">Load Toronto reference</button><button id="multi-world" type="button">Snapshot active space</button><label class="file">Import CityGML metadata <input id="multi-citygml" type="file" accept=".gml,.xml,application/xml,text/xml"></label></div>
+<p id="multi-source-status" role="status">No comparison sources loaded.</p>
+<label for="multi-scope">Source scope</label><select id="multi-scope"></select>
+<p id="multi-source-details" class="note"></p>
+<label for="multi-kind">Record kind</label><select id="multi-kind"></select>
+</section>
+<section><h3>2. Ask a supported question</h3>
+<label for="multi-preset">Question examples</label><select id="multi-preset"></select>
+<label for="multi-question">Question (limited, deterministic grammar)</label><input id="multi-question" maxlength="240" value="How many forms are taller than 20 m?">
+<button id="multi-ask" type="button">Ask</button>
+<details><summary>Typed query for agents and developers</summary><p class="note">Grace can propose this contract. It cannot submit arbitrary Cypher or change geometry. Live Grace connectivity is not enabled.</p><label for="multi-query">Read-only query JSON</label><textarea id="multi-query" rows="9" spellcheck="false"></textarea><button id="multi-run" type="button">Run typed query</button><button id="multi-schema" type="button">Download query schema</button></details>
+<p id="multi-query-status" role="status"></p>
+</section>
+<section><h3>3. Review answer and source evidence</h3>
+<p id="multi-summary" role="status">No answer yet.</p>
+<svg id="multi-map" role="img" aria-label="Source record envelopes, with returned records highlighted" viewBox="0 0 600 360" hidden></svg>
+<p id="multi-map-note" class="note"></p>
+<div id="multi-rows"></div>
+<pre id="multi-detail" hidden></pre>
+<p id="multi-limitations" class="note"></p>
+<div class="actions"><button id="multi-receipt" disabled type="button">Download answer receipt</button><button id="multi-graph" disabled type="button">Download graph snapshot</button></div>
+<label for="multi-verify">Replay a receipt against the exact loaded sources</label><input id="multi-verify" type="file" accept=".json,application/json"><p id="multi-verify-status" role="status"></p>
+<p class="note">A matching replay verifies consistency with the loaded bytes, not source authenticity, physical safety, legal survey or engineering approval. The graph does not automatically join local maps to city buildings.</p>
+</section>
+</details></section>
 </main></body></html>

@@ -1,0 +1,115 @@
+name: World native intelligence qualification
+on:
+  pull_request:
+    paths:
+      - 'robotics/physical_intelligence/**'
+      - 'tests/native_physical/**'
+      - 'brainsnn-r3f-app/public/world/native-intelligence*'
+      - '.github/workflows/world-native-intelligence.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'robotics/physical_intelligence/**'
+      - 'tests/native_physical/**'
+      - 'brainsnn-r3f-app/public/world/native-intelligence*'
+      - '.github/workflows/world-native-intelligence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 Pillow==12.0.0 trimesh==4.9.0 lxml==5.4.0
+      - run: python -m compileall -q robotics/physical_intelligence tests/native_physical
+      - run: PYTHONPATH=.:tests/native_physical python -m unittest -v test_native.NativeContracts
+  semantic-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchvision==0.23.0
+      - run: python -m pip install transformers==4.57.3 huggingface-hub==0.36.0 numpy==2.2.6 Pillow==12.0.0 num2words==0.5.14
+      - name: Obtain exact public Apache-2.0 model snapshot for non-personal authored fixture only
+        run: python -m robotics.physical_intelligence prepare-vlm --out "$RUNNER_TEMP/smolvlm" --accept-model-terms
+      - name: Actual offline CPU generation
+        run: PYTHONPATH=.:tests/native_physical python tests/native_physical/qualify_runtime.py semantic --model "$RUNNER_TEMP/smolvlm" --out output/native-semantic
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-semantic-evidence
+          path: output/native-semantic/
+          if-no-files-found: warn
+  city-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      neo4j:
+        image: neo4j:2025.10.1
+        env:
+          NEO4J_AUTH: neo4j/brainsnn-native-ci-only
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p brainsnn-native-ci-only 'RETURN 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    env:
+      BRAIN_CITY_NEO4J_URI: bolt://127.0.0.1:7687
+      BRAIN_CITY_NEO4J_USER: neo4j
+      BRAIN_CITY_NEO4J_PASSWORD: brainsnn-native-ci-only
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python -m pip install numpy==2.2.6 Pillow==12.0.0 lxml==5.4.0 neo4j==5.28.2 pyproj==3.7.2 mapbox-earcut==1.0.3 shapely==2.1.2 playwright==1.64.0
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          git clone --no-checkout https://github.com/hcu-cml/pykci.git "$RUNNER_TEMP/pykci"
+          git -C "$RUNNER_TEMP/pykci" checkout --detach 8e913a2ee556c2fd1ebe4bc44020827f3337df62
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/native-cesium" cesium@1.133.0
+      - name: Actual pinned pykci ingest, read-only Neo4j query, GML and 3D Tiles export, local Cesium load
+        run: PYTHONPATH=.:tests/native_physical python tests/native_physical/qualify_runtime.py city --checkout "$RUNNER_TEMP/pykci" --cesium "$RUNNER_TEMP/native-cesium/node_modules/cesium/Build/Cesium" --out output/native-city
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-city-evidence
+          path: output/native-city/
+          if-no-files-found: warn
+  review-browser:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python -m pip install numpy==2.2.6 Pillow==12.0.0 playwright==1.64.0
+      - run: PYTHONPATH=.:tests/native_physical python tests/native_physical/native_workbench_browser_smoke.py

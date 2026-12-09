@@ -20,3 +20,7 @@ node scripts/world-factory/verify-oip.mjs /tmp/brainsnn-open-industry
 This runs the upstream strict validator on both downloaded project formats, then runs the authored tests in its headless simulation. The browser app runs its own simulated PLC. The project documents external PLC connections through the separate desktop application. [Open Industry Project source](https://github.com/Open-Industry-Project/Open-Industry-Project/tree/69f40e81fa2327f6e209cb395a0c84cacce7e199) · [Project format](https://github.com/Open-Industry-Project/Open-Industry-Project/blob/69f40e81fa2327f6e209cb395a0c84cacce7e199/docs/projects.md) · [CLI](https://github.com/Open-Industry-Project/Open-Industry-Project/blob/69f40e81fa2327f6e209cb395a0c84cacce7e199/docs/cli.md)
 
 FabKit is an optional source of industrial models for use in the external editor. Its asset licence is CC BY 4.0. Retain each model's attribution and review its dimensions and moving parts before using it in a facility model. The BrainSNN downloads refer to Open Industry Project catalog parts and contain no FabKit files. [FabKit formats and licence](https://fabkit.web.app/about.html)
+
+## Industrial layout planning
+
+Use [Industrial Planning](world-industrial-planning.md) to compare block-layout alternatives, independently evaluate material travel and finite order streams, and export CSV/DXF. It preserves the original map and keeps an authored or operator-declared planning study separate from the reviewed Open Industry Project handoff.

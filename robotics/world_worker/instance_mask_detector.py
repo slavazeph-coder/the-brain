@@ -9,7 +9,7 @@ from robotics.world_worker.frame_mask_source import generate_manifest
 WEIGHT_SHA256 = 'bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0'
 
 
-def detector(weights, threshold=.75):
+def scored_detector(weights, threshold=.75, *, max_detections=24):
     import numpy as np
     import torch
     from PIL import Image
@@ -18,12 +18,14 @@ def detector(weights, threshold=.75):
 
     if not math.isfinite(threshold) or not 0 < threshold < 1:
         raise ValueError('Choose a score threshold between zero and one.')
+    if type(max_detections) is not int or not 1 <= max_detections <= 128:
+        raise ValueError('Choose 1–128 detections per model call.')
     weights = Path(weights)
     if not weights.is_file() or weights.is_symlink():
         raise ValueError('Use the pinned COCO_V1 Mask R-CNN checkpoint.')
     torch.set_num_threads(min(4,torch.get_num_threads()))
     model = maskrcnn_resnet50_fpn(weights=None,weights_backbone=None,box_score_thresh=threshold,
-                                  box_detections_per_img=24,min_size=640,max_size=1024)
+                                  box_detections_per_img=max_detections,min_size=640,max_size=1024)
     with weights.open('rb') as checkpoint:
         if camera_frames._sha256_stream(checkpoint) != WEIGHT_SHA256:
             raise ValueError('Use the pinned COCO_V1 Mask R-CNN checkpoint.')
@@ -37,11 +39,19 @@ def detector(weights, threshold=.75):
         small.thumbnail((1024,1024),Image.Resampling.BILINEAR)
         with torch.inference_mode():
             prediction = model([pil_to_tensor(small).float().div(255)])[0]
-        for label, prob in zip(prediction['labels'].tolist(),prediction['masks'][:,0],strict=True):
+        for label, score, prob in zip(prediction['labels'].tolist(),prediction['scores'].tolist(),prediction['masks'][:,0],strict=True):
             pixels = Image.fromarray((prob.numpy() >= .5).astype('uint8'))
             if small.size != image.size:
                 pixels = pixels.resize(image.size,Image.Resampling.NEAREST)
-            yield classes[label], np.asarray(pixels,dtype=bool)
+            yield classes[label], float(score), np.asarray(pixels,dtype=bool)
+    return detect
+
+
+def detector(weights, threshold=.75):
+    scored = scored_detector(weights, threshold, max_detections=24)
+    def detect(image):
+        for label, _, pixels in scored(image):
+            yield label, pixels
     return detect
 
 
