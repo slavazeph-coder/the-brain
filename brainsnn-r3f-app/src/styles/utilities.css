@@ -1,6 +1,7 @@
 .brain-app {
   position: relative;
-  min-height: 100vh;
+  /* The Workspace bar above the app (public/world/space-bar.css sets --space-bar-h) is not part of the app's height. */
+  min-height: calc(100vh - var(--space-bar-h, 0px));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   background:
@@ -627,7 +628,7 @@
 
 .desktop-sidebar {
   width: 224px;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--space-bar-h, 0px));
   position: sticky;
   top: 0;
   align-self: start;
@@ -4578,4 +4579,12 @@
   color: var(--bsn-text);
   border-radius: 3px;
   padding: 0 2px;
+}
+
+/* Under the Workspace bar (src/app/useWorkspaceBar.js) the app's name is already on screen, and on a phone the tab bar
+   at the bottom names the section. So the sticky row only appears when it carries something: Export, once a scan exists. */
+@media (max-width: 900px) {
+  html:has(body > .space-bar:not([hidden])) .app-mobile-brand { display: none; }
+  html:has(body > .space-bar:not([hidden])) .app-header-compact { min-height: 52px; padding: 6px 0; justify-content: flex-end; }
+  html:has(body > .space-bar:not([hidden])) .app-header-compact:not(:has(.bsn-button-primary:enabled)) { display: none; }
 }

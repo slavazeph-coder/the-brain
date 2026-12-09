@@ -120,6 +120,29 @@ test('the space bar says what the space is and whether this tool can use it', ()
   assert.equal(barParts(null, 'own').link, 'Open the Workspace');
 });
 
+test('apps that do not use floor maps show the same bar with their own name, and nothing about the space', () => {
+  const withSpace = barParts({ world: room(), name: 'Shop storeroom', label: 'open in the Workspace' }, 'app', 'Agent Lab');
+  assert.deepEqual(withSpace, { app: 'Agent Lab', link: 'Back to the Workspace', use: false });
+  assert.deepEqual(barParts(null, 'app', 'Creative Engine'), { app: 'Creative Engine', link: 'Back to the Workspace', use: false });
+  assert.equal(barParts(null, 'app', '  ').app, 'BrainSNN');
+});
+
+test('the React apps open with that bar: Agent Lab, the Creative Engine and the photo and video studio', async () => {
+  const SRC = new URL('../../brainsnn-r3f-app/src/', import.meta.url);
+  const hook = await readFile(new URL('app/useWorkspaceBar.js', SRC), 'utf8');
+  assert.match(hook, /const BAR_MODULE = '\/world\/space-bar\.mjs'/u, 'one copy of the bar: the static file the tool pages load');
+  assert.match(hook, /mountSpaceBar\(\{ mode: 'app', app \}\)/u);
+  assert.match(hook, /unmountSpaceBar/u, 'leaving the app removes its bar');
+  for (const [file, app] of [['features/agent-lab/AgentLabHome.jsx', 'Agent Lab'], ['app/AnalyzerApp.jsx', 'Creative Engine'], ['app/WorldScan.jsx', 'Photo and video studio']]) {
+    const source = await readFile(new URL(file, SRC), 'utf8');
+    assert.ok(source.includes(`useWorkspaceBar('${app}')`), `${file} shows the bar as ${app}`);
+  }
+  const scan = await readFile(new URL('app/WorldScan.jsx', SRC), 'utf8');
+  assert.doesNotMatch(scan, /<PublicNav/u, 'the studio is a tool: the bar replaces the site header, as on the tool pages');
+  const catalog = siteTools.find(t => t.slug === 'photo-video-studio');
+  assert.equal(catalog?.label, 'Photo and video studio', 'one name for the tool in the bar, the menus and the Workspace');
+});
+
 test('every standalone tool page in the Workspace shows the space bar; exactly the floor-map tools can use the space', async () => {
   const tools = classifyTools(chapters).filter(t => t.target.startsWith('/'));
   const pages = new Map();

@@ -94,3 +94,32 @@ html[data-contrast=more] #robot-setup details { background: #000; border-color: 
   .stage > #unified-workspace[data-flow] { padding-top: 0; }
   .workspace[data-editing-map="false"] #map-workspace > .stage { order: 0; }
 }
+
+/* One row of choices before the world (docs/one-product-audit.md, finding 7). On a wide screen the robot and world
+   pickers, Run a route and the six tool tabs share one row under the room's name; the run note sits under the pickers.
+   The DOM order stays heading → robot setup → tabs → editor, so keyboard order, the tests and narrower layouts are
+   unchanged. Larger text, and an open robot or world picker (its cards need the width), use the two-row layout. */
+@media (min-width: 1400px) {
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "heading heading" "setup journey"; column-gap: 14px;
+  }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) > .unified-heading { grid-area: heading; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) > #robot-setup { grid-area: setup; padding: 10px 0; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) > :not(.unified-heading, #robot-setup, .workspace-journey) { grid-column: 1 / -1; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) > .workspace-journey {
+    grid-area: journey; display: flex; gap: 4px; align-items: flex-start; margin: 0; padding: 10px 0 10px 14px;
+    border-top: 0; border-left: 1px solid var(--border); background: none;
+  }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) .workspace-journey button {
+    flex: 1 1 auto; min-height: 48px; padding: 6px 10px; white-space: nowrap;
+  }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) .workspace-journey .step-icon { display: none; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) #robot-setup:not([data-origin="capture"]) .setup-grid {
+    grid-template-columns: minmax(170px, 215px) minmax(170px, 215px) auto; grid-template-areas: "robots worlds try" "note note note";
+    column-gap: 8px; row-gap: 4px;
+  }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) #robot-setup:not([data-origin="capture"]) .setup-try { display: contents; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) #robot-setup:not([data-origin="capture"]) .setup-run { grid-area: try; min-height: 48px; white-space: nowrap; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) #robot-setup:not([data-origin="capture"]) .setup-run-note { grid-area: note; margin: 0; }
+  html:not([data-reading-size="large"]) #unified-workspace[data-flow]:not(:has(#robot-setup details[open])) #robot-setup:not([data-origin="capture"]) .setup-fix { grid-column: 1 / -1; justify-self: start; }
+}

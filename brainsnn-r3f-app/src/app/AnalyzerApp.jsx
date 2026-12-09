@@ -18,6 +18,7 @@ import { AppHeader } from './AppHeader.jsx';
 import { DesktopSidebar } from './DesktopSidebar.jsx';
 import { MobileNavigation } from './MobileNavigation.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
+import { useWorkspaceBar } from './useWorkspaceBar.js';
 import '../styles/analyzer.css';
 
 const SECTION_ITEMS = [...ANALYZER_ITEMS, ...ANALYZER_MORE_ITEMS];
@@ -58,6 +59,7 @@ function checkoutNotice(search) {
 export function AnalyzerApp() {
   const scan = useScanEngine();
   const history = useScanHistory();
+  useWorkspaceBar('Creative Engine');
   const [active, setActive] = useState(() => analyzerSection(window.location.pathname));
   const [collapsed, setCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);

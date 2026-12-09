@@ -25,6 +25,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 ## Current BrainSNN direction
 
 → [One space](../docs/one-space.md) — Dec 7: one map shared by the robot game, the Workspace and every tool page (`public/world/space.mjs`, tab-scoped sessionStorage; space bar on all 32 standalone tool pages; game rooms open via `/world/?room=`).
+→ [One bar, one front](../docs/one-product-audit.md) — Dec 7: the space bar's `mode: 'app'` also opens Agent Lab, the Creative Engine and the photo and video studio (`useWorkspaceBar('<name>')` in `src/app/useWorkspaceBar.js` loads `/world/space-bar.mjs` at run time; hidden in the Workspace frame). At ≥1400 px without large text the Workspace pickers, Run a route and tabs share one row (CSS only, `workspace-surface.css`; an open picker falls back to two rows). The Save & share *tab* is now "Download" (IDs unchanged; the area keeps its name). One dark ground `#06060a` (`--b-dark-bg`) on all 48 pages, `theme-color` included; Inter self-hosted in `brand.css` (World SW cache v90, Walk v8). Every page links `/brand/brand.css` as its last stylesheet — `tests/world/brand-coverage.test.mjs` fails otherwise (street export template exempt). Moving it last exposed one same-specificity clash (survey review's file-input width), fixed with a more specific page selector. The studio smoke checks the row at 1440 px; other Workspace smokes run at 1280/1360, below the breakpoint.
 
 → [Motion Lab](world-motion-lab-2026-12-06.md) — Dec 6: independent multi-arm geometric scheduling, review-only Grace handoff, motion references and native simulation export; integration and field qualification outstanding.
 
@@ -37,6 +38,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 → [Site geometry and Gaussian materials](world-spatial-materials-2026-12-03.md) — Dec 3: bounded polygon operations, explicit projection and height-aware visibility, plus source-bound material review and direct Gaussian relighting. CPU/browser execution; native cuGeo/4090 and unreleased Reason2Relight inference remain unqualified.
 
 → [Dynamic surfaces and correction](world-dynamic-surfaces-2026-12-02.md) — Proteus-inspired local clothed-template review, completed 4DAnything conversion checks, bounded research runner and fixed-task Genesis correction/retest. Actual model/GPU qualification remains distinct.
+
+→ [Building-scale coordination study](building-coordination-2026-12-08.md) — Dec 8: synthetic 8-storey office, five rule-based specialists, reviewer loop (2,780 clashes → 0 in 3 rounds), instanced 3D view where drawn = counted, optional consented AI comments.
 
 → [Trade coordination](world-trade-coordination-2026-12-02.md) — Dec 2: shared building/service envelopes, sourced equipment and project rules, bounded trade designers and independent reviewers, IFC4/BCF2.1 exports and release gate fixes. Native tool at `/world/?open=trade-coordination`.
 
@@ -933,3 +936,10 @@ canon: /HACKATHON.md.
 
 - See [huggingface-2026-12-05.md](huggingface-2026-12-05.md): the practice-rooms dataset and the robot game Space, how
   to regenerate and upload them, and the one page other sites may frame.
+
+### Robot arcade stranger test — 2026-12-08
+
+- See [../docs/arena-stranger-test.md](../docs/arena-stranger-test.md): what a first-time visitor could not reach or
+  understand in `/arena/`, the twelve fixes (hero Run button, worker explained, robot-only More menu, one name "Robot
+  arcade", pinch zoom, full-height viewport, restored `gl.clear` with a fake-WebGL regression test) and what is left
+  for the owner (visitor-facing margin field, default pack).

@@ -9,6 +9,7 @@ import {
 } from './agentLabModel.js';
 import { useLabSummary } from './useLabSummary.js';
 import { track } from '../../lib/analytics.js';
+import { useWorkspaceBar } from '../../app/useWorkspaceBar.js';
 import './agent-lab.css';
 
 const CAPABILITIES = [
@@ -202,9 +203,10 @@ function Replay({ events, recorded }) {
 
 export function AgentLabHome() {
   const { summary, loading, refresh } = useLabSummary();
+  useWorkspaceBar('Agent Lab');
   useEffect(() => { document.title = LAB_TITLE; track('agent_lab_viewed'); }, []);
   return <div className="al-site"><a className="al-skip-link" href="#al-main">Skip to content</a>
-    <header className="al-header"><Brand /><nav aria-label="Main navigation"><a href="#capabilities">The engine</a><a href="/evidence">Benchmark</a><a href="#roadmap">What’s next</a><a href="#office">The office</a></nav><a className="al-header-cta" href="/app">Open BrainSNN <ArrowUpRight size={15} aria-hidden="true" /></a></header>
+    <header className="al-header"><Brand /><nav aria-label="Agent Lab sections"><a href="#capabilities">The engine</a><a href="/evidence">Benchmark</a><a href="#roadmap">What’s next</a><a href="#office">The office</a></nav><a className="al-header-cta" href="/app">Open the Creative Engine <ArrowUpRight size={15} aria-hidden="true" /></a></header>
     <main id="al-main">
       <section className="al-hero" aria-labelledby="al-hero-title"><div className="al-hero-copy"><p className="al-eyebrow"><span className="al-square" /> ANALYZE · IMPROVE · TEST</p><h1 id="al-hero-title">An evidence engine{' '}<br /><span>for agent work.</span></h1><p className="al-hero-description">{LAB_DESCRIPTION}</p><div className="al-hero-actions"><a className="al-button al-button-primary" href="/app">Analyze your content <ArrowRight size={16} aria-hidden="true" /></a><a className="al-button al-button-quiet" href="/evidence">Inspect the benchmark <ArrowUpRight size={16} aria-hidden="true" /></a></div><div className="al-hero-principle"><span>THE PRINCIPLE</span><p>Build context. Test decisions.<br />Improve the next run.</p></div></div><OfficePreview /></section>
       <EngineWorkflow /><Capabilities /><EngineEvidence /><AgentBuilders /><ContextAndWorkers /><WorkAndEvidence summary={summary} loading={loading} refresh={refresh} /><Replay events={summary.events} recorded={summary.mode === 'recorded'} />

@@ -12,7 +12,7 @@ export const NAV_ITEMS = [
 export const OVERFLOW_ITEMS = [
   { id: 'walk', label: 'Walk (phone app)', mobileLabel: 'Walk', href: '/world/?open=walk', icon: Footprints, description: 'Map a space with your phone: GPS track, tapped features, photos and video.' },
   { id: 'developers', label: 'Developer platform', mobileLabel: 'Developers', href: '/world/?open=developer-platform', icon: Code2, description: 'Developer platform: sandbox, API explorer, client review, keys and usage.' },
-  { id: 'scan', label: 'Capture studio', mobileLabel: 'Scan', href: '/world/?open=photo-video-studio', icon: Camera, description: 'Preview your phone video or photos and prepare for reconstruction.' },
+  { id: 'scan', label: 'Photo and video studio', mobileLabel: 'Scan', href: '/world/?open=photo-video-studio', icon: Camera, description: 'Preview your phone video or photos and prepare for reconstruction.' },
   { id: 'api-guide', label: 'API guide', mobileLabel: 'API guide', href: '/world/api.html', icon: Code2, description: 'How to send captures, read results and use keys.' },
   { id: 'trust', label: 'Security and trust', mobileLabel: 'Trust', href: '/trust/', icon: ShieldCheck, description: 'How BrainSNN stores, protects, audits and deletes your data, and what it does not claim yet.' },
   { id: 'status', label: 'Status', mobileLabel: 'Status', href: '/status/', icon: Activity, description: 'Live status of the website, the project API, the database and file storage.' },

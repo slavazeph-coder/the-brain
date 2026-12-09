@@ -18,6 +18,16 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 
+def _running(pid):
+    """True while the process exists and is not a zombie. A process can be reaped between
+    any two reads of /proc, so a vanished entry at any point counts as stopped."""
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return not state.startswith("Z ")
+
+
 def git(folder, *args):
     return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                                     "-C", str(folder), *args], stderr=subprocess.DEVNULL, text=True).strip()
@@ -77,28 +87,17 @@ def test_command_captures_bounded_log_and_exit(tmp_path):
     assert not failure.value.report["completed"]
 
 
-def assert_process_stopped(pid):
-    # The kernel may reap a killed child between opening and reading /proc.
-    # Only disappearance or the zombie state proves it can no longer execute.
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-    except (FileNotFoundError, ProcessLookupError):
-        return
-    assert stat.rsplit(") ", 1)[1].startswith("Z "), f"Process {pid} is still running"
-
-
 @pytest.mark.parametrize("error", [FileNotFoundError, ProcessLookupError])
 def test_stopped_process_accepts_reaping_during_proc_read(monkeypatch, error):
     def reaped(_):
         raise error("authored reaping race")
     monkeypatch.setattr(Path, "read_text", reaped)
-    assert_process_stopped(123)
+    assert not _running(123)
 
 
 def test_stopped_process_rejects_running_worker(monkeypatch):
     monkeypatch.setattr(Path, "read_text", lambda _: "123 (worker) S 1 2 3")
-    with pytest.raises(AssertionError, match="still running"):
-        assert_process_stopped(123)
+    assert _running(123)
 
 
 def test_command_kills_descendants_at_deadline(tmp_path):
@@ -111,7 +110,7 @@ def test_command_kills_descendants_at_deadline(tmp_path):
     assert failure.value.report["elapsedSeconds"] < 3
     pid = int(log.read_text().strip())
     # A killed orphan may briefly remain a zombie pending init reaping; it cannot run.
-    assert_process_stopped(pid)
+    assert not _running(pid)
 
 
 def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
@@ -122,7 +121,7 @@ def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
     report = runner.command([sys.executable, "-c", code], tmp_path, 5, log_path=log)
     assert report["completed"] and report["elapsedSeconds"] < 3
     pid = int(log.read_text().strip())
-    assert_process_stopped(pid)
+    assert not _running(pid)
 
 
 def test_artifacts_keep_being_monitored_after_child_closes_both_output_streams(tmp_path, monkeypatch):
@@ -155,7 +154,7 @@ def test_operator_sigterm_kills_owned_child_group(tmp_path):
         child_pid = int(pid_file.read_text())
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=5) == 128 + signal.SIGTERM
-        assert_process_stopped(child_pid)
+        assert not _running(child_pid)
     finally:
         if process.poll() is None:
             process.kill()

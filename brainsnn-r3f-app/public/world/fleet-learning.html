@@ -5,8 +5,8 @@
 <title>Fleet Learning Lab | BrainSNN</title>
 <meta name="description" content="Transfer reviewed robot movement intent to a different robot with map clearance checks. This is a synthetic simulation, not trained policy or robot deployment.">
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Arial,sans-serif;background:#080e1b;color:#e9f2ff}*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 50% -22%,#203c5e 0%,transparent 65%),#080e1b}a{color:#5be1ef}
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Arial,sans-serif;background:var(--b-dark-bg,#06060a);color:#e9f2ff}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -22%,#203c5e 0%,transparent 65%),var(--b-dark-bg,#06060a)}a{color:#5be1ef}
 header{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:20px max(24px,calc((100vw - 1180px)/2));border-bottom:1px solid #223850}header a{text-decoration:none}header strong{font-size:21px;letter-spacing:-1px}header nav{display:flex;gap:18px;flex-wrap:wrap}header nav a{font-size:14px;color:#b2c6d8}
 main{max-width:1220px;margin:0 auto;padding:38px 24px 80px}.eyebrow{color:#56e7ea;text-transform:uppercase;font-size:12px;letter-spacing:.16em;font-weight:700}h1{font-size:clamp(31px,4vw,51px);line-height:1.07;letter-spacing:-.045em;margin:10px 0 15px}p{color:#b0c2d6;line-height:1.55}main>p{max-width:720px}
 .columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:18px;margin-top:27px}.card{background:#101d30;border:1px solid #304a63;border-radius:18px;padding:20px;min-width:0}.card h2{font-size:20px;margin:0 0 7px}.card small{color:#91a9c3}
@@ -20,7 +20,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}dl div{padd
 <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
 <body>
-<header><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Navigation"><a href="/world/">Workspace</a><a href="/arena/">Robot Arena</a><a href="/world/fleet-learning.html" aria-current="page">Fleet Learning Lab</a><a href="/world/fleet-evaluation.html">Evaluate 24 tasks</a></nav></header>
+<header><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Navigation"><a href="/world/">Workspace</a><a href="/arena/">Robot arcade</a><a href="/world/fleet-learning.html" aria-current="page">Fleet Learning Lab</a><a href="/world/fleet-evaluation.html">Evaluate 24 tasks</a></nav></header>
 <main>
 <div class="eyebrow">World Builder / Shared experience</div>
 <h1>One robot learns the route.<br>Another learns from the attempt.</h1>

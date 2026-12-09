@@ -9,3 +9,4 @@
 /* Primary controls remain within reach on a phone. */
 @media(max-width:760px){.game-toolbar{position:fixed;left:16px;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:30;padding:10px 12px;border:1px solid #ffffff1f;border-radius:17px;background:#191922ed;box-shadow:0 6px 30px #0008;backdrop-filter:blur(24px)}.time-bar{padding-top:17px}.app-footer{padding-bottom:100px}.workspace-page[hidden] .game-toolbar{display:none}.game-toolbar .icon-button{margin-right:auto}}
 .scene-version{display:none}.workspace-footnote p{color:#7e879d}.app-footer{color:#7e879d}.scene-floor-caption{color:#8993aa}
+.app-footer-links{display:flex;gap:18px;flex-wrap:wrap}

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#05070b">
+<meta name="theme-color" content="#06060a">
 <meta name="brainsnn-arena-release" content="2026-10-17-arena-inspection-1">
 <meta name="brainsnn-arena-experience" content="arena-arcade-selection-2026-10-17-v1">
 <link rel="canonical" href="https://www.brainsnn.com/arena/">
@@ -41,12 +41,11 @@
 <header class="app-header">
  <a class="brand" href="/" aria-label="BrainSNN home"><span class="original-brand-mark" aria-hidden="true">B</span><span class="brand-label"><strong>BrainSNN</strong><small>Robot testing</small></span></a>
  <nav class="app-nav" aria-label="Main navigation"><button class="nav-tab active" data-page="playground" aria-pressed="true">Arcade</button><button class="nav-tab" data-page="campaigns" aria-pressed="false">Pricing</button></nav>
- <div class="header-end"><details class="arena-overflow"><summary aria-label="More destinations">More</summary><div class="arena-overflow-links"><button class="nav-tab" data-page="catalog" aria-pressed="false">Robots & models</button><a href="/arena/tasks">More tasks</a><a href="/office">Review</a><a href="/evidence">Evidence</a><a href="/lab">Lab</a></div></details></div>
+ <div class="header-end"><details class="arena-overflow"><summary aria-label="More destinations">More</summary><div class="arena-overflow-links"><button class="nav-tab" data-page="catalog" aria-pressed="false">Robots & models</button><a href="/arena/deformable/">Rope strike</a><a href="/arena/evaluation-setup.html">Run a ten-episode test</a><a href="/arena/worker-setup.html">Set up a worker</a><a href="/world/">Workspace</a><a href="/arena/tasks">Agent tasks <small>text tasks, not robots</small></a></div></details></div>
 </header>
 <main class="workspace">
 <section id="playground" class="workspace-page" aria-labelledby="page-title">
  <h1 id="page-title" class="playground-accessible-title">Robot arcade</h1>
- <a class="deformable-entry" href="/arena/deformable/"><span><strong>Rope strike</strong><small>Live flexible-object physics. Pick a target and test a pack of swings.</small></span><span aria-hidden="true">Try it ↗</span></a>
  <div id="experiment-root"></div>
  <div id="demo-workspace" hidden>
  <div class="workbench">
@@ -89,6 +88,7 @@
  <div class="evidence-strip"><div class="live-stats"><div><span>Blocks delivered</span><strong id="live-delivered">0 <i>/ 3</i></strong></div><div><span>Simulation steps</span><strong id="live-steps">0</strong></div><div><span>Contact events</span><strong id="live-collisions">0</strong></div><div><span>Help requests</span><strong id="live-retries">0</strong></div></div><details class="activity-disclosure"><summary><span><svg><use href="#i-wave"/></svg>Activity log</span><svg><use href="#i-chevron"/></svg></summary><button id="first-problem" class="text-button" disabled>Replay first issue ↗</button><div id="trail" class="trail" aria-label="Episode activity"><p>Your robot’s next move appears here.</p></div></details></div>
  <div class="workspace-footnote"><p id="scene-evidence">Kinematic sandbox · scripted demo or compatible skill-agent endpoint · no physical robot connected.</p><button class="text-button" data-modal="meaning">What this measures <span>↗</span></button></div>
  </div>
+ <a class="deformable-entry deformable-entry-after" href="/arena/deformable/"><span><strong>Rope strike</strong><small>Want real physics? Swing a flexible rope at a target and test a pack of swings.</small></span><span aria-hidden="true">Try it ↗</span></a>
 </section>
 <section id="catalog" hidden class="workspace-page secondary-page" aria-label="Robot and model hub"><div id="catalog-root"></div></section>
 <section id="campaigns" class="workspace-page secondary-page" hidden aria-label="Matched robot campaigns">
@@ -101,7 +101,7 @@
 </section>
 
 </main>
-<footer class="app-footer"><span>BrainSNN <i>·</i> See the moment it breaks.</span><a href="/evidence">Evidence ↗</a></footer>
+<footer class="app-footer"><span>BrainSNN <i>·</i> See the moment it breaks.</span><span class="app-footer-links"><a href="/arena/worker-setup.html">Set up a worker ↗</a><a href="/world/">Workspace ↗</a></span></footer>
 <dialog id="modal" aria-label="BrainSNN details"><button id="close-modal" class="close-modal" aria-label="Close dialog">×</button><div id="modal-content"></div></dialog><div id="toast" class="toast" role="status" hidden></div>
 <script src="arena-core.js"></script><script src="studio-ui.js"></script><script src="arena-3d.js"></script><script src="app-3d.js"></script><script src="robots-data.js"></script><script src="models-data.js"></script><script src="arena-profiles.js"></script><script src="arena-runtime.js"></script><script src="arena-recording.js"></script><script src="arena-analysis.js"></script><script src="arena-inspector.js"></script><script src="arena-workspace.js"></script><script src="site-core.js"></script><script src="site-operations.js"></script><script src="site-workspace.js"></script><script src="experiment.js"></script><script src="catalog.js"></script><script src="arena-pricing.js"></script><script src="arena-campaign.js"></script>
 </body>
