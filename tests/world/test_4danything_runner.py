@@ -18,6 +18,16 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 
+def _running(pid):
+    """True while the process exists and is not a zombie. A process can be reaped between
+    any two reads of /proc, so a vanished entry at any point counts as stopped."""
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return not state.startswith("Z ")
+
+
 def git(folder, *args):
     return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                                     "-C", str(folder), *args], stderr=subprocess.DEVNULL, text=True).strip()
@@ -87,8 +97,7 @@ def test_command_kills_descendants_at_deadline(tmp_path):
     assert failure.value.report["elapsedSeconds"] < 3
     pid = int(log.read_text().strip())
     # A killed orphan may briefly remain a zombie pending init reaping; it cannot run.
-    status = Path(f"/proc/{pid}/stat")
-    assert not status.exists() or status.read_text().split(") ", 1)[1].startswith("Z ")
+    assert not _running(pid)
 
 
 def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
@@ -99,8 +108,7 @@ def test_command_stops_orphan_workers_after_parent_exit(tmp_path):
     report = runner.command([sys.executable, "-c", code], tmp_path, 5, log_path=log)
     assert report["completed"] and report["elapsedSeconds"] < 3
     pid = int(log.read_text().strip())
-    status = Path(f"/proc/{pid}/stat")
-    assert not status.exists() or status.read_text().split(") ", 1)[1].startswith("Z ")
+    assert not _running(pid)
 
 
 def test_artifacts_keep_being_monitored_after_child_closes_both_output_streams(tmp_path, monkeypatch):
@@ -133,8 +141,7 @@ def test_operator_sigterm_kills_owned_child_group(tmp_path):
         child_pid = int(pid_file.read_text())
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=5) == 128 + signal.SIGTERM
-        status = Path(f"/proc/{child_pid}/stat")
-        assert not status.exists() or status.read_text().split(") ", 1)[1].startswith("Z ")
+        assert not _running(child_pid)
     finally:
         if process.poll() is None:
             process.kill()
