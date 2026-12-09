@@ -1,0 +1,65 @@
+{
+  "schema": "brainsnn.native-grace-protocol-evidence.v1",
+  "recordedAt": "2026-12-09T19:25:09.956087+00:00",
+  "scope": "Actual owner-local Grace Omni runtime with explicitly mocked local model response; no real LLM inference",
+  "grace": {
+    "repository": "XioAISolutions/grace-omni",
+    "commit": "0d51788610bac00f6c865e4c51465388fa838bfb",
+    "exactGitBlobs": {
+      "server.mjs": "305dca807ad0a1f7e78a52a5788d8cbdaf32b24b",
+      "runtime/local.mjs": "5fda4cbe48d022f6ec4bea42ff8b46062ca0eea6",
+      "runtime/vision.mjs": "c338fef61088cb0b512c37e7fb77fa858b316aa3",
+      "src/connectors/brainsnn.mjs": "84189da300c36c62bca6fc9f60ca04bf59f3e95b",
+      "src/connectors/connect.mjs": "35801129c05e2da3cffc7ef3fc855e18b3eb0bd4",
+      "src/connectors/disabled.mjs": "01a7d6dd5459b583d8ae774230aedd44c73c6706",
+      "src/utils/eleven.mjs": "43c9540f7c88bbf340c2b2596ffa6a65de50a6af",
+      "web/handoff.mjs": "664382cadc4c1430284d22e54f6fc81d907c3980",
+      "config/persona.md": "b9b59b39d78448f522c9bd4624d30f056de49e7c",
+      "config/agent.json": "f47e908ec145b395bc2cfb67244a41df28db6211"
+    },
+    "unmodifiedRuntime": true
+  },
+  "runtime": {
+    "node": "v24.22.3",
+    "python": "3.12.16",
+    "transport": "HTTP on 127.0.0.1 only"
+  },
+  "test": {
+    "path": "tests/world/native_grace_integration_test.py",
+    "sha256": "e87dda5843b918e1b670f07688b4faf5b85c849a8fd8dba62b3197651a8f582e",
+    "testsPassed": 2,
+    "testsFailed": 0,
+    "command": "GRACE_SOURCE_ROOT=/path/to/pinned/grace-omni python tests/world/native_grace_integration_test.py -v"
+  },
+  "adapter": {
+    "path": "scripts/world_native_grace.py",
+    "sha256": "8bf3ab2d331a46010c3893d95d3431b3d5f4e1d2b1ab614157a795edbb31ef33"
+  },
+  "checks": {
+    "actualBootstrapStartTurnEnd": true,
+    "originAndCsrfAccepted": true,
+    "numericAggregateWhitelist": true,
+    "privateFixtureFieldsExcluded": true,
+    "draftTasksDiscarded": true,
+    "sessionClosedAfterSuccess": true,
+    "sessionClosedAfterBackendFailure": true,
+    "closedSessionReturns404": true,
+    "closedSessionMakesNoModelRequest": true
+  },
+  "model": {
+    "id": "mock-local-transport-fixture",
+    "backend": "authored loopback HTTP response fixture",
+    "modelInferenceExecuted": false,
+    "nemotronInferenceExecuted": false
+  },
+  "productionIntegrationQualified": false,
+  "hostedVoiceTested": false,
+  "productionServicesChanged": false,
+  "paidProviderCalls": 0,
+  "hardwareCommandsIssued": 0,
+  "limits": [
+    "The server lifecycle and adapter transport are verified against actual Grace source.",
+    "The model response is authored test data; this does not qualify Nemotron output quality or latency.",
+    "Owner-local development runtime is not hosted or multi-tenant production integration."
+  ]
+}
