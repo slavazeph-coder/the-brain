@@ -71,7 +71,7 @@ def smoke(browser, origin, output, width, name):
         expect(run).to_be_disabled()
         panel.locator('[data-trade-file]').set_input_files({'name': 'authored-plan.json', 'mimeType': 'application/json', 'buffer': json.dumps(fixture).encode()})
         expect(panel.locator('[data-trade-status]')).to_contain_text('Opened authored-plan.json')
-        if not plan.get_attribute('open'):
+        if plan.get_attribute('open') is None:
             plan.locator(':scope > summary').click()
         design.locator('details > summary').filter(has_text='Equipment, connections and project requirements').click()
         equipment_width = design.locator('[data-design-field="width"]')
@@ -157,7 +157,7 @@ def smoke(browser, origin, output, width, name):
         assert packet['codeCompliance'] == 'not-assessed'
         panel.locator('[data-trade-file]').set_input_files({'name': 'reviewed-plan.json', 'mimeType': 'application/json', 'buffer': raw})
         expect(panel.locator('[data-trade-status]')).to_contain_text('Opened reviewed-plan.json')
-        if not plan.get_attribute('open'):
+        if plan.get_attribute('open') is None:
             plan.locator(':scope > summary').click()
         expect(plan.locator('[data-plan-stage="approve"]')).to_contain_text('approved')
         plan.locator('[data-plan-rule]').select_option('plan-1')
