@@ -1,0 +1,53 @@
+{
+  "schema": "brainsnn.native-model-execution-record.v1",
+  "date": "2026-12-09",
+  "runs": [
+    {
+      "accuracyQualified": false,
+      "checkpointSha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69",
+      "config": "configs/sam2.1/sam2.1_hiera_t.yaml",
+      "configSha256": "f932eac1c6241e910031b2f000a81cd9f8a8d4896e2277ab5ffb721f378b188d",
+      "device": "cpu",
+      "elapsedS": 23.857714838999527,
+      "frames": 2,
+      "imageSha256": "941715e721c8864324a1425b445ea4dde0498b995c45ddce0141a58971c6ff99",
+      "inputKind": "authored-two-frame-image-pan",
+      "modelExecutionVerified": true,
+      "multiCameraQualified": false,
+      "nativeRunnerSha256": "1d645be7b5b8aad8ce318ec18fbb85b7a826b41ea5121e48665142425761f6f7",
+      "operation": "sam",
+      "outputCounts": [
+        1,
+        1
+      ],
+      "parameters": {
+        "chunkFrames": 2,
+        "maxObjects": 3,
+        "pointsPerBatch": 4,
+        "pointsPerSide": 4
+      },
+      "physicalSafetyCertified": false,
+      "realFootageQualified": false,
+      "receiptSha256": "c363f5c225ca79b9d64c251460e5784da0cb7323fb75fe6d94e6fd15e615d31e",
+      "resolvedConfigSha256": null,
+      "runtime": {
+        "sam2": "1.0",
+        "torch": "2.5.1+cpu"
+      },
+      "schema": "brainsnn.native-model-smoke.v1",
+      "sourceSha256": "4affc2f9d569ccd20a6847edc58448e708c2d03623c94ffad39f048602b8a4d6",
+      "sourceRepository": "https://github.com/facebookresearch/sam2",
+      "sourceRevision": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "checkpointUrl": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt",
+      "imageUrl": "https://github.com/facebookresearch/sam2/blob/2b90b9f5ceec907a1c18123530e92e794ad901a4/notebooks/images/truck.jpg",
+      "optionalCudaPostprocessing": "Unavailable; upstream skipped CUDA mask-hole fill on CPU",
+      "inputProvenance": "Authored two-frame four-pixel pan of the official SAM truck photograph; not real recorded video.",
+      "sourceImageSha256": "941715e721c8864324a1425b445ea4dde0498b995c45ddce0141a58971c6ff99",
+      "maskPixelCounts": [
+        80391,
+        80269
+      ]
+    }
+  ],
+  "rtmwStatus": "MMPose1.3.2/MMCV-lite2.1 runtime cannot import full APIs without MMDetection and MMCV compiled ops. Compatible isolated CPU environment being prepared; no inference pass claimed."
+}

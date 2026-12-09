@@ -7,7 +7,8 @@ on:
       - 'tests/world/multiview-evidence.test.mjs'
       - 'tests/world/multiview_browser_smoke.py'
       - 'scripts/world_native_*.py'
-      - 'tests/world/native_multiview_test.py'
+      - 'tests/world/native_*_test.py'
+      - 'scripts/requirements-native-multiview.txt'
       - 'docs/world-native-multiview.md'
       - '.github/workflows/world-native-multiview.yml'
       - '.github/workflows/world-multiview-qualification.yml'
@@ -19,7 +20,8 @@ on:
       - 'tests/world/multiview-evidence.test.mjs'
       - 'tests/world/multiview_browser_smoke.py'
       - 'scripts/world_native_*.py'
-      - 'tests/world/native_multiview_test.py'
+      - 'tests/world/native_*_test.py'
+      - 'scripts/requirements-native-multiview.txt'
       - 'docs/world-native-multiview.md'
       - '.github/workflows/world-native-multiview.yml'
       - '.github/workflows/world-multiview-qualification.yml'
@@ -65,7 +67,8 @@ jobs:
         with:
           node-version: '22'
       - run: python3 -m venv .native-venv
-      - run: .native-venv/bin/python -m pip install --only-binary=:all: numpy==1.26.4 opencv-contrib-python-headless==4.11.0.86 av==19.0.2 scipy==1.13.1 plyfile==1.1.2
-      - run: .native-venv/bin/python -m py_compile scripts/world_native_multiview.py scripts/world_native_multiview_qualify.py scripts/world_native_grace.py scripts/world_native_texture_sequence.py
-      - run: .native-venv/bin/python tests/world/native_multiview_test.py -v
+      - run: |
+          .native-venv/bin/python -m pip install --only-binary=:all: -r scripts/requirements-native-multiview.txt
+      - run: .native-venv/bin/python -m py_compile scripts/world_native_*.py
+      - run: .native-venv/bin/python -m unittest discover -s tests/world -p 'native_*_test.py' -v
       - run: node --test tests/world/multiview-evidence.test.mjs

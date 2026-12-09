@@ -14,6 +14,7 @@ import urllib.request
 import urllib.parse
 import importlib.metadata as metadata
 import contextlib
+import zipfile
 
 MAX_FRAMES = 300
 MAX_PIXELS = 1920 * 1080
@@ -47,8 +48,9 @@ def read(path):
 def write(path, data):
     path = Path(path)
     require(not path.exists(), "refusing to overwrite evidence")
-    payload = json.dumps(data, allow_nan=False, sort_keys=True, indent=2)
-    require(len(payload.encode()) <= MAX_JSON, "output exceeds budget")
+    browser_evidence = data.get("schema") == "brainsnn.multiview-evidence.v1"
+    payload = json.dumps(data, allow_nan=False, sort_keys=True, indent=None if browser_evidence else 2, separators=(",", ":") if browser_evidence else None)
+    require(len(payload.encode()) <= (8*1024**2 if browser_evidence else MAX_JSON), "output exceeds budget")
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
         name = f.name
         f.write(payload)
@@ -79,6 +81,59 @@ def version(name):
     except metadata.PackageNotFoundError:
         return "distribution-version-unavailable"
 
+def bounded_npz(path, array_limits):
+    """Check NPY headers before expanding arrays from a supplied geometry archive."""
+    import numpy as np
+    require(Path(path).stat().st_size <= 256*1024**2, "geometry archive exceeds budget")
+    with zipfile.ZipFile(path) as archive:
+        members = archive.infolist()
+        require(len(members) <= 16 and len({m.filename for m in members}) == len(members), "invalid geometry archive members")
+        require(sum(m.file_size for m in members) <= 256*1024**2, "expanded geometry exceeds budget")
+        for key, maximum in array_limits.items():
+            name = key + ".npy"
+            require(name in archive.namelist(), "missing geometry array: " + key)
+            with archive.open(name) as f:
+                _bounded_array_header(f, maximum)
+        arrays = {}
+        for key in array_limits:
+            with archive.open(key+".npy") as f:
+                arrays[key] = np.load(f, allow_pickle=False)
+        return arrays
+
+def _bounded_array_header(stream, maximum):
+    import numpy as np
+    fmt = np.lib.format
+    ver = fmt.read_magic(stream)
+    require(ver in ((1, 0), (2, 0)), "unsupported array format")
+    header = fmt.read_array_header_1_0 if ver == (1, 0) else fmt.read_array_header_2_0
+    shape, _, dtype = header(stream, max_header_size=4096)
+    require(0 < len(shape) <= 3 and all(type(x) is int and x > 0 for x in shape), "invalid array dimensions")
+    require(dtype.kind in "buif" and dtype.itemsize <= 8 and math.prod(shape) <= maximum, "array exceeds numeric allocation budget")
+
+def bounded_npy(path, maximum):
+    import numpy as np
+    require(Path(path).stat().st_size <= 256*1024**2, "array file exceeds budget")
+    with open(path, "rb") as f:
+        _bounded_array_header(f, maximum)
+    return np.load(path, allow_pickle=False, mmap_mode="r")
+
+def frame_at(capture_receipt, index):
+    require(type(index) is int and 0 <= index < len(capture_receipt["frames"]), "invalid frame index")
+    return capture_receipt["frames"][index]
+
+def validate_camera(c):
+    import numpy as np
+    require(isinstance(c.get("id"), str) and ID.fullmatch(c["id"]), "invalid camera id")
+    require(isinstance(c.get("sourceSha256"), str) and re.fullmatch(r"[0-9a-f]{64}", c["sourceSha256"]), "invalid camera source digest")
+    require(c.get("lens") == "undistorted-pinhole", "undistorted pinhole camera required")
+    require(all(type(c.get(k)) is int and 16 <= c[k] <= 1920 for k in ("width", "height")) and c["width"]*c["height"] <= MAX_PIXELS, "invalid camera dimensions")
+    require(all(type(c.get(k)) in (int, float) and math.isfinite(c[k]) for k in ("fx", "fy", "cx", "cy", "offsetS")), "invalid camera intrinsics or offset")
+    require(1 <= c["fx"] <= 100000 and 1 <= c["fy"] <= 100000 and 0 <= c["cx"] < c["width"] and 0 <= c["cy"] < c["height"] and abs(c["offsetS"]) <= 30, "camera intrinsics or offset outside bounds")
+    R = np.asarray(c["cameraToWorldRotation"], dtype=float)
+    C = np.asarray(c["centreM"], dtype=float)
+    require(R.shape == (3,3) and C.shape == (3,) and np.isfinite(R).all() and np.isfinite(C).all() and np.max(np.abs(C)) <= 10000 and np.allclose(R.T@R, np.eye(3), atol=1e-5) and abs(np.linalg.det(R)-1) < 1e-5, "invalid camera rotation or centre")
+    return R, C
+
 def decode(job, out):
     import av
     import cv2
@@ -89,7 +144,7 @@ def decode(job, out):
     stride = job.get("stride", 1)
     require(type(stride) is int and 1 <= stride <= 120, "invalid stride")
     limit = job.get("limit", MAX_FRAMES)
-    require(type(limit) is int and 1 <= limit <= MAX_FRAMES, "invalid frame limit")
+    require(type(limit) is int and 2 <= limit <= MAX_FRAMES, "invalid frame limit")
     rows = []
     with av.open(path, mode="r") as container:
         require(len(container.streams.video) == 1, "one video stream required")
@@ -117,9 +172,12 @@ def decode(job, out):
     return dict(schema="brainsnn.native-capture.v1", cameraId=camera, sourceSha256=job["videoSha256"], firstPtsS=first, frames=rows, runtime={"av":version("av")})
 
 def capture(path):
+    import cv2
     path = Path(path).resolve()
     c = read(path)
     require(c.get("schema") == "brainsnn.native-capture.v1", "capture receipt required")
+    require(isinstance(c.get("cameraId"), str) and ID.fullmatch(c["cameraId"]), "invalid capture camera id")
+    require(isinstance(c.get("sourceSha256"), str) and re.fullmatch(r"[0-9a-f]{64}", c["sourceSha256"]), "invalid capture source digest")
     rows = c["frames"]
     require(2 <= len(rows) <= MAX_FRAMES, "invalid frame count")
     last = -1.0
@@ -127,9 +185,18 @@ def capture(path):
         require(row["index"] == i and math.isfinite(row["videoTimeS"]) and row["videoTimeS"] > last, "invalid capture timeline")
         require(row["file"] == f"{i:06d}.jpg", "invalid frame filename")
         require(16 <= row["width"] <= 1920 and 16 <= row["height"] <= 1920 and row["width"] * row["height"] <= MAX_PIXELS, "frame budget")
-        checked(child(path.parent,row["file"]), row["frameSha256"])
+        frame_path = checked(child(path.parent,row["file"]), row["frameSha256"])
+        image = cv2.imread(frame_path, cv2.IMREAD_COLOR)
+        require(image is not None and image.shape[:2] == (row["height"], row["width"]), "capture frame dimensions mismatch")
         last = row["videoTimeS"]
     return c, path.parent
+
+def _native_numpy(value):
+    """Handle both NumPy predictions and device-resident framework tensors."""
+    import numpy as np
+    if hasattr(value, "detach"):
+        value = value.detach().cpu().numpy()
+    return np.asarray(value)
 
 def sam(job, out):
     import numpy as np
@@ -138,6 +205,7 @@ def sam(job, out):
     from sam2.build_sam import build_sam2, build_sam2_video_predictor
     from sam2.automatic_mask_generator import SAM2AutomaticMaskGenerator
     authorization(job)
+    capture_sha = sha(job["capture"])
     c, root = capture(job["capture"])
     checkpoint = checked(job["checkpoint"], job["checkpointSha256"])
     variant = job.get("variant", "s")
@@ -147,26 +215,33 @@ def sam(job, out):
     require(device in ("cpu","cuda") and (device != "cuda" or torch.cuda.is_available()), "requested device unavailable")
     chunk = job.get("chunkFrames", 30)
     cap = job.get("maxObjects", 12)
+    points = job.get("pointsPerSide", 16)
+    batch = job.get("pointsPerBatch", 16)
     require(type(chunk) is int and 2 <= chunk <= 60 and type(cap) is int and 1 <= cap <= 24, "segmentation budget")
+    require(type(points) is int and 4 <= points <= 32 and type(batch) is int and 1 <= batch <= 64, "SAM proposal budget")
     records = []
     with torch.inference_mode():
         # Separate image model for automatic seeds; actual video predictor propagates those masks.
         image_model = build_sam2(cfg, checkpoint, device=device)
-        generator = SAM2AutomaticMaskGenerator(image_model, points_per_side=16)
+        generator = SAM2AutomaticMaskGenerator(image_model, points_per_side=points, points_per_batch=batch)
         predictor = build_sam2_video_predictor(cfg, checkpoint, device=device)
         for start in range(0,len(c["frames"]),chunk):
             subset = c["frames"][start:start+chunk]
             with tempfile.TemporaryDirectory() as folder:
                 folder = Path(folder)
                 for i, row in enumerate(subset):
-                    # SAM expects consecutive integer-named JPEG frames.
-                    (folder / f"{i:06d}.jpg").write_bytes(child(root,row["file"]).read_bytes())
+                    # Snapshot the exact verified frame bytes before the model can consume them.
+                    payload = child(root,row["file"]).read_bytes()
+                    require(hashlib.sha256(payload).hexdigest() == row["frameSha256"], "SAM source frame changed")
+                    (folder / f"{i:06d}.jpg").write_bytes(payload)
                 first = cv2.imread(str(folder/"000000.jpg"))
-                require(first is not None, "unreadable frame")
+                require(first is not None and first.shape[:2] == (subset[0]["height"],subset[0]["width"]), "unreadable/mismatched frame")
                 proposals = sorted(generator.generate(cv2.cvtColor(first, cv2.COLOR_BGR2RGB)), key=lambda m: (-float(m["predicted_iou"])*float(m["stability_score"]), -int(m["area"])))
                 selected = []
                 for p in proposals:
-                    m = np.asarray(p["segmentation"], dtype=bool)
+                    raw = np.asarray(p["segmentation"])
+                    require(raw.shape == first.shape[:2] and raw.dtype == np.bool_ and math.isfinite(float(p["predicted_iou"])) and math.isfinite(float(p["stability_score"])), "invalid SAM proposal")
+                    m = raw
                     if not 64 <= m.sum() <= .95*m.size:
                         continue
                     if any(np.count_nonzero(m & q)/max(1,np.count_nonzero(m | q)) > .8 for q in selected):
@@ -175,36 +250,43 @@ def sam(job, out):
                     if len(selected) == cap:
                         break
                 if not selected:
-                    records.extend(dict(index=row["index"], frameSha256=row["frameSha256"], masks=[]) for row in subset)
+                    records.extend(dict(index=row["index"], videoTimeS=row["videoTimeS"], frameSha256=row["frameSha256"], masks=[]) for row in subset)
                     continue
                 state = predictor.init_state(video_path=str(folder), offload_video_to_cpu=True, offload_state_to_cpu=True)
-                for obj, m in enumerate(selected, 1):
-                    predictor.add_new_mask(state, frame_idx=0, obj_id=obj, mask=m)
-                seen = set()
-                for idx, ids, logits in predictor.propagate_in_video(state):
-                    require(0 <= idx < len(subset) and idx not in seen, "invalid SAM frame index")
-                    seen.add(idx)
-                    row = subset[idx]
-                    masks = []
-                    for obj, logit in zip(ids, logits):
-                        m = (logit.detach().cpu().numpy().reshape(row["height"],row["width"]) > 0).astype(np.uint8)
-                        if not m.any():
-                            continue
-                        y,x = np.where(m)
-                        name = f"mask-{row['index']:06d}-{int(obj):03d}.png"
-                        require(cv2.imwrite(str(out/name),m*255), "mask write failed")
-                        masks.append(dict(objectId=f"chunk-{start}-object-{int(obj)}", file=name, sha256=sha(out/name), bbox=[int(x.min()),int(y.min()),int(x.max())+1,int(y.max())+1], area=int(m.sum())))
-                    records.append(dict(index=row["index"],frameSha256=row["frameSha256"],masks=masks))
-                require(len(seen) == len(subset), "incomplete SAM propagation")
-                predictor.reset_state(state)
-    require(sha(checkpoint) == job["checkpointSha256"], "checkpoint changed")
-    return dict(schema="brainsnn.native-sam.v1",sourceSha256=c["sourceSha256"],cameraId=c["cameraId"],checkpointSha256=job["checkpointSha256"],config=cfg,device=device,runtime={"torch":torch.__version__,"sam2":version("SAM-2")},frames=sorted(records,key=lambda f:f["index"]),limits=["Automatic seed discovery per chunk; IDs are local to a chunk and camera. No semantic or identity claim. Objects entering mid-chunk can be missed."])
+                try:
+                    for obj, m in enumerate(selected, 1):
+                        predictor.add_new_mask(state, frame_idx=0, obj_id=obj, mask=m)
+                    seen = set()
+                    for idx, ids, logits in predictor.propagate_in_video(state):
+                        require(type(idx) is int and 0 <= idx < len(subset) and idx not in seen, "invalid SAM frame index")
+                        seen.add(idx)
+                        row = subset[idx]
+                        require(len(ids) == len(logits) == len(selected) and set(ids) == set(range(1,len(selected)+1)), "invalid SAM object mapping")
+                        masks = []
+                        for obj, logit in zip(ids, logits):
+                            raw = _native_numpy(logit)
+                            require(raw.shape == (1,row["height"],row["width"]) and np.isfinite(raw).all(), "invalid SAM mask logits")
+                            m = (raw[0] > 0).astype(np.uint8)
+                            if not m.any():
+                                continue
+                            y,x = np.where(m)
+                            name = f"mask-{row['index']:06d}-{int(obj):03d}.png"
+                            require(cv2.imwrite(str(out/name),m*255), "mask write failed")
+                            masks.append(dict(objectId=f"chunk-{start}-object-{int(obj)}", file=name, sha256=sha(out/name), bbox=[int(x.min()),int(y.min()),int(x.max())+1,int(y.max())+1], area=int(m.sum())))
+                        records.append(dict(index=row["index"],videoTimeS=row["videoTimeS"],frameSha256=row["frameSha256"],masks=masks))
+                    require(len(seen) == len(subset), "incomplete SAM propagation")
+                finally:
+                    predictor.reset_state(state)
+    require(sha(checkpoint) == job["checkpointSha256"] and sha(job["capture"]) == capture_sha, "SAM input changed")
+    return dict(schema="brainsnn.native-sam.v1",sourceSha256=c["sourceSha256"],cameraId=c["cameraId"],captureSha256=capture_sha,checkpointSha256=job["checkpointSha256"],config=cfg,device=device,parameters=dict(chunkFrames=chunk,maxObjects=cap,pointsPerSide=points,pointsPerBatch=batch),runtime={"torch":torch.__version__,"sam2":version("SAM-2")},frames=sorted(records,key=lambda f:f["index"]),limits=["Automatic seed discovery per chunk; IDs are local to a chunk and camera. No semantic or identity claim. Objects entering mid-chunk can be missed."])
 
 def pose(job,out):
     import numpy as np
     import torch
     from mmpose.apis import init_model, inference_topdown
+    from mmengine.runner import load_checkpoint
     authorization(job,pose=True)
+    capture_sha = sha(job["capture"])
     c, root = capture(job["capture"])
     # Trusted operator-reviewed Python config and checkpoint, not supplied by an untrusted browser.
     config = checked(job["config"],job["configSha256"])
@@ -213,29 +295,38 @@ def pose(job,out):
     device = job.get("device","cuda")
     require(device in ("cpu","cuda") and (device!="cuda" or torch.cuda.is_available()), "device unavailable")
     model = init_model(config, checkpoint, device=device)
+    require(type(model.head).__name__ == "RTMWHead" and model.head.out_channels == 133, "constructed model must have an actual RTMW 133-point head")
+    require(model.dataset_meta.get("num_keypoints") == 133, "RTMW whole-body metadata required")
+    # init_model is permissive about missing/unexpected checkpoint keys. A second,
+    # strict load prevents a partial checkpoint from producing apparently valid poses.
+    load_checkpoint(model, checkpoint, map_location="cpu", strict=True)
+    resolved_config_sha = hashlib.sha256(model.cfg.pretty_text.encode("utf-8")).hexdigest()
     rows = []
     # The whole frame is the bounding box for a single-subject recording. Optional reviewed per-frame boxes.
     boxes = job.get("reviewedBoxes", {})
+    require(isinstance(boxes, dict) and all(k in {str(f["index"]) for f in c["frames"]} for k in boxes), "invalid reviewed pose boxes")
     with torch.inference_mode():
         for f in c["frames"]:
             b = np.asarray(boxes.get(str(f["index"]),[0,0,f["width"],f["height"]]),dtype=np.float32)
             require(b.shape==(4,) and np.isfinite(b).all() and 0<=b[0]<b[2]<=f["width"] and 0<=b[1]<b[3]<=f["height"], "invalid subject box")
-            result = inference_topdown(model,str(child(root,f["file"])),bboxes=b[None,:],bbox_format="xyxy")
+            image = checked(child(root,f["file"]),f["frameSha256"])
+            result = inference_topdown(model,image,bboxes=b[None,:],bbox_format="xyxy")
             require(len(result)==1, "expected exactly one pose instance")
             p = result[0].pred_instances
-            points = np.asarray(p.keypoints)[0]
-            scores = np.asarray(p.keypoint_scores)[0]
-            require(points.shape==(133,2) and scores.shape==(133,) and np.isfinite(points).all() and np.isfinite(scores).all(), "RTMW 133-point output required")
-            rows.append(dict(index=f["index"],videoTimeS=f["videoTimeS"],frameSha256=f["frameSha256"],keypoints=points.tolist(),scores=scores.tolist()))
-    require(sha(checkpoint)==job["checkpointSha256"] and sha(config)==job["configSha256"], "pose asset changed")
-    return dict(schema="brainsnn.native-rtmw.v1",cameraId=c["cameraId"],sourceSha256=c["sourceSha256"],configSha256=job["configSha256"],checkpointSha256=job["checkpointSha256"],device=device,runtime={"torch":torch.__version__,"mmpose":version("mmpose")},frames=rows,limits=["Single consenting subject only; no detection, cross-person association or identification."])
+            points = _native_numpy(p.keypoints)
+            scores = _native_numpy(p.keypoint_scores)
+            require(points.shape==(1,133,2) and scores.shape==(1,133) and np.isfinite(points).all() and np.isfinite(scores).all(), "RTMW 133-point output required")
+            require(sha(image)==f["frameSha256"], "pose source frame changed")
+            rows.append(dict(index=f["index"],videoTimeS=f["videoTimeS"],frameSha256=f["frameSha256"],keypoints=points[0].tolist(),scores=scores[0].tolist()))
+    require(sha(checkpoint)==job["checkpointSha256"] and sha(config)==job["configSha256"] and sha(job["capture"])==capture_sha, "pose input changed")
+    return dict(schema="brainsnn.native-rtmw.v1",cameraId=c["cameraId"],sourceSha256=c["sourceSha256"],captureSha256=capture_sha,configSha256=job["configSha256"],resolvedConfigSha256=resolved_config_sha,checkpointSha256=job["checkpointSha256"],checkpointStrict=True,device=device,runtime={"torch":torch.__version__,"mmpose":version("mmpose"),"mmengine":version("mmengine"),"mmcv":version("mmcv")},frames=rows,limits=["Single consenting subject only; no detection, cross-person association or identification."])
 
 def lidar_points(path):
     import numpy as np
     path=Path(path)
     require(path.stat().st_size<=256*1024*1024,"registered LiDAR cloud exceeds budget")
     if path.suffix.lower()==".npy":
-        points=np.load(path,allow_pickle=False,mmap_mode="r")
+        points=bounded_npy(path, 3*2_000_000)
     elif path.suffix.lower()==".ply":
         from plyfile import PlyData
         vertices=PlyData.read(str(path),mmap="r")["vertex"]
@@ -260,7 +351,7 @@ def calibrate(job,out):
     survey = read(checked(job["survey"],job["surveySha256"]))
     require(survey.get("frame")=="right-handed-y-up-local-m" and survey.get("roomSha256")==job["roomSha256"], "registered metric LiDAR survey required")
     c,root = capture(job["capture"])
-    f = c["frames"][int(job["frameIndex"])]
+    f = frame_at(c, job["frameIndex"])
     image = cv2.imread(str(child(root,f["file"])))
     require(image is not None and image.shape[:2]==(f["height"],f["width"]), "invalid calibration frame")
     dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
@@ -301,6 +392,7 @@ def calibrate(job,out):
     offset=float(job["offsetS"])
     require(math.isfinite(offset) and abs(offset)<=30,"invalid reviewed offset")
     cam=dict(id=c["cameraId"],sourceSha256=c["sourceSha256"],width=f["width"],height=f["height"],fx=fx,fy=fy,cx=cx,cy=cy,centreM=(-R.T@tv).ravel().tolist(),cameraToWorldRotation=R.T.tolist(),offsetS=offset,lens="undistorted-pinhole")
+    checked(room,job["roomSha256"]);checked(job["survey"],job["surveySha256"]);checked(child(root,f["file"]),f["frameSha256"])
     return dict(schema="brainsnn.native-calibration.v1",camera=cam,roomSha256=job["roomSha256"],surveySha256=job["surveySha256"],frameSha256=f["frameSha256"],fitPx=fit.tolist(),holdoutPx=hold.tolist(),holdoutP95Px=p95,passed=p95<=gate and float(np.percentile(fit[ix],95))<=gate,detectedMarkerIds=sorted(marker_ids),lidarPointCount=len(cloud),anchorNearestP95M=float(np.percentile(anchor_errors,95)),anchorToleranceM=anchor_gate,limits=["Automatically detected surveyed fiducials and extrinsic pose with registered cloud proximity checks. Intrinsics and fiducial correspondences supplied, not markerless calibration or independent survey validation."])
 
 def texture(job,out):
@@ -309,43 +401,54 @@ def texture(job,out):
     authorization(job)
     # Each frame's surface geometry is a supplied deformed UV atlas (positions + normals, NaN = unknown).
     geom=checked(job["geometry"],job["geometrySha256"])
-    with np.load(geom,allow_pickle=False) as z:
-        xyz=np.asarray(z["positions"],dtype=np.float64);n=np.asarray(z["normals"],dtype=np.float64)
+    z = bounded_npz(geom, {"positions": 3*1024**2, "normals": 3*1024**2})
+    xyz=np.asarray(z["positions"],dtype=np.float64);n=np.asarray(z["normals"],dtype=np.float64)
     require(xyz.ndim==3 and xyz.shape==n.shape and xyz.shape[2]==3 and xyz.shape[0]*xyz.shape[1]<=1024**2,"UV atlas budget")
     h,w=xyz.shape[:2];P=xyz.reshape(-1,3);N=n.reshape(-1,3)
     L=np.linalg.norm(N,axis=1)
-    valid=np.isfinite(P).all(axis=1)&np.isfinite(N).all(axis=1)&(L>.9)&(L<1.1)
+    valid=np.isfinite(P).all(axis=1)&np.isfinite(N).all(axis=1)&(np.max(np.abs(P),axis=1)<=10000)&(L>.9)&(L<1.1)
     total=np.zeros((len(P),3));weight=np.zeros(len(P));count=np.zeros(len(P),np.int16)
     target=float(job["timeS"]);tol=float(job.get("timeToleranceS",.02));dt=float(job.get("depthToleranceM",.04))
     require(math.isfinite(target) and 0<=target<=300 and .001<=tol<=.05 and .005<=dt<=.2,"texture time/depth gate")
     require(2<=len(job["views"])<=8,"two to eight views required")
     seen=set()
     provenance=[]
+    source_snapshots=[]
     for v in job["views"]:
         cal=read(checked(v["calibration"],v["calibrationSha256"]))
         require(cal.get("schema")=="brainsnn.native-calibration.v1" and cal["passed"] is True and cal["roomSha256"]==job["roomSha256"],"passing matching calibration required")
         c=cal["camera"]
+        R,C=validate_camera(c)
         require(c["id"] not in seen,"duplicate texture view");seen.add(c["id"])
-        cap,root=capture(v["capture"]);f=cap["frames"][int(v["frameIndex"])]
+        capture_sha=sha(v["capture"])
+        cap,root=capture(v["capture"]);f=frame_at(cap,v["frameIndex"])
         require(cap["sourceSha256"]==c["sourceSha256"] and cap["cameraId"]==c["id"] and abs(f["videoTimeS"]-c["offsetS"]-target)<=tol,"unsynchronized frame")
-        rgb=cv2.imread(str(child(root,f["file"])),cv2.IMREAD_COLOR)
-        depth=np.load(checked(v["depth"],v["depthSha256"]),allow_pickle=False)
+        frame_path=child(root,f["file"])
+        source_snapshots.extend(((v["calibration"],v["calibrationSha256"]),(v["capture"],capture_sha),(frame_path,f["frameSha256"]),(v["depth"],v["depthSha256"]),(v["mask"],v["maskSha256"])))
+        rgb=cv2.imread(str(frame_path),cv2.IMREAD_COLOR)
+        depth=bounded_npy(checked(v["depth"],v["depthSha256"]),MAX_PIXELS)
         mask=cv2.imread(checked(v["mask"],v["maskSha256"]),cv2.IMREAD_GRAYSCALE)
         require(v["frameSha256"]==f["frameSha256"] and rgb is not None and mask is not None and depth.shape==mask.shape==rgb.shape[:2]==(c["height"],c["width"]),"registered RGB/depth/mask required")
-        R=np.asarray(c["cameraToWorldRotation"]);C=np.asarray(c["centreM"])
-        require(R.shape==(3,3) and C.shape==(3,) and np.allclose(R.T@R,np.eye(3),atol=1e-5) and np.linalg.det(R)>.999,"invalid rotation")
+        require(np.all((mask==0)|(mask==255)),"binary visibility mask required")
         ids=np.flatnonzero(valid)
         q=(P[ids]-C)@R;z=q[:,2]
         ids=ids[z>.001];q=q[z>.001];z=q[:,2]
         u=c["fx"]*q[:,0]/z+c["cx"];vv=c["fy"]*q[:,1]/z+c["cy"]
         keep=np.isfinite(u)&np.isfinite(vv)&(u>=0)&(u<c["width"]-1)&(vv>=0)&(vv<c["height"]-1)
         ids,u,vv,z=ids[keep],u[keep],vv[keep],z[keep]
-        x=np.rint(u).astype(int);y=np.rint(vv).astype(int)
+        a=np.floor(u).astype(int);b=np.floor(vv).astype(int)
+        du=u-a;dv=vv-b
         to=C-P[ids];angle=np.sum(to*N[ids],axis=1)/(np.linalg.norm(to,axis=1)*L[ids])
-        keep=(angle>.1)&np.isfinite(depth[y,x])&(depth[y,x]>0)&(np.abs(depth[y,x]-z)<=dt)&(mask[y,x]>127)
+        keep=angle>.1
+        # Every pixel contributing color must see this surface. Checking just the
+        # nearest pixel leaks foreground/background colors at occlusion boundaries.
+        for dx,dy,blend in ((0,0,(1-du)*(1-dv)),(1,0,du*(1-dv)),(0,1,(1-du)*dv),(1,1,du*dv)):
+            d=depth[b+dy,a+dx]
+            visible=np.isfinite(d)&(d>0)&(np.abs(d-z)<=dt)&(mask[b+dy,a+dx]==255)
+            keep &= (blend<=1e-12)|visible
         ids,u,vv,z,angle=ids[keep],u[keep],vv[keep],z[keep],angle[keep]
         if len(ids):
-            # Bilinear RGB in linear light, with nearest-depth and mask visibility gating.
+            # Bilinear RGB in linear light, with the entire footprint visibility-gated.
             a=np.floor(u).astype(int);b=np.floor(vv).astype(int);du=(u-a)[:,None];dv=(vv-b)[:,None]
             def linear(samples):
                 s=samples[:,::-1]/255.
@@ -358,13 +461,17 @@ def texture(job,out):
     linear=total[good]/weight[good,None]
     srgb=np.where(linear<=.0031308,12.92*linear,1.055*np.power(linear,1/2.4)-.055)
     atlas[good,:3]=np.rint(np.clip(srgb,0,1)*255).astype(np.uint8)[:,::-1];atlas[good,3]=255
+    for path,expected in source_snapshots:
+        checked(path,expected)
     require(cv2.imwrite(str(out/"atlas.png"),atlas.reshape(h,w,4)),"atlas write failed")
     np.save(out/"view-count.npy",count.reshape(h,w),allow_pickle=False)
+    require(sha(geom)==job["geometrySha256"],"geometry changed during fusion")
     return dict(schema="brainsnn.native-texture.v1",timeS=target,geometrySha256=job["geometrySha256"],roomSha256=job["roomSha256"],views=provenance,atlasSha256=sha(out/"atlas.png"),viewCountSha256=sha(out/"view-count.npy"),validTexels=int(valid.sum()),coveredTexels=int(good.sum()),multiViewTexels=int((count>=2).sum()),limits=["Observed texels only; unknown alpha is zero. Deformed surface UV geometry and aligned depth supplied per frame. No neural rendering, learned deformation, or photorealism benchmark."])
 
 def assemble(job,out):
     authorization(job,pose=True)
     import bisect
+    import numpy as np
     cams=[];tracks=[];times=[];seen=set()
     require(3<=len(job["views"])<=8,"two fit cameras and independent holdout required")
     for v in job["views"]:
@@ -372,14 +479,20 @@ def assemble(job,out):
         p=read(checked(v["pose"],v["poseSha256"]))
         require(cal["schema"]=="brainsnn.native-calibration.v1" and cal["passed"] is True and cal["roomSha256"]==job["roomSha256"],"matching qualified calibration required")
         c=cal["camera"]
+        validate_camera(c)
         require(c["id"] not in seen and p["schema"]=="brainsnn.native-rtmw.v1" and p["cameraId"]==c["id"] and p["sourceSha256"]==c["sourceSha256"],"camera/pose binding failed")
         seen.add(c["id"]);cams.append(c);tracks.append(p["frames"]);times.append([f["videoTimeS"]-c["offsetS"] for f in p["frames"]])
         require(2<=len(times[-1])<=MAX_FRAMES and all(math.isfinite(t) for t in times[-1]) and all(a<b for a,b in zip(times[-1],times[-1][1:])),"invalid pose timeline")
+        for i,row in enumerate(p["frames"]):
+            xy=np.asarray(row["keypoints"],dtype=float);scores=np.asarray(row["scores"],dtype=float)
+            require(type(row["index"]) is int and row["index"]==i and xy.shape==(133,2) and scores.shape==(133,) and np.isfinite(xy).all() and np.isfinite(scores).all(),"invalid 133-point pose frame")
+            require(isinstance(row.get("frameSha256"),str) and re.fullmatch(r"[0-9a-f]{64}",row["frameSha256"]),"invalid pose frame digest")
     hold=job["holdoutCameraId"];require(hold in seen,"independent camera required")
     tol=float(job.get("timeToleranceS",.02));threshold=float(job.get("minScore",.4))
     require(.001<=tol<=.05 and .0<threshold<=1,"invalid time/score gate")
     # Browser evidence contract has a 24,000-observation budget.
-    stride=max(1,math.ceil(len(times[0])*133*len(cams)/24000))
+    max_sampled_frames=24000//(133*len(cams))
+    stride=max(1,math.ceil(len(times[0])/max_sampled_frames))
     frames=[]
     for t in times[0][::stride]:
         if not 0<=t<=300: continue
@@ -405,11 +518,13 @@ def assemble(job,out):
 def advisory(job,out):
     # Explicit opt-in; send only numeric aggregate metrics, not footage, poses, paths, or identity.
     require(job.get("allowAggregateAgentRequest") is True,"explicit aggregate-only network authorization required")
-    report=read(checked(job["report"],job["reportSha256"]))
+    report_path=checked(job["report"],job["reportSha256"])
+    report=read(report_path)
+    checked(report_path,job["reportSha256"])
     require(report.get("schema")=="brainsnn.multiview-report.v1","reviewed report required")
     allowed=("cameraCount","frames","observations","points","reconstructed","unknown","medianFitReprojectionPx","rmsFitReprojectionPx","fitViewCount","holdoutViewCount","holdoutWithinGate","holdoutUnavailable","medianHoldoutReprojectionPx")
     metrics={k:v for data in (report["coverage"],report["metrics"]) for k,v in data.items() if k in allowed and (v is None or type(v) in (int,float) and math.isfinite(v))}
-    provider=job["provider"];require(provider in ("nemotron","grace"),"explicit provider")
+    provider=job["provider"];require(provider=="nemotron","Nemotron provider required; use world_native_grace.py for Grace Omni")
     prefix="BRAIN_NATIVE_"+provider.upper()
     endpoint=os.environ[prefix+"_URL"];token=os.environ.get(prefix+"_TOKEN","");model=os.environ[prefix+"_MODEL"]
     u=urllib.parse.urlparse(endpoint)
@@ -425,8 +540,14 @@ def advisory(job,out):
         data=res.read(256*1024+1)
     require(len(data)<=256*1024,"oversized response")
     answer=json.loads(data)
-    text=answer["choices"][0]["message"].get("content")
-    require(isinstance(text,str) and 0<len(text)<=16000,"invalid advisory")
+    require(isinstance(answer,dict) and isinstance(answer.get("choices"),list) and len(answer["choices"])==1,"one completed advisory required")
+    choice=answer["choices"][0]
+    require(choice.get("finish_reason")=="stop","agent advisory did not complete")
+    message=choice.get("message",{})
+    require(message.get("role")=="assistant" and not message.get("tool_calls") and not message.get("function_call"),"advisory cannot contain tool calls")
+    text=message.get("content")
+    require(isinstance(text,str) and text.strip() and len(text)<=16000,"invalid advisory")
+    checked(report_path,job["reportSha256"])
     return dict(schema="brainsnn.native-agent-advisory.v1",reportFileSha256=job["reportSha256"],provider=provider,requestedModel=model,reportedModel=answer.get("model"),metrics=metrics,draft=text,reviewRequired=True,hardwareCommandsAllowed=False,measurementMutationAllowed=False)
 
 def main():
