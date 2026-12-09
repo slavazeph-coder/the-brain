@@ -76,6 +76,8 @@ jobs:
           npm run build
       - name: Edit floor plans, run the local route worker and verify staged approvals
         run: python tests/world/trade_plan_review_browser_smoke.py
+      - name: Preserve the existing service design and project rule workflow
+        run: python tests/world/trade_design_browser_smoke.py
       - name: Preserve the operational twin workflow and verify physical input edits and downloads
         run: |
           python tests/world/operational_twin_browser_smoke.py

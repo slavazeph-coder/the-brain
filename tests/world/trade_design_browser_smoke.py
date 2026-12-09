@@ -226,6 +226,7 @@ def smoke(browser, origin, output, width, browser_name):
     page.route('**/*', check_request)
     panel = page.locator('#layer-panel-coordination')
     design = panel.locator('[data-trade-design]')
+    equipment_inputs = design.locator('.trade-design-inputs:not([data-plan-review])')
     action = lambda key: design.locator(f'[data-design-action="{key}"]')
     field = lambda key: design.locator(f'[data-design-field="{key}"]')
     status = design.locator('[data-design-status]')
@@ -300,7 +301,7 @@ def smoke(browser, origin, output, width, browser_name):
         action('local').click()
         expect(status).to_contain_text('Local route proposal ready')
         before_context = session(page, panel)
-        design.locator('.trade-design-inputs > summary').click()
+        equipment_inputs.locator(':scope > summary').click()
         design.locator('.trade-design-advanced > summary').click()
         changed_context = json.loads(field('context').input_value())
         next(rule for rule in changed_context['rules'] if rule['id'] == 'hot-water-limit')['maxLengthM'] = 8.5
@@ -413,8 +414,8 @@ def smoke(browser, origin, output, width, browser_name):
                 assert set(finding['ruleIds']) <= known_rules
         assert page.evaluate('window.__tradeDesignXss') is None
         expect(design.locator('[data-design-results] img')).to_have_count(0)
-        if design.locator('.trade-design-inputs').get_attribute('open') is not None:
-            design.locator('.trade-design-inputs > summary').click()
+        if equipment_inputs.get_attribute('open') is not None:
+            equipment_inputs.locator(':scope > summary').click()
         if owner_details.get_attribute('open') is not None:
             owner_details.locator('summary').click()
         design.screenshot(path=str(output / f'{label}.png'))
