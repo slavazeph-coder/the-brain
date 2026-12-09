@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#06060a"><title>Multi-camera Evidence | BrainSNN</title>
+<link rel="stylesheet" href="./multiview-lab.css"><link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="/world/space-bar.mjs" data-space="own"></script><script type="module" src="./multiview-lab.mjs"></script></head>
+<body><main><nav><a href="/world/">World Builder</a> / Multi-camera evidence</nav>
+<header><div class="eyebrow">LOCAL • CALIBRATED • REVIEW ONLY</div><h1>One timeline. Multiple views.</h1><p>Review synchronized recordings and explicit metric correspondences for authorized equipment and calibration studies. No face recognition, identity tracking, camera-network access or uploads.</p></header>
+<section><h2>1. Reconstruct and verify</h2><p>The authored example has four virtual cameras and a moving calibration target; it is not recorded footage.</p>
+<label class="check"><input type="checkbox" id="authorized"> I am authorized to use these recordings and any participants have consented.</label>
+<div class="actions"><button id="example">Run four-camera authored example</button><label>Local calibrated evidence JSON<input id="input" type="file" accept=".json,application/json" disabled></label><button id="export" disabled>Download source and report</button></div>
+<p id="status" role="status">No reconstruction yet.</p><div id="metrics" class="metrics"></div>
+<canvas id="plot" aria-label="Top view of calibrated camera centres and explicitly reconstructed points"></canvas>
+<label for="scrub">Master time <output id="time">0.00 s</output></label><input id="scrub" type="range" min="0" max="1" step=".01" value="0" disabled>
+<p id="coverage" class="note"></p>
+</section>
+<section><h2>2. Local synchronized clips</h2><p>Attach authorized files manually to the calibrated camera IDs. File contents remain on this device. Clip hashes must match the declared camera source hashes. Audio remains muted.</p><div id="clips" class="clips"></div><div class="actions"><button id="play" disabled>Play</button><button id="pause" disabled>Pause</button></div><p id="clip-status" role="status">No local clips attached.</p></section>
+<section><h2>3. Calibration audio</h2><p>Use three to five separate calibration-event PCM windows, their recorded time origins and sound-path distances. Estimated offsets require review before updating a camera rig.</p><div class="actions"><button id="sync-example">Run authored correlation example</button><label>Local PCM calibration JSON<input id="sync-input" type="file" accept=".json" disabled></label><button id="sync-export" disabled>Download audio report</button></div><p id="sync-status" role="status">No calibration report.</p><pre id="sync-result" hidden></pre></section>
+<section><h2>4. Other evidence tools</h2><p>Use <a href="/world/?open=world-replay">4D World Replay</a> for independent trajectory studies, the existing Camera Calibration and dynamic-surface tools in <a href="/world/?area=labs">Labs</a>, and <a href="/world/?open=spatial-knowledge">Spatial Knowledge</a> for verified fact queries. Model-generated segmentation and pose extraction require separate qualified runtimes.</p></section>
+</main></body></html>
