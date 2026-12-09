@@ -1,12 +1,6 @@
 name: Native multi-view contracts
 on:
   pull_request:
-    paths:
-      - 'scripts/world_native_*.py'
-      - 'tests/world/native_multiview_test.py'
-      - 'brainsnn-r3f-app/public/world/multiview-evidence.mjs'
-      - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
-      - '.github/workflows/world-native-multiview.yml'
   push:
     branches: [main]
     paths:
