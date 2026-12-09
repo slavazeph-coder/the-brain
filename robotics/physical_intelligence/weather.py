@@ -85,7 +85,7 @@ def train(request):
            "mean":mu.tolist(),"scale":sigma.tolist(),"coefficients":coef.tolist(),
            "residualMembers":members,"provider":request["provider"],"license":request["license"],
            "trainingSha256":digest(json_bytes(request)),"automaticPromotion":False}
-    lower=np.quantile(residual,.1,axis=0);upper=np.quantile(residual,.9,axis=0)
+    lower=np.quantile(residuals,.1,axis=0);upper=np.quantile(residuals,.9,axis=0)
     inside=(ty-tp>=lower)&(ty-tp<=upper)
     coverage={k:float(inside[:,i].mean()) for i,k in enumerate(VARIABLES)}
     result={"model":model,"modelSha256":digest(json_bytes(model)),"heldOutEmpiricalP10P90Coverage":coverage,
