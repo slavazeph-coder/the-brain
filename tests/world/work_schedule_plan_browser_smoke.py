@@ -32,7 +32,7 @@ def smoke(page, origin, output, engine, width):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: uploads.append(request.url) if request.method not in ("GET", "HEAD") else None)
     page.goto(origin + "/world/?open=check-a-work-schedule&nosw=1", wait_until="domcontentloaded")
-    viewer = page.frame_locator('iframe[src="/world/facility.html?schedule=1"]')
+    viewer = page.frame_locator('iframe[src^="/world/facility.html?schedule=1"]')
     viewer.locator("#facility-example").click()
     review = viewer.locator("#scene-facility-review")
     schedule = viewer.locator("[data-work-schedule]")
@@ -245,7 +245,7 @@ def smoke(page, origin, output, engine, width):
       const {exportPlanReplay}=await import('/world/work-schedule-plan.mjs');
       const draft=structuredClone(receipt.plan);
       draft.scenarios.push({id:'beyond-horizon',name:'Authored horizon alternative',source:'Authored comparison regression',
-        changes:[{activityId:'install-plinth',durationDays:null,notBefore:'2040-01-01'}],capacities:[],releases:[],levelResources:false});
+        changes:[{activityId:'install-plinth',durationDays:3660,notBefore:null}],capacities:[],releases:[],levelResources:false});
       return exportPlanReplay({baseline:receipt.scheduleReplay.baseline,events:receipt.scheduleReplay.events,
         eventCount:receipt.eventCount,plan:draft,asOf:receipt.asOf,scenarioId:receipt.scenarioId});
     }""", saved)
