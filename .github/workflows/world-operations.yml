@@ -1,0 +1,76 @@
+name: World operations simulation qualification
+
+on:
+  pull_request:
+    paths:
+      - 'brainsnn-r3f-app/public/world/operations*'
+      - 'brainsnn-r3f-app/public/world/industrial-planning*'
+      - 'brainsnn-r3f-app/public/world/playground-catalog.mjs'
+      - 'brainsnn-r3f-app/public/world/studio*'
+      - 'brainsnn-r3f-app/public/world/sw.js'
+      - 'brainsnn-r3f-app/mcp-server/*'
+      - 'scripts/world-operations.mjs'
+      - 'tests/world/operations*'
+      - 'tests/world/industrial*'
+      - 'docs/world-operations.md'
+      - '.github/workflows/world-operations.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-operations-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  operations-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify resource scheduling, event conservation, evidence and existing factory studies
+        run: |
+          node --test tests/world/operations-*.test.mjs tests/world/industrial-planning.test.mjs
+          node --test tests/world/offline-reconstruction-audit.test.mjs
+
+  operations-desktop-and-phone:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 15
+    env:
+      WORLD_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python -m pip install playwright==1.64.0
+      - name: Build the actual application and rendering modules
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Configure, compare, replay and reopen operations on desktop and phone
+        run: python tests/world/operations_browser_smoke.py --out output/playwright/world/operations
+      - name: Preserve the existing factory planning workflow
+        run: python tests/world/industrial_planning_browser_smoke.py
+      - name: Retain operations screenshots and run evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: operations-desktop-phone-evidence
+          path: output/playwright/world/operations/
+          if-no-files-found: warn
+          retention-days: 7

@@ -18,6 +18,7 @@ import { createReplayNeuralInput, deriveDecodeUncertainty } from '../src/lib/neu
 import { createScanDirector } from '../src/lib/neuralMirror/index.js';
 import { compareEngineInputs, ENGINE_COMPARE_MAX_CHARS } from '../src/lib/engineComparison.js';
 import { evaluatePromotion } from '../src/lib/researchDirector.js';
+import { executeOperationsTool } from '../public/world/operations-tools.mjs';
 
 
 const json = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
@@ -136,5 +137,27 @@ server.tool(
   async (input) => json(evaluatePromotion(input)),
 );
 
+const operationsSeeds = z.array(z.number().int().min(0).max(2147483647)).min(1).max(5).optional();
+const operationsInput = text => {
+  if (Buffer.byteLength(text,'utf8') > 2 * 1024 * 1024) throw Error('Operations JSON exceeds 2 MiB.');
+  return JSON.parse(text);
+};
+server.tool('brain_operations_example',
+  'Return an authored warehouse or service-delivery operations scenario. Geometry, equipment and timings are editable assumptions.',
+  {kind:z.enum(['warehouse','service-delivery']).optional()},
+  async args => json(executeOperationsTool('brain_operations_example',args)));
+server.tool('brain_operations_compare',
+  'Run the same demand against two equipment configurations with deterministic event simulation. Returns measured software outputs, queues and unfinished work. No hardware control or field-performance claim.',
+  {baselineJson:z.string().max(2*1024*1024),candidateJson:z.string().max(2*1024*1024),seeds:operationsSeeds,includeTrace:z.boolean().optional()},
+  async ({baselineJson,candidateJson,...args}) => json(executeOperationsTool('brain_operations_compare',{...args,baseline:operationsInput(baselineJson),candidate:operationsInput(candidateJson)})));
+server.tool('brain_operations_propose',
+  'Run a bounded local Grace experiment such as compare one lift against two, compare two shuttles against four, or close lift-1 for 600 seconds. Returns computed outcomes and saved input hashes.',
+  {baselineJson:z.string().max(2*1024*1024),command:z.string().min(1).max(500),seeds:operationsSeeds},
+  async ({baselineJson,...args}) => json(executeOperationsTool('brain_operations_propose',{...args,baseline:operationsInput(baselineJson)})));
+server.tool('brain_operations_rank',
+  'Compare up to twelve equipment alternatives using simulated throughput, unfinished work and entered equipment costs. Returns a nondominated set with source hashes. No purchase or execution.',
+  {baselineJson:z.string().max(2*1024*1024),candidatesJson:z.string().max(2*1024*1024),seeds:operationsSeeds,minimumThroughput:z.number().min(0).max(1e6).optional()},
+  async ({baselineJson,candidatesJson,...args}) => json(executeOperationsTool('brain_operations_rank',{...args,baseline:operationsInput(baselineJson),candidates:operationsInput(candidatesJson)})));
+
 await server.connect(transport);
-console.error('BrainSNN MCP server ready on stdio (10 tools).');
+console.error('BrainSNN MCP server ready on stdio (14 tools).');

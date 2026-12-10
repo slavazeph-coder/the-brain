@@ -256,6 +256,13 @@ jobs:
         run: |
           node --test tests/world/industrial-planning.test.mjs
           python tests/world/retry_transient.py tests/world/industrial_planning_browser_smoke.py
+      - name: Equipment operations, event replay and repeatable scenario review
+        timeout-minutes: 6
+        env:
+          WORLD_BROWSERS: chromium,webkit
+        run: |
+          node --test tests/world/operations-*.test.mjs
+          python tests/world/retry_transient.py tests/world/operations_browser_smoke.py
       - name: Robot encounters and evidence in directed camera shots
         timeout-minutes: 5
         env:
