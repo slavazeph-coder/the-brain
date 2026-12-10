@@ -97,3 +97,40 @@ estimated compute budget up to US$10 excluding labour, not a measured bill.
 ## Measured doorway acceptance, December 4
 
 The existing two-walk trial now reopens IFC solids for the approach gap as well as the opening dimensions. Its static crossing requires a clear swept footprint and refusal on independently exported occupied and unknown controls. External camera candidates can be scored against the same frozen frames, with native predicted metres kept separate from the one-anchor calibration. The [doorway guide](../docs/world-doorway-trial.md) documents the native IFC and matched Nav2 map handoff. GPUs, field dimensions, and physical navigation remain unqualified.
+
+## Native feature inspection and AgentReconArena, December 10
+
+User explicitly authorized finish/build/merge. Work starts from main PR403
+(`daece8d`), preserving its operations simulator. Native dimensional inspection
+fits original JSON/PLY/LAS/LAZ/E57 rows in declared regions with no thinning or
+outlier trimming. Circle centers define center distances; cylinder axis locations
+do not define a unique physical axial center. Plane/normal identifiability,
+coverage, residual and conditioning gates precede uncertainty-based conformance.
+E57 row IDs are decoded valid-return ordinals, not raw invalid-return indices.
+
+Survey review prepares jobs, imports matching receipts, invalidates changed
+settings/source identity, compares registered repeat scans and exports source-bound
+drafts plus aggregate-only Grace advisories. Physical validation/certification
+remain false. Canonical f64 numeric tokens make Python/JS report hashes agree;
+execution directory is excluded. Replay reopens sources, with report-relative
+paths or explicit --base-dir, and requires the producer numerical environment.
+See [inspection guide](../docs/world-dimensional-inspection.md).
+
+New link gZ9Ydhz6 resolves to AgentReconArena (arXiv2612.15179, December9).
+Its official evaluator is coming soon, dataset gated for noncommercial benchmark
+use; no terms were accepted or datasets downloaded. The local bridge stages
+input-only images/cameras, records strict5cm geometry diagnostics separately from
+null official metrics, validates supplied arena logs and packages bounded static
+GLBs. It neither captures internal model reasoning nor calls a model or submits
+an entry. Source snapshots and final byte checks must bind records to actual
+measured inputs. See [arena guide](../docs/world-agent-recon-arena.md).
+
+Author-created fixtures and desktop/phone workflows qualify software behavior
+only. Multi-camera field qualification, calibrated metrology, real configured
+Nemotron/Grace operation and GPU model performance still need their intended
+recordings, references and runtime evidence. The memory-sync helper is absent in
+this environment; changes are persisted through the repository's normal git flow.
+
+During validation, main advanced through PR404 (`f5fb2d5`) with construction
+planning. Integrated that revision, preserving both additions to the shell and
+their tests; combined offline cache is v104-dimensional-inspection.

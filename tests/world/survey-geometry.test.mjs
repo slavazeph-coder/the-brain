@@ -12,6 +12,15 @@ function rawCloud(xyz) {
 const prepare=(points, options={})=>prepareSurveyCloud(rawCloud(points),{sourceSha256:digest,...options});
 const points=[[300000,1,-280000],[300003,1,-280000],[300003,4,-279996],[300000,4,-279996]];
 
+test('preserves a complete declared source frame for inspection binding and bounds its size',async()=>{
+  const sourceFrame='registered-source-frame-'.repeat(12);
+  const raw={...rawCloud(points),sourceFrame};
+  const survey=await prepareSurveyCloud(raw,{sourceSha256:digest});
+  assert.equal(survey.source.sourceFrame,sourceFrame);
+  await assert.rejects(prepareSurveyCloud({...raw,sourceFrame:'x'.repeat(1025)},{sourceSha256:digest}),/Source frame/);
+  await assert.rejects(prepareSurveyCloud({...raw,sourceFrame:{id:'invalid'}},{sourceSha256:digest}),/Source frame/);
+});
+
 test('measures tilted polygons in their own plane at survey offsets and preserves source vertex identity',async()=>{
   const s=await prepare(points,{sourceIndices:Uint32Array.from([10,30,42,81])});
   const area=measureSurvey(s,{kind:'area',indices:[0,1,2,3]});

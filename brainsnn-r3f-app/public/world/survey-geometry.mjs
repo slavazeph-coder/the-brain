@@ -39,10 +39,11 @@ export async function prepareSurveyCloud(raw, {name = 'Metric point cloud', sour
   }));
   const fromSource = raw.fromSource;
   if (fromSource != null && (!Array.isArray(fromSource) || fromSource.length !== 3 || fromSource.some(row => !Array.isArray(row) || row.length !== 4 || row.some(x => !Number.isFinite(x))))) throw Error('Invalid source-to-cloud transform.');
+  if (raw.sourceFrame != null && (typeof raw.sourceFrame !== 'string' || raw.sourceFrame.length > 1024)) throw Error('Source frame must be a string of at most 1,024 characters.');
   const sourceInfo = {name, sourceSha256, scaleSource: scale.source, metresPerSourceUnit: scale.metresPerUnit,
     calibrationDistanceM: scale.distance ?? null, calibrationSpanUnits: scale.spanUnits ?? null,
     coordinateFrame: 'right-handed-y-up', units: 'm', metricVerified: false,
-    sourceFrame: typeof raw.sourceFrame === 'string' ? raw.sourceFrame.slice(0,128) : null,
+    sourceFrame: raw.sourceFrame ?? null,
     fromSource: fromSource ? Object.freeze(fromSource.map(row => Object.freeze(row.slice()))) : null,
     pointCount: points.length};
   const idBytes = new DataView(new ArrayBuffer(indices.length*4));

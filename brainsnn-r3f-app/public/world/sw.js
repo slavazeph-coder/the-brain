@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v103-operations-construction-planning';
+const CACHE = 'world-shell-front-door-workbenches-v104-dimensional-inspection';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
   './gaussian-material-data.mjs', './gaussian-material-ui.mjs', './gaussian-material-worker.mjs', './gaussian-material.css',
@@ -15,6 +15,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './forma/accessory-bay.3mf', './forma/accessory-bay.glb', './forma/accessory-bay.png',
   './site-fusion.html', './site-fusion.css', './site-fusion-ui.mjs', './site-fusion-core.mjs', './live-map.html', './live-map.css', './live-map-ui.mjs', './live-map-core.mjs', './live-pose-graph.mjs', './live-pose-graph-worker.mjs', './sensor-preparation.mjs',
   './survey-review.html', './survey-review.css', './survey-review-ui.mjs', './survey-review-worker.mjs',
+  './dimensional-inspection.mjs', './dimensional-inspection-panel.mjs', './dimensional-inspection.css',
   './survey-semantic.mjs', './survey-semantic-panel.mjs',
   './survey-export.mjs', './survey-grid.mjs', './survey-geometry.mjs', './survey-wall-runs.mjs', './survey-control-panel.mjs',
   './survey-control.mjs', './survey-denoise.mjs', './survey-denoise-client.mjs', './survey-denoise-worker.mjs', './survey-denoise-panel.mjs',
@@ -22,6 +23,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './examples/semantic-room/views.json', './examples/semantic-room/view-0.jpg', './examples/semantic-room/view-1.jpg',
   './examples/semantic-room/view-2.jpg', './examples/semantic-room/view-3.jpg',
   './fixtures/asbuilt-source.cloud.json',
+  './examples/dimensional-inspection/cloud.json', './examples/dimensional-inspection/report.json', './examples/dimensional-inspection/manifest.json', './examples/dimensional-inspection/reference.json',
   './site-timeline.html', './site-timeline.css', './site-timeline-ui.mjs', './site-timeline.mjs',
   './mesh-readiness.html', './mesh-readiness.css', './mesh-readiness-ui.mjs', './mesh-readiness-data.mjs', './mesh-readiness-worker.mjs',
   './impact-review.html', './impact-review.css', './impact-review-data.mjs', './impact-review-ui.mjs', './impact-review-worker.mjs',

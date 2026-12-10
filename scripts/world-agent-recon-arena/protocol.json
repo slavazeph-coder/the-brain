@@ -1,0 +1,48 @@
+{
+  "schema": "brainsnn.agent-recon-protocol.v1",
+  "checkedOn": "2026-12-10",
+  "benchmark": "AgentReconArena",
+  "paper": {
+    "title": "AgentReconArena: Benchmarking VLM Agents on 3D Reconstruction",
+    "version": "2612.15179v1",
+    "url": "https://arxiv.org/html/2612.15179v1"
+  },
+  "projectUrl": "https://agentreconarena.github.io/paper/",
+  "submissionGuideUrl": "https://agentreconarena.github.io/submit/",
+  "evaluationCode": {
+    "status": "coming-soon-at-source-check",
+    "revision": null,
+    "license": null
+  },
+  "data": {
+    "url": "https://huggingface.co/datasets/lihcxr/AgentReconArena",
+    "revision": "fae5cbbddfe37688e82ad461817d0168be2cb711",
+    "status": "gated-inputs; evaluation-reference-data-not-downloaded",
+    "license": "agentreconarena-terms-of-use",
+    "restrictions": [
+      "Non-commercial research and benchmark evaluation only.",
+      "No redistribution or sharing with people who have not accepted the terms.",
+      "No identification of people or locations.",
+      "No training or tuning methods on these test data.",
+      "Cite the benchmark paper; additional ScanNet++ terms apply."
+    ],
+    "additionalTermsUrl": "https://scannetpp.mlsg.cit.tum.de/scannetpp/static/scannetpp-terms-of-use.pdf",
+    "termsAcceptedByThisTool": false,
+    "downloadedByThisTool": false
+  },
+  "officialMetrics": {
+    "geometry": "F-score with strict distance < 0.05 m, both uniformly sampled surfaces cropped to the input-visible laser-observed region.",
+    "objectMatching": "Annotated-object matching with SAM 3 confidence.",
+    "layout": "DINOv3 patch feature similarity on held-out evaluation views.",
+    "visualFidelity": "DINOv3 global feature similarity on held-out evaluation views.",
+    "physicalStability": "Ratio of matched eligible objects stable in the specified simulation.",
+    "overall": "Equal-weight mean of all five official aspect scores."
+  },
+  "cameraDocumentation": {
+    "datasetCard": "camera intrinsics plus images[].c2w; OpenCV camera axes; metres; z up",
+    "submissionGuide": "world-to-camera R and t; OpenCV camera axes; metres; z up",
+    "adapterPolicy": "Require an explicitly normalized native source manifest and a declared pose convention; never guess the released wire format."
+  },
+  "officialEvaluationExecuted": false,
+  "leaderboardEligible": false
+}

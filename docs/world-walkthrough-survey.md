@@ -21,6 +21,12 @@ Capture’s **Process capture** options include **Open completed worker results 
 
 ## What the benchmarks establish
 
+For planes, circular edges, bores and tolerance review, use the new
+[dimensional inspection workflow](world-dimensional-inspection.md). Its native
+job fits selected regions from the original source and binds each decision to a
+frozen reference and supplied uncertainty. The authored inspection example is
+available in this same Survey review tool. It does not establish field accuracy.
+
 The pinned Redwood test uses four RGB-D frames for reconstruction and withholds the fifth. On the 14,438 rays hit by both meshes, adaptive fusion reduced P95 absolute depth error from 42.19 mm to 21.13 mm. Overall coverage grew from 14,954 to 15,709 hits across 16,786 valid reference pixels. At sharp depth changes, hits decreased from 1,506 to 1,392 of 1,956. The [fusion benchmark and reproduction command](../scripts/world-mesh-fusion/README.md#surface-detail-for-a-registered-walkthrough) include edge errors, sampling and scale provenance.
 
 The same 18,570-point Redwood PLY was opened in Chromium with WebGL2. The distance between retained rows 932 and 12,401 was 1.190675807 m, matching an independent read of the PLY bytes. A horizontal cut at Y = 0.56769 m, 0.12 m thick, contained 1,549 points. Its DXF reopened in ezdxf and its 76 × 130 PNG aligned with the exported world file.

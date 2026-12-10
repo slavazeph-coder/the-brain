@@ -4,6 +4,7 @@ import {mountSurveyControl} from './survey-control-panel.mjs';
 import {createVisualViewer} from './visual-viewer.mjs';
 import {STRIDE} from './visual-geometry.mjs';
 import {mountSurveyDenoise} from './survey-denoise-panel.mjs';
+import {mountDimensionalInspection} from './dimensional-inspection-panel.mjs';
 
 const byId = id => document.getElementById(`survey-${id}`);
 const say = message => { byId('status').textContent = message; };
@@ -13,7 +14,8 @@ const {signal} = controller;
 let worker = null, generation = 0, sequence = 0;
 const pending = new Map();
 let raw = null, source = null, bounds = null, preparation = null, binding = null, offeredFile = null;
-let gridControl = null, sourceIndices = null;
+let inspectionExampleFiles = null;
+let gridControl = null, sourceIndices = null, inspection = null;
 let viewer = null, filtered = false, measures = [], section = null, support = null;
 let sectionRevision = 0, supportRevision = 0, picksRevision = 0;
 
@@ -44,10 +46,11 @@ function stopWorker() {
 }
 function reset() {
   generation++; stopWorker(); raw = source = sourceIndices = bounds = preparation = binding = null;
+  inspectionExampleFiles=null;byId('inspection-download').hidden=true;
   filtered = false; measures = []; picksRevision++; byId('indices').value = '';
   byId('measurements').replaceChildren(); byId('review').hidden = true;
   byId('measure').disabled = byId('section').disabled = byId('support').disabled = false;
-  forgetSection(); forgetSupport(); viewer?.clear(); denoise.clear(); semantic.clear();
+  forgetSection(); forgetSupport(); viewer?.clear(); denoise.clear(); semantic.clear(); inspection?.clear();
   byId('tap-action').value='object';byId('tap-action-label').hidden=true;
 }
 function request(action, payload = {}) {
@@ -101,6 +104,7 @@ const semantic=mountSemanticPanel(byId('semantic'),{
 const denoise = mountSurveyDenoise(byId('denoise'),{onPreview(candidate) {
   filtered = Boolean(candidate); semantic.setFiltered(filtered); byId('pick-controls').disabled = filtered;
   if (raw) {displayCloud((candidate || raw).points); updateMarkers();}
+  inspection?.refresh();
 }});
 function picking() {
   const text = byId('indices').value.trim();
@@ -112,7 +116,7 @@ function picking() {
 function updateMarkers() {
   let indices=[];
   try {indices=picking().filter(i=>i<raw.points.length);} catch { /* Keep invalid input editable. */ }
-  viewer?.setMarkers(filtered ? [] : indices); gridControl?.refresh?.();
+  viewer?.setMarkers(filtered ? [] : indices); gridControl?.refresh?.(); inspection?.refresh();
 }
 function clearPicks() { picksRevision++; byId('indices').value=''; updateMarkers(); }
 function initialOffset() {
@@ -141,7 +145,7 @@ async function loadFile(file, record = null, semanticFile = null, sampleFrames =
     byId('source').textContent=JSON.stringify({source,preparation,workerResult:binding},null,2);
     byId('review').hidden=false; byId('pick-controls').disabled=false;
     byId('floor').value=Number(bounds.min[1].toFixed(5)); initialOffset();
-    displayCloud(raw.points); denoise.setSource(raw,source.sourceSha256,sourceIndices); say('Cloud ready for survey review.');
+    displayCloud(raw.points); denoise.setSource(raw,source.sourceSha256,sourceIndices); inspection?.refresh(); say('Cloud ready for survey review.');
     if(semanticFile) await semantic.load(semanticFile,sampleFrames,record?.semanticSha256);
     if(entry===generation && maskFile) await semantic.loadMasks(maskFile);
   } catch (error) {if (entry === generation) {stopWorker();say(error.message);}}
@@ -155,6 +159,31 @@ listen('example','click',async()=>{
     const res=await fetch('./fixtures/asbuilt-source.cloud.json'); if(!res.ok)throw Error('The authored example could not be read.');
     const blob=await res.blob();if (generation===entry) await loadFile(new File([blob],'authored-room.json',{type:'application/json'}));
   } catch(error){if(entry===generation)say(error.message);}
+});
+listen('inspection-example','click',async()=>{
+  offeredFile=null;byId('file').value='';reset();canOpen();let entry=generation;
+  say('Opening authored geometry and its native inspection report…');
+  try {
+    const names=['cloud.json','reference.json','manifest.json','report.json'];
+    const files=await Promise.all(names.map(async name=>{
+      const response=await fetch(`./examples/dimensional-inspection/${name}`,{signal});
+      if(!response.ok)throw Error('The authored inspection could not be opened.');
+      return {name,data:new Uint8Array(await response.arrayBuffer())};
+    }));
+    if(generation!==entry)return;
+    entry++;
+    await loadFile(new File([files[0].data],'cloud.json',{type:'application/json'}));
+    if(generation!==entry || !source || !raw)return;
+    const imported=await inspection.importReport(new File([files[3].data],'report.json',{type:'application/json'}));
+    if(generation!==entry || !imported)return;
+    inspectionExampleFiles=files;byId('inspection-download').hidden=false;
+    say('Authored inspection: two passing dimensions, one deliberate angle failure, and one result without declared uncertainty. These are software examples, not physical measurements.');
+  } catch(error) {if(generation===entry && error.name!=='AbortError')say(error.message);}
+});
+listen('inspection-download','click',()=>{
+  if(!inspectionExampleFiles)return;
+  const instructions='Authored BrainSNN inspection example; no physical scan or calibrated uncertainty.\nRun from the BrainSNN checkout with dependencies in scripts/requirements-dimensional-inspection.txt:\npython robotics/world_worker/dimensional_inspection.py --manifest /path/to/manifest.json --out /path/to/new-report.json\npython robotics/world_worker/dimensional_inspection.py --replay /path/to/report.json --out /path/to/new-replay.json\nExact replay requires the producer runtime recorded in the report.\n';
+  download('brainsnn-authored-inspection.zip',new Blob(zipParts([...inspectionExampleFiles,{name:'README.txt',data:instructions}])),'application/zip');
 });
 listen('semantic-example','click',async()=>{
   offeredFile=null;byId('file').value='';reset();canOpen();const entry=generation;
@@ -260,7 +289,7 @@ listen('support','click',async()=>{
 
 function reviewRecord() {
   return {schema:'brainsnn.survey-review.v1',source,preparation,workerResult:binding,coordinateFrame:'right-handed-y-up',
-    units:'m',metricVerified:false,measurements:measures,section,floorSupport:support,semanticReview:semantic.summary()};
+    units:'m',metricVerified:false,measurements:measures,section,floorSupport:support,semanticReview:semantic.summary(),dimensionalInspection:inspection?.getReview() ?? null};
 }
 listen('json','click',()=>download('survey-review.json',JSON.stringify(reviewRecord(),null,2),'application/json'));
 listen('dxf','click',async()=>{
@@ -292,6 +321,11 @@ gridControl=mountSurveyControl(byId('control'),{getContext(){
     let selectedIndices=[];try{selectedIndices=picking();}catch{}
     return {section,source,preparation,workerResult:binding,points:raw.points,sourceIndices,selectedIndices,canvas:byId('section-canvas')};
   }});
+inspection=mountDimensionalInspection(byId('dimensional-inspection'),{getContext(){
+    if(!source || !raw)return null;
+    let selectedIndices=[];try{selectedIndices=picking();}catch{}
+    return {source,preparation,points:raw.points,sourceIndices,selectedIndices,filtered};
+  },download,signal});
 function receiveOffer(){
   if(window.parent===window || window.frameElement?.id!=='studio-workbench-frame')return;
   const offer=window.parent.brainsnnWorkspace?.takeSurveySource?.(window);
@@ -304,6 +338,6 @@ function receiveOffer(){
 window.addEventListener('brainsnn-survey-offer',receiveOffer,{signal});
 window.addEventListener('pagehide',event=>{
   if(event.persisted)return;
-  generation++;controller.abort();stopWorker();semantic.clear();denoise.destroy();gridControl?.destroy?.();viewer?.destroy();
+  generation++;controller.abort();stopWorker();semantic.clear();denoise.destroy();inspection?.clear();gridControl?.destroy?.();viewer?.destroy();
 });
 canOpen();receiveOffer();
