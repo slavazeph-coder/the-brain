@@ -75,6 +75,55 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Parse every Python browser test before long-running checks
         run: python3 -m compileall -q tests/world
+  movement-video-readiness:
+    # Keep real decoder/inference feedback independent of the long serial
+    # workspace suite. The complete production browser gate still runs below.
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 15
+    env:
+      WORLD_BROWSERS: chromium,webkit
+      WORLD_SITE_URL: http://127.0.0.1:4180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Install pinned browsers and the authored clip encoder
+        run: |
+          python -m pip install playwright==1.64.0
+          if ! command -v ffmpeg >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Build the actual movement page and packaged pose model
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Require real video decoding and pose inference in Chromium and WebKit
+        run: |
+          mkdir -p output/playwright/movement-readiness
+          node --test tests/world/sit-to-stand-*.test.mjs
+          (cd brainsnn-r3f-app && NODE_ENV=production PORT=4180 node dist/server.cjs) > output/playwright/movement-readiness/server.log 2>&1 &
+          movement_server_pid=$!
+          trap 'kill "$movement_server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4180/healthz >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4180/healthz >/dev/null
+          python tests/world/movement_browser_smoke.py
+      - name: Retain movement server diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: movement-video-readiness
+          path: output/playwright/movement-readiness/
+          if-no-files-found: warn
+          retention-days: 7
   dynamic-preview-contracts:
     runs-on: ubuntu-24.04
     container:

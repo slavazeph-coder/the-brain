@@ -21,6 +21,14 @@ MAX_PIXELS = 1920 * 1080
 MAX_JSON = 16 * 1024 * 1024
 MAX_FILE = 8 * 1024**3
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")
+TEXTURE_SCHEMA = "brainsnn.native-texture.v2"
+TEXTURE_INPUT_SCHEMA = "brainsnn.native-texture-inputs.v1"
+TEXTURE_ALGORITHM = "linear-rgb-bilinear-depth-mask-cosine-over-z2.v1"
+
+
+def texture_inputs_sha256(inputs):
+    """Bind the replay manifest, including effective tolerances and local file references."""
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
 
 def require(ok, message):
     if not ok:
@@ -403,17 +411,22 @@ def texture(job,out):
     geom=checked(job["geometry"],job["geometrySha256"])
     z = bounded_npz(geom, {"positions": 3*1024**2, "normals": 3*1024**2})
     xyz=np.asarray(z["positions"],dtype=np.float64);n=np.asarray(z["normals"],dtype=np.float64)
-    require(xyz.ndim==3 and xyz.shape==n.shape and xyz.shape[2]==3 and xyz.shape[0]*xyz.shape[1]<=1024**2,"UV atlas budget")
+    require(xyz.ndim==3 and xyz.shape==n.shape and xyz.shape[2]==3 and 1<=xyz.shape[0]<=1024 and 1<=xyz.shape[1]<=1024,"UV atlas budget")
     h,w=xyz.shape[:2];P=xyz.reshape(-1,3);N=n.reshape(-1,3)
     L=np.linalg.norm(N,axis=1)
     valid=np.isfinite(P).all(axis=1)&np.isfinite(N).all(axis=1)&(np.max(np.abs(P),axis=1)<=10000)&(L>.9)&(L<1.1)
     total=np.zeros((len(P),3));weight=np.zeros(len(P));count=np.zeros(len(P),np.int16)
     target=float(job["timeS"]);tol=float(job.get("timeToleranceS",.02));dt=float(job.get("depthToleranceM",.04))
     require(math.isfinite(target) and 0<=target<=300 and .001<=tol<=.05 and .005<=dt<=.2,"texture time/depth gate")
-    require(2<=len(job["views"])<=8,"two to eight views required")
+    require(isinstance(job["views"],list) and 2<=len(job["views"])<=8,"two to eight views required")
     seen=set()
     provenance=[]
     source_snapshots=[]
+    def retained(path,expected):
+        # The local bundle may retain shared inputs beside its output directories.
+        # These paths are never URLs and are not fetched by a browser or service.
+        return dict(file=os.path.relpath(Path(path).resolve(),Path(out).resolve()),sha256=expected)
+    inputs=dict(schema=TEXTURE_INPUT_SCHEMA,algorithm=TEXTURE_ALGORITHM,roomSha256=job["roomSha256"],timeS=target,timeToleranceS=tol,depthToleranceM=dt,geometry=retained(geom,job["geometrySha256"]),views=[])
     for v in job["views"]:
         cal=read(checked(v["calibration"],v["calibrationSha256"]))
         require(cal.get("schema")=="brainsnn.native-calibration.v1" and cal["passed"] is True and cal["roomSha256"]==job["roomSha256"],"passing matching calibration required")
@@ -456,7 +469,8 @@ def texture(job,out):
             color=(1-dv)*((1-du)*linear(rgb[b,a])+du*linear(rgb[b,a+1]))+dv*((1-du)*linear(rgb[b+1,a])+du*linear(rgb[b+1,a+1]))
             ww=angle/(z*z)
             total[ids]+=color*ww[:,None];weight[ids]+=ww;count[ids]+=1
-        provenance.append(dict(cameraId=c["id"],frameSha256=f["frameSha256"],depthSha256=v["depthSha256"],maskSha256=v["maskSha256"],visibleTexels=int(len(ids))))
+        provenance.append(dict(cameraId=c["id"],sourceSha256=c["sourceSha256"],frameIndex=f["index"],videoTimeS=f["videoTimeS"],masterTimeS=f["videoTimeS"]-c["offsetS"],frameSha256=f["frameSha256"],calibrationSha256=v["calibrationSha256"],captureSha256=capture_sha,depthSha256=v["depthSha256"],maskSha256=v["maskSha256"],visibleTexels=int(len(ids))))
+        inputs["views"].append(dict(cameraId=c["id"],calibration=retained(v["calibration"],v["calibrationSha256"]),capture=retained(v["capture"],capture_sha),frameIndex=f["index"],frameSha256=f["frameSha256"],depth=retained(v["depth"],v["depthSha256"]),mask=retained(v["mask"],v["maskSha256"])))
     good=weight>0;atlas=np.zeros((len(P),4),np.uint8)
     linear=total[good]/weight[good,None]
     srgb=np.where(linear<=.0031308,12.92*linear,1.055*np.power(linear,1/2.4)-.055)
@@ -466,7 +480,7 @@ def texture(job,out):
     require(cv2.imwrite(str(out/"atlas.png"),atlas.reshape(h,w,4)),"atlas write failed")
     np.save(out/"view-count.npy",count.reshape(h,w),allow_pickle=False)
     require(sha(geom)==job["geometrySha256"],"geometry changed during fusion")
-    return dict(schema="brainsnn.native-texture.v1",timeS=target,geometrySha256=job["geometrySha256"],roomSha256=job["roomSha256"],views=provenance,atlasSha256=sha(out/"atlas.png"),viewCountSha256=sha(out/"view-count.npy"),validTexels=int(valid.sum()),coveredTexels=int(good.sum()),multiViewTexels=int((count>=2).sum()),limits=["Observed texels only; unknown alpha is zero. Deformed surface UV geometry and aligned depth supplied per frame. No neural rendering, learned deformation, or photorealism benchmark."])
+    return dict(schema=TEXTURE_SCHEMA,timeS=target,geometrySha256=job["geometrySha256"],roomSha256=job["roomSha256"],inputs=inputs,inputsSha256=texture_inputs_sha256(inputs),runtime=dict(numpy=np.__version__,opencv=cv2.__version__),views=provenance,atlasSha256=sha(out/"atlas.png"),viewCountSha256=sha(out/"view-count.npy"),validTexels=int(valid.sum()),coveredTexels=int(good.sum()),multiViewTexels=int((count>=2).sum()),limits=["Observed texels only; unknown alpha is zero. Deformed surface UV geometry and aligned depth supplied per frame. No neural rendering, learned deformation, or photorealism benchmark.","Local replay input paths must remain available with their exact bytes. Reproduction establishes derivation, not source authenticity, measured geometry, or model execution."])
 
 def assemble(job,out):
     authorization(job,pose=True)

@@ -9,7 +9,7 @@ import struct
 import math
 from pathlib import Path
 import numpy as np
-from world_native_multiview import authorization,checked,read,write,newdir,texture,require,sha,bounded_npz
+from world_native_multiview import authorization,checked,read,write,newdir,texture,require,sha,bounded_npz,TEXTURE_SCHEMA
 
 def atlas_png(path):
     """Check PNG dimensions before native decoding; unknown texels keep zero alpha."""
@@ -78,9 +78,10 @@ def sequence(job,out):
         require(atlas_shape is None or shape==atlas_shape,"atlas dimensions changed");atlas_shape=shape
         result=texture({**f,"authorized_recording":True,"no_identity_tracking":True},d)
         topology=glb(d/"surface.glb",source,d/"atlas.png",topology,geometry_sha256=f["geometrySha256"],atlas_sha256=result["atlasSha256"])
+        require(result.get("schema")==TEXTURE_SCHEMA and "inputsSha256" in result,"replayable texture receipt required")
         write(d/"receipt.json",result)
-        items.append(dict(timeS=t,geometrySha256=f["geometrySha256"],receipt=f"{i:06d}/receipt.json",receiptSha256=sha(d/"receipt.json"),glb=f"{i:06d}/surface.glb",glbSha256=sha(d/"surface.glb"),atlas=f"{i:06d}/atlas.png",atlasSha256=result["atlasSha256"],coveredTexels=result["coveredTexels"],multiViewTexels=result["multiViewTexels"]))
-    return dict(schema="brainsnn.native-texture-sequence.v1",roomSha256=job["roomSha256"],topologySha256=topology,frames=items,reviewRequired=True,limits=["Per-time observed RGB-D texture and supplied moving mesh; GLB sequence, not learned deformation, continuous interpolation or independently measured photorealistic novel-view synthesis."])
+        items.append(dict(timeS=t,geometrySha256=f["geometrySha256"],receipt=f"{i:06d}/receipt.json",receiptSchema=result["schema"],receiptSha256=sha(d/"receipt.json"),inputsSha256=result["inputsSha256"],glb=f"{i:06d}/surface.glb",glbSha256=sha(d/"surface.glb"),atlas=f"{i:06d}/atlas.png",atlasSha256=result["atlasSha256"],coveredTexels=result["coveredTexels"],multiViewTexels=result["multiViewTexels"]))
+    return dict(schema="brainsnn.native-texture-sequence.v1",roomSha256=job["roomSha256"],textureReceiptSchema=TEXTURE_SCHEMA,topologySha256=topology,frames=items,qualificationPerformed=False,reviewRequired=True,limits=["Per-time observed RGB-D texture and supplied moving mesh; GLB sequence, not learned deformation, continuous interpolation or independently measured photorealistic novel-view synthesis.","Retain every per-frame v2 receipt and its referenced input files for atlas replay; exporting this sequence does not perform held-out qualification."])
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()

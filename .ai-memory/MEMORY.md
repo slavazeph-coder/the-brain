@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Source-conditioned appearance repair](world-appearance-repair-2026-12-10.md) — GeoFix-inspired first-party RGB-D reprojection in the existing asset viewer, registered-mesh bridge, frozen held-out pixel scoring and native atlas replay qualification; learned model and field-quality claims remain separate.
+
 → [Staged plan review](world-plan-review-2026-12-09.md) — source-bound architectural/structural inputs, reserved-volume routing, staged review and expert corrections in the existing Trade coordination tool.
 → [Interactive physical inputs](world-interactive-physics-2026-12-09.md) — explicit sourced part properties, proxy contact/joint checks, native MuJoCo audit and authored cabinet example in the existing Operational Twin.
 → [Native multi-camera processing](world-native-multiview-2026-12-09.md) — Dec 9: PR399 native SAM2.1/RTMW, LiDAR fiducial calibration, observed moving UV/GLB assets, agent advisories and source-reproducing qualification; software checks and field evidence remain distinct.

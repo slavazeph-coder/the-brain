@@ -7,10 +7,12 @@ import hashlib
 import json
 import math
 import subprocess
+import tempfile
 from pathlib import Path
 import numpy as np
 import cv2
-from world_native_multiview import read, write, checked, child, capture, authorization, require, sha, assemble
+from world_native_multiview import read, write, checked, child, capture, authorization, require, sha, assemble, texture as fuse_texture, texture_inputs_sha256, TEXTURE_SCHEMA, TEXTURE_INPUT_SCHEMA, TEXTURE_ALGORITHM
+from world_native_texture_sequence import atlas_png
 
 def receipt(ref,schema):
     p=Path(checked(ref["file"],ref["sha256"]))
@@ -23,6 +25,61 @@ def stats(x):
     v=np.array(x,dtype=float)
     require(np.isfinite(v).all(),"nonfinite metric")
     return dict(count=len(x),mean=float(v.mean()),median=float(np.median(v)),p95=float(np.percentile(v,95)),minimum=float(v.min()),maximum=float(v.max()))
+
+
+def texture_input(ref,root):
+    """Resolve an operator-retained local input, always from this receipt's directory."""
+    require(isinstance(ref,dict) and set(ref)=={"file","sha256"},"hashed texture input reference required")
+    name=ref["file"]
+    require(isinstance(name,str) and 0<len(name)<=4096 and "\0" not in name and not Path(name).is_absolute() and "://" not in name,"relative local texture input path required")
+    return checked(root/name,ref["sha256"])
+
+
+def reproduce_texture(ref,job,capture_map,calib,bindings):
+    """Regenerate the atlas and counts from bound source frames and retained RGB-D inputs.
+
+    Rehashing an edited candidate is not derivation evidence. v1 receipts omitted the
+    replay manifest, so they remain readable artifacts but cannot qualify here.
+    """
+    path=Path(checked(ref["file"],ref["sha256"]))
+    tr=read(path);root=path.parent
+    require(tr.get("schema")==TEXTURE_SCHEMA,"texture v2 replay inputs required; legacy v1 receipts are unqualified and must be regenerated")
+    inputs=tr.get("inputs")
+    require(isinstance(inputs,dict) and set(inputs)=={"schema","algorithm","roomSha256","timeS","timeToleranceS","depthToleranceM","geometry","views"},"complete texture replay inputs required")
+    require(inputs["schema"]==TEXTURE_INPUT_SCHEMA and inputs["algorithm"]==TEXTURE_ALGORITHM,"unsupported texture replay algorithm")
+    require(texture_inputs_sha256(inputs)==tr.get("inputsSha256"),"texture replay input digest mismatch")
+    require(all(type(inputs.get(k)) in (int,float) and math.isfinite(inputs[k]) for k in ("timeS","timeToleranceS","depthToleranceM")),"finite texture replay time/depth gates required")
+    require(0<=inputs["timeS"]<=300 and .001<=inputs["timeToleranceS"]<=.05 and .005<=inputs["depthToleranceM"]<=.2,"texture replay time/depth gate")
+    require(inputs["timeS"]==tr.get("timeS") and inputs["roomSha256"]==tr.get("roomSha256")==job["roomSha256"],"texture replay time or room mismatch")
+    geometry=texture_input(inputs["geometry"],root)
+    require(inputs["geometry"]["sha256"]==tr.get("geometrySha256"),"texture replay geometry mismatch")
+    views=inputs["views"];claimed=tr.get("views")
+    require(isinstance(views,list) and isinstance(claimed,list) and 2<=len(views)<=8 and len(claimed)==len(views),"two to eight contributing texture views required")
+    replay=[];seen=set()
+    for view in views:
+        require(isinstance(view,dict) and set(view)=={"cameraId","calibration","capture","frameIndex","frameSha256","depth","mask"},"complete texture view inputs required")
+        c=view["cameraId"]
+        require(isinstance(c,str) and c in capture_map and c not in seen,"unknown or duplicate texture camera")
+        seen.add(c)
+        calibration=texture_input(view["calibration"],root);cap_path=texture_input(view["capture"],root)
+        require(view["calibration"]["sha256"]==bindings[c]["calibration"]["sha256"] and view["capture"]["sha256"]==bindings[c]["capture"]["sha256"],"texture calibration or capture does not match qualified camera")
+        cap,frames=capture_map[c];index=view["frameIndex"]
+        require(type(index) is int and index in frames,"texture frame index mismatch")
+        frame=frames[index]
+        require(view["frameSha256"]==frame["frameSha256"],"texture source frame mismatch")
+        require(abs(frame["videoTimeS"]-calib[c]["camera"]["offsetS"]-inputs["timeS"])<=inputs["timeToleranceS"],"texture source timestamp mismatch")
+        replay.append(dict(calibration=calibration,calibrationSha256=view["calibration"]["sha256"],capture=cap_path,frameIndex=index,frameSha256=frame["frameSha256"],depth=texture_input(view["depth"],root),depthSha256=view["depth"]["sha256"],mask=texture_input(view["mask"],root),maskSha256=view["mask"]["sha256"]))
+    atlas=child(root,"atlas.png");counts=child(root,"view-count.npy")
+    checked(atlas,tr.get("atlasSha256"));checked(counts,tr.get("viewCountSha256"))
+    # Bound dimensions before OpenCV decodes the PNG; replay separately derives alpha/counts.
+    atlas_png(atlas)
+    with tempfile.TemporaryDirectory(prefix="brainsnn-texture-replay-") as output:
+        expected=fuse_texture(dict(authorized_recording=True,no_identity_tracking=True,roomSha256=inputs["roomSha256"],geometry=geometry,geometrySha256=inputs["geometry"]["sha256"],timeS=inputs["timeS"],timeToleranceS=inputs["timeToleranceS"],depthToleranceM=inputs["depthToleranceM"],views=replay),Path(output))
+        for key in ("schema","timeS","roomSha256","geometrySha256","views","runtime","atlasSha256","viewCountSha256","validTexels","coveredTexels","multiViewTexels"):
+            require(tr.get(key)==expected[key],"texture atlas does not reproduce from retained inputs: "+key)
+        require(all(v["visibleTexels"]>0 for v in expected["views"]),"every texture view must contribute visible texels")
+    checked(path,ref["sha256"]);checked(atlas,tr["atlasSha256"]);checked(counts,tr["viewCountSha256"])
+    return tr,root
 
 
 def verify_capture_source(video, cap):
@@ -89,7 +146,7 @@ def qualify(job):
     require(reference.get("schema")=="brainsnn.native-heldout-reference.v1","reference schema required")
     require(reference.get("recordingId")==job["recordingId"],"recording reference mismatch")
     require(3<=len(job["views"])<=8,"minimum three cameras")
-    capture_map={};seg={};poses={};calib={};texture_map={}
+    capture_map={};seg={};poses={};calib={};texture_map={};bindings={}
     for view in job["views"]:
         cp=Path(checked(view["capture"]["file"],view["capture"]["sha256"]))
         cap,root=capture(cp)
@@ -119,6 +176,7 @@ def qualify(job):
             points=np.asarray(f["keypoints"],dtype=float);scores=np.asarray(f["scores"],dtype=float)
             require(points.shape==(133,2) and scores.shape==(133,) and np.isfinite(points).all() and np.isfinite(scores).all() and ((scores>=0)&(scores<=1)).all(),"invalid 133-joint inference output")
         capture_map[c]=(cap,frame_map)
+        bindings[c]=view
         seg[c]=(s,sr);poses[c]=p;calib[c]=ca
     require(len({c[0]["sourceSha256"] for c in capture_map.values()})==len(capture_map),"duplicate video source")
     # Annotation matching may select a local mask ID but never select by maximizing IoU.
@@ -170,21 +228,26 @@ def qualify(job):
         if pred and pred.get("pointM") is not None:
             spatial.append(float(np.linalg.norm(np.asarray(pred["pointM"])-target)))
             world_known[key[0]]=world_known.get(key[0],0)+1
+    require(isinstance(job["textures"],list) and len(job["textures"])<=120,"texture sequence budget")
     for v in job["textures"]:
-        tr,root=receipt(v,"brainsnn.native-texture.v1")
+        tr,root=reproduce_texture(v,job,capture_map,calib,bindings)
         k=round(tr["timeS"],6);require(k not in texture_map and tr["roomSha256"]==job["roomSha256"],"duplicate or mismatched atlas")
-        require(all(x["cameraId"] in capture_map and x["frameSha256"] in {f["frameSha256"] for f in capture_map[x["cameraId"]][1].values()} for x in tr["views"]),"atlas source mismatch")
         texture_map[k]=(tr,root)
     for row in reference["textures"]:
+        require(type(row.get("timeS")) in (int,float) and math.isfinite(row["timeS"]) and 0<=row["timeS"]<=300,"texture reference timestamp required")
         k=round(float(row["timeS"]),6);require(k not in texture_keys,"duplicate texture reference");texture_keys.add(k)
+        holdout=row["holdoutCameraId"];index=row.get("frameIndex")
+        require(holdout in capture_map and type(index) is int and index in capture_map[holdout][1],"texture holdout frame index required")
+        frame=capture_map[holdout][1][index]
+        require(row["frameSha256"]==frame["frameSha256"],"texture holdout frame mismatch")
         if k not in texture_map:
             texture_coverage.append(0.);continue
         tr,root=texture_map[k]
         require(row["geometrySha256"]==tr["geometrySha256"],"atlas geometry mismatch")
-        require(row["holdoutCameraId"] in capture_map and row["holdoutCameraId"] not in {v["cameraId"] for v in tr["views"]},"texture reference must use held-out camera")
-        require(row["frameSha256"] in {f["frameSha256"] for f in capture_map[row["holdoutCameraId"]][1].values()},"texture holdout frame mismatch")
-        a=cv2.imread(checked(child(root,"atlas.png"),tr["atlasSha256"]),cv2.IMREAD_UNCHANGED)
-        b=cv2.imread(checked(row["atlas"],row["sha256"]),cv2.IMREAD_UNCHANGED)
+        require(holdout not in {v["cameraId"] for v in tr["views"]},"texture reference must use held-out camera")
+        require(abs(frame["videoTimeS"]-calib[holdout]["camera"]["offsetS"]-row["timeS"])<=tr["inputs"]["timeToleranceS"],"texture holdout timestamp mismatch")
+        a=cv2.imdecode(np.frombuffer(atlas_png(Path(checked(child(root,"atlas.png"),tr["atlasSha256"]))),np.uint8),cv2.IMREAD_UNCHANGED)
+        b=cv2.imdecode(np.frombuffer(atlas_png(Path(checked(row["atlas"],row["sha256"]))),np.uint8),cv2.IMREAD_UNCHANGED)
         require(a is not None and b is not None and a.shape==b.shape and a.ndim==3 and a.shape[2]==4,"RGBA reference atlas required")
         ref=b[:,:,3]>0;both=(a[:,:,3]>0)&ref
         require(ref.any(),"empty texture reference")
@@ -192,6 +255,7 @@ def qualify(job):
         if both.any():
             # RGB MAE across covered reference texels. Missing texels counted separately in coverage.
             texture.append(float(np.mean(np.abs(a[both,:3].astype(float)-b[both,:3].astype(float)))))
+    require(set(texture_map).issubset(texture_keys),"texture candidate timestamp has no independent reference")
     # Every declared camera and evaluated time must retain meaningful coverage.
     for c in capture_map:
         require(len({i for cc,i,_ in mask_keys if cc==c})>=5 and len({i for cc,i,_ in joint_keys if cc==c})>=5 and len({i for cc,i in sync_keys if cc==c})>=5,"insufficient per-camera reference coverage")
@@ -203,7 +267,7 @@ def qualify(job):
     m["byCamera"]={c:dict(maskIoU=stats(v["mask"]),pck=float(np.mean(v["pose"])),timingMs=stats(v["timing"])) for c,v in by_camera.items()}
     m["worldCoverageByTime"]={str(time):world_known.get(time,0)/n for time,n in world_counts.items()}
     gates=dict(mask=all(v["maskIoU"]["mean"]>=t["minMaskIoU"] for v in m["byCamera"].values()),pose=all(v["pck"]>=t["minPCK"] for v in m["byCamera"].values()),timing=all(v["timingMs"]["p95"]<=t["maxSyncMs"] for v in m["byCamera"].values()),world=m["worldErrorM"] is not None and min(m["worldCoverageByTime"].values())>=t["minWorldCoverage"] and m["worldErrorM"]["p95"]<=t["maxWorldP95M"],texture=len(texture)==len(texture_keys) and m["textureCoverage"]["minimum"]>=t["minTextureCoverage"] and m["textureMAE"] is not None and m["textureMAE"]["maximum"]<=t["maxTextureMAE"],calibration=max(m["calibrationHoldoutP95Px"].values())<=t["maxCalibrationPx"])
-    return dict(schema="brainsnn.native-heldout-qualification.v1",recordingId=job["recordingId"],referenceSha256=job["referenceSha256"],reportSha256=job["reportSha256"],evidenceSha256=job["evidenceSha256"],sourceFramesReproduced=True,spatialReportReproduced=True,modelExecutionVerified=False,inputsSha256=job["manifestSha256"],thresholds=t,metrics=m,gates=gates,passedNumericGates=all(gates.values()),reviewRequired=True,fieldSafetyCertified=False,realSourceIndependentlyAuthenticated=False,limits=["Source authenticity, independence of annotations, consent, and model license must be reviewed; numeric pass alone is not production release."])
+    return dict(schema="brainsnn.native-heldout-qualification.v1",recordingId=job["recordingId"],referenceSha256=job["referenceSha256"],reportSha256=job["reportSha256"],evidenceSha256=job["evidenceSha256"],sourceFramesReproduced=True,spatialReportReproduced=True,textureAtlasesReproduced=len(texture_map)==len(texture_keys),textureReplayCount=len(texture_map),modelExecutionVerified=False,inputsSha256=job["manifestSha256"],thresholds=t,metrics=m,gates=gates,passedNumericGates=all(gates.values()),reviewRequired=True,fieldSafetyCertified=False,realSourceIndependentlyAuthenticated=False,limits=["Source authenticity, independence of annotations, consent, and model license must be reviewed; numeric pass alone is not production release.","Texture replay verifies derivation from retained geometry, calibration, depth, masks and decoded frames, not whether supplied geometry/depth or reference annotations were independently measured. Legacy v1 texture receipts cannot qualify."])
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()

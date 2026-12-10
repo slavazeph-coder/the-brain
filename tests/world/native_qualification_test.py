@@ -1,4 +1,5 @@
 """Authored regression inputs exercise qualification integrity, never field/model qualification."""
+import copy
 import json
 from pathlib import Path
 import subprocess
@@ -14,6 +15,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
 import world_native_multiview as native
 import world_native_multiview_qualify as qualification
+import world_native_texture_sequence as sequence
 
 AUTH=dict(authorized_recording=True,no_identity_tracking=True,consented_single_subject=True)
 
@@ -48,8 +50,8 @@ class QualificationTests(unittest.TestCase):
             for packet in stream.encode():output.mux(packet)
 
     def fixture(self):
-        # Every annotation, pose, calibration and texture below is authored. Only codecs and
-        # reconstruction are executed. The required declaration exercises numeric policy, and
+        # Every annotation, pose, calibration and geometry below is authored. Codecs,
+        # reconstruction and source-conditioned texture fusion actually execute. The required declaration exercises numeric policy, and
         # output must retain false authenticity/model-execution flags even on a numeric pass.
         job={**AUTH,"recordingKind":"real-authorized-multicamera","recordingId":"authored-regression-not-field-data","independentReference":True,"roomSha256":"a"*64,"samCheckpointSha256":"b"*64,"poseCheckpointSha256":"c"*64,"holdoutCameraId":"cam-2","views":[],"textures":[],"thresholds":dict(minMaskIoU=.75,minPCK=.85,maxSyncMs=20,minWorldCoverage=.85,maxWorldP95M=.08,minTextureCoverage=.8,maxTextureMAE=20,maxCalibrationPx=3,minPoseScore=.4,pckFraction=.1)}
         reference=dict(schema="brainsnn.native-heldout-reference.v1",recordingId=job["recordingId"],masks=[],joints2d=[],timing=[],joints3d=[],textures=[])
@@ -79,15 +81,25 @@ class QualificationTests(unittest.TestCase):
             pose=self.save(f"pose-{name}.json",dict(schema="brainsnn.native-rtmw.v1",cameraId=name,sourceSha256=cap["sourceSha256"],checkpointSha256=job["poseCheckpointSha256"],frames=pose_rows))
             sam=self.save(f"sam-{name}.json",dict(schema="brainsnn.native-sam.v1",cameraId=name,sourceSha256=cap["sourceSha256"],checkpointSha256=job["samCheckpointSha256"],frames=mask_rows))
             job["views"].append(dict(video=str(video),capture=capture_ref,calibration=cal,pose=pose,sam=sam))
+        geometry=self.root/"geometry.npz"
+        x,y=np.meshgrid(np.linspace(-.15,.15,16),np.linspace(-.15,.15,16))
+        positions=np.stack((x,y,np.full_like(x,3.)),axis=-1)
+        normals=np.zeros_like(positions);normals[:,:,2]=-1
+        np.savez(geometry,positions=positions,normals=normals,vertices=np.array([[-.15,-.15,3],[.15,-.15,3],[-.15,.15,3]],float),uv=np.array([[0,0],[1,0],[0,1]],float),triangles=np.array([[0,1,2]],int))
+        depth=self.root/"depth.npy";np.save(depth,np.full((120,160),3.,np.float32))
+        self.texture_jobs=[]
         for index in range(5):
             for joint in range(6):reference["joints3d"].append(dict(timeS=index*.04,jointId=f"joint-{joint}",pointM=points(index)[joint]))
             folder=native.newdir(self.root/f"texture-{index}")
-            atlas=np.full((16,16,4),128,dtype=np.uint8);atlas[:,:,3]=255
-            candidate=folder/"atlas.png";cv2.imwrite(str(candidate),atlas)
+            # Independent authored expectation for this gray plane, not copied from candidate output.
+            atlas=np.full((16,16,4),85,dtype=np.uint8);atlas[:,:,3]=255
             expected=self.root/f"reference-atlas-{index}.png";cv2.imwrite(str(expected),atlas)
-            receipt=dict(schema="brainsnn.native-texture.v1",timeS=index*.04,roomSha256=job["roomSha256"],geometrySha256="d"*64,atlasSha256=native.sha(candidate),views=[dict(cameraId=f"cam-{c}",frameSha256=captures[c]["frames"][index]["frameSha256"]) for c in range(2)])
+            views=[dict(capture=v["capture"]["file"],calibration=v["calibration"]["file"],calibrationSha256=v["calibration"]["sha256"],frameIndex=index,frameSha256=captures[c]["frames"][index]["frameSha256"],depth=str(depth),depthSha256=native.sha(depth),mask=str(candidate_mask),maskSha256=native.sha(candidate_mask)) for c,v in enumerate(job["views"][:2])]
+            texture_job={**AUTH,"timeS":index*.04,"roomSha256":job["roomSha256"],"geometry":str(geometry),"geometrySha256":native.sha(geometry),"views":views}
+            self.texture_jobs.append(texture_job)
+            receipt=native.texture(texture_job,folder)
             job["textures"].append(self.save(f"texture-{index}/receipt.json",receipt))
-            reference["textures"].append(dict(timeS=index*.04,geometrySha256="d"*64,holdoutCameraId="cam-2",frameSha256=captures[2]["frames"][index]["frameSha256"],atlas=str(expected),sha256=native.sha(expected)))
+            reference["textures"].append(dict(timeS=index*.04,geometrySha256=native.sha(geometry),holdoutCameraId="cam-2",frameIndex=index,frameSha256=captures[2]["frames"][index]["frameSha256"],atlas=str(expected),sha256=native.sha(expected)))
         ref=self.save("reference.json",reference);job.update(reference=ref["file"],referenceSha256=ref["sha256"])
         self.regenerate(job)
         manifest=self.save("manifest.json",job);job["manifestSha256"]=manifest["sha256"]
@@ -109,11 +121,146 @@ class QualificationTests(unittest.TestCase):
         self.assertTrue(result["passedNumericGates"],result["gates"])
         self.assertTrue(result["sourceFramesReproduced"])
         self.assertTrue(result["spatialReportReproduced"])
+        self.assertTrue(result["textureAtlasesReproduced"])
+        self.assertEqual(result["textureReplayCount"],5)
         self.assertFalse(result["realSourceIndependentlyAuthenticated"])
         self.assertFalse(result["modelExecutionVerified"])
         self.assertFalse(result["fieldSafetyCertified"])
         self.assertTrue(result["reviewRequired"])
         self.assertEqual(result["metrics"]["worldCoverage"],1)
+
+    def replace_texture(self,receipt,index=0):
+        # Preserve the receipt directory so its relative replay references keep their meaning.
+        path=Path(self.job["textures"][index]["file"])
+        if "inputs" in receipt:
+            receipt["inputsSha256"]=native.texture_inputs_sha256(receipt["inputs"])
+        path.write_text(json.dumps(receipt,allow_nan=False),encoding="utf-8")
+        self.job["textures"][index]["sha256"]=native.sha(path)
+
+    def test_empty_single_duplicate_or_excess_texture_views_cannot_qualify(self):
+        original=native.read(self.job["textures"][0]["file"])
+        for indices in ([],[0],[0,0],[0,1]*4+[0]):
+            with self.subTest(indices=indices):
+                receipt=copy.deepcopy(original)
+                receipt["inputs"]["views"]=[receipt["inputs"]["views"][i] for i in indices]
+                receipt["views"]=[receipt["views"][i] for i in indices]
+                self.replace_texture(receipt)
+                with self.assertRaisesRegex(ValueError,"texture views|duplicate texture camera"):
+                    qualification.qualify(self.job)
+
+    def test_rehashed_edited_atlas_cannot_qualify(self):
+        receipt=native.read(self.job["textures"][0]["file"])
+        atlas=Path(self.job["textures"][0]["file"]).parent/"atlas.png"
+        image=cv2.imread(str(atlas),cv2.IMREAD_UNCHANGED)
+        image[0,0,:3]=[84,85,86]  # Still close enough to the reference to pass the old MAE gate.
+        cv2.imwrite(str(atlas),image)
+        receipt["atlasSha256"]=native.sha(atlas)
+        self.replace_texture(receipt)
+        with self.assertRaisesRegex(ValueError,"does not reproduce.*atlasSha256"):
+            qualification.qualify(self.job)
+
+    def test_rehashed_edited_view_counts_cannot_qualify(self):
+        receipt=native.read(self.job["textures"][0]["file"])
+        counts=Path(self.job["textures"][0]["file"]).parent/"view-count.npy"
+        np.save(counts,np.ones((16,16),np.int16))
+        receipt["viewCountSha256"]=native.sha(counts)
+        self.replace_texture(receipt)
+        with self.assertRaisesRegex(ValueError,"does not reproduce.*viewCountSha256"):
+            qualification.qualify(self.job)
+
+    def test_same_image_hash_from_different_time_is_not_a_texture_frame_binding(self):
+        receipt=native.read(self.job["textures"][0]["file"])
+        cap=native.read(self.job["views"][0]["capture"]["file"])
+        self.assertEqual(cap["frames"][0]["frameSha256"],cap["frames"][4]["frameSha256"])
+        receipt["inputs"]["views"][0]["frameIndex"]=4
+        self.replace_texture(receipt)
+        with self.assertRaisesRegex(ValueError,"texture source timestamp mismatch"):
+            qualification.qualify(self.job)
+
+    def test_texture_calibration_and_capture_must_match_qualified_camera(self):
+        original=native.read(self.job["textures"][0]["file"])
+        for field in ("calibration","capture"):
+            with self.subTest(field=field):
+                receipt=copy.deepcopy(original)
+                receipt["inputs"]["views"][0][field]=receipt["inputs"]["views"][1][field]
+                self.replace_texture(receipt)
+                with self.assertRaisesRegex(ValueError,"does not match qualified camera"):
+                    qualification.qualify(self.job)
+
+    def test_rehashed_depth_change_is_replayed_instead_of_trusted(self):
+        receipt=native.read(self.job["textures"][0]["file"])
+        depth=self.root/"edited-depth.npy";np.save(depth,np.full((120,160),9.,np.float32))
+        receipt["inputs"]["views"][0]["depth"]=dict(file="../edited-depth.npy",sha256=native.sha(depth))
+        receipt["views"][0]["depthSha256"]=native.sha(depth)
+        self.replace_texture(receipt)
+        with self.assertRaisesRegex(ValueError,"does not reproduce"):
+            qualification.qualify(self.job)
+
+    def test_noncontributing_camera_cannot_supply_the_second_view(self):
+        mask=self.root/"empty-mask.png";cv2.imwrite(str(mask),np.zeros((120,160),np.uint8))
+        job=copy.deepcopy(self.texture_jobs[0])
+        job["views"][0].update(mask=str(mask),maskSha256=native.sha(mask))
+        output=native.newdir(self.root/"one-visible-camera")
+        receipt=native.texture(job,output)
+        self.assertEqual(receipt["views"][0]["visibleTexels"],0)
+        self.job["textures"][0]=self.save("one-visible-camera/receipt.json",receipt)
+        with self.assertRaisesRegex(ValueError,"every texture view must contribute"):
+            qualification.qualify(self.job)
+
+    def test_texture_holdout_uses_an_explicit_frame_index_and_timestamp(self):
+        reference=native.read(self.job["reference"])
+        reference["textures"][0]["frameIndex"]=4
+        ref=self.replace(reference)
+        self.job.update(reference=ref["file"],referenceSha256=ref["sha256"])
+        with self.assertRaisesRegex(ValueError,"texture holdout timestamp mismatch"):
+            qualification.qualify(self.job)
+
+    def test_legacy_texture_receipts_are_explicitly_unqualified(self):
+        receipt=native.read(self.job["textures"][0]["file"])
+        receipt["schema"]="brainsnn.native-texture.v1"
+        receipt.pop("inputs");receipt.pop("inputsSha256")
+        self.replace_texture(receipt)
+        with self.assertRaisesRegex(ValueError,"legacy v1 receipts are unqualified"):
+            qualification.qualify(self.job)
+
+    def test_sequence_retains_replayable_inputs_in_each_nested_receipt(self):
+        output=native.newdir(self.root/"sequence")
+        result=sequence.sequence({**AUTH,"roomSha256":self.job["roomSha256"],"frames":self.texture_jobs[:2]},output)
+        self.assertEqual(result["textureReceiptSchema"],native.TEXTURE_SCHEMA)
+        self.assertFalse(result["qualificationPerformed"])
+        for index,row in enumerate(result["frames"]):
+            receipt_path=output/row["receipt"]
+            receipt=native.read(receipt_path)
+            self.assertEqual(row["receiptSchema"],native.TEXTURE_SCHEMA)
+            self.assertEqual(row["inputsSha256"],receipt["inputsSha256"])
+            geometry=receipt["inputs"]["geometry"]
+            self.assertFalse(Path(geometry["file"]).is_absolute())
+            self.assertEqual(native.sha(receipt_path.parent/geometry["file"]),geometry["sha256"])
+            self.job["textures"][index]=dict(file=str(receipt_path),sha256=row["receiptSha256"])
+        qualified=qualification.qualify(self.job)
+        self.assertTrue(qualified["passedNumericGates"],qualified["gates"])
+        self.assertTrue(qualified["textureAtlasesReproduced"])
+
+    def test_geometry_and_mask_edits_cannot_keep_an_old_atlas(self):
+        original=native.read(self.job["textures"][0]["file"])
+        for field in ("geometry","mask"):
+            with self.subTest(field=field):
+                receipt=copy.deepcopy(original)
+                if field=="geometry":
+                    path=self.root/"changed-geometry.npz"
+                    with np.load(self.texture_jobs[0]["geometry"],allow_pickle=False) as data:
+                        arrays={key:data[key] for key in data.files}
+                    arrays["positions"]=arrays["positions"]+[0,0,1]
+                    np.savez(path,**arrays)
+                    receipt["inputs"]["geometry"]=dict(file="../changed-geometry.npz",sha256=native.sha(path))
+                    receipt["geometrySha256"]=native.sha(path)
+                else:
+                    path=self.root/"changed-mask.png";cv2.imwrite(str(path),np.zeros((120,160),np.uint8))
+                    receipt["inputs"]["views"][0]["mask"]=dict(file="../changed-mask.png",sha256=native.sha(path))
+                    receipt["views"][0]["maskSha256"]=native.sha(path)
+                self.replace_texture(receipt)
+                with self.assertRaisesRegex(ValueError,"does not reproduce"):
+                    qualification.qualify(self.job)
 
     def test_rehashed_forged_report_is_rejected(self):
         report=native.read(self.job["report"])

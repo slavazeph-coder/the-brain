@@ -60,27 +60,46 @@ export function poseSampleTimes(start, end) {
   return Array.from({length:Math.ceil((end - start) * SAMPLE_HZ)}, (_,i) => start + i / SAMPLE_HZ).filter(t => t < end);
 }
 
-function waitVideo(video, event, ready, signal) {
+function waitVideo(video, events, ready, signal) {
   signal?.throwIfAborted();
-  if (ready()) return Promise.resolve();
   return new Promise((resolve,reject) => {
-    const finish = (error) => {
+    let settled = false;
+    const finish = (error, frame) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      video.removeEventListener(event, check);
+      for (const event of events) video.removeEventListener(event, check);
       video.removeEventListener('error', failed);
       signal?.removeEventListener('abort', aborted);
-      error ? reject(error) : resolve();
+      error ? reject(error) : resolve(frame);
     };
-    const check = () => { if (ready()) finish(); };
+    const check = () => {
+      if (video.error) { failed(); return; }
+      const frame = ready();
+      if (frame) finish(null, frame);
+    };
     const failed = () => finish(new Error('Video decoding failed at ' + video.currentTime.toFixed(2) +
       ' s (media error ' + (video.error?.code ?? 'unknown') + '). Try exporting a compatible MP4 or WebM copy.'));
-    const aborted = () => finish(signal.reason);
+    const aborted = () => finish(signal.reason || new DOMException('Video tracking cancelled.','AbortError'));
     const timer = setTimeout(() => finish(new Error('Timed out decoding a video frame. Try an MP4 or a shorter clip.')), 20000);
-    video.addEventListener(event, check);
+    for (const event of events) video.addEventListener(event, check);
     video.addEventListener('error', failed, {once:true});
     signal?.addEventListener('abort', aborted, {once:true});
-    if (video.error) failed();
+    if (signal?.aborted) aborted();
+    else check();
   });
+}
+
+// A detached decoder can report current data before its intrinsic dimensions are
+// available. Seek completion can also precede the next usable decoded frame.
+// Retain the dimensions of the frame being sampled across asynchronous inference.
+export function waitForPoseVideoFrame(video, {signal, timeSeconds = null} = {}) {
+  return waitVideo(video, ['loadedmetadata','loadeddata','resize','canplay','seeked','timeupdate'], () => {
+    const width = video.videoWidth, height = video.videoHeight;
+    if (video.seeking || video.readyState < 2 || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 ||
+        (timeSeconds !== null && (!Number.isFinite(video.currentTime) || Math.abs(video.currentTime-timeSeconds) > .001))) return null;
+    return {width,height};
+  }, signal);
 }
 
 export async function trackSitToStand(videoUrl, {side, startSeconds, endSeconds, signal, onProgress} = {}) {
@@ -96,9 +115,9 @@ export async function trackSitToStand(videoUrl, {side, startSeconds, endSeconds,
   try {
     video.src = videoUrl;
     video.load();
-    await waitVideo(video,'loadeddata',() => video.readyState >= 2,signal);
+    const initialFrame = await waitForPoseVideoFrame(video,{signal});
     if (!Number.isFinite(video.duration) || endSeconds > video.duration + .000001) throw new Error('The tracking interval exceeds the clip duration.');
-    let rect = poseImageRect(video.videoWidth,video.videoHeight);
+    let rect = poseImageRect(initialFrame.width,initialFrame.height);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SIZE;
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
@@ -112,15 +131,18 @@ export async function trackSitToStand(videoUrl, {side, startSeconds, endSeconds,
       signal?.throwIfAborted();
       if (video.currentTime !== target || video.seeking) {
         video.currentTime = target;
-        await waitVideo(video,'seeked',() => !video.seeking && video.readyState >= 2,signal);
       }
+      // Also wait at the initial time after loading the model: no seek event is
+      // needed then, but the decoder may no longer have a drawable frame.
+      const frame = await waitForPoseVideoFrame(video,{signal,timeSeconds:target});
+      if (frame.width !== initialFrame.width || frame.height !== initialFrame.height) throw new Error('The video frame dimensions changed during tracking. Use a fixed-resolution clip.');
       ctx.fillStyle = '#000';
       ctx.fillRect(0,0,SIZE,SIZE);
       ctx.drawImage(video,rect.x,rect.y,rect.w,rect.h);
       const values = await detector.detect(canvas);
       signal?.throwIfAborted();
       frames.push({timeSeconds:target, ...readPoseSide(values,side,rect)});
-      rect = nextPoseImageRect(values,rect,video.videoWidth,video.videoHeight);
+      rect = nextPoseImageRect(values,rect,frame.width,frame.height);
       onProgress?.({completed:frames.length,total:times.length});
       // Yield between frames so the progress UI and cancellation stay responsive.
       await new Promise(resolve => setTimeout(resolve,0));

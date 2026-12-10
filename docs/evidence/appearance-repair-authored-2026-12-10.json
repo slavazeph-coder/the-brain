@@ -1,0 +1,106 @@
+{
+  "schema": "brainsnn.appearance-repair-qualification.v1",
+  "sourceSha256": "dd0f5c34b579d98558885b606fcf811702ea699bcfe50e997587ef4408c7465d",
+  "inputSha256": "8dc45ab3d43d0621d594b574e1beaa99c2a27bfb32777df1d19741300d44cd9b",
+  "holdoutSha256": "eb3a6c68b9a5706ef705e8a6821e74cfa349f06620fadb860d01cbba93fcc97c",
+  "targetId": "target",
+  "referenceIds": [
+    "left-source",
+    "right-source"
+  ],
+  "originDeclared": "authored",
+  "metricsConvention": "per-pixel sRGB8 channels; PSNR uses peak255; exact-match PSNR is null",
+  "regions": {
+    "all": {
+      "original": {
+        "pixels": 768,
+        "mse": 2698.855902777778,
+        "mae": 48.98350694444444,
+        "psnrDb": 13.819006635285447,
+        "exactMatch": false
+      },
+      "repaired": {
+        "pixels": 768,
+        "mse": 393.12934027777777,
+        "mae": 8.0,
+        "psnrDb": 22.18544903297559,
+        "exactMatch": false
+      },
+      "mseImprovement": 2305.7265625
+    },
+    "acceptedEvidence": {
+      "original": {
+        "pixels": 631,
+        "mse": 2806.335974643423,
+        "mae": 49.88166930797676,
+        "psnrDb": 13.649406973120417,
+        "exactMatch": false
+      },
+      "repaired": {
+        "pixels": 631,
+        "mse": 0.0,
+        "mae": 0.0,
+        "psnrDb": null,
+        "exactMatch": true
+      },
+      "mseImprovement": 2806.335974643423
+    },
+    "conflictingEvidence": {
+      "original": {
+        "pixels": 16,
+        "mse": 3581.6875,
+        "mae": 59.770833333333336,
+        "psnrDb": 12.589926696245893,
+        "exactMatch": false
+      },
+      "repaired": {
+        "pixels": 16,
+        "mse": 3581.6875,
+        "mae": 59.770833333333336,
+        "psnrDb": 12.589926696245893,
+        "exactMatch": false
+      },
+      "mseImprovement": 0.0
+    },
+    "unsupported": {
+      "original": {
+        "pixels": 121,
+        "mse": 2021.6225895316804,
+        "mae": 42.8732782369146,
+        "psnrDb": 15.073802791393987,
+        "exactMatch": false
+      },
+      "repaired": {
+        "pixels": 121,
+        "mse": 2021.6225895316804,
+        "mae": 42.8732782369146,
+        "psnrDb": 15.073802791393987,
+        "exactMatch": false
+      },
+      "mseImprovement": 0.0
+    }
+  },
+  "acceptedCoverage": 0.8216145833333334,
+  "unacceptedPixelsUnchanged": true,
+  "targetExcludedFromRepair": true,
+  "modelExecuted": false,
+  "realSourceIndependentlyAuthenticated": false,
+  "physicalGeometryValidated": false,
+  "photorealisticQualityEstablished": false,
+  "replayedSummary": {
+    "pixelCount": 768,
+    "sourceViewCount": 2,
+    "observedPixels": 743,
+    "coveredPixels": 647,
+    "repairedPixels": 631,
+    "conflictPixels": 16,
+    "unobservedPixels": 25,
+    "insufficientSupportPixels": 96,
+    "coverageFraction": 0.8424479166666666,
+    "repairedFraction": 0.8216145833333334,
+    "rejectedProposals": 0,
+    "geometricRejectedPixels": 0,
+    "sourceDepthSamples": 1486,
+    "projectedSamples": 1390
+  }
+}
