@@ -259,7 +259,7 @@ def verify_flow(page, origin, output, name, width):
     expect(page.locator("#viewer-status")).to_contain_text("Empty studio ready")
     expect(page.locator("[data-appearance-review]")).to_be_hidden()
     expect(page.locator("[data-appearance-export]")).to_be_disabled()
-    page.evaluate("File.prototype.stream=window.appearanceOriginalStream")
+    page.evaluate("() => { File.prototype.stream = window.appearanceOriginalStream; }")
     upload(page, "[data-appearance-file]", "previous-source.json", manifest)
     expect(page.locator("[data-appearance-status]")).to_contain_text("does not match the exact original source bytes")
 
