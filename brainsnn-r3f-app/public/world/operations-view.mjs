@@ -28,6 +28,16 @@ export function replayState(run,time){
  return {time,arrived:arrived.length,completed,unfinished:arrived.length-completed,resources:states,queues,inventory};
 }
 
+/** Adapt compiled metre-space envelopes to both existing renderer contracts. */
+export function displayParts(compiled,palletIds=[]){
+ const toWorld=p=>p.map((v,i)=>v+(compiled?.space?.origin?.[i]??0));
+ const parts=(compiled?.geometry??[]).map(g=>({componentId:g.id,centre:toWorld(g.position),size:g.size,yaw:0,color:colors[g.kind]??'#526e80',floor:g.kind==='floor'}));
+ if(compiled?.space){const w=compiled.space.world;parts.push({componentId:'context-floor',centre:[w.width/2,-.22,w.depth/2],size:[w.width,.1,w.depth],yaw:0,floor:true});for(const o of w.objects)parts.push({componentId:'context:'+o.id,centre:[o.x+o.w/2,o.h/2,o.z+o.d/2],size:[o.w,o.h,o.d],yaw:0,color:colors.context});}
+ for(const id of palletIds)parts.push({componentId:'cargo:'+id,centre:toWorld([0,.3,0]),size:[.7,.45,.85],yaw:0,color:colors.pallet});
+ if(!parts.length)parts.push({componentId:'empty-floor',centre:[0,-.1,0],size:[10,.2,10],yaw:0,floor:true});
+ return parts;
+}
+
 export function createOperationsView(container,{labels=null,onSelect=()=>{},onRenderer=()=>{},onFrame=()=>{}}={}){
  let renderer=null,kind='loading',epoch=0,disposed=false,compiled=null,run=null,time=0,selected=null,parts=[],resourceSegments=new Map(),jobSegments=new Map(),pallets=new Map(),geometryByResource=new Map(),arrivalPositions=new Map(),lastState=null;
  const renderEpoch=()=>++epoch;
@@ -39,11 +49,8 @@ export function createOperationsView(container,{labels=null,onSelect=()=>{},onRe
   for(const p of run?.inventory?.initialSlots??[])pallets.set(p.palletId,p);
   for(const j of run?.jobs??[])if(j.palletId&&!pallets.has(j.palletId))pallets.set(j.palletId,{palletId:j.palletId,position:[0,0,0]});
  }
- function makeParts(){const geometry=compiled?.geometry??[];parts=geometry.map(g=>({componentId:g.id,centre:toWorld(g.position),size:g.size,color:colors[g.kind]??'#526e80',floor:g.kind==='floor'}));
-  if(compiled?.space){const w=compiled.space.world;parts.push({componentId:'context-floor',centre:[w.width/2,-.22,w.depth/2],size:[w.width,.1,w.depth],floor:true});for(const o of w.objects)parts.push({componentId:'context:'+o.id,centre:[o.x+o.w/2,o.h/2,o.z+o.d/2],size:[o.w,o.h,o.d],color:colors.context});}
-  for(const id of pallets.keys())parts.push({componentId:'cargo:'+id,centre:toWorld([0,.3,0]),size:[.7,.45,.85],color:colors.pallet});
-  if(!parts.length)parts=[{componentId:'empty-floor',centre:[0,-.1,0],size:[10,.2,10],floor:true}];
- }
+ function makeParts(){parts=displayParts(compiled,[...pallets.keys()]);}
+
  async function setScene(value,nextRun=null){const ticket=renderEpoch(),camera=renderer?.getView();compiled=value;run=nextRun;time=0;index();makeParts();renderer?.dispose();renderer=null;container.replaceChildren();labels?.replaceChildren();
   let module;try{module=await gpu();}catch{/* Existing software projection keeps the same 3D coordinates. */}
   if(disposed||ticket!==epoch)return;

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exampleScenario, normalizeScenario} from '../../brainsnn-r3f-app/public/world/operations-model.mjs';
+import {compileScenario, exampleScenario, normalizeScenario} from '../../brainsnn-r3f-app/public/world/operations-model.mjs';
 import {simulateScenario} from '../../brainsnn-r3f-app/public/world/operations-simulator.mjs';
-import {replayState} from '../../brainsnn-r3f-app/public/world/operations-view.mjs';
+import {displayParts, replayState} from '../../brainsnn-r3f-app/public/world/operations-view.mjs';
+import {componentRestMatrix} from '../../brainsnn-r3f-app/public/world/operational-twin.mjs';
 import {calibrateScenario, createBundle, exportStudy, MAX_STUDY_BYTES, parseObservationCsv, reopenStudy, validateObservations} from '../../brainsnn-r3f-app/public/world/operations-review.mjs';
 
 const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) <= 1e-6 * Math.max(1, Math.abs(expected)), `${message}: ${actual} != ${expected}`);
@@ -220,4 +221,24 @@ test('routine re-exports of calibration data cannot be presented as independent 
   const reused=validateObservations(reordered,bundle,{reference:'Declared reuse for calibration',role:'calibration'});
   assert.equal(reused.role,'calibration');
   assert.equal(reused.physicalValidated,false);
+});
+
+test('every operational display part satisfies the actual shared renderer contract', () => {
+  const warehouse=compileScenario(exampleScenario()),delivery=compileScenario(exampleScenario('service-delivery'));
+  const contextual={...warehouse,space:{origin:[-12,0,25],world:{width:80,depth:70,objects:[{id:'retained-obstacle',x:40,z:25,w:3,d:4,h:2}]}}};
+  const cases=[displayParts(warehouse),displayParts(delivery,['fixture-pallet']),displayParts(contextual,['fixture-pallet']),displayParts(null)];
+  for(const parts of cases) {
+    assert.ok(parts.length>0);
+    assert.equal(new Set(parts.map(part=>part.componentId)).size,parts.length);
+    for(const part of parts) {
+      const matrix=componentRestMatrix(part);
+      assert.equal(matrix.length,16);
+      assert.ok(matrix.every(Number.isFinite),`${part.componentId} must be accepted by both real renderer paths.`);
+      assert.deepEqual(matrix.slice(12,15),part.centre);
+      assert.ok(part.size.length===3&&part.size.every(value=>Number.isFinite(value)&&value>0));
+    }
+  }
+  assert.deepEqual(cases[2][0].centre,warehouse.geometry[0].position.map((value,index)=>value+contextual.space.origin[index]));
+  assert.ok(cases[2].some(part=>part.componentId==='context:retained-obstacle'));
+  assert.ok(cases[2].some(part=>part.componentId==='cargo:fixture-pallet'));
 });

@@ -59,9 +59,10 @@ def verify_report(bundle):
             assert all(a["time"] <= b["time"] for a, b in zip(run["events"], run["events"][1:]))
 
 
-def exercise(page, origin, output, browser_name, width):
-    errors, writes = [], []
+def exercise(page, origin, output, browser_name, width, diagnostics):
+    errors, writes = diagnostics["pageErrors"], diagnostics["unexpectedWrites"]
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("console", lambda message: diagnostics["consoleErrors"].append(message.text) if message.type == "error" else None)
 
     def local_only(route):
         if route.request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -268,10 +269,26 @@ def main():
                 try:
                     for width in (1360,390):
                         page = browser.new_page(viewport={"width":width,"height":960}, accept_downloads=True, reduced_motion="reduce")
+                        diagnostics = {"browser":name,"viewportWidth":width,"pageErrors":[],"consoleErrors":[],"unexpectedWrites":[]}
                         try:
-                            rows.append(exercise(page, origin, args.out, name, width))
-                        except Exception:
-                            page.screenshot(path=str(args.out / f"{name}-{width}-failure.png"), full_page=True)
+                            rows.append(exercise(page, origin, args.out, name, width, diagnostics))
+                        except Exception as error:
+                            diagnostics["failure"] = str(error)
+                            try:
+                                diagnostics["page"] = page.evaluate("""() => {
+                                  const state = window.BrainSNNOperations?.getState();
+                                  return {url:location.href,status:document.querySelector('#ops-status')?.textContent,
+                                    stage:document.querySelector('#ops-stage')?.dataset,
+                                    renderer:state?.renderer,valid:state?.valid,generation:state?.generation,
+                                    compiledParts:state?.compiled?.geometry?.length,
+                                    reportSha256:state?.bundle?.reportSha256,runMetrics:state?.run?.metrics,
+                                    observationStatus:document.querySelector('#ops-calibration')?.textContent};
+                                }""")
+                                page.screenshot(path=str(args.out / f"{name}-{width}-failure.png"), full_page=True)
+                            except Exception as capture_error:
+                                diagnostics["captureError"] = str(capture_error)
+                            (args.out / f"{name}-{width}-failure.json").write_text(json.dumps(diagnostics, indent=2) + "\n")
+                            print(json.dumps(diagnostics, indent=2), flush=True)
                             raise
                         finally:
                             page.close()
