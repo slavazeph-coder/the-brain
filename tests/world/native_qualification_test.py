@@ -1,11 +1,13 @@
 """Authored regression inputs exercise qualification integrity, never field/model qualification."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import av
 import cv2
@@ -128,6 +130,42 @@ class QualificationTests(unittest.TestCase):
         self.assertFalse(result["fieldSafetyCertified"])
         self.assertTrue(result["reviewRequired"])
         self.assertEqual(result["metrics"]["worldCoverage"],1)
+
+    def test_raw_rtmw_scores_follow_the_predeclared_gate(self):
+        # Official MMPose v1.3.2 RTMWHead.predict -> SimCCLabel.decode ->
+        # get_simcc_maximum(apply_softmax=False) returns min(max(x), max(y)).
+        # Linear head responses can exceed one or be negative; they are not
+        # probabilities and must not be clipped or silently normalized here.
+        for raw_score in (2.5,-.25):
+            with self.subTest(raw_score=raw_score):
+                for view in self.job["views"]:
+                    pose=native.read(view["pose"]["file"])
+                    for frame in pose["frames"]:frame["scores"]=[raw_score]*133
+                    view["pose"]=self.replace(pose)
+                self.regenerate(self.job)
+                result=qualification.qualify(self.job)
+                visible=raw_score>=self.job["thresholds"]["minPoseScore"]
+                self.assertEqual(result["gates"]["pose"],visible)
+                self.assertEqual(result["gates"]["world"],visible)
+                self.assertEqual(result["metrics"]["pck"],float(visible))
+                self.assertEqual(result["metrics"]["worldCoverage"],float(visible))
+                self.assertEqual(result["thresholds"],self.job["thresholds"])
+                for view in self.job["views"]:
+                    for frame in native.read(view["pose"]["file"])["frames"]:
+                        self.assertEqual(frame["scores"],[raw_score]*133)
+
+    def test_nonfinite_rtmw_scores_cannot_qualify(self):
+        view=self.job["views"][0]
+        pose=native.read(view["pose"]["file"])
+        path=self.root/"nonfinite-pose.json"
+        for raw_score in (float("nan"),float("inf"),float("-inf")):
+            with self.subTest(raw_score=raw_score):
+                pose["frames"][0]["scores"][0]=raw_score
+                # Exercise malformed external JSON directly; native.write rejects it.
+                path.write_text(json.dumps(pose,allow_nan=True),encoding="utf-8")
+                view["pose"]=dict(file=str(path),sha256=native.sha(path))
+                with self.assertRaisesRegex(ValueError,"invalid 133-joint inference output"):
+                    qualification.qualify(self.job)
 
     def replace_texture(self,receipt,index=0):
         # Preserve the receipt directory so its relative replay references keep their meaning.
@@ -332,6 +370,50 @@ class QualificationTests(unittest.TestCase):
         self.job["recordingKind"]="synthetic"
         with self.assertRaisesRegex(ValueError,"not a synthetic fixture"):
             qualification.qualify(self.job)
+
+
+class QualificationManifestTests(unittest.TestCase):
+    def test_exact_manifest_bytes_identify_evaluated_job(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);manifest=root/"manifest.json";output=root/"receipt.json"
+            # Whitespace and UTF-8 are part of the input identity, not normalized JSON.
+            payload=' {\r\n  "recordingId": "caf\u00e9", "manifestSha256": "stale"\r\n}\n'.encode("utf-8")
+            manifest.write_bytes(payload)
+            def evaluate(job):
+                self.assertEqual(job["recordingId"],"caf\u00e9")
+                self.assertEqual(job["manifestSha256"],hashlib.sha256(payload).hexdigest())
+                return dict(schema="brainsnn.native-heldout-qualification.v1",inputsSha256=job["manifestSha256"])
+            with patch.object(qualification,"qualify",side_effect=evaluate) as run:
+                qualification.main([str(manifest),str(output)])
+            run.assert_called_once()
+            self.assertEqual(native.read(output)["inputsSha256"],hashlib.sha256(payload).hexdigest())
+
+    def test_manifest_changed_during_evaluation_cannot_publish_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);manifest=root/"manifest.json";output=root/"receipt.json"
+            payload=b'{"recordingId":"original"}\n';manifest.write_bytes(payload)
+            def evaluate(job):
+                self.assertEqual(job["recordingId"],"original")
+                self.assertEqual(job["manifestSha256"],hashlib.sha256(payload).hexdigest())
+                replacement=root/"replacement.json"
+                replacement.write_text('{"recordingId":"edited"}\n',encoding="utf-8")
+                replacement.replace(manifest)
+                return dict(schema="brainsnn.native-heldout-qualification.v1",inputsSha256=job["manifestSha256"])
+            with patch.object(qualification,"qualify",side_effect=evaluate):
+                with self.assertRaisesRegex(ValueError,"source digest mismatch"):
+                    qualification.main([str(manifest),str(output)])
+            self.assertFalse(output.exists())
+            self.assertEqual(sorted(p.name for p in root.iterdir()),["manifest.json"])
+
+    def test_oversized_manifest_is_rejected_before_evaluation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);manifest=root/"manifest.json";output=root/"receipt.json"
+            manifest.write_bytes(b"{}"+b" "*63)
+            with patch.object(qualification,"MAX_JSON",64),patch.object(qualification,"qualify") as run:
+                with self.assertRaisesRegex(ValueError,"JSON exceeds budget"):
+                    qualification.main([str(manifest),str(output)])
+            run.assert_not_called()
+            self.assertFalse(output.exists())
 
 
 if __name__=="__main__":unittest.main()

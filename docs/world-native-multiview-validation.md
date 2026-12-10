@@ -47,6 +47,51 @@ Each v2 receipt retains geometry, calibration, capture, frame index, depth, mask
 
 Executed with the pinned core CPU dependencies: **50 native tests discovered, 48 passed, 2 optional Grace integration tests skipped** because this workspace did not supply the pinned Grace source checkout. This includes 20 qualification tests. New regressions cover an empty/single/duplicate/excess view list, a noncontributing camera, rehashed edits to the atlas/counts/geometry/depth/mask, calibration/capture substitution, wrong timestamps despite identical image hashes, legacy-v1 rejection, and a real two-frame GLB sequence whose nested receipts qualify through replay. The fixture uses authored calibration, geometry and annotations; actual codecs, native texture fusion and exact spatial/texture reproduction execute. No new field/model-service qualification is claimed.
 
+## Post-merge website verification — December 10, 2026
+
+PR #399 is retained in main `bbd006651ebdb0905b4615bd649390c128d31262`,
+which also merges PR #401's appearance repair and reproducible native texture
+qualification. All five push workflows on that revision succeeded, including
+[the app release gate](https://github.com/slavazeph-coder/the-brain/actions/runs/48458508579).
+The separate [deployment verification](https://github.com/slavazeph-coder/the-brain/actions/runs/48465391629)
+matched the public assets to that exact revision and passed 18 of 18 live
+browser checks. An independent fresh comparison matched nine selected live
+assets, and the multi-view workbench was observed loaded inside the Workspace.
+
+This closes website deployment verification for that revision. It does not
+close the field-data, physical calibration, photorealistic novel-view or live
+model-service gates above. The owner's new reference is assessed in
+[Layer Explode fit](world-layer-explode-fit.md); generated image completion
+cannot substitute for independent field observations.
+
+## Follow-up qualifier corrections — December 10, 2026
+
+The qualification CLI now parses and hashes one bounded snapshot of the exact
+manifest bytes. It rechecks the original path after source/atlas replay and
+before publishing the receipt. A manifest replaced during evaluation cannot
+produce a receipt claiming that the newer file was evaluated. Whitespace and
+UTF-8 bytes remain part of the input identity.
+
+RTMW scores are retained as finite raw model responses. The pinned upstream
+[RTMW head](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/models/heads/coord_cls_heads/rtmw_head.py)
+decodes its linear outputs through
+[SimCCLabel](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/simcc_label.py)
+and `get_simcc_maximum` without softmax. These values are not constrained to
+probabilities between zero and one. The qualifier's former range check could
+reject a valid native receipt; it now accepts finite responses while retaining
+the predeclared pose-score and spatial-coverage gates. No score is clipped or
+normalized. NaN and positive/negative infinity are still rejected.
+
+Five new regressions cover exact manifest identity, replacement during replay,
+bounded reading, raw RTMW scores above one/negative scores, and nonfinite score
+rejection. They exercise failure to publish changed-input receipts and failure
+of low-score pose/world gates, rather than relaxing qualification thresholds.
+
+The complete native CPU suite discovered 55 tests: **53 passed, 2 optional
+Grace-source integration tests skipped**. The complete qualification file's
+25 tests and all 7 multi-view JavaScript contracts passed. These checks do not
+rerun learned-model inference or supply missing field/model-service evidence.
+
 ## Primary implementation references
 
 - [Meta SAM 2.1 implementation and checkpoints](https://github.com/facebookresearch/sam2)
