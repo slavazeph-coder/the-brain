@@ -39,6 +39,14 @@ A passing software suite does not establish the following:
 
 The evaluator retains `modelExecutionVerified: false`, `realSourceIndependentlyAuthenticated: false`, `fieldSafetyCertified: false` and `reviewRequired: true`, even when numeric thresholds pass. This prevents an authored fixture or operator declaration from becoming a field certificate.
 
+## Texture replay integrity update
+
+The texture qualifier previously checked candidate hashes and scores without reproducing the atlas from its claimed RGB-D inputs. Its view-list check also accepted an empty list, and image hashes alone did not identify a frame's timestamp when static frames had identical bytes. These gaps are closed by `brainsnn.native-texture.v2` receipts and native replay before scoring.
+
+Each v2 receipt retains geometry, calibration, capture, frame index, depth, mask and effective fusion parameters. Qualification binds the capture and calibration to the independently enumerated source cameras, checks source/holdout frame times, then regenerates exact atlas and view-count bytes and contribution metadata. Two to eight distinct cameras must each contribute visible texels. The sequence container remains v1 but identifies per-frame v2 receipts; older texture receipts cannot qualify without regeneration. Independent texture reference rows now require an explicit `frameIndex`.
+
+Executed with the pinned core CPU dependencies: **50 native tests discovered, 48 passed, 2 optional Grace integration tests skipped** because this workspace did not supply the pinned Grace source checkout. This includes 20 qualification tests. New regressions cover an empty/single/duplicate/excess view list, a noncontributing camera, rehashed edits to the atlas/counts/geometry/depth/mask, calibration/capture substitution, wrong timestamps despite identical image hashes, legacy-v1 rejection, and a real two-frame GLB sequence whose nested receipts qualify through replay. The fixture uses authored calibration, geometry and annotations; actual codecs, native texture fusion and exact spatial/texture reproduction execute. No new field/model-service qualification is claimed.
+
 ## Primary implementation references
 
 - [Meta SAM 2.1 implementation and checkpoints](https://github.com/facebookresearch/sam2)

@@ -267,6 +267,13 @@ export const chapters = [
         target: '/world/splat.html#gaussian-material-review',
       },
       {
+        slug: 'appearance-repair',
+        label: 'Repair a view from captured evidence',
+        detail: 'Compare a render with registered RGB-D source views. Review supported colours, conflicting observations and areas without evidence.',
+        access: 'Authored example · local',
+        target: '/world/splat.html#appearance-repair',
+      },
+      {
         label: 'Try a preview lamp',
         detail: 'Move a pool of light around a Gaussian scene. The lamp changes the preview on your screen.',
         access: 'Preview · Has an example',

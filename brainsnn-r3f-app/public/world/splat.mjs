@@ -9,11 +9,13 @@ import {mountReconstructedViews} from './reconstructed-views-ui.mjs';
 import {mountSplatLamp} from './splat-lamp.mjs';
 import {mountGaussianMaterialReview} from './gaussian-material-ui.mjs';
 import {makeAuthoredGaussianMaterials} from './gaussian-material-data.mjs';
+import {mountAppearanceRepair} from './appearance-repair-ui.mjs';
+import {makeAppearanceRepairExample} from './appearance-repair-example.mjs';
 
 const $ = id => document.getElementById(id);
 const status = message => { $('viewer-status').textContent = message; };
 let viewer = null, meshViewer = null, meshPromise = null, epoch = 0, currentKind = 'points', disposed = false;
-let surfaceReport = null, meshSource = null, lamp = null, materials = null, lampActive = false, materialActive = false;
+let surfaceReport = null, meshSource = null, meshAppearance = null, lamp = null, materials = null, appearance = null, lampActive = false, materialActive = false;
 const sensorViews = mountReconstructedViews($('surface-panel'));
 let displayFlipped = false;
 let baseAppearance = null, objectCount = 0, objectInteraction = false, variantEpoch = 0, stagedVariant = null, tourKey = null;
@@ -39,6 +41,7 @@ function rawTour() {
 }
 function displayAppearance(points, kind, view) {
   materials?.clear('The displayed appearance changed. Reopen matching materials on the original asset.');
+  appearance?.clear('The displayed asset changed. Restore the original asset and reopen its matching appearance input.');
   viewer.setPoints(points, {kind});
   lamp?.setAsset(kind);
   if (view) viewer.setView(view);
@@ -46,7 +49,7 @@ function displayAppearance(points, kind, view) {
 function showOriginalAppearance() {
   if (!baseAppearance) return;
   displayAppearance(displayedPoints(baseAppearance.parsed), baseAppearance.parsed.kind, viewer.getView());
-  if(!displayFlipped&&!objectCount&&!objectInteraction)materials?.setSource(baseAppearance);
+  if(!displayFlipped&&!objectCount&&!objectInteraction){materials?.setSource(baseAppearance);appearance?.setSource(baseAppearance);}
 }
 function portableDestination() {
   if (!baseAppearance) return null;
@@ -101,13 +104,15 @@ const objectify = mountObjectify({ root: $('objectify-panel'), getViewer: () => 
     if (stagedVariant && !objectCount) {
       showOriginalAppearance();
     }
+    appearance?.clear('Object selection changed. Clear selection and restore the original asset before reopening the appearance input.');
     portable.cancel();
     variantEpoch++; stagedVariant = null; objectInteraction = active; bindTour(null); rawTour();
-    if(!active&&!objectCount&&!displayFlipped)materials?.setSource(baseAppearance);
+    if(!active&&!objectCount&&!displayFlipped){materials?.setSource(baseAppearance);appearance?.setSource(baseAppearance);}
   },
   onDisplayChange({points, kind, changed, revision, objectCount: count = 0}) {
     if (!baseAppearance || disposed) return;
     materials?.clear('Object edits changed the displayed asset. Restore the original asset before reopening materials.');
+    appearance?.clear('Object edits changed the displayed asset. Restore the original asset before reopening the appearance input.');
     portable.cancel();
     variantEpoch++; stagedVariant = null; objectCount = count; bindTour(null);
     const view = viewer.getView();
@@ -116,7 +121,7 @@ const objectify = mountObjectify({ root: $('objectify-panel'), getViewer: () => 
     $('flip').disabled = objectCount > 0;
     $('room-switch-help').hidden = objectCount === 0;
     rawTour();
-    if(!changed&&!count&&!objectInteraction&&!displayFlipped)materials?.setSource(baseAppearance);
+    if(!changed&&!count&&!objectInteraction&&!displayFlipped){materials?.setSource(baseAppearance);appearance?.setSource(baseAppearance);}
   },
   onStage({buffer, name, receipt}) {
     return stageAppearance({buffer, name, artifact:receipt.variantArtifact});
@@ -129,6 +134,7 @@ function clearAppearance() {
   portable.setDestination(null);
   lamp?.clear();
   materials?.clear();
+  appearance?.clear('The source asset changed. Open a matching appearance input for the new asset.');
   objectify.clear(); cameraHint();
 }
 function displayedPoints(parsed) {
@@ -154,7 +160,7 @@ async function sourceFor(file, buffer) {
 }
 function clearInspection() {
   sensorViews.setSource(null);
-  surfaceReport=null; meshSource=null; $('surface-mode').value='original'; $('stripe-frequency').value='18';
+  surfaceReport=null; meshSource=null; meshAppearance=null; $('surface-mode').value='original'; $('stripe-frequency').value='18';
   $('surface-panel').hidden=true; $('surface-download').disabled=true;
   $('surface-status').textContent='Inspect the original mesh locally. No geometry is smoothed or repaired.';
 }
@@ -164,6 +170,7 @@ try {
     onPlacementStart: () => objectify.cancelSelectionTool()});
   materials = mountGaussianMaterialReview({root:$('gaussian-material-review'),getViewer:()=>viewer,onExample:openMaterialExample,
     onActiveChange(active){materialActive=active;if(active){const toggle=document.querySelector('[data-lamp-enabled]');if(toggle?.checked){toggle.checked=false;toggle.dispatchEvent(new Event('change'));}}syncCaptureBlock();}});
+  appearance = mountAppearanceRepair({root:$('appearance-repair'),onExample:openAppearanceExample});
 }
 catch (error) { status(error.message); $('asset').disabled = true; }
 
@@ -189,16 +196,18 @@ async function openAsset(file, origin = 'unknown') {
       if (token !== epoch) return;
       const parsed = await meshViewer.setFile(file);
       if (token !== epoch) return;
-      const source=await sourceFor(file);
+      const buffer=await file.arrayBuffer();
+      const source=await sourceFor(file,buffer);
       if (token !== epoch) return;
       meshSource=source; sensorViews.setSource(source);
+      meshAppearance={source,file,buffer,origin};appearance?.setSource(meshAppearance);
       bindTour(source, 'identity', 'bbox-min-origin', parsed.sourceTranslation, origin);
       $('surface-panel').hidden=false;
       loaded(true);
       $('viewer-help').textContent = 'Drag to orbit · pinch or scroll to zoom · two-finger drag or right-drag to pan · Reset view or 0 to frame the asset.';
       const detail = origin === 'authored' ? 'Authored model dimensions. Physical fit requires a site check.' : 'Scale unverified; no collision geometry.';
       status(`${file.name} · GLB visual mesh · ${parsed.vertices.toLocaleString()} vertices. ${detail}`);
-      return;
+      return meshAppearance;
     }
     show('points');
     const buffer = await file.arrayBuffer();
@@ -212,11 +221,12 @@ async function openAsset(file, origin = 'unknown') {
     if (token !== epoch) return;
     portable.setDestination(portableDestination());
     materials?.setSource(baseAppearance);
+    appearance?.setSource(baseAppearance);
     $('portable-object-panel').hidden = false;
     loaded(true);
     $('viewer-help').textContent = 'Drag to orbit · pinch or scroll to zoom · two-finger drag or Shift-drag to pan · WASD / arrow keys to move, + / − to zoom, 0 to reset.';
     if (origin === 'authored') {
-      status(file.name === 'authored-material-room.ply' ? 'Material room ready. Its surface normals, albedo and material values are authored examples.' : file.name === 'authored-reading-room.ply'
+      status(file.name === 'authored-appearance-room.ply' ? 'Appearance example ready. The camera observations and degraded target are authored examples.' : file.name === 'authored-material-room.ply' ? 'Material room ready. Its surface normals, albedo and material values are authored examples.' : file.name === 'authored-reading-room.ply'
         ? 'Reading room ready. Choose Tap an object, then tap the coral chair.'
         : 'Empty studio ready. Open Place an object from another scan to bring something in.');
       return baseAppearance;
@@ -235,6 +245,16 @@ async function openMaterialExample(){
   if(!opened||opened!==baseAppearance||disposed||displayFlipped)return;
   viewer.reset();
   await materials.openBytes(example.sidecarBytes,opened);
+}
+async function openAppearanceExample(){
+  const token=++epoch;bindTour(null);clearAppearance();loaded(false);viewer?.clear();meshViewer?.clear();clearInspection();$('asset').value='';
+  status('Preparing the authored appearance example…');
+  const example=await makeAppearanceRepairExample();
+  if(token!==epoch||disposed)return;
+  const opened=await openAsset(new File([example.sourceBytes],example.sourceName,{type:'application/octet-stream'}),'authored');
+  if(!opened||disposed||displayFlipped||opened!==(currentKind==='mesh'?meshAppearance:baseAppearance))return;
+  (currentKind==='mesh'?meshViewer:viewer).reset();
+  if(await appearance.openBytes(example.inputBytes,opened))await appearance.run();
 }
 $('asset').onchange = () => openAsset($('asset').files[0]);
 if (viewer) mountScanExamples({openAsset, input:$('asset')});
@@ -275,12 +295,13 @@ $('frame').onclick = () => { tour.cancel(); (currentKind === 'mesh' ? meshViewer
 $('flip').onclick = async () => {
   if (objectCount) { status('Reset object edits before changing the display axis.'); return; }
   displayFlipped = !displayFlipped;
-  if (currentKind === 'mesh') { tour.invalidate(displayFlipped ? 'flip-y-z' : 'identity'); meshViewer?.flip(); return; }
+  appearance?.clear('The display orientation changed. Restore the original orientation and reopen the matching appearance input.');
+  if (currentKind === 'mesh') { tour.invalidate(displayFlipped ? 'flip-y-z' : 'identity'); meshViewer?.flip(); if(!displayFlipped&&meshAppearance)appearance?.setSource(meshAppearance);return; }
   if (!baseAppearance) return;
   const token = ++epoch; variantEpoch++; stagedVariant = null; objectInteraction = false; bindTour(null); loaded(false);
   displayAppearance(displayedPoints(baseAppearance.parsed), baseAppearance.parsed.kind);
   portable.setDestination(portableDestination());
-  try { await openObjectify(token); if (token === epoch) {loaded(true);if(!displayFlipped)materials?.setSource(baseAppearance);} }
+  try { await openObjectify(token); if (token === epoch) {loaded(true);if(!displayFlipped){materials?.setSource(baseAppearance);appearance?.setSource(baseAppearance);}} }
   catch (error) { if (token === epoch) status(`Object workshop could not open this orientation: ${error.message}`); }
 };
 $('point-size').oninput = () => { tour.cancel(); viewer?.setSize(Number($('point-size').value)); };
@@ -305,8 +326,8 @@ $('surface-download').onclick=()=>{
   const link=document.createElement('a');link.href=url;link.download='surface-inspection.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('remove').onclick = () => { epoch++; portable.clear(); bindTour(null); clearAppearance(); viewer?.clear(); meshViewer?.clear(); clearInspection(); $('asset').value = ''; loaded(false); status('Asset cleared from this viewer.'); };
-window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); materials?.suspend(); });
-window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
+window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); materials?.suspend(); appearance?.suspend(); });
+window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); appearance?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 // The empty viewer offers the same practice room as the button above it.

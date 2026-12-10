@@ -1,0 +1,26 @@
+#appearance-repair{margin:1.5rem 0;padding:1.1rem;border:1px solid rgba(154,176,220,.25);border-radius:14px;background:rgba(15,22,37,.68);min-width:0;scroll-margin-top:5rem}
+#appearance-repair h3{margin-top:0}
+#appearance-repair .appearance-actions{display:flex;gap:.65rem;flex-wrap:wrap;margin:.9rem 0}
+#appearance-repair button{min-height:44px;white-space:normal}
+#appearance-repair .appearance-input{max-width:54rem}
+#appearance-repair .appearance-input label{display:flex;gap:.45rem;flex-direction:column;font-weight:600}
+#appearance-repair input[type=file]{max-width:100%;width:100%;box-sizing:border-box}
+#appearance-repair .appearance-source{font-size:.82rem;overflow-wrap:anywhere;color:#b7c8e5}
+#appearance-repair .appearance-provenance{font-size:.9rem;color:#c1d0e8;overflow-wrap:anywhere}
+#appearance-repair .appearance-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:1rem 0}
+#appearance-repair .appearance-metrics>div{display:flex;flex-direction:column;padding:.75rem;border-radius:9px;background:#111c31;gap:.4rem}
+#appearance-repair .appearance-metrics span{font-size:.8rem;color:#b8c8e4}
+#appearance-repair .appearance-metrics strong{font-size:1.3rem;color:#e2f7ff}
+#appearance-repair .appearance-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;align-items:start}
+#appearance-repair figure{margin:0;padding:.7rem;min-width:0;border:1px solid #31415f;border-radius:10px;background:#0b1221}
+#appearance-repair figcaption{display:flex;flex-direction:column;gap:.35rem;min-height:6.5rem;margin-bottom:.6rem}
+#appearance-repair figcaption strong{font-size:1rem;color:#f1f7ff}
+#appearance-repair figcaption span{font-size:.8rem;line-height:1.45;color:#becde6}
+#appearance-repair canvas{width:100%;height:auto;display:block;background:#1b212f;image-rendering:pixelated;aspect-ratio:auto;border-radius:4px}
+#appearance-repair .appearance-warning,#appearance-repair .appearance-limit{font-size:.86rem;line-height:1.6;color:#c4d1e7}
+#appearance-repair .appearance-error{color:#ffb2b8}
+#appearance-repair .appearance-binding{margin-top:1rem;min-width:0}
+#appearance-repair pre{max-height:24rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;padding:.8rem;background:#070d19;border-radius:8px}
+#appearance-repair [hidden]{display:none!important}
+@media(max-width:900px){#appearance-repair .appearance-images{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#appearance-repair{padding:.8rem}#appearance-repair .appearance-images{grid-template-columns:minmax(0,1fr)}#appearance-repair .appearance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#appearance-repair .appearance-actions>button{flex:1 1 11rem}#appearance-repair figcaption{min-height:0}#appearance-repair canvas{max-height:26rem;object-fit:contain}}
