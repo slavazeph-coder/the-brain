@@ -1,0 +1,216 @@
+{
+  "schema": "brainsnn.dimensional-inspection-manifest.v1",
+  "source": {
+    "path": "cloud.json",
+    "sha256": "efc493859287a6f6181085edf5b79d22b79b0531b95a42dd8fbb70405976209c",
+    "units": "m",
+    "coordinateFrame": "right-handed-y-up",
+    "registered": true,
+    "inputUpAxis": "y",
+    "metresPerUnit": 1,
+    "evidenceBasis": "authored-regression-fixture"
+  },
+  "reference": {
+    "id": "authored-mechanical-reference",
+    "revision": "1",
+    "path": "reference.json",
+    "sha256": "d8c567e9d777bcfbc476438a8129c805f2972ca9eeae591623f83ee435b6311a",
+    "frozen": true
+  },
+  "features": [
+    {
+      "id": "bore-a",
+      "kind": "cylinder",
+      "roi": {
+        "min": [
+          -0.44,
+          -0.01,
+          0.06
+        ],
+        "max": [
+          -0.26,
+          0.14,
+          0.24
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001,
+        "minCoverageDegrees": 270,
+        "minAxialSpanMetres": 0.08
+      }
+    },
+    {
+      "id": "bore-b",
+      "kind": "cylinder",
+      "roi": {
+        "min": [
+          0.26,
+          -0.01,
+          0.06
+        ],
+        "max": [
+          0.44,
+          0.14,
+          0.24
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001,
+        "minCoverageDegrees": 270,
+        "minAxialSpanMetres": 0.08
+      }
+    },
+    {
+      "id": "circle-a",
+      "kind": "circle",
+      "roi": {
+        "min": [
+          -0.44,
+          0.345,
+          0.06
+        ],
+        "max": [
+          -0.26,
+          0.355,
+          0.24
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001,
+        "minCoverageDegrees": 270
+      }
+    },
+    {
+      "id": "circle-b",
+      "kind": "circle",
+      "roi": {
+        "min": [
+          0.26,
+          0.345,
+          0.06
+        ],
+        "max": [
+          0.44,
+          0.355,
+          0.24
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001,
+        "minCoverageDegrees": 270
+      }
+    },
+    {
+      "id": "face-a",
+      "kind": "plane",
+      "roi": {
+        "min": [
+          -0.36,
+          -0.205,
+          -0.21
+        ],
+        "max": [
+          0.36,
+          -0.195,
+          0.21
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001
+      }
+    },
+    {
+      "id": "face-b",
+      "kind": "plane",
+      "roi": {
+        "min": [
+          -0.36,
+          -0.055,
+          -0.21
+        ],
+        "max": [
+          0.36,
+          -0.045,
+          0.21
+        ]
+      },
+      "settings": {
+        "maxRmsResidualMetres": 0.0005,
+        "maxP95ResidualMetres": 0.001
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "id": "circle-diameter",
+      "kind": "diameter",
+      "features": [
+        "circle-a"
+      ],
+      "nominal": 0.15,
+      "tolerance": {
+        "lower": -0.001,
+        "upper": 0.001
+      },
+      "uncertainty": {
+        "expanded": 0.0002,
+        "coverageFactor": 2,
+        "basis": "Authored example value; not a calibrated sensor uncertainty"
+      }
+    },
+    {
+      "id": "center-spacing",
+      "kind": "center-distance",
+      "features": [
+        "circle-a",
+        "circle-b"
+      ],
+      "nominal": 0.7,
+      "tolerance": {
+        "lower": -0.001,
+        "upper": 0.001
+      },
+      "uncertainty": {
+        "expanded": 0.0002,
+        "coverageFactor": 2,
+        "basis": "Authored example value; not a calibrated sensor uncertainty"
+      }
+    },
+    {
+      "id": "axis-alignment",
+      "kind": "axis-angle",
+      "features": [
+        "bore-a",
+        "bore-b"
+      ],
+      "nominal": 0,
+      "tolerance": {
+        "lower": -1,
+        "upper": 1
+      },
+      "uncertainty": {
+        "expanded": 0.05,
+        "coverageFactor": 2,
+        "basis": "Authored example value; not a calibrated sensor uncertainty"
+      }
+    },
+    {
+      "id": "face-separation",
+      "kind": "plane-separation",
+      "features": [
+        "face-a",
+        "face-b"
+      ],
+      "nominal": 0.15,
+      "tolerance": {
+        "lower": -0.001,
+        "upper": 0.001
+      }
+    }
+  ]
+}

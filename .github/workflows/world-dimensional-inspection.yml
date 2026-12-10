@@ -1,0 +1,89 @@
+name: World dimensional inspection
+
+on:
+  pull_request:
+    paths:
+      - 'robotics/world_worker/dimensional_inspection.py'
+      - 'robotics/world_worker/survey_cloud.py'
+      - 'scripts/world-dimensional-inspection/**'
+      - 'scripts/world-agent-recon-arena/**'
+      - 'scripts/requirements-dimensional-inspection.txt'
+      - 'brainsnn-r3f-app/public/world/dimensional-inspection*'
+      - 'brainsnn-r3f-app/public/world/survey-review*'
+      - 'brainsnn-r3f-app/public/world/survey-geometry.mjs'
+      - 'tests/world/survey-geometry.test.mjs'
+      - 'brainsnn-r3f-app/public/world/examples/dimensional-inspection/**'
+      - 'tests/world/*dimensional*'
+      - 'tests/world/test_agent_recon_arena.py'
+      - '.github/workflows/world-dimensional-inspection.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'robotics/world_worker/dimensional_inspection.py'
+      - 'robotics/world_worker/survey_cloud.py'
+      - 'scripts/world-dimensional-inspection/**'
+      - 'scripts/world-agent-recon-arena/**'
+      - 'scripts/requirements-dimensional-inspection.txt'
+      - 'brainsnn-r3f-app/public/world/dimensional-inspection*'
+      - 'brainsnn-r3f-app/public/world/survey-review*'
+      - 'brainsnn-r3f-app/public/world/survey-geometry.mjs'
+      - 'tests/world/survey-geometry.test.mjs'
+      - 'brainsnn-r3f-app/public/world/examples/dimensional-inspection/**'
+      - 'tests/world/*dimensional*'
+      - 'tests/world/test_agent_recon_arena.py'
+      - '.github/workflows/world-dimensional-inspection.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dimensional-inspection-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-and-receipt-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-dimensional-inspection.txt pytest==9.1.1
+      - name: Fit original scan regions, reject invalid evidence and validate benchmark preparation
+        run: python -m pytest tests/world/test_dimensional_inspection.py tests/world/test_agent_recon_arena.py -q
+      - name: Validate receipt bindings and preserve existing survey contracts
+        run: node --test tests/world/dimensional-inspection.test.mjs tests/world/survey-geometry.test.mjs tests/world/dimension-review.test.mjs tests/world/offline-reconstruction-audit.test.mjs
+      - name: Execute the authored inspection through the real native CLI
+        run: python scripts/world-dimensional-inspection/make_example.py --out "$RUNNER_TEMP/dimensional-example"
+
+  desktop-and-phone:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 15
+    env:
+      WORLD_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-dimensional-inspection.txt playwright==1.64.0
+      - name: Prepare, import and replay actual native reports on desktop and phone
+        run: python tests/world/dimensional_inspection_browser_smoke.py
+      - name: Retain screenshots and qualification scope
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dimensional-inspection-desktop-phone
+          path: output/playwright/world/dimensional-inspection/
+          if-no-files-found: warn
+          retention-days: 7

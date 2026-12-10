@@ -2,7 +2,7 @@
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Survey review | BrainSNN World Builder</title>
-  <link rel="stylesheet" href="./survey-review.css"><link rel="stylesheet" href="/brand/brand.css">
+  <link rel="stylesheet" href="./survey-review.css"><link rel="stylesheet" href="./dimensional-inspection.css"><link rel="stylesheet" href="/brand/brand.css">
   <script type="module" src="./survey-review-ui.mjs"></script>
 <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
 </head><body><main>
@@ -14,7 +14,7 @@
       <label>PLY source units<select id="survey-units"><option value="">Choose units</option><option value="1">Metres</option><option value=".001">Millimetres</option><option value=".01">Centimetres</option><option value=".3048">Feet</option><option value=".0254">Inches</option></select></label>
       <label>PLY up axis<select id="survey-up"><option value="">Choose axis</option><option value="y">Y up</option><option value="z">Z up</option></select></label>
     </div>
-    <div class="row"><button id="survey-open" disabled>Open selected cloud</button><button id="survey-example" type="button" class="secondary">Try the authored room</button><button id="survey-semantic-example" class="secondary">Try the labeled RGB-D capture</button></div>
+    <div class="row"><button id="survey-open" disabled>Open selected cloud</button><button id="survey-example" type="button" class="secondary">Try the authored room</button><button id="survey-semantic-example" class="secondary">Try the labeled RGB-D capture</button><button id="survey-inspection-example" type="button" class="secondary">Try the authored inspection</button><button id="survey-inspection-download" type="button" class="secondary" hidden>Download inspection example</button></div>
     <p class="hint">Metric JSON uses its declared scale. For observed-points.ply from BrainSNN’s registered mesh worker, choose metres and Y up. Its optical depth is model-estimated. PLY files retain up to 100,000 source vertices, with original vertex IDs recorded.</p>
   </section>
   <p id="survey-status" role="status" aria-live="polite">Choose a cloud to begin.</p>
@@ -64,6 +64,7 @@
       <button id="survey-support">Check floor support</button>
       <figure id="survey-support-figure" hidden><canvas id="survey-support-canvas" aria-label="Floor support grid"></canvas><figcaption id="survey-support-summary" aria-live="polite"></figcaption></figure><button id="survey-support-export" class="secondary" hidden>Download floor support map (.zip)</button>
     </section></div>
+    <section id="survey-dimensional-inspection" aria-label="Dimensional inspection"></section>
     <section id="survey-denoise"></section>
     <section><h2>Review record</h2><p class="hint">Includes original-file and ordered-point hashes, picked coordinates, section placement and floor-support counts. Scan scale and physical accuracy require independent checks.</p><button id="survey-json" class="secondary">Download review JSON</button></section>
   </div>

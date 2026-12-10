@@ -1,0 +1,11 @@
+{
+  "id": "authored-mechanical-reference",
+  "revision": "1",
+  "origin": "authored-software-fixture",
+  "physicalReference": false,
+  "description": "Two 150 mm bores, two 150 mm circles and parallel planes. Bore B is intentionally tilted by 2 degrees.",
+  "diameterMetres": 0.15,
+  "centerDistanceMetres": 0.7,
+  "nominalAxisAngleDegrees": 0,
+  "faceSeparationMetres": 0.15
+}

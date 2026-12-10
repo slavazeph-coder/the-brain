@@ -1,0 +1,33 @@
+.dimensional-inspection {overflow-wrap:anywhere}
+.dimensional-inspection h4 {font-size:1rem;margin:0 0 .65rem;color:var(--ink,#f2f6fc)}
+.dimensional-inspection .inspection-boundary {font-size:.92rem;border-left:3px solid var(--accent,#78e2c4);padding:.4rem .8rem;max-width:92ch}
+.dimensional-inspection details {border-top:1px solid var(--border,#39485a);padding:.85rem 0;margin:0}
+.dimensional-inspection summary {font-size:1rem;font-weight:650;margin-bottom:.8rem}
+.dimensional-inspection .inspection-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:.8rem 0}
+.dimensional-inspection .inspection-bounds {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:.8rem 0}
+.dimensional-inspection .inspection-bounds fieldset {border:1px solid var(--border,#39485a);border-radius:6px;padding:.65rem;display:grid;gap:.6rem}
+.dimensional-inspection .inspection-bounds legend {font-size:.9rem;padding:0 .25rem}
+.dimensional-inspection .inspection-actions {display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;margin:.85rem 0}
+.dimensional-inspection .inspection-actions label {flex:1 1 220px}
+.dimensional-inspection label.inspection-check {flex-direction:row;align-items:flex-start;gap:.6rem;margin:.85rem 0;color:var(--ink,#f2f6fc)}
+.dimensional-inspection .inspection-check input {min-width:20px;min-height:20px;width:20px;margin-top:.15rem;flex:0 0 20px}
+.dimensional-inspection label>input[type=file] {max-width:44rem}
+.dimensional-inspection button {min-height:44px;white-space:normal}
+.dimensional-inspection input,.dimensional-inspection select,.dimensional-inspection textarea {min-height:44px;min-width:0}
+.dimensional-inspection textarea {font:inherit;width:100%;color:var(--ink,#f2f6fc);background:#101a27;border:1px solid var(--border,#39485a);border-radius:6px;padding:.65rem;resize:vertical}
+.dimensional-inspection .inspection-list {list-style:none;margin:.8rem 0;padding:0}
+.dimensional-inspection .inspection-list li {padding:.75rem;border:1px solid var(--border,#39485a);border-radius:6px;margin:.6rem 0;background:#101a27}
+.dimensional-inspection .inspection-list li button {margin:.3rem .6rem 0 0}
+.dimensional-inspection [data-inspection-status] {color:var(--accent,#78e2c4);min-height:1.6em;padding:.65rem 0}
+.dimensional-inspection .inspection-results {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:.8rem 0 1.2rem}
+.dimensional-inspection article {min-width:0;border:1px solid var(--border,#39485a);border-radius:8px;padding:1rem;background:#101a27}
+.dimensional-inspection article[data-status=pass] {border-left:3px solid #78e2c4}
+.dimensional-inspection article[data-status=fail] {border-left:3px solid #ff9e96}
+.dimensional-inspection article[data-status=indeterminate] {border-left:3px solid #f4ce87}
+.dimensional-inspection dl {display:grid;grid-template-columns:minmax(8rem,.8fr) minmax(0,1.2fr);gap:.4rem .8rem;margin:0;font-size:.9rem}
+.dimensional-inspection dt {color:var(--muted,#aebdce)}
+.dimensional-inspection dd {margin:0;white-space:pre-wrap}
+.dimensional-inspection .inspection-summary {padding:1rem;border:1px solid var(--border,#39485a);border-radius:6px;margin:.9rem 0 1.2rem}
+.dimensional-inspection pre {max-height:25rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101a27;padding:.8rem;border-radius:6px}
+@media(max-width:700px) {.dimensional-inspection .inspection-results {grid-template-columns:1fr}.dimensional-inspection .inspection-bounds {gap:.45rem}.dimensional-inspection .inspection-bounds fieldset {padding:.4rem}}
+@media(max-width:460px) {.dimensional-inspection .inspection-fields {grid-template-columns:1fr}.dimensional-inspection .inspection-bounds {grid-template-columns:1fr}.dimensional-inspection .inspection-bounds fieldset {grid-template-columns:1fr 1fr;gap:.6rem}.dimensional-inspection dl {grid-template-columns:1fr;gap:.15rem}.dimensional-inspection dd {margin-bottom:.5rem}.dimensional-inspection .inspection-actions button {width:100%}.dimensional-inspection article {padding:.75rem}}

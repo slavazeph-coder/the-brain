@@ -1,0 +1,10 @@
+# CPU geometry and original scanner-format readers; no learned model downloads.
+numpy==2.3.5
+scipy==1.17.0
+laspy==2.6.1
+lazrs==0.7.0
+pye57==0.4.19
+pyquaternion==0.9.9
+# Reuses BrainSNN's existing self-contained GLB inspection for benchmark bundles.
+trimesh==4.9.0
+Pillow==13.0.0
