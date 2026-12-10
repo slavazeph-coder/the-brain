@@ -75,6 +75,43 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Parse every Python browser test before long-running checks
         run: python3 -m compileall -q tests/world
+  construction-planning:
+    # Exercise the actual schedule workspace and IFC readback before the long
+    # complete suite finishes. Both jobs remain part of this required workflow.
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 20
+    env:
+      WORLD_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Install pinned browser and IFC validation runtimes
+        run: python -m pip install playwright==1.64.0 ifcopenshell==0.9.0 numpy==2.2.6 pytest==9.1.1 Pillow==13.0.0
+      - name: Require scheduling, evidence, quantity and resource contracts
+        run: node --test tests/world/work-schedule*.test.mjs
+      - name: Reopen planned IFC with original geometry and role assignments
+        run: python -m pytest -q tests/world/test_work_schedule_ifc.py
+      - name: Build the production workspace
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Exercise planning forms and saved scenarios on desktop and phone
+        timeout-minutes: 6
+        run: python tests/world/work_schedule_plan_browser_smoke.py
+      - name: Retain construction planning browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: construction-planning-browser
+          path: output/playwright/world/work-schedule-plan/
+          if-no-files-found: warn
+          retention-days: 7
   movement-video-readiness:
     # Keep real decoder/inference feedback independent of the long serial
     # workspace suite. The complete production browser gate still runs below.

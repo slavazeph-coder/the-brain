@@ -1,4 +1,5 @@
 import {mountSiteCamera} from './site-camera-ui.mjs';
+import {mountWorkSchedulePlan} from './work-schedule-plan-ui.mjs';
 import {MAX_SCHEDULE_BYTES, SCHEDULE_HEADER, isScheduleDate, parseScheduleCsv} from './work-schedule.mjs';
 import {MAX_REPLAY_BYTES, appendScheduleEvent, evaluateSchedule, exportScheduleReplay, exportScheduleTransitions, importScheduleReplay} from './work-schedule-events.mjs';
 
@@ -53,7 +54,7 @@ function planSvg(parts, frame) {
   return `<svg class="ws-map" viewBox="0 0 ${width} ${height}" role="group" aria-label="Work areas in plan view">${shapes.join('')}</svg>`;
 }
 
-export function mountWorkSchedule({host, review, displayParts = review.parts, onFocus = () => {}, onSelect = () => {}, onStatuses = () => {}, isCurrent = () => true, download, exampleCsv, cameraMode = false}) {
+export function mountWorkSchedule({host, review, displayParts = review.parts, onFocus = () => {}, onSelect = () => {}, onStatuses = () => {}, onPhase = () => {}, isCurrent = () => true, download, exampleCsv, cameraMode = false}) {
   const root = typed('section');
   root.className = 'work-schedule';
   root.dataset.workSchedule = '';
@@ -67,7 +68,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
   const stop = new AbortController();
   const listen = (target,type,callback) => target.addEventListener(type,callback,{signal:stop.signal});
   let baseline = null, example = null, events = [], rows = [], cursor, step = 0;
-  let activeId = null, componentId = null, fileEpoch = 0, saveRevision = 0, dirty = false, pending = null;
+  let activeId = null, componentId = null, fileEpoch = 0, saveRevision = 0, dirty = false, planningDirty = false, pending = null;
   let linked = new Map(), byId = new Map(), byState = new Map(), mapNodes = new Map();
   let transitionRangeEdited = false;
   let closeCamera, cameraDraft = null;
@@ -82,13 +83,14 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
 
   root.innerHTML = `<header class="ws-header"><div><h3>Work schedule</h3><p>Find the work that depends on a location and inspect what happens when it closes.</p></div></header>
     <div class="ws-files"><label>Import planner CSV<input type="file" accept=".csv,text/csv" data-ws-input="csv"></label>
-    <label>Open saved replay<input type="file" accept=".json,application/json" data-ws-input="replay"></label>
+    <label>Open journal replay<input type="file" accept=".json,application/json" data-ws-input="replay"></label>
     ${button('template','Download CSV template')}</div>
     <details class="ws-help"><summary>CSV columns and component IDs</summary><p>Use one row per activity and dates in YYYY-MM-DD format. Separate multiple predecessor or component IDs with a vertical bar (|). Every activity needs a work area and at least one component from this scene.</p><code>${SCHEDULE_HEADER}</code>
     <label>Component IDs for this scene<select data-ws-inventory>${review.parts.map(p => option(p.componentId, p.label + ' · ' + p.sourceName)).join('')}</select></label>
     <output class="ws-id" data-ws-component-id></output>${button('inventory','Download component IDs (CSV)')}</details>
     <p class="ws-message" data-ws-message role="status" aria-live="polite">Choose a schedule to begin. The template includes editable starter activities linked to this scene.</p>
     <div class="ws-pending" data-ws-pending hidden>Replace this schedule and its unexported changes? ${button('replace','Replace schedule')} ${button('cancel-replace','Keep this schedule')}</div>
+    <div data-ws-planning></div>
     <div class="ws-body" data-ws-body hidden>
       <div class="ws-toolbar"><label>Review time (UTC)<input data-ws-input="cursor" type="datetime-local" step="0.001"></label>
       <div class="ws-step">${button('previous','Previous step')}<output data-ws-position></output>${button('next','Next step')}</div></div>
@@ -110,7 +112,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
       <details class="ws-transitions"><summary>Export status changes</summary><p>Choose the UTC dates for a report of changes by activity, crew and equipment.</p>
       <div class="ws-grid">${formLabel('From date', fieldInput('from','date','required'))}${formLabel('Through date', fieldInput('through','date','required'))}</div>
       ${button('transitions','Download transitions JSON')}</details>
-      <div class="ws-footer">${button('export','Export replay JSON')}<p>Includes the frozen baseline, dated events and model identity. Export to resume this local session.</p></div>
+      <div class="ws-footer">${button('export','Export journal replay JSON')}<p>Stores the frozen baseline, dated events and model identity. Use “Save planning replay” above to also keep component roles, resources, quantities and alternatives.</p></div>
     </div>`;
   if (cameraMode) q('[data-ws-body]').prepend(q('[data-ws-camera]'));
   q('[data-ws-component-id]').textContent = q('[data-ws-inventory]').value;
@@ -121,9 +123,33 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
   const exampleTime = '2026-12-01T09:00:00.000Z';
   const sampleMatches = () => example && JSON.stringify(baseline) === JSON.stringify(example);
   const sampleDoor = () => byId.get('delivery')?.componentIds.find(id => inventory.get(id)?.kind === 'opening');
+  const planning = mountWorkSchedulePlan({
+    host:q('[data-ws-planning]'),review,isCurrent:current,getRevision:()=>saveRevision,download,onPhase,
+    beginImport:()=>++fileEpoch,isImportCurrent:epoch=>epoch===fileEpoch,
+    onSelectActivity:selectActivity,
+    onChange:()=>{saveRevision++;dirty=true;planningDirty=true;pending=null;q('[data-ws-pending]').hidden=true;},
+    onSaved:()=>{dirty=false;planningDirty=false;},
+    onDate:at=>{cursor=at;step=events.filter(event=>event.at<=at).length;update();},
+    onInstall:(payload,text)=>{
+      ready();
+      if (dirty) {pending={...payload,message:text};q('[data-ws-pending]').hidden=false;status('The planning replay is ready. Replace the current schedule to open it, or export the current session first.');return;}
+      install(payload.baseline,payload.events,false,payload);status(text);
+    },
+    onRecordQuantity:(data,commit)=>{
+      ready();
+      const at=plusMinute(events.length && events.at(-1).at>cursor?events.at(-1).at:cursor);
+      const event={id:newId(),kind:'observe',at,...data};
+      add(event,commit);
+      planningDirty=true;
+      field('kind').value='review';drawFields();field('observationId').value=event.id;
+      field('source').value='';field('reason').value='';q('.ws-events').open=true;
+      status('Quantity report recorded. Review its exact quantity descriptor below before accepting it as field evidence.');
+    },
+  });
 
-  function install(nextBaseline, nextEvents, isSample = false) {
+  function install(nextBaseline, nextEvents, isSample = false, planState = null) {
     ready();
+    fileEpoch++;
     closeCamera?.();
     clearCameraDraft();
     baseline = nextBaseline;
@@ -134,14 +160,15 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
       if (!linked.has(id)) linked.set(id, []);
       linked.get(id).push(a);
     }
-    step = events.length;
+    step = planState?.eventCount ?? events.length;
     const minDate = baseline.activities.map(a => a.start).sort()[0];
-    cursor = events.at(-1)?.at || (isSample || sampleMatches() ? exampleTime : minDate + 'T09:00:00.000Z');
+    cursor = planState?.asOf || events.at(-1)?.at || (isSample || sampleMatches() ? exampleTime : minDate + 'T09:00:00.000Z');
     activeId = baseline.activities[0].id;
     const activity = byId.get(activeId);
     componentId = activity.componentIds[0];
     saveRevision++;
     dirty = false;
+    planningDirty = false;
     transitionRangeEdited = false;
     pending = null;
     q('[data-ws-pending]').hidden = true;
@@ -151,6 +178,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     field('source').value = '';
     field('reason').value = '';
     q('[data-ws-example]').hidden = !sampleMatches() || !sampleDoor();
+    planning.reset(planState);
     update();
     drawFields();
     onSelect(componentId);
@@ -356,6 +384,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     drawMap();
     if (q('.ws-resources').open) drawResources();
     drawSelection();
+    planning.update({baseline,events,asOf:cursor,step});
   }
 
   function moveStep(next) {
@@ -366,8 +395,10 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
     update();
   }
 
-  function add(event) {
-    events = appendScheduleEvent(baseline, events, event);
+  function add(event, beforeCommit) {
+    const nextEvents = appendScheduleEvent(baseline, events, event);
+    beforeCommit?.(event,nextEvents);
+    events = nextEvents;
     clearCameraDraft();
     cursor = events.at(-1).at;
     step = events.length;
@@ -469,9 +500,9 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
         q('[data-ws-pending]').hidden = true;
         status('Current schedule kept.');
       } else if (key === 'replace' && pending) {
-        const {baseline:newBaseline,events:newEvents} = pending;
-        install(newBaseline,newEvents);
-        status('Replacement schedule opened.');
+        const payload = pending;
+        install(payload.baseline,payload.events,false,payload.plan ? payload : null);
+        status(payload.message || 'Replacement schedule opened.');
       } else if (key === 'template') template();
       else if (key === 'inventory') {
         const lines = review.parts.map(p => [p.componentId,p.label,p.sourceName,p.kind].map(spreadsheetCell).join(','));
@@ -497,7 +528,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
         const payload = await exportScheduleReplay(baseline,events);
         if (!current() || revision !== saveRevision) return;
         download('work-schedule-replay.json',JSON.stringify(payload),'application/json');
-        dirty = false;
+        dirty = planningDirty;
         status('Replay exported with its baseline, event history and scene binding.');
       }
     } catch(error) { status(error.message,true); }
@@ -570,6 +601,7 @@ export function mountWorkSchedule({host, review, displayParts = review.parts, on
   return {
     select: id=>selectComponent(id),
     inspect: id=>selectComponent(id,false,true),
-    dispose() { fileEpoch++; closeCamera?.(); stop.abort(); root.remove(); },
+    clearPhase:()=>planning.clearPhase(),
+    dispose() { fileEpoch++; closeCamera?.(); planning.dispose(); stop.abort(); root.remove(); },
   };
 }

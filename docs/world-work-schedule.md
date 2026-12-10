@@ -2,6 +2,12 @@
 
 Open **Renovation → Check a work schedule** in World Builder, or open `/world/facility.html?schedule=1`. The same schedule controls are available under **Work schedule** in a compiled scene’s Space Workbench.
 
+The integrated [construction planning controls](world-construction-planning.md)
+add dependency critical-path analysis, numeric resource constraints, explicit
+construction/removal roles, quantity accounting, reviewed quantity reports and
+saved scenario comparisons. These inputs remain separate from the immutable
+baseline and existing event journal.
+
 ## Try the doorway rehearsal
 
 1. Choose **Open doorway schedule example**. Select the opening in the plan and choose **Show in 3D**.
@@ -43,7 +49,12 @@ python robotics/scene_compiler/work_schedule_ifc.py \
 
 Use a new output filename. The writer reopens the separate IFC and checks every original entity, the baseline schedule, task dates, finish-to-start dependencies and component assignments. A referenced doorway is an existing element used by the work. This assignment does not say the crew built the doorway. Field reports and scenario changes travel in the journal. For Rhino, the schedule component IDs join to the existing object user strings. There is no native Rhino time simulation in this release.
 
-There is no resource leveling, work-calendar engine, individual worker tracking, live safety interlock, verified site occupancy or robot dispatch. Validate delays and access on a real job with a planner-reviewed schedule and independently recorded site events. This layer supplies no new physical measurements.
+The planning extension provides bounded deterministic resource leveling for
+explicitly entered capacities and task demands. It uses calendar days; there is
+no work-calendar engine, individual worker tracking, live safety interlock,
+verified site occupancy or robot dispatch. Validate delays and access on a real
+job with a planner-reviewed schedule and independently recorded site events.
+This layer supplies no new physical measurements.
 
 ## Check the implementation
 

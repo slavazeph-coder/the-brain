@@ -39,7 +39,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v102-operations/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v103-operations-construction-planning/,'Changes to precache need a new cache version');
   for (const asset of ['operations-model.mjs','operations-simulator.mjs','operations-review.mjs','operations-tools.mjs','operations-worker.mjs','operations-view.mjs','operations-ui.mjs','operations.css']) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
     assert.ok(readFileSync(new URL(asset,root)).length>0);
@@ -98,6 +98,10 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   for(const name of ['robot-capability.mjs','robot-capability-controller.mjs','robot-capability-physics.mjs','robot-capability-ui.mjs','robot-capability.css','robot-frames.mjs','robot-arm.mjs','robot-telemetry.mjs','robot-drive-analysis.mjs','bim-workbench.mjs','bim-workbench-ui.mjs','bim-workbench.css','trade-coordination.mjs','trade-coordination-ui.mjs','trade-coordination-worker.mjs','trade-coordination-export.mjs','trade-coordination.css','trade-design.mjs','trade-design-ui.mjs','trade-design-worker.mjs','depth-sequence.mjs','depth-workbench-ui.mjs','depth-workbench.css']) {
     assert.ok(sw.includes(`'./${name}'`),`${name} is part of the capability and building workbench shell`);
     assert.ok(readFileSync(new URL(name,root)).length>0);
+  }
+  for (const name of ['work-schedule-plan.mjs', 'work-schedule-plan-ui.mjs', 'work-schedule-plan-example.mjs']) {
+    assert.ok(sw.includes(`'./${name}'`), `${name} must reopen with the offline schedule workspace`);
+    assert.ok(readFileSync(new URL(name, root)).length > 0);
   }
 
   for (const name of ['recorded-views.mjs', 'recorded-views-ui.mjs', 'sense-trial.html', 'sense-trial-ui.mjs', 'sense-trial-worker.mjs',

@@ -352,7 +352,7 @@ export const chapters = [
       },
       {
         label: 'Check a work schedule',
-        detail: 'Link crews and activities to your model. Close a doorway and inspect which work waits and why.',
+        detail: 'Link work to your model, find the critical path, check crew capacity and compare construction quantities across saved plans.',
         access: 'Has an example',
         target: '/world/facility.html?schedule=1',
       },

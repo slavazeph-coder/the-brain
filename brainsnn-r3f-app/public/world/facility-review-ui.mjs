@@ -20,7 +20,7 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
   root.innerHTML=`<summary><span>SPACE WORKBENCH</span> Scan to model, in one view <b>↗</b></summary><div class="facility-body"><div class="facility-heading"><div><p class="facility-eyebrow">ONE CAPTURE · LINKED COMPONENTS</p><h3>See the whole space.<br>Inspect one thing.</h3><p>Compare the retained source points with the building model. Focus a component, open a section, or replay how the completed model fits together.</p></div><span class="facility-badge">SOURCE CHECK PENDING</span></div><p class="facility-message" role="status" aria-live="polite">Checking this model against its original point cloud…</p><div class="facility-content" hidden></div></div>`;
   host.prepend(root);root.open=open;
   let disposed=false,review=null,state=null,renderer=null,rendererKind=null,starting=false,epoch=0,timer=null,currentView=null;
-  let schedule=null,markers=null,displayParts=[];
+  let schedule=null,markers=null,displayParts=[],planningPhase=null;
   const q=selector=>root.querySelector(selector),valid=()=>!disposed&&isCurrent();
   const ready=()=>{if(!valid())throw Error('The source scene changed. Open the matching model again.');if(context.dirty)throw Error('Compile pending BIM edits and reopen the new model before using this review.');if(!review)throw Error('Source binding has not completed.');};
   function message(text,error=false){if(!valid())return;q('.facility-message').textContent=text;q('.facility-message').classList.toggle('error',error);status(text,error);}
@@ -51,6 +51,10 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
     q('.facility-assembly-count').textContent=`${state.replayCount} / ${review.parts.length} completed components`;
     q('.facility-mode-caption').textContent=state.mode==='scan'?'Retained source points':state.mode==='model'?'Compiled component envelopes':rendererKind==='software'?'Source points + solid proxy model':'Source points + translucent model';
     q('.facility-replay-label').hidden=state.replayCount===review.parts.length;
+    q('.facility-planning-label').hidden=!planningPhase;
+    q('.facility-planning-label').textContent=planningPhase?`PLANNED PHASE · ${planningPhase.date} · ${planningPhase.scenarioName}`:'';
+    q('.facility-assembly').disabled=!!planningPhase;
+    q('[data-facility-action="play"]').disabled=!!planningPhase;
     root.dataset.mode=state.mode;root.dataset.replayCount=String(state.replayCount);
   }
   function softwarePresentation(args){
@@ -61,6 +65,10 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
   }
   function apply(){
     ready();const args=presentation(review,state);controls();
+    if(planningPhase){const visible=new Set(planningPhase.visibleIds);args.visibleIds=args.visibleIds.filter(id=>visible.has(id));}
+    root.dataset.planningPhase=planningPhase?'planned':'off';
+    root.dataset.planningVisible=JSON.stringify(planningPhase?.visibleIds??review.parts.map(part=>part.componentId));
+    for(const node of root.querySelectorAll('[data-facility-component]'))node.dataset.plannedVisible=String(!planningPhase||planningPhase.visibleIds.includes(node.dataset.facilityComponent));
     if(rendererKind==='gpu'){renderer.setPresentation(args);renderer.select(state.selectedId);}
     else if(rendererKind==='software')softwarePresentation(args);
     markers?.setVisibility(args.visibleIds,args.clip);
@@ -103,6 +111,8 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
     q('.facility-badge').textContent=String(context.scene.source).startsWith('Authored')?'AUTHORED FIXTURE':'SOURCE-BOUND REVIEW';
     q('.facility-content').innerHTML=`<div class="facility-source-stats"><span><b>${review.pointCount.toLocaleString()}</b> retained points</span><span><b>${review.parts.length}</b> compiled components</span><span>Metres · Y up</span></div><div class="facility-toolbar"><div class="facility-modes" role="group" aria-label="Scene representation">${['scan','model','overlay'].map(mode=>`<button type="button" data-facility-mode="${mode}" aria-pressed="${mode===state.mode}">${mode[0].toUpperCase()+mode.slice(1)}</button>`).join('')}</div><label class="facility-opacity-label">Model opacity <input class="facility-opacity" type="range" min="0.05" max="1" step=".05" value="${state.opacity}" aria-label="Model overlay opacity"><output class="facility-opacity-value"></output></label>${button('reset','Whole space')}</div><div class="facility-layout"><aside class="facility-sidebar"><label>Find a component<input class="facility-search" type="search" maxlength="160" placeholder="Name or original ID"></label><label>Component type<select class="facility-kind"><option value="all">All types</option>${kinds.map(kind=>`<option value="${esc(kind)}">${esc(kind)}</option>`).join('')}</select></label><p class="facility-count"></p><div class="facility-parts" role="group" aria-label="Compiled scene components"></div></aside><div class="facility-visual"><div class="facility-workface-viewport"><div class="facility-stage" aria-label="Source and compiled geometry viewer"><p>Open this workbench to load the view.</p></div></div><div class="facility-stage-caption"><span class="facility-mode-caption"></span><span class="facility-replay-label" hidden>MODEL ASSEMBLY PLAYBACK</span></div><p class="facility-renderer-note">Viewer loads when this workbench opens.</p></div></div><div class="facility-tools"><section class="facility-section"><h4>Look inside</h4><label class="facility-inline-check"><input class="facility-section-enabled" type="checkbox"> Vertical section</label><p>Clip source points and model to the same height range. Heights use the source Y coordinate.</p><div class="facility-section-range" hidden><label>Lower height <output class="facility-section-lower"></output><input class="facility-section-min" type="range" min="${review.frame.min[1]}" max="${review.frame.max[1]}" step="any" value="${state.section.min}"></label><label>Upper height <output class="facility-section-upper"></output><input class="facility-section-max" type="range" min="${review.frame.min[1]}" max="${review.frame.max[1]}" step="any" value="${state.section.max}"></label></div></section><section class="facility-replay"><h4>Model assembly playback</h4><p>Reveal the existing compiler components in stored order. This is a replay of the completed model, not AI execution or processing time.</p><div class="facility-replay-controls">${button('play','Play assembly')}${button('show-all','Show all')}<output class="facility-assembly-count"></output></div><input class="facility-assembly" aria-label="Completed model components revealed" type="range" min="0" max="${review.parts.length}" step="1" value="${review.parts.length}"></section></div><section class="facility-selected" aria-label="Selected component"></section><details class="facility-bookmarks"><summary>Save useful views <span>SESSION ONLY</span></summary><div class="facility-bookmark-form"><label>View name<input class="facility-bookmark-name" maxlength="80" placeholder="North wall or equipment aisle"></label>${button('save-bookmark','Save current view')}</div><div class="facility-bookmark-list"></div></details><div class="facility-export">${button('export','Export review & saved views')}<p>Exports a source-bound JSON review. IFC, Rhino, source geometry and robot-route files keep their original content.</p></div><p class="facility-boundary">Camera geometry and internal model fit do not establish survey accuracy. User-entered scale remains user entered. A registered scan retains its declared units and registration assumptions. Simulation routes do not validate a physical robot. Detailed structural or MEP reconstruction is not demonstrated by these envelopes.</p><p class="facility-binding"></p>`;
     q('.facility-binding').textContent=`Source points SHA-256 ${review.binding.sourceSha256} · scene SHA-256 ${review.binding.sceneSha256} · component revision ${review.binding.revision}`;
+    const phaseLabel=el('span');phaseLabel.className='facility-planning-label';phaseLabel.hidden=true;
+    q('.facility-stage-caption').append(phaseLabel);
     displayParts=scheduleDisplayParts(context.scene,review.parts);
     const section=el('details'),summary=el('summary','Work schedule'),panel=el('div');
     section.className='facility-work-schedule';section.open=scheduleMode;
@@ -125,6 +135,12 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
         select(id);focus();
       },
       onStatuses:statuses=>markers.setStatuses(statuses),
+      onPhase:phase=>{
+        planningPhase=phase;
+        if(!valid()||!review||context.dirty)return;
+        if(phase){stop();state.replayCount=review.parts.length;}
+        apply();
+      },
     });
     q('.facility-content').hidden=false;drawList();drawSelected();drawBookmarks();controls();
     if(scheduleMode)requestAnimationFrame(()=>{if(valid())summary.focus();});
@@ -132,14 +148,14 @@ export function mountFacilityReview({host,context,sceneSha,isCurrent=()=>true,st
   function action(action){
     ready();
     if(action==='focus'){focus();return;}
-    if(action==='reset'){stop();state.query='';state.kind='all';state.isolate=false;state.selectedId=null;schedule?.select(null);state.section.enabled=false;state.replayCount=review.parts.length;q('.facility-search').value='';q('.facility-kind').value='all';q('.facility-section-enabled').checked=false;renderer?.reset();drawList();drawSelected();apply();return;}
+    if(action==='reset'){stop();schedule?.clearPhase();state.query='';state.kind='all';state.isolate=false;state.selectedId=null;schedule?.select(null);state.section.enabled=false;state.replayCount=review.parts.length;q('.facility-search').value='';q('.facility-kind').value='all';q('.facility-section-enabled').checked=false;renderer?.reset();drawList();drawSelected();apply();return;}
     if(action==='play'){
       if(timer!==null){stop();return;}
       if(!renderer)throw Error('Open the workbench view before starting playback.');
       if(state.mode==='scan')state.mode='overlay';state.replayCount=0;apply();q('[data-facility-action="play"]').textContent='Pause assembly';
       timer=setInterval(()=>{try{if(!valid()||!root.open||context.dirty){stop();return;}state.replayCount=Math.min(review.parts.length,state.replayCount+1);apply();if(state.replayCount===review.parts.length)stop();}catch(error){stop();message(error.message,true);}},600);return;
     }
-    if(action==='show-all'){stop();state.replayCount=review.parts.length;apply();return;}
+    if(action==='show-all'){stop();schedule?.clearPhase();state.replayCount=review.parts.length;apply();return;}
     if(action==='save-bookmark'){
       if(!renderer)throw Error('Open the view before saving a camera.');const name=q('.facility-bookmark-name').value.trim();
       if(!name)throw Error('Name this view before saving it.');if(state.bookmarks.length>=12)throw Error('Use at most 12 saved views.');
