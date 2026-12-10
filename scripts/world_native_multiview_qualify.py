@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 import numpy as np
 import cv2
-from world_native_multiview import read, write, checked, child, capture, authorization, require, sha, assemble, texture as fuse_texture, texture_inputs_sha256, TEXTURE_SCHEMA, TEXTURE_INPUT_SCHEMA, TEXTURE_ALGORITHM
+from world_native_multiview import read, write, checked, child, capture, authorization, require, assemble, texture as fuse_texture, texture_inputs_sha256, TEXTURE_SCHEMA, TEXTURE_INPUT_SCHEMA, TEXTURE_ALGORITHM, MAX_JSON
 from world_native_texture_sequence import atlas_png
 
 def receipt(ref,schema):
@@ -174,7 +174,10 @@ def qualify(job):
                 require(type(f.get("videoTimeS")) in (int,float) and math.isclose(f["videoTimeS"],frame_map[f["index"]]["videoTimeS"],abs_tol=1e-9,rel_tol=0),"inference timestamp mismatch")
         for f in p["frames"]:
             points=np.asarray(f["keypoints"],dtype=float);scores=np.asarray(f["scores"],dtype=float)
-            require(points.shape==(133,2) and scores.shape==(133,) and np.isfinite(points).all() and np.isfinite(scores).all() and ((scores>=0)&(scores<=1)).all(),"invalid 133-joint inference output")
+            # RTMW's SimCCLabel decoder returns raw maximum-response scores,
+            # not probabilities. Preserve finite values; minPoseScore below
+            # withholds low/negative scores without rejecting a valid receipt.
+            require(points.shape==(133,2) and scores.shape==(133,) and np.isfinite(points).all() and np.isfinite(scores).all(),"invalid 133-joint inference output")
         capture_map[c]=(cap,frame_map)
         bindings[c]=view
         seg[c]=(s,sr);poses[c]=p;calib[c]=ca
@@ -269,9 +272,24 @@ def qualify(job):
     gates=dict(mask=all(v["maskIoU"]["mean"]>=t["minMaskIoU"] for v in m["byCamera"].values()),pose=all(v["pck"]>=t["minPCK"] for v in m["byCamera"].values()),timing=all(v["timingMs"]["p95"]<=t["maxSyncMs"] for v in m["byCamera"].values()),world=m["worldErrorM"] is not None and min(m["worldCoverageByTime"].values())>=t["minWorldCoverage"] and m["worldErrorM"]["p95"]<=t["maxWorldP95M"],texture=len(texture)==len(texture_keys) and m["textureCoverage"]["minimum"]>=t["minTextureCoverage"] and m["textureMAE"] is not None and m["textureMAE"]["maximum"]<=t["maxTextureMAE"],calibration=max(m["calibrationHoldoutP95Px"].values())<=t["maxCalibrationPx"])
     return dict(schema="brainsnn.native-heldout-qualification.v1",recordingId=job["recordingId"],referenceSha256=job["referenceSha256"],reportSha256=job["reportSha256"],evidenceSha256=job["evidenceSha256"],sourceFramesReproduced=True,spatialReportReproduced=True,textureAtlasesReproduced=len(texture_map)==len(texture_keys),textureReplayCount=len(texture_map),modelExecutionVerified=False,inputsSha256=job["manifestSha256"],thresholds=t,metrics=m,gates=gates,passedNumericGates=all(gates.values()),reviewRequired=True,fieldSafetyCertified=False,realSourceIndependentlyAuthenticated=False,limits=["Source authenticity, independence of annotations, consent, and model license must be reviewed; numeric pass alone is not production release.","Texture replay verifies derivation from retained geometry, calibration, depth, masks and decoded frames, not whether supplied geometry/depth or reference annotations were independently measured. Legacy v1 texture receipts cannot qualify."])
 
-if __name__=="__main__":
+def main(argv=None):
     p=argparse.ArgumentParser()
     p.add_argument("manifest",type=Path);p.add_argument("receipt",type=Path)
-    a=p.parse_args()
-    job=read(a.manifest);job["manifestSha256"]=sha(a.manifest)
-    write(a.receipt,qualify(job))
+    a=p.parse_args(argv)
+    # Parse and identify the same bounded bytes. A separate read followed by a
+    # path hash could bind an operator's newer edit to the older evaluated job.
+    with a.manifest.open("rb") as source:
+        payload=source.read(MAX_JSON+1)
+    require(len(payload)<=MAX_JSON,"JSON exceeds budget")
+    job=json.loads(payload.decode("utf-8"))
+    require(isinstance(job,dict),"qualification manifest must be an object")
+    manifest_sha=hashlib.sha256(payload).hexdigest()
+    job["manifestSha256"]=manifest_sha
+    result=qualify(job)
+    # Long source/atlas replay must not publish against a replaced manifest.
+    checked(a.manifest,manifest_sha)
+    write(a.receipt,result)
+
+
+if __name__=="__main__":
+    main()
