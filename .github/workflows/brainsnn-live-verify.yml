@@ -85,6 +85,7 @@ jobs:
           files="$files world/trade-design.mjs world/trade-design-ui.mjs world/trade-plan-review.mjs world/trade-plan-review-ui.mjs world/operational-twin.mjs world/operational-twin-ui.mjs world/operational-twin-page.mjs world/operational-twin.css world/operational-twin-physics.mjs world/operational-twin-interactive-example.mjs world/twin.html world/native-intelligence.html world/native-intelligence.css world/native-intelligence.mjs"
           files="$files world/appearance-repair.mjs world/appearance-repair-example.mjs world/appearance-repair-ui.mjs world/appearance-repair-worker.mjs world/appearance-repair.css world/sit-to-stand-pose.mjs"
           files="$files world/operations-model.mjs world/operations-simulator.mjs world/operations-review.mjs world/operations-tools.mjs world/operations-worker.mjs world/operations-view.mjs world/operations-ui.mjs world/operations.css"
+          files="$files world/work-schedule.mjs world/work-schedule-events.mjs world/work-schedule-ui.mjs world/work-schedule-plan.mjs world/work-schedule-plan-ui.mjs world/work-schedule-plan-example.mjs world/work-schedule.css world/facility-review-ui.mjs"
           for survey_asset in brainsnn-r3f-app/public/world/survey-*; do
             files="$files world/${survey_asset##*/}"
           done
