@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Operations simulation](world-operations-2026-12-10.md) — configurable equipment, shared-resource event simulation, 3D replay, source-bound scenario comparisons and callable Grace/MCP tools inside Industrial planning.
+
 → [Source-conditioned appearance repair](world-appearance-repair-2026-12-10.md) — GeoFix-inspired first-party RGB-D reprojection in the existing asset viewer, registered-mesh bridge, frozen held-out pixel scoring and native atlas replay qualification; learned model and field-quality claims remain separate.
 
 → [Staged plan review](world-plan-review-2026-12-09.md) — source-bound architectural/structural inputs, reserved-volume routing, staged review and expert corrections in the existing Trade coordination tool.

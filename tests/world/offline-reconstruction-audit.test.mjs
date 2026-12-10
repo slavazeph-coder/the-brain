@@ -39,7 +39,11 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v101-source-view-repair/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v102-operations/,'Changes to precache need a new cache version');
+  for (const asset of ['operations-model.mjs','operations-simulator.mjs','operations-review.mjs','operations-tools.mjs','operations-worker.mjs','operations-view.mjs','operations-ui.mjs','operations.css']) {
+    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+    assert.ok(readFileSync(new URL(asset,root)).length>0);
+  }
   for (const asset of ['spatial-knowledge.html','spatial-knowledge.css','spatial-knowledge.mjs','spatial-knowledge-ui.mjs','spatial-knowledge-multisource.mjs','spatial-knowledge-multisource-ui.mjs','street/assets/reference/municipal-source-provenance.json','street/assets/reference/municipal-massing-2025.geojson']) {
     assert.ok(sw.includes(`'./${asset}'`));assert.ok(readFileSync(new URL(asset,root)).length>0);
   }

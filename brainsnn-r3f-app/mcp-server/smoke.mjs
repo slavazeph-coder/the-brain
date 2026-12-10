@@ -11,6 +11,7 @@ const names = tools.map((t) => t.name).sort();
 console.log('tools:', names.join(', '));
 
 const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decode', 'brain_firewall', 'brain_layers', 'brain_multimodal_scan', 'brain_promotion_check', 'brain_soliton', 'brain_soliton_explore'];
+expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -64,6 +65,18 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
 
+const operation=JSON.parse((await client.callTool({name:'brain_operations_example',arguments:{kind:'warehouse'}})).content[0].text);
+operation.demand.jobs=8;
+const operationCandidate=structuredClone(operation);operationCandidate.equipment.lifts=2;
+const operationComparison=JSON.parse((await client.callTool({name:'brain_operations_compare',arguments:{baselineJson:JSON.stringify(operation),candidateJson:JSON.stringify(operationCandidate),seeds:[11]}})).content[0].text);
+if(operationComparison.schema!=='brainsnn.operations-agent-result/v1'||operationComparison.sourceSha256.length!==64||operationComparison.graceHandoff.executionAuthorized!==false)throw Error('Operations tool did not return a source-bound simulation.');
+if(operationComparison.baseline.completed+operationComparison.baseline.unfinished!==operationComparison.baseline.arrived)throw Error('Operations workload accounting failed.');
+const operationProposal=JSON.parse((await client.callTool({name:'brain_operations_propose',arguments:{baselineJson:JSON.stringify(operation),command:'Compare one lift against two',seeds:[11]}})).content[0].text);
+if(operationProposal.proposal.candidate.equipment.lifts!==2)throw Error('Grace proposal did not change lift count.');
+if(operationProposal.candidate.throughputPerHour!==operationComparison.candidate.throughputPerHour)throw Error('Grace proposal differs from the same configured experiment.');
+const operationRanking=JSON.parse((await client.callTool({name:'brain_operations_rank',arguments:{baselineJson:JSON.stringify(operation),candidatesJson:JSON.stringify([operation,operationCandidate]),seeds:[11]}})).content[0].text);
+if(operationRanking.rows.length!==2||!operationRanking.rows.some(r=>r.nondominated)||operationRanking.dispatchAllowed!==false)throw Error('Operations ranking lost its comparison contract.');
+console.log('operations → four MCP tools ran the actual local simulation');
 
 await client.close();
 console.log('SMOKE_OK');

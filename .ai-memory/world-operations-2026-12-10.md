@@ -1,0 +1,39 @@
+---
+type: project
+description: Parametric warehouse and delivery operations extend the existing Industrial planning workbench
+---
+
+# Operations simulation
+
+Owner request: assess Sehoon Park's configurable pallet shuttle simulator, then
+"Build all then merge". Source: https://lnkd.in/p/gRRTA6qi .
+
+Extend `/world/industrial-planning.html` with `?mode=operations`, reachable as
+`/world/?open=operations-simulator`. The existing factory-layout mode and its
+input IDs remain available. Do not create another independent planning product.
+
+The operations model and event simulator use metres/seconds, bounded parameter
+templates, shared resources, repeatable demand and a fixed reporting window.
+One trace drives equipment playback and results. Queueing, unfinished work and
+buffer occupancy must be retained; frame rate cannot affect the experiment.
+
+In-memory review bundles retain normalized inputs and exact simulation results.
+Saved studies retain the engine version, inputs and result digests; reopening
+reproduces the full experiment and verifies those digests. Ranked alternatives
+retain these compact studies and load full playback only for the selected row.
+The reviewed space binding checks a
+conservative footprint against the original map; it does not infer operating
+parameters from a scan or certify swept-volume clearances.
+
+Measured service-time CSV imports retain source references and digests.
+Completion observations are compared separately, including unmatched work.
+An input labelled measured is an operator assertion; it does not automatically
+make the model physically validated. Calibration evidence cannot also be used
+as independent validation with the same source identity.
+
+The local Grace panel prepares allowlisted comparisons. The existing stdio MCP
+server exposes operations example, compare, propose and rank tools, using the
+same engine. `scripts/world-operations.mjs` provides offline JSON CLI access.
+These tools do not connect a remote voice provider or dispatch physical robots.
+
+See `docs/world-operations.md` for implemented model assumptions and validation.
