@@ -46,3 +46,20 @@ and updated hash. Older non-replayable texture receipts require regeneration.
 
 Documentation: `docs/world-appearance-repair.md`,
 `scripts/world-appearance-repair/README.md`, and native multi-view documentation.
+
+## Release regression: background movement decoder
+
+The full release gate exposed a separate WebKit readiness race in Movement
+Lab's detached tracking decoder. The visible review video being ready does
+not establish readiness of the decoder created by `trackSitToStand`. Require
+decoded data, positive dimensions and a completed seek before every inference
+draw, including unchanged-time frames after asynchronous model loading. Keep
+the dimensions of the drawn frame stable across the detector await rather
+than reading changing decoder dimensions for the next crop.
+
+The existing real-weight movement browser assertion remains intact. World
+Builder CI also runs that same desktop/phone Chromium and WebKit check in a
+focused parallel job so decoder failures are visible before the long serial
+workspace suite finishes. An empty authored video must produce tracking
+samples without invented person landmarks; this is a decoder/model execution
+check, not a human movement accuracy benchmark.

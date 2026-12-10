@@ -155,6 +155,46 @@ def check(page, clip, run_inference):
     if run_inference:
         # Exercise genuine packaged weights and the user's normal blob-video decoder.
         # The generated clip contains uniform grey frames, without a person.
+        # Delay only the tracker decoder's exposed intrinsic dimensions. The
+        # actual browser decoder, pixels and packaged model remain unchanged.
+        # This reproduces current-data-before-size and a size drop while an
+        # already captured frame is awaiting inference, on both browser engines.
+        page.evaluate("""() => {
+          const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage;
+          const width=Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype,'videoWidth').get;
+          const height=Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype,'videoHeight').get;
+          const evidence=window.poseReadinessRegression={initialReleased:0,afterDrawDrops:0,afterDrawReleased:0};
+          document.createElement=function(name,...args){
+            const element=create.call(this,name,...args);
+            if(String(name).toLowerCase()==='video'){
+              document.createElement=create;
+              let withheld=true;
+              Object.defineProperty(element,'videoWidth',{configurable:true,get(){return withheld?0:width.call(this);}});
+              Object.defineProperty(element,'videoHeight',{configurable:true,get(){return withheld?0:height.call(this);}});
+              element.addEventListener('loadeddata',()=>{
+                setTimeout(()=>{withheld=false;evidence.initialReleased++;element.dispatchEvent(new Event('resize'));},40);
+              },{once:true});
+              CanvasRenderingContext2D.prototype.drawImage=function(image,...values){
+                const value=draw.call(this,image,...values);
+                if(image===element){
+                  CanvasRenderingContext2D.prototype.drawImage=draw;
+                  withheld=true;evidence.afterDrawDrops++;
+                  const capturedTime=element.currentTime;
+                  const release=()=>{
+                    if(element.currentTime<=capturedTime+.001)return;
+                    element.removeEventListener('seeking',release);element.removeEventListener('seeked',release);
+                    withheld=false;evidence.afterDrawReleased++;element.dispatchEvent(new Event('resize'));
+                  };
+                  // Keep dimensions unavailable throughout inference, regardless
+                  // of its speed. Only the next requested frame releases them.
+                  element.addEventListener('seeking',release);element.addEventListener('seeked',release);
+                }
+                return value;
+              };
+            }
+            return element;
+          };
+        }""")
         page.locator('#trial-end').fill('0.8')
         page.locator('#trial-run').click()
         page.wait_for_function("""() => {
@@ -164,6 +204,7 @@ def check(page, clip, run_inference):
         inferred = download_json(page, '#trial-export')
         assert inferred['tracking'] and len(inferred['tracking']['samples']) >= 3, page.locator('#trial-status').inner_text()
         assert all(f['landmarks'] is None for f in inferred['tracking']['samples']), 'Unexpected pose on an empty frame'
+        assert page.evaluate('window.poseReadinessRegression') == {'initialReleased': 1, 'afterDrawDrops': 1, 'afterDrawReleased': 1}
     page.locator('#mot-panel summary').click()
     page.locator('#mot-file').set_input_files({'name': 'authored.mot', 'mimeType': 'text/plain', 'buffer': MOTION})
     mot_seek = page.locator('#mot-frame')
