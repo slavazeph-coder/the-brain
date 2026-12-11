@@ -2,7 +2,7 @@ import {ICONS} from './playground-icons.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bytes = n => n >= 1048576 ? `${(n/1048576).toFixed(1)} MB` : `${Math.ceil(n/1024)} KB`;
-const label = engine => ({'scene-usd':'Building model','colmap-sparse':'Room reconstruction','colmap-dense-cpu':'Detailed reconstruction','photo-metric':'Photo preview','metric-depth-sequence':'Photo and video depth','depth-pro-2':'Depth Pro 2 review','observations':'Object observations','locate-photo':'Photo location','splat-repair':'Appearance repair','localization-map':'Measured robot map','motion-retarget':'G1 motion reference','biomechanics':'Movement analysis'}[engine] || engine || 'Processed result');
+const label = engine => ({'scene-usd':'Building model','colmap-sparse':'Room reconstruction','colmap-dense-cpu':'Detailed reconstruction','depth-anything-3':'Depth Anything 3 reconstruction','photo-metric':'Photo preview','metric-depth-sequence':'Photo and video depth','depth-pro-2':'Depth Pro 2 review','observations':'Object observations','locate-photo':'Photo location','splat-repair':'Appearance repair','localization-map':'Measured robot map','motion-retarget':'G1 motion reference','biomechanics':'Movement analysis'}[engine] || engine || 'Processed result');
 
 /** A single, stable front door to existing source, review, planning and export actions. */
 export function mountUnifiedWorkspace({getSnapshot, actions}) {

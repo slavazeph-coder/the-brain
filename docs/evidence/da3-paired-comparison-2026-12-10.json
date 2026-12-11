@@ -1,0 +1,351 @@
+{
+  "schema": "brainsnn.da3-paired-execution.v1",
+  "recordedUserDate": "2026-12-10",
+  "timezone": "America/Toronto",
+  "runStartedAtUtc": "2026-12-11T01:17:41.573190+00:00",
+  "scope": "One execution-only comparison on three fixed frames from the official DA3 robot clip. No independent geometry or dimensional references.",
+  "brainSnnCode": {
+    "baseCommit": "10fa5cb81f22eabbf289deb9a116dc5c4db93677",
+    "uncommittedImplementation": true,
+    "exactWorktreeSnapshotAttested": false
+  },
+  "source": {
+    "url": "https://github.com/ByteDance-Seed/Depth-Anything-3/blob/3d835ec1a5802d64a8b8b15f817a1ab54809bfe4/assets/examples/robot_unitree.mp4",
+    "name": "robot_unitree.mp4",
+    "sha256": "99bc274f7613a665c6135085fe01691ebfaa9033101319071f37c550ab21d1ea",
+    "bytes": 1964268,
+    "kind": "video"
+  },
+  "captureSha256": "8f39fe00546a4a36dea6cf4e5d072d6469ebe03a8514e65b2c7349d93404b8f1",
+  "preparation": {
+    "requestedFrames": 3,
+    "selectedFrames": 3,
+    "elapsedSeconds": 0.9560540219999893,
+    "decodedFrames": 174,
+    "timestampRangeSeconds": [
+      0.0,
+      3.46
+    ],
+    "displayRotation": "Applied once before resize using the decoded frame display matrix; absent metadata uses stored orientation.",
+    "decoder": "PyAV 19.0.2",
+    "selection": "Uniform indices over all decoded frames; no engine-dependent selection."
+  },
+  "frames": [
+    {
+      "image": "frame_0000.jpg",
+      "sha256": "4da07e0dc2f299fbe819794af0832130259f9186b8a67d00f095b1514ab0ec7b",
+      "bytes": 102484,
+      "width": 1024,
+      "height": 576,
+      "sourceIndex": 0,
+      "sourceFrameIndex": 0,
+      "pts": 0,
+      "timeBase": [
+        1,
+        12800
+      ],
+      "sourceWidth": 1024,
+      "sourceHeight": 576,
+      "displayOrientation": 1,
+      "sourceToFramePixelCenter": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image": "frame_0001.jpg",
+      "sha256": "ecd966c2ed67ce5d98ae421fc10b2fff1b110cce821ee5384db8a44fa2cad6b2",
+      "bytes": 100813,
+      "width": 1024,
+      "height": 576,
+      "sourceIndex": 0,
+      "sourceFrameIndex": 86,
+      "pts": 22016,
+      "timeBase": [
+        1,
+        12800
+      ],
+      "sourceWidth": 1024,
+      "sourceHeight": 576,
+      "displayOrientation": 1,
+      "sourceToFramePixelCenter": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "image": "frame_0002.jpg",
+      "sha256": "fbe98ff8337377e813a88f50000393d1c2ae6c2506736c440722afa9c50ac57b",
+      "bytes": 104068,
+      "width": 1024,
+      "height": 576,
+      "sourceIndex": 0,
+      "sourceFrameIndex": 173,
+      "pts": 44288,
+      "timeBase": [
+        1,
+        12800
+      ],
+      "sourceWidth": 1024,
+      "sourceHeight": 576,
+      "displayOrientation": 1,
+      "sourceToFramePixelCenter": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ],
+  "requestedEngineOrder": [
+    "colmap",
+    "depth-anything-3"
+  ],
+  "settings": {
+    "depth-anything-3": {
+      "model": "small",
+      "device": "cpu",
+      "processRes": 252,
+      "referenceCamerasUsed": false,
+      "heldOutReferencesUsedForInference": false
+    }
+  },
+  "hardware": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "machine": "x86_64",
+    "python": "3.12.16",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "logicalCpuCount": 9,
+    "nvidiaNameMemoryMiBDriver": null,
+    "gpuMemoryMeasurement": "Per-engine CUDA allocator peaks are in the actual engine result; nvidia-smi lists host devices only."
+  },
+  "timingScope": "Sequential fresh processes, one process-cold run per engine; includes process startup, checkpoint verification/load and export. OS file caches are not flushed. Preparation measured separately.",
+  "runtimeVersions": {
+    "python": "3.12.16",
+    "pycolmap": "4.2.1",
+    "torch": "2.5.1+cpu",
+    "numpy": "1.26.4",
+    "av": "19.0.2",
+    "opencv-python-headless": "4.11.0.86"
+  },
+  "model": {
+    "model": "depth-anything/DA3-SMALL",
+    "model_revision": "e08cab65ca0ec38e7826075418411ab90cab4da3",
+    "model_sha256": "364492e38a3a06d221ac75da7f6621ada3f2361cd24fde11ba79091e9f40efcf",
+    "config_sha256": "a486e29e82b7ab4a7d4cefc1ea4526cfe2ae438a572c8ca98917cfbcde7447d2",
+    "source_revision": "3d835ec1a5802d64a8b8b15f817a1ab54809bfe4",
+    "checkpoint_license": "Apache-2.0",
+    "code_license": "Apache-2.0",
+    "precision": {
+      "autocast_enabled": true,
+      "autocast_dtype": "torch.float16"
+    }
+  },
+  "outcomes": [
+    {
+      "engine": "colmap",
+      "status": "failed",
+      "exitCode": 1,
+      "coldWallSeconds": 2.010662993999972,
+      "endToEndSeconds": 2.9667170159999614,
+      "failure": "No good initial image pair; no sparse model could be created. Failure retained; no camera or geometry result substituted."
+    },
+    {
+      "engine": "depth-anything-3",
+      "status": "completed",
+      "exitCode": 0,
+      "coldWallSeconds": 12.349413905000006,
+      "endToEndSeconds": 13.305467926999995,
+      "inferenceExecuted": true,
+      "modelLoadAndInferenceSeconds": 7.119938639000111,
+      "elapsedSecondsInsideEngine": 11.35191700300004,
+      "peakProcessRssBytes": 984317952,
+      "previewPoints": 42261,
+      "viewCounts": [
+        {
+          "view": 0,
+          "predicted_pixels": 35280,
+          "eligible_points": 35280,
+          "confidence_kept_points": 21168,
+          "confidence_cut": 1.0164257526397704,
+          "checked_other_views": 2,
+          "consistent_points": 11876,
+          "preview_points": 11876
+        },
+        {
+          "view": 1,
+          "predicted_pixels": 35280,
+          "eligible_points": 35280,
+          "confidence_kept_points": 21169,
+          "confidence_cut": 1.0007054805755615,
+          "checked_other_views": 2,
+          "consistent_points": 16783,
+          "preview_points": 16783
+        },
+        {
+          "view": 2,
+          "predicted_pixels": 35280,
+          "eligible_points": 35280,
+          "confidence_kept_points": 21169,
+          "confidence_cut": 1.0013962984085083,
+          "checked_other_views": 2,
+          "consistent_points": 13602,
+          "preview_points": 13602
+        }
+      ],
+      "consistency": {
+        "method": "cross-view-camera-z-and-roundtrip",
+        "checked_pairs": 3,
+        "directed_pairs": 6,
+        "relative_depth_tolerance": 0.05,
+        "pixel_roundtrip_tolerance": 1.0,
+        "required_supporting_views": 1,
+        "qualified_accuracy": false,
+        "confidence_is_probability": false
+      },
+      "poseCoverage": {
+        "selected": 3,
+        "withPose": 3,
+        "fraction": 1.0,
+        "missing": [],
+        "longestMissingIntervalSeconds": 0.0,
+        "longestPoseGapSeconds": 1.74
+      },
+      "captureConsistency": {
+        "method": "model turn against two-view turn from SIFT matches, consecutive registered frames",
+        "thresholdDegrees": 15,
+        "status": "not-checked",
+        "pairsChecked": 0,
+        "pairsSkipped": 2,
+        "pairsDisagreeing": 0,
+        "worstDisagreementDegrees": null,
+        "disagreeing": [],
+        "skippedReasons": {
+          "planar or turning on the spot": 2
+        },
+        "medianDisagreementDegrees": null
+      },
+      "referenceCamerasUsed": false,
+      "heldOutReferencesUsedForInference": false
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "case/capture.json",
+      "bytes": 2916,
+      "sha256": "9ef6a56f672a8a0e0ee65fc91bd57e5e2b3cf011794511284327b8b427216969"
+    },
+    {
+      "path": "run-01/run.json",
+      "bytes": 17740,
+      "sha256": "24f8ee98f1a64ebaa7e690cfe481521ee2cf8c758eee09f87fcda47993ce014a"
+    },
+    {
+      "path": "run-01/comparison.json",
+      "bytes": 1598,
+      "sha256": "5623652efd1181d0fd2859d9ba3edee1c24da334a6efd63a94cd8817300576dd"
+    },
+    {
+      "path": "run-01/comparison.md",
+      "bytes": 1464,
+      "sha256": "9372a2799a5f2fa896f9b4f3c9f008cf5e96d1626056afb0f05d25d70ca2ade9"
+    },
+    {
+      "path": "run-01/colmap/engine.log",
+      "bytes": 13823,
+      "sha256": "9317920fe23488c0713cab7ea5194847420715109ea38bc084835b4860297294"
+    },
+    {
+      "path": "run-01/depth-anything-3/engine.log",
+      "bytes": 600,
+      "sha256": "93ad3fc627ae68bcf99e1ef8eb6f42ab7b14d43b95f9677236bc775a2a2b0a62"
+    },
+    {
+      "path": "run-01/depth-anything-3/engine-result.json",
+      "bytes": 12564,
+      "sha256": "a1a752e09483434fe5b577904fb3465956c88f86dd53c9235b78cd961a520f37"
+    },
+    {
+      "path": "run-01/depth-anything-3/cameras.json",
+      "bytes": 3896,
+      "sha256": "db99f0a55813b5ffc20d16ec651ca7433cac3c8d6cca0a9545a34c341c81d032"
+    },
+    {
+      "path": "run-01/depth-anything-3/camera-frames.json",
+      "bytes": 9068,
+      "sha256": "06b1ff166ae63fa0a8335aeabe36e6fdb63c0c46451f48f79dbdaeff7ca4acc4"
+    },
+    {
+      "path": "run-01/depth-anything-3/reconstruction.json",
+      "bytes": 10019,
+      "sha256": "0b0a57e9705e94130c8e76a14f5528fb635665042329b1afe89f5699d398886c"
+    },
+    {
+      "path": "run-01/depth-anything-3/reconstruction.ply",
+      "bytes": 1854771,
+      "sha256": "b5ad903e973af6cad5673540bbd03acd3d2af416816ef619c6190d6a38317edc"
+    },
+    {
+      "path": "run-01/depth-anything-3/depth-predictions.npz",
+      "bytes": 845742,
+      "sha256": "aea685193788e3230e651b27177438601da03dc6e768cce4768cc8ba223efa77"
+    }
+  ],
+  "qualification": {
+    "modelExecution": true,
+    "colmapReconstructionCompleted": false,
+    "independentGroundTruthAvailable": false,
+    "physicalCaptureAuthenticityAttested": false,
+    "accuracyImprovementEstablished": false,
+    "speedupEstablished": false,
+    "metricVerified": false,
+    "surveyAccuracyValidated": false,
+    "productionEnginePromotionEligible": false,
+    "robotOperationValidated": false,
+    "gpuQualified": false
+  },
+  "limitations": [
+    "This fixed public example includes moving content and near-planar or turning motion; it is not a whole-room benchmark.",
+    "Both consecutive SIFT turn comparisons were unavailable (planar or turning on the spot). Full pose coverage does not verify those poses.",
+    "Cross-view agreement checks model predictions against other predictions, not independent sensor depth.",
+    "CPU timings are single process-cold measurements in a shared environment; OS file caches were not flushed and failed COLMAP execution is not a successful timing baseline.",
+    "The named scratch artifacts were retained at execution time. Their digests do not imply they are included in this committed receipt."
+  ]
+}

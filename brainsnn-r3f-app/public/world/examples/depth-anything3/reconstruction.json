@@ -1,0 +1,392 @@
+{
+  "schema": "brainsnn.reconstruction.v1",
+  "pipeline": "depth-anything-3",
+  "model": "depth-anything/DA3-SMALL",
+  "model_revision": "e08cab65ca0ec38e7826075418411ab90cab4da3",
+  "model_sha256": "364492e38a3a06d221ac75da7f6621ada3f2361cd24fde11ba79091e9f40efcf",
+  "config_sha256": "a486e29e82b7ab4a7d4cefc1ea4526cfe2ae438a572c8ca98917cfbcde7447d2",
+  "source_revision": "3d835ec1a5802d64a8b8b15f817a1ab54809bfe4",
+  "code_license": "Apache-2.0",
+  "checkpoint_license": "Apache-2.0",
+  "device": "cpu",
+  "torch_version": "2.5.1+cpu",
+  "elapsed_seconds": 5.242069120999986,
+  "peak_cuda_allocated_bytes": null,
+  "torch_num_threads": 4,
+  "precision": {
+    "autocast_enabled": true,
+    "autocast_dtype": "torch.float16"
+  },
+  "time_scope": "Checkpoint snapshot, strict model load, upstream preprocessing and inference; excludes imports, filtering and export.",
+  "inference_executed": true,
+  "inferenceExecuted": true,
+  "metricVerified": false,
+  "sources": [
+    {
+      "name": "000.png",
+      "kind": "image",
+      "sha256": "ea78c3b872b1e8b27de48cadf1d4a692cd42ddf5f72fcab78e2be2937935fb79"
+    },
+    {
+      "name": "010.png",
+      "kind": "image",
+      "sha256": "c91a69d4e050e75e3760fbacda18a452b9abcf3065e6d6bd940b4a99d48f7982"
+    }
+  ],
+  "capture": {
+    "images": 2,
+    "registered_images": 2,
+    "frames": [
+      {
+        "image": "image_0000.jpg",
+        "sourceIndex": 0,
+        "sourceSha256": "ea78c3b872b1e8b27de48cadf1d4a692cd42ddf5f72fcab78e2be2937935fb79",
+        "sourceWidth": 1208,
+        "sourceHeight": 680,
+        "exifOrientation": 1,
+        "sourceToFramePixelCenter": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "timestamp": null,
+        "preparation": {
+          "width": 1208,
+          "height": 680,
+          "sourceSha256": "ea78c3b872b1e8b27de48cadf1d4a692cd42ddf5f72fcab78e2be2937935fb79",
+          "sourceWidth": 1208,
+          "sourceHeight": 680,
+          "exifOrientation": 1,
+          "orientedWidth": 1208,
+          "orientedHeight": 680,
+          "preparedPath": "image_0000.jpg",
+          "preparedSha256": "a5b4f5356da0f3265ecb939c04fe0763928a0dadcbe5012e2dbe621b4368b9a1",
+          "sourceToPreparedPixelCenter": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      {
+        "image": "image_0001.jpg",
+        "sourceIndex": 1,
+        "sourceSha256": "c91a69d4e050e75e3760fbacda18a452b9abcf3065e6d6bd940b4a99d48f7982",
+        "sourceWidth": 1208,
+        "sourceHeight": 680,
+        "exifOrientation": 1,
+        "sourceToFramePixelCenter": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "timestamp": null,
+        "preparation": {
+          "width": 1208,
+          "height": 680,
+          "sourceSha256": "c91a69d4e050e75e3760fbacda18a452b9abcf3065e6d6bd940b4a99d48f7982",
+          "sourceWidth": 1208,
+          "sourceHeight": 680,
+          "exifOrientation": 1,
+          "orientedWidth": 1208,
+          "orientedHeight": 680,
+          "preparedPath": "image_0001.jpg",
+          "preparedSha256": "b46665aed35b23029619677c909137cf74a8d5adc57f41cced7f2debcb582935",
+          "sourceToPreparedPixelCenter": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "preview_points": 14736,
+  "view_counts": [
+    {
+      "view": 0,
+      "predicted_pixels": 35280,
+      "eligible_points": 35280,
+      "confidence_kept_points": 22865,
+      "confidence_cut": 1.0000001192092896,
+      "checked_other_views": 1,
+      "consistent_points": 7224,
+      "preview_points": 7224
+    },
+    {
+      "view": 1,
+      "predicted_pixels": 35280,
+      "eligible_points": 35280,
+      "confidence_kept_points": 35280,
+      "confidence_cut": 1.0,
+      "checked_other_views": 1,
+      "consistent_points": 7512,
+      "preview_points": 7512
+    }
+  ],
+  "consistency": {
+    "method": "cross-view-camera-z-and-roundtrip",
+    "checked_pairs": 1,
+    "directed_pairs": 2,
+    "relative_depth_tolerance": 0.05,
+    "pixel_roundtrip_tolerance": 1.0,
+    "required_supporting_views": 1,
+    "qualified_accuracy": false,
+    "confidence_is_probability": false
+  },
+  "coordinate_frame": "right-handed-y-up",
+  "source_coordinate_frame": "OpenCV; x right, y down, z forward",
+  "scale_basis": "arbitrary model gauge; no independent metric calibration",
+  "metric_verified": false,
+  "physics_ready": false,
+  "policy_executed": false,
+  "cameras": [
+    {
+      "view": 0,
+      "image": "image_0000.jpg",
+      "camera_to_world_y_up": [
+        [
+          0.9999999867699314,
+          -6.92911895849151e-05,
+          -9.180849993844807e-05,
+          -0.00010305550145055004
+        ],
+        [
+          6.929085973232947e-05,
+          0.9999999951862225,
+          -3.5431246780257963e-06,
+          5.47347602551111e-05
+        ],
+        [
+          9.180873585261659e-05,
+          3.5367631121359553e-06,
+          0.9999999915586465,
+          -2.6944209508568217e-05
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "intrinsics_opencv": [
+        [
+          306.4421691894531,
+          0.0,
+          126.0
+        ],
+        [
+          0.0,
+          253.3060760498047,
+          70.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frame_id": "622653f3055ffb5cd0d5858725050daf2405ba47f09049bc01cf78c9bb8e379d"
+    },
+    {
+      "view": 1,
+      "image": "image_0001.jpg",
+      "camera_to_world_y_up": [
+        [
+          0.983882771389984,
+          -0.009439342979113908,
+          0.17856550476791372,
+          0.13697408824669852
+        ],
+        [
+          0.010617869906603763,
+          0.9999276852495151,
+          -0.00564542349470446,
+          -0.0014759870276085116
+        ],
+        [
+          -0.1784992942658973,
+          0.0074504195759600034,
+          0.98391185136723,
+          -0.005380139890647502
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "intrinsics_opencv": [
+        [
+          326.5929260253906,
+          0.0,
+          126.0
+        ],
+        [
+          0.0,
+          255.12767028808594,
+          70.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frame_id": "ca4834d3413a1cb18f587d899ae715dfd86b2ec6d3124c7d4a942b9ad1c1cd94"
+    }
+  ],
+  "depth_predictions": {
+    "name": "output/depth-predictions.npz",
+    "sha256": "c1c1a1e05e3f28f723ff1186617d4080cf821e140b7ec33f1d0001165a4a953c",
+    "bytes": 533670
+  },
+  "cloud": {
+    "name": "output/reconstruction.ply",
+    "sha256": "c5ae7b9cd9d4b09721b67c0a7b5090b9e994ab2f27db5ba490efe32c92619f37",
+    "bytes": 675831,
+    "point_count": 14736
+  },
+  "preprocessing": [
+    {
+      "input_size": [
+        1208,
+        680
+      ],
+      "boundary_size": [
+        252,
+        142
+      ],
+      "resized_size": [
+        252,
+        140
+      ],
+      "model_size": [
+        252,
+        140
+      ],
+      "crop_left_top": [
+        0,
+        0
+      ],
+      "preparedToModelPixelCenter": [
+        [
+          0.20860927152317882,
+          0.0,
+          -0.39569536423841056
+        ],
+        [
+          0.0,
+          0.20588235294117646,
+          -0.3970588235294118
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "input_size": [
+        1208,
+        680
+      ],
+      "boundary_size": [
+        252,
+        142
+      ],
+      "resized_size": [
+        252,
+        140
+      ],
+      "model_size": [
+        252,
+        140
+      ],
+      "crop_left_top": [
+        0,
+        0
+      ],
+      "preparedToModelPixelCenter": [
+        [
+          0.20860927152317882,
+          0.0,
+          -0.39569536423841056
+        ],
+        [
+          0.0,
+          0.20588235294117646,
+          -0.3970588235294118
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "settings": {
+    "device": "cpu",
+    "process_res": 252,
+    "max_points": 100000,
+    "confidence_percentile": 40,
+    "consistency_relative": 0.05,
+    "min_consistent_views": 1
+  },
+  "warnings": [
+    "Learned depth and cameras remain estimates; internal agreement is not measured accuracy.",
+    "Dense coverage does not establish hidden surfaces, collision clearance or survey precision."
+  ]
+}

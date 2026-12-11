@@ -28,7 +28,7 @@ FRAME_SCHEMA = 'brainsnn.comparison-frames.v1'
 RUN_SCHEMA = 'brainsnn.comparison-run.v1'
 CAMERA_SCHEMA = 'brainsnn.comparison-cameras.v1'
 ENGINES = ('colmap', 'vggt', 'vggt-ba')
-SUPPORTED_ENGINES = (*ENGINES, 'metrictrail')
+SUPPORTED_ENGINES = (*ENGINES, 'metrictrail', 'depth-anything-3')
 MAX_FRAMES = 60
 MAX_FRAME_BYTES = 8 * 1024 ** 2
 MAX_JSON_BYTES = 4 * 1024 ** 2
@@ -468,6 +468,11 @@ def engine_main(args):
         from . import comparison_metrictrail
         detail = comparison_metrictrail.run(Path(args.case).resolve(), out, receipt,
                                             args.metrictrail_install, args.evaluation_only)
+    elif args.engine == 'depth-anything-3':
+        from . import comparison_da3
+        detail = comparison_da3.run(Path(args.case).resolve(), out, receipt,
+            source_dir=args.da3_source, model_dir=args.da3_model_dir, model=args.da3_model,
+            device=args.da3_device, process_res=args.da3_process_res)
     else:
         from . import comparison_vggt
         if args.vggt_source is None or args.vggt_checkpoint is None:
@@ -534,7 +539,8 @@ def bounded_process(command, log_path, *, timeout, env=None):
 
 
 def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=None, timeout=1800,
-            python=sys.executable, annotations=None, metrictrail_install=None, evaluation_only=False):
+            python=sys.executable, annotations=None, metrictrail_install=None, evaluation_only=False,
+            da3_source=None, da3_model_dir=None, da3_model='small', da3_device='cpu', da3_process_res=252):
     from . import comparison_measurements as measurements
     case = Path(case).resolve(); out = Path(out)
     receipt = validate_capture(case)
@@ -543,6 +549,11 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
         raise ValueError('Choose unique engine names from ' + ', '.join(SUPPORTED_ENGINES) + '.')
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 7200:
         raise ValueError('Engine timeout must be 1 to 7200 seconds.')
+    if 'depth-anything-3' in engines:
+        if da3_model not in ('small', 'base') or da3_device not in ('cpu', 'cuda'):
+            raise ValueError('Choose a reviewed DA3 small/base model and an explicit cpu/cuda device.')
+        if type(da3_process_res) is not int or not 112 <= da3_process_res <= 504 or da3_process_res % 14:
+            raise ValueError('DA3 processing resolution must be a multiple of 14 between 112 and 504.')
     frozen = None
     if annotations is not None:
         frozen = read_json(annotations)
@@ -560,6 +571,10 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
         'hardware': hardware_record(),
         'preparationSeconds': receipt['preparation']['elapsedSeconds'], 'runs': [],
         'metricVerified': False, 'physicalRobotValidated': False, 'bimDimensionsValidated': False}
+    if 'depth-anything-3' in engines:
+        report['engineSettings'] = {'depth-anything-3': {
+            'model': da3_model, 'device': da3_device, 'processRes': da3_process_res,
+            'referenceCamerasUsed': False, 'heldOutReferencesUsedForInference': False}}
     write_json(out / 'run.json', report)
     env = {**os.environ, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1',
            'HF_DATASETS_OFFLINE': '1', 'PYTHONHASHSEED': '0', 'PYTHONUNBUFFERED': '1',
@@ -577,6 +592,13 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
             command += ['--metrictrail-install', str(Path(metrictrail_install).resolve())]
         if engine == 'metrictrail' and evaluation_only:
             command.append('--evaluation-only')
+        if engine == 'depth-anything-3':
+            if da3_source is not None:
+                command += ['--da3-source', str(Path(da3_source).resolve())]
+            if da3_model_dir is not None:
+                command += ['--da3-model-dir', str(Path(da3_model_dir).resolve())]
+            command += ['--da3-model', da3_model, '--da3-device', da3_device,
+                        '--da3-process-res', str(da3_process_res)]
         print(f'Running {engine} on {len(receipt["frames"])} identical prepared frames...', flush=True)
         try:
             row = {'engine': engine, **bounded_process(command, log_path, timeout=timeout, env=env)}
@@ -759,7 +781,8 @@ def write_markdown(path, report):
         'Physical readings and their instrument metadata are self-reported. One calibration span sets scale; '
         'withheld spans never fit cameras or scale. Missing spans stay in the denominator.', '',
         'Cold total includes shared frame preparation plus each fresh engine process, checkpoint verification/loading '
-        'and export. COLMAP uses CPU. VGGT and MetricTrail require CUDA. Repeat runs to assess timing variation.', '',
+        'and export. COLMAP uses CPU. VGGT and MetricTrail require CUDA. DA3 records its explicitly selected '
+        'CPU or CUDA device; these are configured implementation timings. Repeat runs to assess timing variation.', '',
         'Pixel-landmark distances do not validate dense surfaces, compiled BIM, opening completeness, survey accuracy '
         'or physical robot execution. Inspect each arm\'s local engine.log and JSON evidence for details.', '']
     Path(path).write_text('\n'.join(lines), encoding='utf-8')
@@ -850,6 +873,12 @@ def main(argv=None):
     for command in (run, worker):
         command.add_argument('--metrictrail-install', type=Path, help='Local JSON with pinned ViPE interpreter, source and weights')
         command.add_argument('--evaluation-only', action='store_true', help='Enable the research-only MetricTrail arm')
+        command.add_argument('--da3-source', type=Path, help='Clean pinned official DA3 source checkout')
+        command.add_argument('--da3-model-dir', type=Path, help='Local pinned DA3 safetensors/config directory')
+        command.add_argument('--da3-model', choices=('small', 'base'), default='small')
+        command.add_argument('--da3-device', choices=('cpu', 'cuda'), default='cpu')
+        command.add_argument('--da3-process-res', type=int, default=252,
+                             help='DA3 longest-side budget, multiple of 14 from 112 to 504; default 252')
     args = parser.parse_args(argv)
     try:
         if args.command == 'prepare':
@@ -857,7 +886,9 @@ def main(argv=None):
         elif args.command == 'run':
             result = execute(case=args.case, out=args.out, engines=args.engines, vggt_source=args.vggt_source,
                 vggt_checkpoint=args.vggt_checkpoint, timeout=args.timeout, python=args.python, annotations=args.annotations,
-                metrictrail_install=args.metrictrail_install, evaluation_only=args.evaluation_only)
+                metrictrail_install=args.metrictrail_install, evaluation_only=args.evaluation_only,
+                da3_source=args.da3_source, da3_model_dir=args.da3_model_dir, da3_model=args.da3_model,
+                da3_device=args.da3_device, da3_process_res=args.da3_process_res)
         elif args.command == 'score':
             result = score_run(case=args.case, run=args.run, annotations=args.annotations)
         elif args.command == 'self-test':

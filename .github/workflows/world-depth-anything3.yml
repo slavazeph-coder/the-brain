@@ -1,0 +1,191 @@
+name: World Depth Anything 3
+
+on:
+  pull_request:
+    paths:
+      - 'robotics/world_worker/depth_anything3.py'
+      - 'robotics/world_worker/comparison_da3.py'
+      - 'robotics/world_worker/reconstruction_comparison.py'
+      - 'robotics/world_worker/comparison_measurements.py'
+      - 'robotics/world_worker/camera_frames.py'
+      - 'robotics/world_worker/geometry.py'
+      - 'robotics/world_worker/mapanything_apache.py'
+      - 'robotics/world_worker/sparse_colmap.py'
+      - 'robotics/world_worker/raster_orientation.py'
+      - 'robotics/world_worker/app.py'
+      - 'robotics/world_worker/requirements*.txt'
+      - 'robotics/world_worker/adapters*.json'
+      - 'scripts/world-depth-anything3/**'
+      - 'brainsnn-r3f-app/src/world/worldRoute.js'
+      - 'brainsnn-r3f-app/package.json'
+      - 'brainsnn-r3f-app/package-lock.json'
+      - 'brainsnn-r3f-app/scripts/build-*.mjs'
+      - 'brainsnn-r3f-app/public/world/app.mjs'
+      - 'brainsnn-r3f-app/public/world/index.html'
+      - 'brainsnn-r3f-app/public/world/unified-workspace-ui.mjs'
+      - 'brainsnn-r3f-app/public/world/world.css'
+      - 'brainsnn-r3f-app/public/world/reconstruction-quality.mjs'
+      - 'brainsnn-r3f-app/public/world/reconstruction-frame-audit.mjs'
+      - 'brainsnn-r3f-app/public/world/visual-viewer.mjs'
+      - 'brainsnn-r3f-app/public/world/video-metadata.mjs'
+      - 'brainsnn-r3f-app/public/world/worker-client.mjs'
+      - 'brainsnn-r3f-app/public/world/sw.js'
+      - 'brainsnn-r3f-app/public/world/examples/depth-anything3/**'
+      - 'tests/world/*da3*'
+      - 'tests/world/reconstruction-quality.test.mjs'
+      - 'tests/world/video-metadata.test.mjs'
+      - 'tests/world/sandbox-route.test.mjs'
+      - 'tests/world/test_depth_anything3.py'
+      - 'tests/world/test_reconstruction_comparison.py'
+      - '.github/workflows/world-depth-anything3.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'robotics/world_worker/depth_anything3.py'
+      - 'robotics/world_worker/comparison_da3.py'
+      - 'robotics/world_worker/reconstruction_comparison.py'
+      - 'robotics/world_worker/comparison_measurements.py'
+      - 'robotics/world_worker/camera_frames.py'
+      - 'robotics/world_worker/geometry.py'
+      - 'robotics/world_worker/mapanything_apache.py'
+      - 'robotics/world_worker/sparse_colmap.py'
+      - 'robotics/world_worker/raster_orientation.py'
+      - 'robotics/world_worker/app.py'
+      - 'robotics/world_worker/requirements*.txt'
+      - 'robotics/world_worker/adapters*.json'
+      - 'scripts/world-depth-anything3/**'
+      - 'brainsnn-r3f-app/src/world/worldRoute.js'
+      - 'brainsnn-r3f-app/package.json'
+      - 'brainsnn-r3f-app/package-lock.json'
+      - 'brainsnn-r3f-app/scripts/build-*.mjs'
+      - 'brainsnn-r3f-app/public/world/app.mjs'
+      - 'brainsnn-r3f-app/public/world/index.html'
+      - 'brainsnn-r3f-app/public/world/unified-workspace-ui.mjs'
+      - 'brainsnn-r3f-app/public/world/world.css'
+      - 'brainsnn-r3f-app/public/world/reconstruction-quality.mjs'
+      - 'brainsnn-r3f-app/public/world/reconstruction-frame-audit.mjs'
+      - 'brainsnn-r3f-app/public/world/visual-viewer.mjs'
+      - 'brainsnn-r3f-app/public/world/video-metadata.mjs'
+      - 'brainsnn-r3f-app/public/world/worker-client.mjs'
+      - 'brainsnn-r3f-app/public/world/sw.js'
+      - 'brainsnn-r3f-app/public/world/examples/depth-anything3/**'
+      - 'tests/world/*da3*'
+      - 'tests/world/reconstruction-quality.test.mjs'
+      - 'tests/world/video-metadata.test.mjs'
+      - 'tests/world/sandbox-route.test.mjs'
+      - 'tests/world/test_depth_anything3.py'
+      - 'tests/world/test_reconstruction_comparison.py'
+      - '.github/workflows/world-depth-anything3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: depth-anything3-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actual-cpu-inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Define paths in this runner's temporary directory
+        run: |
+          echo "WORLD_DA3_SOURCE=$RUNNER_TEMP/da3-upstream" >> "$GITHUB_ENV"
+          echo "WORLD_DA3_MODEL_DIR=$RUNNER_TEMP/da3-small" >> "$GITHUB_ENV"
+          echo "WORLD_DA3_PYTHON=$RUNNER_TEMP/da3-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Install an isolated pinned CPU inference and worker runtime
+        run: |
+          python -m venv "$RUNNER_TEMP/da3-venv"
+          "$WORLD_DA3_PYTHON" -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          "$WORLD_DA3_PYTHON" -m pip install -r robotics/world_worker/requirements-da3.txt -r robotics/world_worker/requirements.txt pytest==9.1.1 httpx==0.28.1
+      - name: Fetch the reviewed source revision and verify the Apache Small checkpoint
+        run: |
+          git init "$WORLD_DA3_SOURCE"
+          git -C "$WORLD_DA3_SOURCE" remote add origin https://github.com/ByteDance-Seed/Depth-Anything-3.git
+          git -C "$WORLD_DA3_SOURCE" fetch --depth 1 origin 3d835ec1a5802d64a8b8b15f817a1ab54809bfe4
+          git -C "$WORLD_DA3_SOURCE" checkout --detach FETCH_HEAD
+          "$WORLD_DA3_PYTHON" - <<'PY'
+          import os
+          from pathlib import Path
+          import urllib.request
+          from robotics.world_worker.depth_anything3 import MODELS, preflight
+          root = Path(os.environ['WORLD_DA3_MODEL_DIR'])
+          root.mkdir(parents=True, exist_ok=False)
+          model = MODELS['small']
+          for name in ('config.json', 'model.safetensors'):
+              url = f"https://huggingface.co/{model['id']}/resolve/{model['revision']}/{name}"
+              maximum = model['config_bytes'] if name == 'config.json' else model['weights_bytes']
+              total = 0
+              with urllib.request.urlopen(url, timeout=60) as response, (root/name).open('xb') as output:
+                  while chunk := response.read(1024 * 1024):
+                      total += len(chunk)
+                      if total > maximum:
+                          raise RuntimeError('Checkpoint download exceeded its pinned byte count.')
+                      output.write(chunk)
+              if total != maximum:
+                  raise RuntimeError('Checkpoint download is incomplete.')
+          print(preflight(Path(os.environ['WORLD_DA3_SOURCE']), root, 'small'))
+          PY
+      - name: Execute the real model and verify complete source-bound artifacts
+        run: |
+          "$WORLD_DA3_PYTHON" scripts/world-depth-anything3/qualify.py --source-dir "$WORLD_DA3_SOURCE" --model-dir "$WORLD_DA3_MODEL_DIR" --out "$RUNNER_TEMP/da3-qualification" --model small --device cpu --process-res 252
+      - name: Validate geometry, failure handling, shared frames and private worker delivery
+        run: |
+          "$WORLD_DA3_PYTHON" -m pytest tests/world/test_depth_anything3.py tests/world/test_comparison_da3.py tests/world/test_reconstruction_comparison.py tests/world/test_da3_worker.py -q --basetemp="$RUNNER_TEMP/da3-worker-tests" --junitxml="$RUNNER_TEMP/da3-tests.xml"
+      - name: Retain real inference receipts, model outputs and worker test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: depth-anything3-native-cpu
+          path: |
+            ${{ runner.temp }}/da3-qualification/
+            ${{ runner.temp }}/da3-tests.xml
+            ${{ runner.temp }}/da3-worker-tests/
+          if-no-files-found: warn
+          retention-days: 7
+
+  desktop-and-phone:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.64.0-noble@sha256:684df257a1fa0ef3fa288239819984008f560e8f8db5b635ee9e2a50cbcd2e23
+      options: --shm-size=1gb
+    timeout-minutes: 15
+    env:
+      WORLD_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build the production app and generated renderer bundles
+        working-directory: brainsnn-r3f-app
+        run: |
+          npm ci
+          npm run build
+      - name: Install the browser client matching the pinned container
+        run: |
+          python -m pip install --only-binary=:all: playwright==1.64.0
+      - name: Validate source-bound report and video metadata contracts
+        run: node --test tests/world/reconstruction-quality.test.mjs tests/world/video-metadata.test.mjs tests/world/sandbox-route.test.mjs
+      - name: Replay actual model output on desktop and phone and reject mismatched source files
+        run: python tests/world/da3_browser_smoke.py
+      - name: Retain browser screenshots and qualification scope
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: depth-anything3-desktop-phone
+          path: output/playwright/world/depth-anything3/
+          if-no-files-found: warn
+          retention-days: 7
