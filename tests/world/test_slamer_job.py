@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 import numpy as np
@@ -93,6 +94,14 @@ def test_private_worker_reconstructs_original_ordered_inputs(tmp_path, rendered_
         cameras = json.loads((job / 'output/cameras.json').read_text())
         assert cameras['pointCloudSha256'] == items['points.ply']['sha256']
         assert cameras['captureSha256'] == capture['captureSha256'] == evidence['captureSha256']
+        archive_index = next(i for i, item in enumerate(status['artifacts']) if item['name'] == 'registered-frames.zip')
+        archive_ticket = api.post(f'/v1/jobs/{jid}/ticket', json={'artifact': archive_index}).json()
+        payload = api.get(archive_ticket['url']).content
+        assert evidence['registered_frame_archive']['sha256'] == hashlib.sha256(payload).hexdigest()
+        with ZipFile(io.BytesIO(payload)) as archive:
+            assert archive.namelist() == [row['image'] for row in cameras['frames']]
+            for row in cameras['frames']:
+                assert hashlib.sha256(archive.read(row['image'])).hexdigest() == row['imageSha256']
         assert ledger['sources'] == evidence['sources'] == [
             {'name': name, 'sha256': hashlib.sha256(data).hexdigest(), 'kind': media} for name, media, data in inputs]
         assert len(ledger['frames']) == evidence['capture']['registered_images'] == len(rendered_walk[0])

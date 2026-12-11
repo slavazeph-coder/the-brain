@@ -1,8 +1,10 @@
 """Private World Builder adapter for first-party SLAMer RGB reconstruction."""
 import argparse
+import hashlib
 from pathlib import Path
 import shutil
 import sys
+from zipfile import ZipFile, ZipInfo
 
 import numpy as np
 
@@ -67,6 +69,16 @@ def run(manifest, *, intrinsics=None):
     clouds = [camera_frames.file_record(job, out / v['name'], coordinate_frame='colmap') for v in visuals]
     if any(c['sha256'] != v['sha256'] for c, v in zip(clouds, visuals)):
         raise ValueError('Published point cloud differs from the reconstruction run.')
+    # The phone upload itself has different bytes and usually a different raster.
+    # Publish the exact registered JPEGs so a remote operator can review overlays.
+    frame_archive = out / 'registered-frames.zip'
+    with ZipFile(frame_archive, 'x') as archive:
+        for pose in poses:
+            name = pose['image']
+            data = (case / 'frames' / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != pose['imageSha256']:
+                raise ValueError('Source frame changed while packing the review images.')
+            archive.writestr(ZipInfo(name), data)
     shutil.copyfile(case / 'capture.json', out / 'capture.json')
     evidence = {'schema': 'brainsnn.reconstruction.v1', 'pipeline': 'slamer-v2', 'device': 'cpu',
                 'sources': sources, 'captureSha256': capture['captureSha256'],
@@ -75,6 +87,7 @@ def run(manifest, *, intrinsics=None):
                 'camera_intrinsics': result['intrinsics'], 'reconstructed_points': result['points'],
                 'preview_points': result['points'], 'point_clouds': clouds, 'cameras': cameras,
                 'tracking': result['tracking'], 'implementation': result['implementation'],
+                'registered_frame_archive': camera_frames.file_record(job, frame_archive),
                 'coordinate_frame': 'colmap', 'units': 'arbitrary', 'model_weights_used': False,
                 'metric_verified': False, 'physics_ready': False, 'policy_executed': False}
     comparison.write_json(out / 'reconstruction.json', evidence)
@@ -90,7 +103,8 @@ def run(manifest, *, intrinsics=None):
         if comparison.sha(out / 'appearance.ply') != appearance['sha256']:
             raise ValueError('Appearance preview differs from the bound Gaussian artifact.')
         visuals.append(appearance)
-    records = ['capture.json', 'cameras.json', 'tracking.json', 'reconstruction.json', 'camera-frames.json']
+    records = ['capture.json', 'cameras.json', 'tracking.json', 'reconstruction.json',
+               'camera-frames.json', frame_archive.name]
     comparison.write_json(out / 'manifest.json', {'artifacts': [*visuals, *[{'name': n, 'kind': 'evidence'} for n in records]]})
     return evidence
 

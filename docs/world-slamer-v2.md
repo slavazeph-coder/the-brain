@@ -24,7 +24,7 @@ Open World Builder's [Arrange a room scan](https://www.brainsnn.com/world/splat.
 
 For an uncalibrated fixed lens, `--slamer-estimate-focal` requests an image-only estimate. It needs several non-planar view pairs with a well-constrained and repeatable focal estimate. When the checks fail, the receipt records an abstention. This option and operator-supplied intrinsics are mutually exclusive.
 
-Private workers can enable the `slamer-v2` entry in `robotics/world_worker/adapters.example.json` after setting the local interpreter and script paths. Submit one video or 3 to 12 ordered photos through the existing capture-processing panel. Local installation and job outputs require no external inference account.
+Private workers can enable the `slamer-v2` entry in `robotics/world_worker/adapters.example.json` after setting the local interpreter and script paths. Submit one video or 3 to 12 ordered photos through the existing capture-processing panel. Download and unzip `registered-frames.zip` from the finished job to get the exact JPEGs for the viewer. Local installation and job outputs require no external inference account.
 
 ## What the mapper does
 
