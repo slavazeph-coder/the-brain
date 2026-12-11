@@ -24,6 +24,12 @@ test('the public wrapper opens named playground activities without forwarding pr
     assert.equal(worldDocumentSource('?token=private', hash), '/world/index.html');
   }
 });
+test('the public DA3 example link reaches the native workspace without arbitrary input URLs', () => {
+  assert.equal(worldDocumentSource('?da3Example=1&token=private&source=https://private.example/photo'), '/world/index.html?da3Example=1');
+  for(const query of ['?da3Example=https://example.org','?da3Example=1&da3Example=1','?da3Example=2']) {
+    assert.equal(worldDocumentSource(query),'/world/index.html');
+  }
+});
 test('the root is the three-door homepage, and old World Builder links still open World Builder', () => {
   assert.equal(appRoute('/', ''), 'home');
   assert.equal(appRoute('', ''), 'home');

@@ -457,3 +457,6 @@ body.playground :is(.panel .event,.panel .event b){font-size:var(--reading-small
 .mesh-sensor-views figure i { position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #141722; pointer-events: none; }
 .mesh-sensor-views table { font: 12px var(--mono); border-spacing: .6em .3em; text-align: right; }
 .mesh-sensor-views caption { text-align: left; white-space: normal; color: var(--muted); }
+
+/* Native reconstruction filtering counts fit the existing capture panel. */
+.reconstruction-counts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:12px;line-height:1.6;margin:12px 0}.reconstruction-counts dt{min-width:0;overflow-wrap:anywhere}.reconstruction-counts dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}

@@ -1,0 +1,114 @@
+{
+  "schema": "brainsnn.da3-execution.v1",
+  "inferenceExecuted": true,
+  "physicalAccuracyQualified": false,
+  "productionDeployed": false,
+  "fixture": "Two original SOH photographs in the pinned official source checkout",
+  "sourceUrl": "https://github.com/ByteDance-Seed/Depth-Anything-3/tree/3d835ec1a5802d64a8b8b15f817a1ab54809bfe4/assets/examples/SOH",
+  "model": "depth-anything/DA3-SMALL",
+  "model_revision": "e08cab65ca0ec38e7826075418411ab90cab4da3",
+  "model_sha256": "364492e38a3a06d221ac75da7f6621ada3f2361cd24fde11ba79091e9f40efcf",
+  "config_sha256": "a486e29e82b7ab4a7d4cefc1ea4526cfe2ae438a572c8ca98917cfbcde7447d2",
+  "source_revision": "3d835ec1a5802d64a8b8b15f817a1ab54809bfe4",
+  "code_license": "Apache-2.0",
+  "checkpoint_license": "Apache-2.0",
+  "device": "cpu",
+  "processResolution": 252,
+  "python": "3.12.16",
+  "dependencies": {
+    "torch": "2.5.1+cpu",
+    "torchvision": "0.20.1+cpu",
+    "numpy": "1.26.4",
+    "opencv-python-headless": "4.11.0.86",
+    "Pillow": "13.0.0",
+    "huggingface-hub": "0.35.3",
+    "safetensors": "0.6.2"
+  },
+  "adapterSha256": "17a9d5b6d02b13cc02402b25d196f2c110da6f32cd243c7f47af8be99d7d1fde",
+  "operationSeconds": 9.444963711000128,
+  "operationScope": "Adapter preflight, source preparation, model import/load/inference, consistency filtering and artifact verification; excludes CLI startup and receipt serialization.",
+  "modelStageSeconds": 5.242069120999986,
+  "modelStageScope": "Checkpoint snapshot, strict model load, upstream preprocessing and inference; excludes imports, filtering and export.",
+  "precision": {
+    "autocast_enabled": true,
+    "autocast_dtype": "torch.float16"
+  },
+  "registeredFrames": 2,
+  "previewPoints": 14736,
+  "viewCounts": [
+    {
+      "view": 0,
+      "predicted_pixels": 35280,
+      "eligible_points": 35280,
+      "confidence_kept_points": 22865,
+      "confidence_cut": 1.0000001192092896,
+      "checked_other_views": 1,
+      "consistent_points": 7224,
+      "preview_points": 7224
+    },
+    {
+      "view": 1,
+      "predicted_pixels": 35280,
+      "eligible_points": 35280,
+      "confidence_kept_points": 35280,
+      "confidence_cut": 1.0,
+      "checked_other_views": 1,
+      "consistent_points": 7512,
+      "preview_points": 7512
+    }
+  ],
+  "consistency": {
+    "method": "cross-view-camera-z-and-roundtrip",
+    "checked_pairs": 1,
+    "directed_pairs": 2,
+    "relative_depth_tolerance": 0.05,
+    "pixel_roundtrip_tolerance": 1.0,
+    "required_supporting_views": 1,
+    "qualified_accuracy": false,
+    "confidence_is_probability": false
+  },
+  "sources": [
+    {
+      "name": "000.png",
+      "kind": "image",
+      "sha256": "ea78c3b872b1e8b27de48cadf1d4a692cd42ddf5f72fcab78e2be2937935fb79"
+    },
+    {
+      "name": "010.png",
+      "kind": "image",
+      "sha256": "c91a69d4e050e75e3760fbacda18a452b9abcf3065e6d6bd940b4a99d48f7982"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "output/manifest.json",
+      "sha256": "c5db23308b416bffb9b93797a653d2889c99808ca52114eddc802f1a702a18e8",
+      "bytes": 797
+    },
+    {
+      "name": "output/reconstruction.json",
+      "sha256": "de8e6d5a4ace1e781cf903838ece7e978a0560e4df602c82d9a9d77b0c44cf2d",
+      "bytes": 9145
+    },
+    {
+      "name": "output/reconstruction.ply",
+      "sha256": "c5ae7b9cd9d4b09721b67c0a7b5090b9e994ab2f27db5ba490efe32c92619f37",
+      "bytes": 675831
+    },
+    {
+      "name": "output/camera-frames.json",
+      "sha256": "4d230efd144444709619812dabfa68299c7925ac66b797b2740b3419e8d706b6",
+      "bytes": 6220
+    },
+    {
+      "name": "output/cameras.json",
+      "sha256": "0b9418e8edc06f520e54229750b3e967b4f94d3da4c62a85a1dd72054c98e7a2",
+      "bytes": 2576
+    },
+    {
+      "name": "output/depth-predictions.npz",
+      "sha256": "c1c1a1e05e3f28f723ff1186617d4080cf821e140b7ec33f1d0001165a4a953c",
+      "bytes": 533670
+    }
+  ]
+}

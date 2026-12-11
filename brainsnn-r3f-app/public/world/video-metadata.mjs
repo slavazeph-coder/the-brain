@@ -18,7 +18,7 @@ export function readVideoMetadata(file) {
 }
 
 // These first-party adapters share sparse_colmap.extract_video / prepare_photo's 256 px minimum.
-const RECONSTRUCTION_ENGINES=new Set(['colmap-sparse','colmap-dense-cpu','mapanything-apache','lingbot-map-stream','scene-usd']);
+const RECONSTRUCTION_ENGINES=new Set(['colmap-sparse','colmap-dense-cpu','mapanything-apache','depth-anything-3','lingbot-map-stream','scene-usd']);
 export function videoResolutionIssue(source,engine='colmap-sparse') {
   if(source?.kind!=='video'||!RECONSTRUCTION_ENGINES.has(engine))return null;
   const {width,height}=source;

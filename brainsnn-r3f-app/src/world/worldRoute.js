@@ -30,6 +30,7 @@ export function worldDocumentSource(search = '', hash = '') {
     // ?view=map keeps the flat map view instead of the 3D room (room-renderer.js).
     view: ['map'],
     cabinetPlacement: ['wall', 'aisle'],
+    da3Example: ['1'],
     nosw: ['1'],
   };
   for (const [key, values] of Object.entries(allowed)) {
