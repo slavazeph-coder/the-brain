@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Embodied sensory control](world-embodied-control.md) — native MuJoCo/SoRoSim grasp loops, persistent LIF and feedback controllers, Cortical SDK simulator recording, site-frame binding and honest held-out qualification inside Touch Lab.
+
 → [Native Depth Anything 3](world-depth-anything3-2026-12-10.md) — pinned Small/Base adapter, source-bound recorded example and same-frame COLMAP comparison; actual Small CPU execution and private API artifact delivery, with physical accuracy and deployed model service still separate.
 
 → [Operations simulation](world-operations-2026-12-10.md) — configurable equipment, shared-resource event simulation, 3D replay, source-bound scenario comparisons and callable Grace/MCP tools inside Industrial planning.

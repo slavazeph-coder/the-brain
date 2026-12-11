@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v105-da3-reconstruction';
+const CACHE = 'world-shell-front-door-workbenches-v106-embodied-and-depth';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
   './gaussian-material-data.mjs', './gaussian-material-ui.mjs', './gaussian-material-worker.mjs', './gaussian-material.css',
@@ -30,6 +30,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './skill-training.html', './skill-training.css', './skill-training-data.mjs', './skill-training-ui.mjs', './skill-training-worker.mjs',
   './motion-lab.html', './motion-lab.css', './motion-lab-core.mjs', './motion-lab-example.mjs', './motion-lab-ui.mjs', './motion-lab-worker.mjs', './motion-touch-review.mjs', './residual-policy.mjs',
   './touch-lab.html', './touch-lab.css', './touch-lab.mjs', './touch-core.mjs', './touch-evidence.mjs', './touch-review-tools.mjs',
+  './embodied-control.mjs', './embodied-evidence.mjs', './embodied-physics.mjs', './embodied-worker.mjs', './embodied-ui.mjs', './embodied-site.mjs', './embodied-tools.mjs', './embodied.css', './embodied-fixture.xml',
   './dense-object-review.html', './dense-object-review.css', './dense-object-review.mjs', './dense-object-review-ui.mjs',
   './spatial-refine.html', './spatial-refine.css', './spatial-refine-ui.mjs', './spatial-refine-core.mjs', './spatial-refine-evidence.mjs', './spatial-refine-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
@@ -65,6 +66,7 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   '../brand/brand.css', '../brand/brand-3d.mjs', '../brand/fonts/newsreader-latin-300-normal.woff2', '../brand/fonts/newsreader-latin-400-normal.woff2', '../brand/fonts/inter-latin-wght-normal.woff2'];
 // The module graph imports one file outside /world/ (RoomPlan/Arena import); without it the shell cannot start offline.
 const TASK_RUNTIME = [
+  '/world/examples/embodied/mujoco-study.json', '/world/examples/embodied/sorosim-study.json', '/world/vendor/embodied-view.mjs', '/world/vendor/embodied-fixture.xml',
   '/arena/deformable/rope-physics.js', '/arena/deformable/vendor/mujoco.js', '/arena/deformable/vendor/mujoco.wasm', '/world/vendor/robot-task-zip.mjs', '/world/vendor/robot-task-3d.mjs',
 ];
 const SHARED = ['/arena/site-core.js', '/arena/site-renderer.js', '/walk/walk-zip.mjs'];

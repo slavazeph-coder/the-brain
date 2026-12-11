@@ -1,5 +1,6 @@
 import {FRAME,CAPTURE,MAX_FRAMES,normalizeProfile,calibrate,normalizeCapture,normalizeContext,appendFrame,normalizeFrame,demo,reviewAt,summarizeWindow,compareReference} from './touch-core.mjs';
 import {health,tracks,makeBundle,verifyBundle,benchmark} from './touch-evidence.mjs';
+import './embodied-ui.mjs';
 const $=id=>document.getElementById(id),text=(id,v)=>{$(id).textContent=v;},NS='http://www.w3.org/2000/svg';
 let capture=demo(),healthCache=null,selected=0,playing=false,playTimer=null,port=null,reader=null,connecting=false,tarePending=false,reference=null,loadToken=0;
 const error=e=>text('status',e?.message||String(e));

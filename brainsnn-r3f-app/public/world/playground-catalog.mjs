@@ -28,7 +28,7 @@ export const siteTools = [
   tool('robot-game', 'robot', 'Play: can the robot get through?', 'Move furniture, press Go and earn up to three stars, then open the room in the Workspace.', '/world/game.html', 'Free to play', { core: true }),
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('cabinet-placement', 'robot', 'Compare cabinet placements', 'Move the service-bay cabinet and check the cart route through the aisle.', '/world/cabinet-placement.html', 'Has an example'),
-  tool('touch-lab', 'robot', 'Touch Lab', 'Review calibrated body-frame tactile readings, multi-contact replay and correlated sensory evidence.', '/world/touch-lab.html', 'Simulated example'),
+  tool('touch-lab', 'robot', 'Touch Lab', 'Run a sensory-controlled grasp, compare feedback and spiking controllers, and review calibrated tactile evidence.', '/world/touch-lab.html', 'Native physics · local'),
   tool('shelf-inventory', 'robot', 'Find a product on a shelf', 'Review a frame from a store walk, locate its SKU and plan a simulated aisle visit.', '/world/shelf-inventory.html', 'Has an example'),
   tool('industrial-planning', 'robot', 'Plan a factory layout', 'Compare material flow, capacity, relocation and independently evaluated factory alternatives.', '/world/industrial-planning.html', 'Authored example'),
   tool('operations-simulator', 'robot', 'Configure and simulate an operation', 'Change racks, shuttles and lifts, replay work and compare throughput, queues and equipment cost.', '/world/industrial-planning.html?mode=operations', 'Authored example'),

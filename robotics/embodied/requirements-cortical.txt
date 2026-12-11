@@ -1,0 +1,4 @@
+# Optional local CL SDK simulator and portable adapter qualification.
+# This does not install a CL1 hardware driver or grant device/cloud access.
+-r requirements-physics.txt
+cl-sdk==1.0.1

@@ -1,0 +1,557 @@
+{
+  "applicationBaseCommit": "10fa5cb81f22eabbf289deb9a116dc5c4db93677",
+  "applicationSourceSha256": {
+    "robotics/embodied/contracts.py": "06754d4d3679251f10a6672765a6a1e83eb0d7eb6ae2e006b22cf6f699d63c19",
+    "robotics/embodied/controllers.py": "950b94c213fef41e672208999d99a29b20e4c9051983a5a83ba22508325a34d5",
+    "robotics/embodied/install_sorosimpp.py": "20f324e551f81c81400d9a1980e3de1acbff4681ad028524bc40881f070c59e6",
+    "robotics/embodied/models/compliant_grasp.urdf": "85e4036ddf753e67b829d4ca7eb610e506dfd5dede94d5e408b0d083deedb112",
+    "robotics/embodied/models/compliant_grasp.world": "3ba635699fd754f146831a0f222d287bbc554dcb8b8f09864c19bb2dac5613f8",
+    "robotics/embodied/models/grasp_object.urdf": "1c286d09c769e498dc07ec16e0ac1407f4f099b740309110fafcea8e191f200e",
+    "robotics/embodied/models/grasp_support.urdf": "fe09bcac175f54584696eff087d0f43f5794b790c447d6fe8dd242268a35b2cf",
+    "robotics/embodied/physics.py": "0a86fd2c93decf635cbc7731f6da36b3aec9a5fb9cf06b08b7f0b6ec11befebd",
+    "robotics/embodied/requirements-physics.txt": "997a05abd5a70d0f69691750fe792879c0d08ba8e9fe543a960cecf6605abf77",
+    "robotics/embodied/run.py": "21af9f4547b7252083c0cbe7ded64304d5a0f33813b3708e62f2c2b8a96e3997",
+    "tests/embodied/test_physics.py": "3cb2bf3caf1a44da23f26f4481dafba6d34775b2d8ff4e72b831b3d3b075c42e"
+  },
+  "browserReplayExample": {
+    "bytes": 376390,
+    "controller": {
+      "ablation": "none",
+      "biological": false,
+      "decoder": "bounded-feedback/v1",
+      "encoder": "force-slip-proprio/v1",
+      "hiddenTaskParametersUsed": [],
+      "kind": "feedback",
+      "learning": "none; fixed coefficients with persistent control state",
+      "maxGripN": 8.0,
+      "neuralDtS": null,
+      "neurons": 0,
+      "sensoryAccess": [
+        "normal-force",
+        "contact-slip",
+        "hinge-position",
+        "visible-object-velocity"
+      ],
+      "version": "grip-feedback-lif/v1"
+    },
+    "seed": 7,
+    "sha256": "220a9a3fc059e4e653ed7eacad9637acbaebb10bef786c391a927147f94bd3de"
+  },
+  "engine": "sorosimpp",
+  "episodes": [
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-feedback/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "feedback",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": null,
+        "neurons": 0,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.95,
+        "contactFraction": 0.95,
+        "controlUpdates": 200,
+        "dropped": false,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.09365639017026002,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": true,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.09365639017026002,
+        "neuralSpikeCount": 0,
+        "normalImpulseNs": 9.111591882533046,
+        "peakGripN": 1.4662613278712897,
+        "peakNormalForceN": 1.4591968174085501,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.006376529943013483
+      },
+      "modelSha256": "a8032f022aa045227eeef35fd712cedf8b10aee08fea77505b99089095fae382",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.35,
+        "frictionBefore": 0.8,
+        "id": "compliant-grasp",
+        "massKg": 0.08,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 7,
+        "split": "development",
+        "visionEnabled": true
+      }
+    },
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-force-integrator/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "snn",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": 0.001,
+        "neurons": 16,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.95,
+        "contactFraction": 0.95,
+        "controlUpdates": 200,
+        "dropped": false,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.09395588045603803,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": true,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.09395588045603803,
+        "neuralSpikeCount": 358,
+        "normalImpulseNs": 8.711489345647268,
+        "peakGripN": 1.38,
+        "peakNormalForceN": 1.3735898966440232,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.006118433242856988
+      },
+      "modelSha256": "a8032f022aa045227eeef35fd712cedf8b10aee08fea77505b99089095fae382",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.35,
+        "frictionBefore": 0.8,
+        "id": "compliant-grasp",
+        "massKg": 0.08,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 7,
+        "split": "development",
+        "visionEnabled": true
+      }
+    },
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-feedback/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "feedback",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": null,
+        "neurons": 0,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.48,
+        "contactFraction": 0.48,
+        "controlUpdates": 200,
+        "dropped": true,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.025054354166767226,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": false,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.025043675939698223,
+        "neuralSpikeCount": 0,
+        "normalImpulseNs": 3.7498866549758745,
+        "peakGripN": 8.0,
+        "peakNormalForceN": 1.2377977078204596,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.04467774861811668
+      },
+      "modelSha256": "5db126779cfdd9e4065c63002a6c00b3d95d0ab00f091d4cd7fd210cba292f69",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.25,
+        "frictionBefore": 0.7,
+        "id": "compliant-grasp",
+        "massKg": 0.12,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 31,
+        "split": "held-out",
+        "visionEnabled": false
+      }
+    },
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-force-integrator/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "snn",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": 0.001,
+        "neurons": 16,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.48,
+        "contactFraction": 0.48,
+        "controlUpdates": 200,
+        "dropped": true,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.02505456567736772,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": false,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.025043848095370178,
+        "neuralSpikeCount": 2664,
+        "normalImpulseNs": 3.5706138564709304,
+        "peakGripN": 8.0,
+        "peakNormalForceN": 1.2413100986571413,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.044695859926051164
+      },
+      "modelSha256": "5db126779cfdd9e4065c63002a6c00b3d95d0ab00f091d4cd7fd210cba292f69",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.25,
+        "frictionBefore": 0.7,
+        "id": "compliant-grasp",
+        "massKg": 0.12,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 31,
+        "split": "held-out",
+        "visionEnabled": false
+      }
+    },
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-feedback/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "feedback",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": null,
+        "neurons": 0,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.49,
+        "contactFraction": 0.49,
+        "controlUpdates": 200,
+        "dropped": true,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.025178748663818404,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": false,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.025161725285257494,
+        "neuralSpikeCount": 0,
+        "normalImpulseNs": 3.8611593271680427,
+        "peakGripN": 8.0,
+        "peakNormalForceN": 1.4378441219182791,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.04170628814257085
+      },
+      "modelSha256": "fc55e02556bf2a7a813db9625ac5167f2d744f3dae8ba8a4fdfe86a79585cb1f",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.18,
+        "frictionBefore": 0.55,
+        "id": "compliant-grasp",
+        "massKg": 0.06,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 47,
+        "split": "held-out",
+        "visionEnabled": true
+      }
+    },
+    {
+      "controller": {
+        "ablation": "none",
+        "biological": false,
+        "decoder": "bounded-force-integrator/v1",
+        "encoder": "force-slip-proprio/v1",
+        "hiddenTaskParametersUsed": [],
+        "kind": "snn",
+        "learning": "none; fixed coefficients with persistent control state",
+        "maxGripN": 8.0,
+        "neuralDtS": 0.001,
+        "neurons": 16,
+        "sensoryAccess": [
+          "normal-force",
+          "contact-slip",
+          "hinge-position",
+          "visible-object-velocity"
+        ],
+        "version": "grip-feedback-lif/v1"
+      },
+      "evidence": {
+        "biological": false,
+        "controllerLearning": "fixed-rule-adaptation",
+        "physicalRobot": false,
+        "physics": "native-simulation"
+      },
+      "failure": null,
+      "metrics": {
+        "bilateralContactFraction": 0.495,
+        "contactFraction": 0.495,
+        "controlUpdates": 200,
+        "dropped": true,
+        "durationS": 4.0,
+        "finalObjectHeightM": 0.02503544933608748,
+        "forceLimitViolations": 0,
+        "frameCount": 201,
+        "heldAfterRelease": false,
+        "maxObservationAgeS": 0.020000000000000018,
+        "minimumObjectHeightM": 0.025031968058408016,
+        "neuralSpikeCount": 3035,
+        "normalImpulseNs": 3.747944112961493,
+        "peakGripN": 8.0,
+        "peakNormalForceN": 1.504240216053474,
+        "postReleaseSamples": 156,
+        "slipDistanceM": 0.048845234577664765
+      },
+      "modelSha256": "fc55e02556bf2a7a813db9625ac5167f2d744f3dae8ba8a4fdfe86a79585cb1f",
+      "nativeLibrarySha256": {
+        "_sorosimpp.cpython-312-x86_64-linux-gnu.so": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+        "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+      },
+      "status": "completed",
+      "task": {
+        "controlDtS": 0.02,
+        "disturbanceAtS": 2.0,
+        "durationS": 4.0,
+        "forceLimitN": 8.0,
+        "frictionAfter": 0.18,
+        "frictionBefore": 0.55,
+        "id": "compliant-grasp",
+        "massKg": 0.06,
+        "maxGripN": 8.0,
+        "minObjectHeightM": 0.055,
+        "seed": 47,
+        "split": "held-out",
+        "visionEnabled": true
+      }
+    }
+  ],
+  "executionEnvironment": {
+    "machine": "x86_64",
+    "platform": "Linux",
+    "python": "3.12.16"
+  },
+  "generatedAtUtc": "2026-12-11T02:17:41.182207+00:00",
+  "interpretation": {
+    "biologicalExecution": false,
+    "completed": 6,
+    "controllerTransferQualified": false,
+    "dropped": 4,
+    "held": 2,
+    "note": "All requested runs retained. Both frozen controllers hold development seed7 and drop on held-out seeds31/47. Different engine discretizations are not claimed equivalent.",
+    "physicalRobotQualified": false
+  },
+  "nativeBuild": {
+    "coalRevision": "8d7e838b2fd36e1119920d15600e0cf2b57ac216",
+    "compiler": "14.2.0",
+    "dependencies": {
+      "cmake": "4.5.1",
+      "cmeel": "0.62.0",
+      "cmeel-assimp": "6.0.5",
+      "cmeel-boost": "1.90.0",
+      "cmeel-eigen": "3.4.1",
+      "cmeel-qhull": "8.0.2.1",
+      "cmeel-zlib": "1.3.2",
+      "nanobind": "3.1.0",
+      "ninja": "1.13.2",
+      "numpy": "2.5.5",
+      "packaging": "26.4",
+      "pathspec": "1.1.1",
+      "scikit-build-core": "0.11.6"
+    },
+    "engine": "sorosimpp",
+    "extensionSha256": "e1df10cee62f0a39efe2efbaeff64d226e35a3cf0e3682151373cd1721846440",
+    "importRequiresLibraryPathOverride": false,
+    "importVerified": true,
+    "libraries": {
+      "libcoal.so": "991744cd37272ef1c9b718f05a8c5b51e76883097e30f8ff9c5d9f4562add56a"
+    },
+    "python": "3.12.16",
+    "schema": "brainsnn-native-build/v1",
+    "settings": [
+      "SOROSIMPP_BUILD_VIEWER=OFF",
+      "SOROSIMPP_BUILD_VISUALS=OFF",
+      "SOROSIMPP_PORTABLE=ON",
+      "CMAKE_INSTALL_RPATH_USE_LINK_PATH=ON"
+    ],
+    "source": "https://github.com/GVSRobotics/sorosimpp.git",
+    "sourceRevision": "33be4e9ffa6e0feaaa5c3eb191f9210da0425125",
+    "version": "0.1.0"
+  },
+  "origin": "native-simulation",
+  "pairs": [
+    {
+      "comparable": true,
+      "feedbackIndex": 0,
+      "heldDifference": 0,
+      "peakForceDifferenceN": -0.08560692076452692,
+      "reason": null,
+      "slipDistanceDifferenceM": -0.0002580967001564946,
+      "snnIndex": 1
+    },
+    {
+      "comparable": true,
+      "feedbackIndex": 2,
+      "heldDifference": 0,
+      "peakForceDifferenceN": 0.0035123908366816448,
+      "reason": null,
+      "slipDistanceDifferenceM": 1.8111307934484677e-05,
+      "snnIndex": 3
+    },
+    {
+      "comparable": true,
+      "feedbackIndex": 4,
+      "heldDifference": 0,
+      "peakForceDifferenceN": 0.06639609413519487,
+      "reason": null,
+      "slipDistanceDifferenceM": 0.0071389464350939125,
+      "snnIndex": 5
+    }
+  ],
+  "schema": "brainsnn-embodied-qualification/v1",
+  "sourceRevision": "33be4e9ffa6e0feaaa5c3eb191f9210da0425125",
+  "startedAtUtc": "2026-12-11T02:17:38.177157+00:00",
+  "study": {
+    "bytes": 2516427,
+    "elapsedWallS": 2.94196552899939,
+    "protocol": {
+      "ablations": [
+        "none"
+      ],
+      "controllersFrozen": true,
+      "id": "matched-compliant-grasp/v1",
+      "selection": "All requested conditions retained; no fitting in runner",
+      "taskCount": 3
+    },
+    "schema": "brainsnn-embodied-study/v1",
+    "sha256": "2bc618e70953f5d2b01871909f3bee627090e2fa2ece2c6a0c400e02bc9c9a47"
+  },
+  "verification": {
+    "command": "BRAINSNN_REQUIRE_SOROSIMPP=1 python -m pytest tests/embodied/test_physics.py -q",
+    "passed": 24,
+    "skipped": 0
+  },
+  "version": "0.1.0"
+}

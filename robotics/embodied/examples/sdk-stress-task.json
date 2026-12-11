@@ -1,0 +1,7 @@
+{
+  "durationS": 2.0,
+  "disturbanceAtS": 1.0,
+  "massKg": 0.3,
+  "frictionBefore": 0.15,
+  "frictionAfter": 0.05
+}

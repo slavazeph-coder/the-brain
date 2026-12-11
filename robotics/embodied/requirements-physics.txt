@@ -1,0 +1,4 @@
+numpy==2.5.5
+mujoco==4.0.1
+# Optional pinned SoRoSim++ source build: robotics/embodied/install_sorosimpp.py
+# No substitute backend is used when a requested native engine is absent.

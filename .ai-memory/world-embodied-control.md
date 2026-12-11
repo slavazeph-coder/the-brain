@@ -1,0 +1,18 @@
+---
+type: implementation
+description: Native sensory-to-action control, shared source evidence, SoRoSim and Cortical SDK qualification, and site-frame binding in Touch Lab.
+---
+
+# Embodied sensory control
+
+- Entry: `/world/?open=touch-lab`; implementation and measured limits: `docs/world-embodied-control.md`.
+- Browser MuJoCo 4.0.1 worker and Python runner use the same canonical `brainsnn-r3f-app/public/world/embodied-fixture.xml`. Keep the model inside the app root: Railway builds with app-only context.
+- WASM native output parameters require `mj.DoubleBuffer(...).GetView()`, not an ordinary Float64Array. Ordinary arrays silently leave contact forces zero. Native enum arguments use `.value`.
+- Real optional SoRoSim++0.1.0 source build is pinned at `33be4e9ffa6e0feaaa5c3eb191f9210da0425125`; `robotics/embodied/install_sorosimpp.py` pins toolchain dependencies, sets RPATH and records binary hashes. No fallback backend. HURDF flexures differ from MuJoCo hinge discretization.
+- Frozen feedback and 16-neuron persistent LIF controllers, causal trace, ablations, metric recomputation and source hashes. Actual default both held; feedback had lower slip and peak sampled force. All16 held-out MuJoCo combinations dropped; all4 held-out SoRoSim trials dropped. Never present these results as SNN superiority or generalized grasp control.
+- Metrics use20ms retained samples; physics integrates1ms. Zero force-limit samples is not proof of zero intermediate solver peaks.
+- `brain_embodied_review` is review-only MCP. Imported native execution remains a declaration; model/source hashes authenticate bytes, not devices or physics execution.
+- Cortical API adapter executed actual cl-sdk1.0.1 simulator, including HDF5 raw/spike/stimulation streams. CL1 hardware remains interface-test-only; no device opened. World records remain simulation-only.
+- `site_frames.py` and `embodied-site.mjs` bind points through metric SE(3) calibrations and current map/pose clocks, retaining body coordinates on stale/lost/unknown-scale input. Recompute every imported spatial receipt. Vega was the reference; no Vega API/model is configured.
+- Generated renderer/runtime bundles stay ignored. Three.js importer is explicitly allowed because it is bundled separately and imported only after opening a trial.
+- Session memory sync helper was unavailable; memory is preserved through the normal repository commit.
