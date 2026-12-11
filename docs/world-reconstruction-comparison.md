@@ -7,6 +7,8 @@ It does not change the production World Builder reconstruction default.
 
 For the optional MetricTrail research arm, follow [the same-frame phone trial](#same-frame-phone-trial-with-metrictrail).
 
+For native Depth Anything 3 on those same inputs, follow [the DA3 comparison](#same-frame-depth-anything-3-comparison).
+
 Evaluate compatible outputs from other local tools with the [external camera review](#external-camera-review).
 
 For fresh shared SIFT correspondences, view-graph screening and a CPU replay from
@@ -113,9 +115,9 @@ python -m robotics.world_worker.reconstruction_comparison prepare \
 
 Preparation writes `capture.json`, exact prepared JPEGs in `frames/`, and the
 local `annotate.html` worksheet. Video selection uses two-pass PyAV decoding,
-uniform decoded-frame indices and actual stored PTS/time bases. Stored video
-rasters are used without applying display-rotation metadata; mark what the
-worksheet displays. Photo EXIF orientation is applied during preparation. All
+uniform decoded-frame indices and actual stored PTS/time bases. Video display
+rotation and photo EXIF orientation are applied once during preparation; mark
+what the worksheet displays. All
 three arms consume the same prepared frame set. Individual model resizing/cropping is recorded as a pixel transform so
 annotations remain attached to the actual prepared images. Fewer registered
 COLMAP cameras or unavailable landmarks are reported as missing evidence, not
@@ -234,6 +236,79 @@ source annotation and review. The test needs no new GPU purchase if the 4090 is
 available. Actual memory, elapsed time and energy cost must come from the run;
 GB10 execution is a separate qualification.
 
+## Same-frame Depth Anything 3 comparison
+
+The optional `depth-anything-3` arm executes the pinned native backend on the
+exact ordered prepared JPEGs consumed by COLMAP. It predicts joint depth and
+camera poses, exports a coloured point cloud and retains camera/pixel provenance.
+This is an additional comparison arm; the default remains `colmap vggt vggt-ba`.
+A denser or smoother point cloud is not evidence of better dimensions.
+
+Install the reviewed official source and the Apache-2.0 **Small** or **Base**
+checkpoint using the [native DA3 runbook](world-depth-anything3.md). The runner
+requires local files and verifies their pins; it never fetches a checkpoint or
+substitutes another model during inference. The separate Large/Giant/Nested
+checkpoint families are not selected by this interface.
+
+Freeze **3–12 frames** for this paired test. The native DA3 memory budget is
+12 views; a larger existing case remains unchanged and its DA3 arm fails visibly
+instead of quietly selecting fewer images. Choose a resolution before examining
+results. The default longest-side processing budget is 252 pixels; supported
+values are multiples of 14 from 112 through 504. Model-specific resizing and
+cropping are recorded in `preparedToCameraPixelCenter`, so annotations stay on
+the original prepared JPEG pixels.
+
+```bash
+python -m robotics.world_worker.reconstruction_comparison prepare \
+  --photos /absolute/path/to/overlapping-photos \
+  --frames 12 --out /absolute/path/to/da3-comparison/case
+
+python -m robotics.world_worker.reconstruction_comparison run \
+  --case /absolute/path/to/da3-comparison/case \
+  --out /absolute/path/to/da3-comparison/run-01 \
+  --engines colmap depth-anything-3 \
+  --da3-source /absolute/path/to/Depth-Anything-3 \
+  --da3-model-dir /absolute/path/to/DA3-SMALL \
+  --da3-model small --da3-device cpu --da3-process-res 252 \
+  --annotations /absolute/path/to/da3-comparison/case/annotations.json \
+  --timeout 1800
+```
+
+Create `annotations.json` with the existing worksheet before starting the run.
+Omit `--annotations` for execution-only testing when there are no independent
+readings; the resulting report explicitly leaves engine promotion unavailable.
+Use `--video` instead of `--photos` during preparation for a walkthrough. The
+same original PTS and display-orientation evidence reaches both arms.
+
+`--da3-device cuda` selects an already provisioned GPU; it never silently falls
+back to CPU. Small/Base, device and resolution are frozen in `run.json`.
+Checkpoint/source identity, native inference execution and processed camera
+rasters are retained under the DA3 arm. Cold timing includes checkpoint
+verification, model loading, inference and export, while shared preparation is
+recorded separately. CPU COLMAP versus CUDA DA3 is a comparison of those
+configured implementations. Repeat in fresh output directories with reversed
+engine order and keep failed attempts before quoting a speed difference.
+
+The paired arm receives **no known camera poses, calibration distances or held-out
+readings**. It estimates poses from the shared images. Raw Small/Base coordinates
+remain arbitrary units; the same single calibration span sets scale only in the
+landmark scorer. Held-out spans never fit cameras or scale. An optional
+pose-conditioned DA3 run elsewhere is a different experiment and must not be
+presented as the unconditioned arm in this comparison.
+
+Even without annotations, completion checks camera rigidity, finite calibration,
+frame hashes and invertible prepared-to-camera pixel transforms. Missing views
+stay in pose-coverage and held-out scoring denominators. Existing video-turn
+checks still flag contradictory or inconclusive camera motion. Empty outputs,
+missing installations, checkpoint failures and deadline failures remain in the
+report as failed arms.
+
+The existing dimension/timing screen applies to DA3, but passing it still does
+not automatically promote a production engine. Dense-surface accuracy,
+whole-room coverage, IFC/BIM dimensions and physical robot use need their own
+independent evidence. A successful model execution on authored images proves
+that inference ran, not that the model reconstructed a real room accurately.
+
 ## External camera review
 
 Run the external method separately on the exact `case-room/frames/` images. Export `brainsnn.comparison-cameras.v1` JSON with the `captureSha256` from `capture.json`, a `coordinateFrame` description, `metricVerified: false`, and the registered `frames`. Use one right-handed world frame with a 3 × 4 `cam_from_world` rigid transform for each registered camera. Bring over each `image` name and `imageSha256` from the prepared image row. Set `width`, `height` and `camera` to the model's actual raster and calibration. The `camera` object takes `model: "PINHOLE"` with `[fx, fy, cx, cy]` or `model: "SIMPLE_RADIAL"` with `[f, cx, cy, k]`, plus `pixelConvention: "integer-centres"` or `"colmap-half-pixel"`. If preprocessing resizes, crops, or otherwise remaps pixels, include the 3 × 3 `preparedToCameraPixelCenter` affine matrix from the original prepared integer pixel centres to the camera raster integer pixel centres. Leave missing cameras out of the rows. They stay visible in coverage and the scoring denominator.
@@ -249,6 +324,35 @@ python -m robotics.world_worker.comparison_candidate \
 Set `CANDIDATE_COMMIT` to the complete source commit or the SHA-256 of the source package. Pass `--scale-basis model-estimated --checkpoint-sha256 "$CHECKPOINT_SHA256"` in place of `--scale-basis arbitrary-units` only when the original model predicts metre-scale **camera translations**. Repeat `--checkpoint-sha256` for additional weight files. A metric depth head alone does not establish metric camera translation. The report shows native held-out errors before rescaling and then scores the same landmarks after applying the single reference span. It hashes the camera and annotation records, checks the retained JPEGs, and reports trajectory coverage and a turn check where supported. The source revision, checkpoint IDs, and inferred camera units are operator declarations. The review cannot attest that a given model used only the bound JPEGs, or that the readings preceded inference. This is an offline review of camera landmark distances and produces no mesh, BIM approval, survey claim or robot validation.
 
 As of December 4, 2026, the [SLAM3R-V2 authors' repository](https://github.com/PKU-VCL-3DV/SLAM3R-V2) contained a README only, and the [U4DR paper](https://arxiv.org/abs/2612.01487) supplied no verified code or weights release. This intake supplies a way to score genuine later exports on the existing frozen capture. Keep clip-local U4DR poses in separate reviews until a globally registered export exists. Verify the released source and checkpoint terms before running either method.
+
+## Executed DA3 comparison, 10 December 2026
+
+The native Small model and the existing CPU COLMAP baseline were run in separate
+fresh processes on **the same three frames** of the official pinned DA3
+`robot_unitree.mp4` example. The prepared frames preserve source times
+0.00, 1.72 and 3.46 seconds. The source video SHA-256 is
+`99bc274f7613a665c6135085fe01691ebfaa9033101319071f37c550ab21d1ea`;
+the shared capture digest is
+`8f39fe00546a4a36dea6cf4e5d072d6469ebe03a8514e65b2c7349d93404b8f1`.
+
+| Arm | Execution outcome | Fresh-process time | Retained geometry |
+|---|---|---:|---|
+| CPU COLMAP 4.2.1 | Failed to find a usable initial image pair; failure retained | 2.01 s until failure | No substituted output |
+| DA3 Small, CPU, 252-pixel budget | Completed actual pinned-checkpoint inference | 12.35 s | 42,261 internally agreeing points; 3/3 predicted poses |
+
+Shared preparation took 0.956 seconds and is additional to the process timings.
+The DA3 process peaked at 984,317,952 bytes RSS. It predicted 105,840 depth pixels;
+the reported points passed confidence and cross-view depth/round-trip screens.
+Its two consecutive SIFT turn checks were **not checked**, because both pairs
+were classified as planar or turning on the spot. This is retained in the report.
+
+No independent reference dimensions or depth accompanied the clip. This run
+establishes model execution and a preserved baseline failure; it establishes
+neither accuracy superiority nor a speedup. The CLI returned exit 2 because one
+requested arm failed, while retaining the completed DA3 artifacts. The result
+is not a promotion of DA3 over COLMAP. Exact input/output hashes, source/model
+pins, settings, environment and both outcomes are in the
+[execution receipt](evidence/da3-paired-comparison-2026-12-10.json).
 
 ## Executed qualification, 25 October 2026
 

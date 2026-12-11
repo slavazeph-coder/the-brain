@@ -1,5 +1,33 @@
 [
   {
+    "id": "depth-anything-3",
+    "label": "Depth Anything 3 reconstruction (unmeasured scale)",
+    "enabled": false,
+    "license_reviewed": true,
+    "input_kinds": [
+      "image",
+      "video"
+    ],
+    "max_inputs": 12,
+    "timeout_seconds": 1800,
+    "command": [
+      "/absolute/path/to/da3-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/depth_anything3.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--source-dir",
+      "/absolute/path/to/Depth-Anything-3",
+      "--model-dir",
+      "/absolute/path/to/DA3-SMALL",
+      "--model",
+      "small",
+      "--device",
+      "cpu",
+      "--process-res",
+      "252"
+    ]
+  },
+  {
     "id": "metric-depth-sequence",
     "label": "Photo/video depth review in estimated metres (MoGe-2, CPU)",
     "enabled": false,

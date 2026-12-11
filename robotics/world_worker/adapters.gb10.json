@@ -1,13 +1,55 @@
 [
   {
+    "id": "depth-anything-3",
+    "label": "Depth Anything 3 reconstruction (unmeasured scale)",
+    "enabled": false,
+    "license_reviewed": true,
+    "input_kinds": [
+      "image",
+      "video"
+    ],
+    "max_inputs": 12,
+    "timeout_seconds": 1800,
+    "command": [
+      "/absolute/path/to/da3-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/depth_anything3.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--source-dir",
+      "/absolute/path/to/Depth-Anything-3",
+      "--model-dir",
+      "/absolute/path/to/DA3-SMALL",
+      "--model",
+      "small",
+      "--device",
+      "cpu",
+      "--process-res",
+      "252"
+    ]
+  },
+  {
     "id": "metric-depth-sequence",
     "label": "Photo/video depth review in estimated metres (MoGe-2, CPU)",
     "enabled": false,
     "license_reviewed": true,
-    "input_kinds": ["image", "video"],
+    "input_kinds": [
+      "image",
+      "video"
+    ],
     "max_inputs": 1,
     "timeout_seconds": 900,
-    "command": ["/workspace/brainsnn-workspace/scene-compiler/micromamba/envs/colmap/bin/python", "/workspace/brainsnn-workspace/scene-compiler/the-brain-scene-usd/robotics/world_worker/depth_sequence.py", "--input-manifest", "{input_manifest}", "--model", "/opt/brainsnn-models/moge-2-vitb-normal.onnx", "--max-frames", "16", "--max-depth-metres", "100"]
+    "command": [
+      "/workspace/brainsnn-workspace/scene-compiler/micromamba/envs/colmap/bin/python",
+      "/workspace/brainsnn-workspace/scene-compiler/the-brain-scene-usd/robotics/world_worker/depth_sequence.py",
+      "--input-manifest",
+      "{input_manifest}",
+      "--model",
+      "/opt/brainsnn-models/moge-2-vitb-normal.onnx",
+      "--max-frames",
+      "16",
+      "--max-depth-metres",
+      "100"
+    ]
   },
   {
     "id": "scene-usd",

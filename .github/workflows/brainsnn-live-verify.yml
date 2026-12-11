@@ -90,7 +90,7 @@ jobs:
             files="$files world/${survey_asset##*/}"
           done
           files="$files world/dimensional-inspection.mjs world/dimensional-inspection-panel.mjs world/dimensional-inspection.css world/examples/dimensional-inspection/cloud.json world/examples/dimensional-inspection/reference.json world/examples/dimensional-inspection/manifest.json world/examples/dimensional-inspection/report.json"
-          files="$files world/worker-client.mjs world/capture-report.mjs world/playground-catalog.mjs world/unified-workspace-ui.mjs"
+          files="$files world/reconstruction-quality.mjs world/examples/depth-anything3/reconstruction.ply world/examples/depth-anything3/reconstruction.json world/catalog.mjs world/video-metadata.mjs world/worker-client.mjs world/capture-report.mjs world/playground-catalog.mjs world/unified-workspace-ui.mjs"
           for attempt in $(seq 1 20); do
             stale=""
             for f in $files; do
