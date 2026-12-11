@@ -29,7 +29,6 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def check_delayed_example_keeps_newer_scene(page):
     """Delay delivery of real example bytes; never fabricate model evidence."""
-    before = page.locator('#sandbox-source-count').inner_text()
     page.evaluate('''() => {
         const original = window.fetch;
         let release;
@@ -75,6 +74,12 @@ def check_delayed_example_keeps_newer_scene(page):
                 page.locator('#setup-worlds-label').click()
             world_picker.locator('[data-world="street"]').click()
         expect(page.locator('#workspace')).to_have_attribute('data-sandbox', 'street')
+        # The phone's hidden sandbox counter is populated by this transition.
+        # The original, altered and renamed clouds are the three existing
+        # sources; the delayed request must not add a fourth after release.
+        counter = page.locator('#sandbox-source-count')
+        expect(counter).to_have_text('3 local sources')
+        before = counter.text_content()
         page.evaluate('window.__da3DelayedExample.release()')
         page.wait_for_function('window.__da3DelayedExample.delivered === 2')
         # The in-memory Response bodies finish in microtasks. The next frame
