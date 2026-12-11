@@ -1,0 +1,6 @@
+# Standalone CPU reconstruction and video preparation, Python 3.12.
+numpy==2.2.6
+opencv-python-headless==4.14.0.94
+scipy==1.17.1
+Pillow==13.0.0
+av==19.0.2

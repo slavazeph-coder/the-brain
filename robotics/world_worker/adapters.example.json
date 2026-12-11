@@ -1,5 +1,20 @@
 [
   {
+    "id": "slamer-v2",
+    "label": "BrainSNN phone reconstruction (CPU, unmeasured scale)",
+    "enabled": false,
+    "license_reviewed": true,
+    "input_kinds": ["image", "video"],
+    "max_inputs": 12,
+    "timeout_seconds": 1800,
+    "command": [
+      "/absolute/path/to/slamer-venv/bin/python",
+      "/absolute/path/to/the-brain/robotics/world_worker/slamer_job.py",
+      "--input-manifest",
+      "{input_manifest}"
+    ]
+  },
+  {
     "id": "depth-anything-3",
     "label": "Depth Anything 3 reconstruction (unmeasured scale)",
     "enabled": false,

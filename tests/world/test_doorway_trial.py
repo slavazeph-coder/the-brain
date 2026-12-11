@@ -173,6 +173,31 @@ def test_cpu_only_two_walks_do_not_require_gpu_bim_or_robot(tmp_path, monkeypatc
         trial.assess(cases, runs)
 
 
+def test_first_party_trial_freezes_two_control_arms_and_keeps_refusals(tmp_path, monkeypatch):
+    sources = [tmp_path / f'{take}.mp4' for take in trial.TAKES]
+    for take, path in zip(trial.TAKES, sources):
+        tiny_video(path, reverse=take == 'reverse')
+    cases, runs, builds = (tmp_path / name for name in ('cases', 'runs', 'builds'))
+    trial.prepare(*sources, cases)
+    marks = [tmp_path / f'{take}.json' for take in trial.TAKES]
+    for take, path in zip(trial.TAKES, marks):
+        rc.write_json(path, worksheet(rc.validate_capture(cases / take / 'challenge/control')))
+    commands = []
+    def failed_engine(command, *args, **kwargs):
+        commands.append(command)
+        return {'status': 'failed', 'coldWallSeconds': .1, 'exitCode': 1}
+    monkeypatch.setattr(rc, 'bounded_process', failed_engine)
+    trial.run(cases, runs, *marks, robot=ROBOT, slamer_v2=True, slamer_intrinsics=[300.,300.,159.5,127.5])
+    trial.compile_arms(cases, runs, builds)
+    result = trial.assess(cases, runs, builds=builds)
+    assert result['mode'] == 'slamer-bim-route' and result['status'] == 'inconclusive'
+    assert len(commands) == 2
+    assert all(c[c.index('--engine') + 1] == 'slamer-v2' and '--slamer-intrinsics' in c for c in commands)
+    assert [r['engine'] for r in result['runs']] == ['slamer-v2'] * 2
+    assert all(r['camera']['execution'] == 'failed' for r in result['runs'])
+    assert not result['physicalRobotValidated']
+
+
 def test_native_solids_exact_map_crossing_and_lineage(tmp_path):
     from robotics.world_worker import camera_scene
     engine = 'colmap'

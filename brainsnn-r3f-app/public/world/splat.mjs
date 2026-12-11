@@ -11,12 +11,14 @@ import {mountGaussianMaterialReview} from './gaussian-material-ui.mjs';
 import {makeAuthoredGaussianMaterials} from './gaussian-material-data.mjs';
 import {mountAppearanceRepair} from './appearance-repair-ui.mjs';
 import {makeAppearanceRepairExample} from './appearance-repair-example.mjs';
+import {mountSlamerFrameReview} from './slamer-frame-review.mjs';
 
 const $ = id => document.getElementById(id);
 const status = message => { $('viewer-status').textContent = message; };
 let viewer = null, meshViewer = null, meshPromise = null, epoch = 0, currentKind = 'points', disposed = false;
 let surfaceReport = null, meshSource = null, meshAppearance = null, lamp = null, materials = null, appearance = null, lampActive = false, materialActive = false;
 const sensorViews = mountReconstructedViews($('surface-panel'));
+const scanFrames = mountSlamerFrameReview($('slamer-frame-review'));
 let displayFlipped = false;
 let baseAppearance = null, objectCount = 0, objectInteraction = false, variantEpoch = 0, stagedVariant = null, tourKey = null;
 const tour = mountCameraTour({ root: $('camera-tour'), getViewer: () => currentKind === 'mesh' ? meshViewer : viewer });
@@ -128,6 +130,7 @@ const objectify = mountObjectify({ root: $('objectify-panel'), getViewer: () => 
   },
 });
 function clearAppearance() {
+  scanFrames.setSource(null);
   variantEpoch++; baseAppearance = null; objectCount = 0; objectInteraction = false; stagedVariant = null;
   $('portable-object-panel').hidden = true;
   $('room-switch-help').hidden = true;
@@ -217,6 +220,7 @@ async function openAsset(file, origin = 'unknown') {
     if (token !== epoch) return;
     displayAppearance(parsed.points, parsed.kind, origin === 'authored' ? practiceRoomView(viewer.getCanvas()) : null);
     baseAppearance = {source, parsed, origin, file, buffer};
+    if (parsed.kind === 'point-cloud') scanFrames.setSource(baseAppearance);
     await openObjectify(token);
     if (token !== epoch) return;
     portable.setDestination(portableDestination());
@@ -327,7 +331,7 @@ $('surface-download').onclick=()=>{
 };
 $('remove').onclick = () => { epoch++; portable.clear(); bindTour(null); clearAppearance(); viewer?.clear(); meshViewer?.clear(); clearInspection(); $('asset').value = ''; loaded(false); status('Asset cleared from this viewer.'); };
 window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); materials?.suspend(); appearance?.suspend(); });
-window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); appearance?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
+window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); scanFrames.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); appearance?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 // The empty viewer offers the same practice room as the button above it.

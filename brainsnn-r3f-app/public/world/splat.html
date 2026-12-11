@@ -36,6 +36,25 @@
     <div class="viewer-stage" style="position:relative"><div class="b3d-empty" id="viewer-empty"><p class="b3d-empty-title">Nothing loaded yet</p><p>Open the practice reading room to see a scanned space, or bring your own PLY, SPLAT or GLB.</p><button type="button" data-empty-example="reading">Open the reading room</button></div><canvas id="asset-canvas" style="width:100%;height:100%" tabindex="0" aria-label="Interactive 3D visual asset" aria-describedby="viewer-help"></canvas></div>
     <p id="viewer-status" tabindex="-1" role="status" class="statusbar">Choose a practice room or open your own file.</p>
     <div id="mesh-stage" class="viewer-stage" hidden></div>
+    <details id="slamer-frame-review" hidden>
+      <summary>Compare scan geometry and appearance</summary>
+      <p>Open the cameras.json from the same SLAMer run, then a registered JPEG from its prepared frames.</p>
+      <div class="viewer-controls">
+        <label>Camera file<input data-ledger type="file" accept=".json,application/json"></label>
+        <label>Prepared frame<input data-photo type="file" accept=".jpg,.jpeg,image/jpeg" disabled></label>
+        <label>Show<select data-mode disabled><option value="overlay">Frame with projected points</option><option value="photo">Source frame</option><option value="points">Point colours</option></select></label>
+      </div>
+      <canvas hidden style="max-width:100%;height:auto" aria-label="Reconstructed points projected into the original camera frame"></canvas>
+      <p data-status role="status"></p>
+      <p class="micro">The overlay marks projected point centres in cyan. Sparse samples can fall behind unseen surfaces. This comparison uses the original PLY in arbitrary reconstruction units. It supplies no collision surface or surveyed dimensions.</p>
+      <div data-gaussian-controls hidden>
+        <label>Fitted appearance PLY<input data-gaussian-file type="file" accept=".ply"></label>
+        <label>3D comparison<select data-gaussian-mode disabled><option value="gaussian">Fitted Gaussian appearance</option><option value="points">Original scan points</option></select></label>
+        <div class="viewer-stage" data-gaussian-stage hidden><canvas style="width:100%;height:100%" tabindex="0" aria-label="Matched Gaussian and point cloud comparison. Drag to orbit."></canvas></div>
+        <p data-gaussian-status role="status"></p>
+        <p class="micro">Switch layers to keep the same viewpoint. Ellipsoids follow the local spread of observed landmarks and use their RGB colours. The fit uses fixed opacity and no image-based training.</p>
+      </div>
+    </details>
     <details id="splat-appearance-lamp" hidden>
       <summary>Try a preview lamp <span data-lamp-summary></span></summary>
       <p id="lamp-explain">Brighten a patch of the scan as you move the lamp. The capture keeps its original light; this preview adds a soft colour effect without simulating shadows or reflections.</p>

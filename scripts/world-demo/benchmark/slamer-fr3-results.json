@@ -1,0 +1,250 @@
+{
+  "schema": "brainsnn.slamer-fr3-evaluation.v1",
+  "note": "Six TUM Freiburg3 Kinect exposures covering 0.979 seconds. Pixel populations differ across reconstructions. Times are one CPU run per method. No phone or doorway dimensions were tested.",
+  "calibrated": {
+    "dataset": "rgbd_dataset_freiburg3_structure_texture_near",
+    "engine": "slamer-v2",
+    "sourceArchive": "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_structure_texture_near.tgz",
+    "referenceSha256": "cd2242bf935725ac8293832f39b2bf1741cba96d2a3ce3b676c4c23ccb0a0f5b",
+    "captureSha256": "f6a02b6e2197e219f0d6afc4edd971e30b80abef4144777aeef8e200dea3dfbe",
+    "cameraLedgerSha256": "63d3ecd121f820e9dfe15730352832319c003a8ae694b1a654a6555adcaaf9b6",
+    "sparseCloudSha256": "befc216c9c6af338f2da17407aa7f2e17ab3fd952adf572b82eb7d8a5d2d9b0f",
+    "inputFrames": 6,
+    "registeredIndices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "sparsePoints": 1199,
+    "scaleProtocol": "Rigid origin and orientation from mocap frame 0. One post-hoc scale from the mocap displacement between frames 0 and 2.",
+    "depthProtocol": "Nearest projected point per image pixel with nonzero registered Kinect optical depth, scored separately for each cloud. All six depth maps withheld until scoring. Includes occlusion disagreements. The same point may project into multiple frames.",
+    "inputModality": "Kinect RGB",
+    "nativeScale": "arbitrary",
+    "reconstructionIntrinsics": {
+      "basis": "operator-supplied-prepared-pixel-intrinsics",
+      "params": [
+        535.4,
+        539.2,
+        320.1,
+        247.6
+      ],
+      "model": "PINHOLE",
+      "pixelConvention": "integer-centres"
+    },
+    "depthProjectionIntrinsics": "Published undistorted Freiburg3 calibration for both outputs.",
+    "coldProcessSeconds": 3.19903543800001,
+    "dependencies": {
+      "opencv": "4.12.0",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0"
+    },
+    "implementation": {
+      "trackingSha256": "049d2b64a175e4f4eb6d5dcae84e7805ea188eacae285f5715aaadc78168c5dd",
+      "refinementSha256": "f7e3fdb105c5e2ee46a9ddd4dfa6005554a568b58e8b441670d99add3fc33037",
+      "geometryPrimitivesSha256": "6d5a94c5234835a4e70b48284de4108854b65426fdfac6fa5835b62dc33f4104",
+      "denseSha256": "1555fe5a6a1820e0bf15a8df8ce7b9f8d26a21412331c1afcbed221b748a2aa7",
+      "focalSha256": "f9ab1cb986f8f0fbe438246b1dcc25effdec317a0f202005ee03686c23c0eba5",
+      "appearanceSha256": "8deecca3e1963a06dca4cbebe0ce49dfcdb853d1b7401db9c888c64e35e8f9b0",
+      "adapterSha256": "9a2d9289c8dd8e1d36849da6c34fd344f3b6ff47af59715c51806f436dfdb0ff"
+    },
+    "physicalDoorwayValidated": false,
+    "status": "scored",
+    "anchorBaselineMeters": 0.06363472012042519,
+    "alignedMetersPerUnit": 0.12756828968090544,
+    "heldOutCameraCenterErrorsMeters": {
+      "count": 3,
+      "mean": 0.009986991809612844,
+      "median": 0.010121833964502426,
+      "p90": 0.010152830090960898,
+      "max": 0.010160579122575517
+    },
+    "adjacentRotationErrorsDegrees": {
+      "count": 5,
+      "mean": 0.20752949286688746,
+      "median": 0.21793086046591567,
+      "p90": 0.2729754012229503,
+      "max": 0.29627255503142724
+    },
+    "sparseOpticalDepthErrorsMeters": {
+      "count": 6392,
+      "mean": 0.05665265572484537,
+      "median": 0.043303283824100314,
+      "p90": 0.09268880352199921,
+      "max": 1.9081952617541011
+    },
+    "denseCloudSha256": "c8dd3648dd08ec8c8ee03fccfbbd6755a35f67776664cbe4f92c41a0ad5d04af",
+    "densePoints": 30000,
+    "denseOpticalDepthErrorsMeters": {
+      "count": 149502,
+      "mean": 0.0631783989276577,
+      "median": 0.043752339856427236,
+      "p90": 0.12308285712449353,
+      "max": 1.317769320368358
+    }
+  },
+  "heuristic": {
+    "dataset": "rgbd_dataset_freiburg3_structure_texture_near",
+    "engine": "slamer-v2",
+    "sourceArchive": "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_structure_texture_near.tgz",
+    "referenceSha256": "cd2242bf935725ac8293832f39b2bf1741cba96d2a3ce3b676c4c23ccb0a0f5b",
+    "captureSha256": "f6a02b6e2197e219f0d6afc4edd971e30b80abef4144777aeef8e200dea3dfbe",
+    "cameraLedgerSha256": "5038c21161f055e242c3d0e40ae2698e79733eeb0573513cee47145ec5c039e5",
+    "sparseCloudSha256": "6484343a8de46b4e422cc6de21b1a82cf5de67380a9bb53abf956963676d0f32",
+    "inputFrames": 6,
+    "registeredIndices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "sparsePoints": 1032,
+    "scaleProtocol": "Rigid origin and orientation from mocap frame 0. One post-hoc scale from the mocap displacement between frames 0 and 2.",
+    "depthProtocol": "Nearest projected point per image pixel with nonzero registered Kinect optical depth, scored separately for each cloud. All six depth maps withheld until scoring. Includes occlusion disagreements. The same point may project into multiple frames.",
+    "inputModality": "Kinect RGB",
+    "nativeScale": "arbitrary",
+    "reconstructionIntrinsics": {
+      "basis": "heuristic-long-side",
+      "params": [
+        640,
+        640,
+        319.5,
+        239.5
+      ],
+      "model": "PINHOLE",
+      "pixelConvention": "integer-centres"
+    },
+    "depthProjectionIntrinsics": "Published undistorted Freiburg3 calibration for both outputs.",
+    "coldProcessSeconds": 2.631234281000161,
+    "dependencies": {
+      "opencv": "4.12.0",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0"
+    },
+    "implementation": {
+      "trackingSha256": "049d2b64a175e4f4eb6d5dcae84e7805ea188eacae285f5715aaadc78168c5dd",
+      "refinementSha256": "f7e3fdb105c5e2ee46a9ddd4dfa6005554a568b58e8b441670d99add3fc33037",
+      "geometryPrimitivesSha256": "6d5a94c5234835a4e70b48284de4108854b65426fdfac6fa5835b62dc33f4104",
+      "denseSha256": "1555fe5a6a1820e0bf15a8df8ce7b9f8d26a21412331c1afcbed221b748a2aa7",
+      "focalSha256": "f9ab1cb986f8f0fbe438246b1dcc25effdec317a0f202005ee03686c23c0eba5",
+      "appearanceSha256": "8deecca3e1963a06dca4cbebe0ce49dfcdb853d1b7401db9c888c64e35e8f9b0",
+      "adapterSha256": "9a2d9289c8dd8e1d36849da6c34fd344f3b6ff47af59715c51806f436dfdb0ff"
+    },
+    "physicalDoorwayValidated": false,
+    "status": "scored",
+    "anchorBaselineMeters": 0.06363472012042519,
+    "alignedMetersPerUnit": 0.1260699829465324,
+    "heldOutCameraCenterErrorsMeters": {
+      "count": 3,
+      "mean": 0.010882856539577717,
+      "median": 0.011171286418320136,
+      "p90": 0.011418338003236593,
+      "max": 0.011480100899465707
+    },
+    "adjacentRotationErrorsDegrees": {
+      "count": 5,
+      "mean": 0.23816862360185512,
+      "median": 0.23529414443421634,
+      "p90": 0.31806928262094347,
+      "max": 0.347465230111706
+    },
+    "sparseOpticalDepthErrorsMeters": {
+      "count": 5918,
+      "mean": 0.48075121273918675,
+      "median": 0.4202717941797879,
+      "p90": 0.7790342952994533,
+      "max": 2.2969087137245747
+    },
+    "denseCloudSha256": "b802725317f4975ffe4ffa211b3534ebd915903af29bc55886d40d1b4f2302c6",
+    "densePoints": 40000,
+    "denseOpticalDepthErrorsMeters": {
+      "count": 154610,
+      "mean": 0.49092989352816546,
+      "median": 0.4105755422727331,
+      "p90": 0.8295230307108435,
+      "max": 4.393808332056275
+    }
+  },
+  "colmap": {
+    "dataset": "rgbd_dataset_freiburg3_structure_texture_near",
+    "engine": "colmap",
+    "sourceArchive": "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_structure_texture_near.tgz",
+    "referenceSha256": "cd2242bf935725ac8293832f39b2bf1741cba96d2a3ce3b676c4c23ccb0a0f5b",
+    "captureSha256": "f6a02b6e2197e219f0d6afc4edd971e30b80abef4144777aeef8e200dea3dfbe",
+    "cameraLedgerSha256": "5f8d157672e7cf3895a939e54d22a56540da319ed00c5e4eb7b65a1e7b916c8c",
+    "sparseCloudSha256": "87548c7906faf153779024d05001f8d299bdd4423fd805ccdf7f411c3ae0d417",
+    "inputFrames": 6,
+    "registeredIndices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "sparsePoints": 1580,
+    "scaleProtocol": "Rigid origin and orientation from mocap frame 0. One post-hoc scale from the mocap displacement between frames 0 and 2.",
+    "depthProtocol": "Nearest projected point per image pixel with nonzero registered Kinect optical depth, scored separately for each cloud. All six depth maps withheld until scoring. Includes occlusion disagreements. The same point may project into multiple frames.",
+    "inputModality": "Kinect RGB",
+    "nativeScale": "arbitrary",
+    "reconstructionIntrinsics": "estimated SIMPLE_RADIAL cameras",
+    "depthProjectionIntrinsics": "Published undistorted Freiburg3 calibration for both outputs.",
+    "coldProcessSeconds": 3.329112503000033,
+    "dependencies": {
+      "pycolmap": "4.2.1",
+      "numpy": "2.3.5"
+    },
+    "implementation": null,
+    "physicalDoorwayValidated": false,
+    "status": "scored",
+    "anchorBaselineMeters": 0.06363472012042519,
+    "alignedMetersPerUnit": 0.016477973891244037,
+    "heldOutCameraCenterErrorsMeters": {
+      "count": 3,
+      "mean": 0.011752739396021714,
+      "median": 0.01069221530235298,
+      "p90": 0.015180946176637197,
+      "max": 0.01630312889520825
+    },
+    "adjacentRotationErrorsDegrees": {
+      "count": 5,
+      "mean": 0.3111360085105496,
+      "median": 0.3051370785601922,
+      "p90": 0.46172410203283243,
+      "max": 0.47687084806252644
+    },
+    "sparseOpticalDepthErrorsMeters": {
+      "count": 6671,
+      "mean": 0.15453786766729552,
+      "median": 0.12419304374615514,
+      "p90": 0.2929181988986047,
+      "max": 1.9927902130615378
+    },
+    "denseCloudSha256": null,
+    "densePoints": 0,
+    "denseOpticalDepthErrorsMeters": null
+  },
+  "estimatedFocal": {
+    "captureSha256": "f6a02b6e2197e219f0d6afc4edd971e30b80abef4144777aeef8e200dea3dfbe",
+    "implementation": {
+      "trackingSha256": "049d2b64a175e4f4eb6d5dcae84e7805ea188eacae285f5715aaadc78168c5dd",
+      "refinementSha256": "f7e3fdb105c5e2ee46a9ddd4dfa6005554a568b58e8b441670d99add3fc33037",
+      "geometryPrimitivesSha256": "6d5a94c5234835a4e70b48284de4108854b65426fdfac6fa5835b62dc33f4104",
+      "denseSha256": "1555fe5a6a1820e0bf15a8df8ce7b9f8d26a21412331c1afcbed221b748a2aa7",
+      "focalSha256": "f9ab1cb986f8f0fbe438246b1dcc25effdec317a0f202005ee03686c23c0eba5",
+      "appearanceSha256": "8deecca3e1963a06dca4cbebe0ce49dfcdb853d1b7401db9c888c64e35e8f9b0",
+      "adapterSha256": "9a2d9289c8dd8e1d36849da6c34fd344f3b6ff47af59715c51806f436dfdb0ff"
+    },
+    "calibration": {
+      "method": "multi-pair-essential-singular-values",
+      "status": "insufficient-evidence",
+      "candidates": [],
+      "focalPixels": null
+    },
+    "status": "refused-before-mapping"
+  }
+}
