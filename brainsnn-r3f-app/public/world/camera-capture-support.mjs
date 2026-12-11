@@ -14,7 +14,7 @@ const subtract = (a, b) => a.map((n, i) => n - b[i]);
 const unit = vector => { const length = Math.hypot(...vector); return vector.map(n => n / length); };
 const angle = (a, b) => Math.acos(Math.min(1, Math.max(-1, dot(a, b)))) * 180 / Math.PI;
 
-function checkedRotation(matrix, rows) {
+export function checkedRotation(matrix, rows) {
   check(Array.isArray(matrix) && matrix.length === rows && matrix.every(row => Array.isArray(row)
     && row.length === 4 && row.every(n => Number.isFinite(n) && Math.abs(n) <= 1e7)), 'Invalid capture pose matrix.');
   if (rows === 4) check(matrix[3].every((n, i) => n === Number(i === 3)), 'Invalid homogeneous pose row.');

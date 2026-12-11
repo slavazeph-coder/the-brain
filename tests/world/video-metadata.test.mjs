@@ -4,7 +4,7 @@ import {videoResolutionIssue} from '../../brainsnn-r3f-app/public/world/video-me
 
 test('undersized video gives exact dimensions for reconstruction without disabling observations',()=>{
   const source={kind:'video',name:'walkthrough.mov',width:224,height:128};
-  for(const engine of ['colmap-sparse','colmap-dense-cpu','mapanything-apache','depth-anything-3','lingbot-map-stream','scene-usd']) {
+  for(const engine of ['slamer-v2','colmap-sparse','colmap-dense-cpu','mapanything-apache','depth-anything-3','lingbot-map-stream','scene-usd']) {
     assert.match(videoResolutionIssue(source,engine),/224×128.*256 pixels on the shorter side/);
   }
   assert.equal(videoResolutionIssue(source,'world-observations'),null);

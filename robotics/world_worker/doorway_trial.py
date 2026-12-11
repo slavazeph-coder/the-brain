@@ -16,7 +16,8 @@ from ..scene_compiler.nav2_export import _publish_directory
 
 TAKES = ('forward', 'reverse')
 ARMS = {'control': ('colmap', 'vggt'), 'tagged': ('vggt',)}
-MODES = {'camera-bim-route': ARMS, 'camera-only': {'control': ('colmap',)}}
+MODES = {'camera-bim-route': ARMS, 'camera-only': {'control': ('colmap',)},
+         'slamer-bim-route': {'control': ('slamer-v2',)}}
 TARGET_METERS = 0.03
 ACCEPTANCE_PROTOCOL = 'native-ifc-and-controlled-route-v1'
 SPAN_IDS = ('check_1', 'check_2', 'check_3')  # opening width, opening height, approach width
@@ -160,8 +161,12 @@ def _profile(robot):
 
 
 def run(cases, out, forward_marks, reverse_marks, *, robot=None, opening='entry', approach=.5,
-        vggt_source=None, vggt_checkpoint=None, timeout=1800, camera_only=False):
-    mode = 'camera-only' if camera_only else 'camera-bim-route'
+        vggt_source=None, vggt_checkpoint=None, timeout=1800, camera_only=False,
+        slamer_v2=False, slamer_intrinsics=None, slamer_estimate_focal=False):
+    if (camera_only and slamer_v2 or (slamer_intrinsics is not None or slamer_estimate_focal) and not slamer_v2
+            or slamer_intrinsics is not None and slamer_estimate_focal):
+        raise ValueError('Use SLAMer intrinsics with the SLAMer BIM/route trial.')
+    mode = 'slamer-bim-route' if slamer_v2 else 'camera-only' if camera_only else 'camera-bim-route'
     arms = MODES[mode]
     marks, sources, record = _worksheets(cases, (forward_marks, reverse_marks), arms)
     field_robot = record.get('robot') if record else None
@@ -175,6 +180,9 @@ def run(cases, out, forward_marks, reverse_marks, *, robot=None, opening='entry'
             'robot': _profile(robot) if robot is not None or not camera_only else None,
             'openingKey': opening, 'approachM': approach,
             'takes': sources, 'worksheetSha256': {f'{t}/{v}': _hash(m) for (t,v),m in marks.items()}}
+    if slamer_v2:
+        plan['preparedPixelIntrinsics'] = slamer_intrinsics
+        plan['estimateFocalFromImages'] = slamer_estimate_focal
     # Publish both original worksheets and all derived bindings before starting any inference.
     field.publish(out, {'plan.json': field.encoded(plan),
                         **{f'{t}-{v}.json': field.encoded(m) for (t,v),m in marks.items()}})
@@ -184,7 +192,8 @@ def run(cases, out, forward_marks, reverse_marks, *, robot=None, opening='entry'
             try:
                 rc.execute(case=cases/take/'challenge'/variant, out=target, engines=engines,
                            annotations=out/f'{take}-{variant}.json', vggt_source=vggt_source,
-                           vggt_checkpoint=vggt_checkpoint, timeout=timeout)
+                           vggt_checkpoint=vggt_checkpoint, timeout=timeout, slamer_intrinsics=slamer_intrinsics,
+                           slamer_estimate_focal=slamer_estimate_focal)
             except (OSError, ImportError, RuntimeError, subprocess.SubprocessError) as exc:
                 rc.write_json(out/f'{take}-{variant}-failure.json', {'reason':str(exc)[:500]})
                 continue
@@ -279,14 +288,15 @@ def camera_check(row, annotations=None):
 def compile_arms(cases, run_dir, out, reviews=None, floor_support=None):
     from . import camera_scene
     plan_file = run_dir / 'plan.json'
-    if plan_file.is_file() and rc.read_json(plan_file).get('mode') == 'camera-only':
+    mode = rc.read_json(plan_file).get('mode', 'camera-bim-route') if plan_file.is_file() else 'camera-bim-route'
+    if mode not in MODES or mode == 'camera-only':
         raise ValueError('Compilation requires a camera-bim-route trial with a robot profile.')
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp)/'builds'
         stage.mkdir()
         for take in TAKES:
-            for variant, engines in ARMS.items():
+            for variant, engines in MODES[mode].items():
                 case, run_path = cases/take/'challenge'/variant, run_dir/take/variant
                 if not (run_path/'trial-arm.json').is_file():
                     continue
@@ -316,15 +326,12 @@ def _scene_checks(root, camera, engine, run_path, record, take, plan, marks, *, 
     arm = next(r for r in rc.read_json(run_path/'run.json')['runs'] if r['engine'] == engine)
     engine_dir = run_path/engine
     inference = rc.read_json(engine_dir/'engine-result.json')
-    desc = inference['detail']
-    outputs = [desc.get('preview', {})] if engine == 'colmap' else desc.get('artifacts', [])
-    ply_name = camera_scene.PLY_FILES[engine]
-    matches = [a for a in outputs if a.get('name') == ply_name and a.get('units') == 'arbitrary'
-               and a.get('coordinate_frame') == 'colmap']
-    if (rc.sha(engine_dir/'engine-result.json') != arm.get('engineResultSha256') or len(matches) != 1
-            or rc.sha(engine_dir/ply_name) != matches[0].get('sha256')):
+    descriptor = camera_scene.point_cloud_descriptor(engine, inference['detail'])
+    ply_name = descriptor['name']
+    if (rc.sha(engine_dir/'engine-result.json') != arm.get('engineResultSha256')
+            or rc.sha(engine_dir/ply_name) != descriptor.get('sha256')):
         raise ValueError('Retained camera point cloud or engine receipt changed.')
-    expected = {'engineResultSha256':arm['engineResultSha256'], 'sourcePlySha256':matches[0]['sha256'],
+    expected = {'engineResultSha256':arm['engineResultSha256'], 'sourcePlySha256':descriptor['sha256'],
                 'mapSha256':rc.sha(nav/'nav2-map.json'), 'sourcePlyName':ply_name,
                 'annotationSha256':record['annotationSha256'], 'syntheticFixture':False, 'schema':'brainsnn.camera-scene.v1', 'engine':engine, 'runSha256':record['runReceiptSha256'],
                 'captureSha256':camera['captureSha256'], 'sourceVideoSha256':camera['sources'][0]['sha256'],
@@ -429,7 +436,7 @@ def assess(cases, run_dir, *, builds=None):
             vg[1]['differenceFromControlMeters'] = {k:two[k]-one[k] if one[k] is not None and two[k] is not None else None for k in SPAN_IDS}
     control_distances = {r['take']: {s['id']: s.get('triangulatedDistanceMeters')
                                      for s in r['camera'].get('heldOut', [])}
-                         for r in rows if r['variant'] == 'control' and r['engine'] == 'colmap'}
+                         for r in rows if r['variant'] == 'control' and r['engine'] == arms['control'][0]}
     differences = {}
     for span_id in SPAN_IDS:
         a, b = (control_distances[take].get(span_id) for take in TAKES)
@@ -457,8 +464,15 @@ def main(argv=None):
     execute = subs.add_parser('run')
     for key in ('cases','out','forward-marks','reverse-marks'):
         execute.add_argument('--'+key, required=True, type=Path)
-    execute.add_argument('--camera-only', action='store_true',
+    mode = execute.add_mutually_exclusive_group()
+    mode.add_argument('--camera-only', action='store_true',
                          help='Run CPU COLMAP on both control takes and assess only camera-derived distances.')
+    mode.add_argument('--slamer-v2', action='store_true',
+                      help='Run the first-party SLAMer on both control takes through IFC and route assessment.')
+    focal = execute.add_mutually_exclusive_group()
+    focal.add_argument('--slamer-estimate-focal', action='store_true', help='Estimate focal length from each take.')
+    focal.add_argument('--slamer-intrinsics', type=float, nargs=4, metavar=('FX', 'FY', 'CX', 'CY'),
+                         help='Optional shared intrinsics in prepared JPEG pixel coordinates for both takes.')
     execute.add_argument('--robot', type=Path, help='Full trial robot profile, unless included in the field record.')
     execute.add_argument('--opening', default='entry')
     execute.add_argument('--approach', type=float, default=.5)

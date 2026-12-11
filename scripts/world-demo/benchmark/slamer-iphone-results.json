@@ -1,0 +1,206 @@
+{
+  "schema": "brainsnn.slamer-iphone-replay.v1",
+  "source": "https://huggingface.co/datasets/CaryxAI/everyday-manipulation-3d-raw/resolve/a285cd1249fe9762085713a1c796ab68b1810ac2/clips/D1/EM1-0005.r3d",
+  "attribution": "CaryX AI, Everyday Manipulation 3D raw, EM1-0005, CC BY 4.0",
+  "archiveSha256": "c9636eb8f79c206e73e3d1104ae9c93acd28d1bf85f02a13d086f83caead7419",
+  "device": "iPhone 12 Pro",
+  "rawFrames": 669,
+  "sampledSourceIndices": [
+    0,
+    22,
+    43,
+    65,
+    86,
+    108,
+    129,
+    151,
+    172,
+    194,
+    215,
+    237,
+    259,
+    280,
+    302,
+    323,
+    345,
+    366,
+    388,
+    409,
+    431,
+    453,
+    474,
+    496,
+    517,
+    539,
+    560,
+    582,
+    603,
+    625,
+    646,
+    668
+  ],
+  "selectedTimeSeconds": [
+    0,
+    22.335706625000967
+  ],
+  "sourceJpegHashesSha256": "eefed2ca9bfb8c3e62dddfb94e02628d1e508d479dc4497f769082765af225cf",
+  "preparedJpegHashesSha256": "e8ce3abf11090e65bbe5df4d58572cd973cede342ac83f5b064c310d8c3e6b4b",
+  "captureSha256": "a349ad0646751f96a14f2710c9cb324f1552a6c2a2a513d2c53b3f339ca10e30",
+  "sourceSize": [
+    1920,
+    1440
+  ],
+  "preparedSize": [
+    1280,
+    960
+  ],
+  "sourceToPreparedPixelCenters": [
+    [
+      0.6666666666666666,
+      0,
+      -0.16666666666666669
+    ],
+    [
+      0,
+      0.6666666666666666,
+      -0.16666666666666669
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "intrinsicsBasis": "Single Record3D clip K on prepared raster. Per-frame intrinsics drift recorded below.",
+  "sourcePerFrameFxFyCxCyRangePx": [
+    4.946044921875,
+    4.946044921875,
+    4.76678466796875,
+    11.18597412109375
+  ],
+  "preparedFxFyCxCy": [
+    978.53125,
+    978.53125,
+    646.021728515625,
+    489.38053385416663
+  ],
+  "sourcePoseOrDepthUsedForMapping": false,
+  "scaleBasis": "arbitrary-units",
+  "heldOutIndices": [
+    8,
+    16,
+    24
+  ],
+  "heldOutRunSha256": "65981fe78864686e8dac691fe12a4e9a158fb0349f83de910562828926e31498",
+  "heldOutMappingFrames": 29,
+  "heldOutMappingRegistered": 23,
+  "heldOutMapPoints": 1356,
+  "heldOutViews": [
+    {
+      "image": "frame_0008.jpg",
+      "sha256": "d721c7723d91dbee8d9591035dbfe7ca531444117bb390b0d9fb9b29b135be91",
+      "detectedFeatures": 1499,
+      "matchedLandmarks": 133,
+      "status": "scored",
+      "fitMatches": 73,
+      "scoringMatches": 60,
+      "fitInliers": 44,
+      "score": {
+        "projectable": 59,
+        "invalidOrBehind": 1,
+        "medianProjectableErrorPx": 1.8197257926811363,
+        "p90ProjectableErrorPx": 136.31329113075154,
+        "fractionWithin3PxOfAllScoringMatches": 0.5833333333333334
+      },
+      "scoringCellsOf16": 13
+    },
+    {
+      "image": "frame_0016.jpg",
+      "sha256": "f624753de23ddc3ae7f0b8d9ed52d0aab0e2e00f84c7fb7b84913b90146b0501",
+      "detectedFeatures": 1496,
+      "matchedLandmarks": 82,
+      "status": "refused",
+      "fitMatches": 43,
+      "scoringMatches": 39,
+      "fitInliers": 21,
+      "score": null,
+      "scoringCellsOf16": 11,
+      "reason": "Pose has insufficient geometric support in fit observations."
+    },
+    {
+      "image": "frame_0024.jpg",
+      "sha256": "ec2d3e8671c288c7e68d60684f7ede23e9fbe2b24e84403115f4f1d791cdf0b4",
+      "detectedFeatures": 1468,
+      "matchedLandmarks": 133,
+      "status": "refused",
+      "fitMatches": 72,
+      "scoringMatches": 61,
+      "fitInliers": 30,
+      "score": null,
+      "scoringCellsOf16": 13,
+      "reason": "Pose has insufficient geometric support in fit observations."
+    }
+  ],
+  "fullMappingStatus": "completed",
+  "fullMappingSeconds": 27.54983714800028,
+  "fullMappingRegistered": 32,
+  "fullRunSha256": "59acb764a03f4a4e3169a3dabe7a59262ce9bad314dadef61ebc43cb9f800aa9",
+  "implementation": {
+    "trackingSha256": "049d2b64a175e4f4eb6d5dcae84e7805ea188eacae285f5715aaadc78168c5dd",
+    "refinementSha256": "f7e3fdb105c5e2ee46a9ddd4dfa6005554a568b58e8b441670d99add3fc33037",
+    "geometryPrimitivesSha256": "6d5a94c5234835a4e70b48284de4108854b65426fdfac6fa5835b62dc33f4104",
+    "denseSha256": "1555fe5a6a1820e0bf15a8df8ce7b9f8d26a21412331c1afcbed221b748a2aa7",
+    "focalSha256": "f9ab1cb986f8f0fbe438246b1dcc25effdec317a0f202005ee03686c23c0eba5",
+    "appearanceSha256": "8deecca3e1963a06dca4cbebe0ce49dfcdb853d1b7401db9c888c64e35e8f9b0",
+    "adapterSha256": "9a2d9289c8dd8e1d36849da6c34fd344f3b6ff47af59715c51806f436dfdb0ff"
+  },
+  "sparsePoints": 1212,
+  "stereoStatus": "available",
+  "stereoPoints": 6250,
+  "physicalDimensionsValidated": false,
+  "phoneTrajectoryComparison": {
+    "status": "scored",
+    "reference": "Post-run comparison to the phone's ARKit estimate. External survey control unavailable.",
+    "alignment": "Frame 0 fixes rotation and translation. Distance from sampled frame 0 to 4 fixes scale.",
+    "baselineMeters": 0.09270895958186577,
+    "scaleMetersPerUnit": 0.033813807993898735,
+    "laterScoredCentres": 27,
+    "medianCentreDifferenceMeters": 0.022714957618053037,
+    "p90CentreDifferenceMeters": 0.030651183237198797,
+    "maxCentreDifferenceMeters": 0.11583645029904523
+  },
+  "sourceJpegSha256BySample": [
+    "a0c5d95ea1efb82818595310b897ecd0b9b13f51690c97ab134c993416209421",
+    "d1f46ccebf37a4724f8d90757f2baa0d8c5ca0d81bf10f533dce5b5762c00dd5",
+    "b5b879a1851223eb5c7476b5fe7346fa962e35ce19f87ebc9057f55da80d6d8f",
+    "b640ddd2f5cdbb9fbd502cd814625e0a7dd54627be628a6b28684e0e14616214",
+    "d518920370a865d4a719a7ab74083cc0b207a422432eab0c58fbbaefd485299f",
+    "ce32d990c64be7de4de84708a10eb1ce757f38f21917f037148f9f91586e71d8",
+    "547be20b6d371fca45c1b570f802c2579efca694ac0bba050969472fd003270c",
+    "0b50ceaed8891c07d6be62e8e35ec9e8f3f8180dd38bfd81ea6eab2c199c3c07",
+    "0491a251e38beca0cbfe67134473922fe4a30df68a59b543f643d17e38cfc66c",
+    "c599fc7a27f51ec8431db58847d96620d31d14454476b58b65196b0d79003052",
+    "86bd0683f48eaa45c6a84e59adcd2500685cbf35116d07802884bd64ad345e6e",
+    "ca1f792f63755ebb07d635b09c5b9d07f8e925a583e65407c982a87a1744b49a",
+    "5e3031fd2a6df7d15d51eb45b18a51390370e81536e9c6ed0bbb7e6f1737eeba",
+    "64dbfa0ac2630b22a3234f254d4da0fb66031dffd11d7629dbbe7b9c90058ef9",
+    "bfd75814bec738ff826a9453d33d7a0d64841c65959fd5726f80b29733a1d9e5",
+    "454f35cf5ddbe5b21b0ca06ed460cc01b65c5037c5354fde96dec05e79d09d2e",
+    "428e3545746018e7cbc9d95882a650e3196efbe57f8def9c9eed531420c372cb",
+    "246a7baf2d94fde9bc436f8891df09e8fb52b11114a53ef5d5ad0f0d071e29a0",
+    "74a3dca83f656fe306fd4e1561d5e1424bbd3990902109b4f211a829e364d656",
+    "5f549002c962f20bc68e5bfe3a7b027787558e89a6e3e6ee895b87c86fabd279",
+    "228663d3e00d15c0e8301d0e21eb70034bfdd97ad05ee0fd726a028f89c58e46",
+    "d918ff14625b92a21118ec079ac539cad490d7cca907cb575c920e23670d96d5",
+    "32d2929756f78f422c8f342fe742c5990c5c1678b35ae1aa1cd6e3e20035cb6b",
+    "d9da295150adaa0a8ab39306284e53db6570265ece2abe905c1c1020c1feb026",
+    "0108152f159ecd275bedc024ead60cfba2f80e36d4dbdbbce721b649ca55d1c0",
+    "978805cc2b6a6d04e75982c3a1c6d6295f889332c803de92f23e563d705d1af2",
+    "4e68f0ecd1ddf696e66f852d3f80e3058dc5512c17d6d27e416a4cdecc98dfc5",
+    "6eea60b9e2d34bfa7cd1862818db61ecf81631a028802adddb269d0a691ce715",
+    "ad16288d398ab56c6b11204a18ecf463c8296572bb1b9ac3577ae8a67d1b170d",
+    "2e2749dece924fe641bfa71be01740d210ff8946b494bc27ca97d9f1f8f8b520",
+    "20bf63bc03d7fe00de95692a9459d9273ce3f58af1cd57ca69b7f5e7001a58f7",
+    "73e6ff1f90779a6d371322c0bd0c829875f026577c419e51594e242dae4d9123"
+  ]
+}

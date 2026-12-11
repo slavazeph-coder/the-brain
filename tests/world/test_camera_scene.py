@@ -56,6 +56,45 @@ def test_calibration_uses_only_one_anchor_and_binds_point_file(arm):
         layer.calibrated_cloud(case,run,'colmap')
 
 
+@pytest.mark.parametrize('dense', [False, True])
+def test_slamer_compiler_uses_the_registered_cloud_and_matching_camera_ledger(arm, dense, tmp_path):
+    case, run = arm
+    folder = run / 'slamer-v2'
+    shutil.copytree(run / 'colmap', folder)
+    preview = rc.read_json(folder / 'engine-result.json')['detail']['preview']
+    cloud_name = 'dense.ply' if dense else 'points.ply'
+    dense_detail = {'status': 'insufficient-stereo-support'}
+    if dense:
+        shutil.copyfile(folder / 'points.ply', folder / cloud_name)
+        dense_detail = {'status': 'available', 'cloud': {**preview, 'name': cloud_name}}
+    camera_path, engine_path = folder / 'cameras.json', folder / 'engine-result.json'
+    cameras, engine = rc.read_json(camera_path), rc.read_json(engine_path)
+    key = 'densePointCloudSha256' if dense else 'pointCloudSha256'
+    record = rc.read_json(run / 'run.json')
+    record['runs'][0]['engine'] = engine['engine'] = 'slamer-v2'
+    engine['detail']['dense'] = dense_detail
+    def bind(camera_digest):
+        cameras[key] = camera_digest
+        rc.write_json(camera_path, cameras)
+        engine['cameras']['sha256'] = rc.sha(camera_path)
+        rc.write_json(engine_path, engine)
+        record['runs'][0]['engineResultSha256'] = rc.sha(engine_path)
+        rc.write_json(run / 'run.json', record)
+    bind(rc.sha(folder / cloud_name))
+    cloud, info = layer.calibrated_cloud(case, run, 'slamer-v2')
+    assert info['sourcePlyName'] == cloud_name and info['sourceUnits'] == 'arbitrary'
+    assert cloud['scale']['source'] == 'synthetic-fixture' and not info['metricVerified']
+    if dense and shutil.which('blender'):
+        out = tmp_path / 'slamer-scene'
+        compiled = layer.build(case, run, 'slamer-v2', out)
+        assert compiled['ifcSha256'] == rc.sha(out / 'scene/scene.ifc')
+        assert compiled['mapSha256'] == rc.sha(out / 'nav2/nav2-map.json')
+        assert not compiled['physicalRobotValidated']
+    bind('0' * 64)
+    with pytest.raises(ValueError, match='camera ledger'):
+        layer.calibrated_cloud(case, run, 'slamer-v2')
+
+
 @pytest.mark.skipif(not shutil.which('blender'),reason='headless Blender required')
 def test_calibrated_materialized_exports(arm,tmp_path):
     out = tmp_path/'room'

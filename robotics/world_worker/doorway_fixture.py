@@ -4,7 +4,7 @@ From the checkout: python -m robotics.world_worker.doorway_fixture render NEW_IN
 then: python -m robotics.world_worker.doorway_fixture run INPUT NEW_RUN --take forward
 Repeat run with --take reverse and a different destination. The renderer sends only
 encoded RGB to reconstruction. Projected pixels and one calibration span reach the
-scorer and scene handoff. No authored camera or model geometry reaches COLMAP.
+scorer and scene handoff. Optional SLAMer intrinsics are specified in prepared pixels.
 """
 import argparse
 from pathlib import Path
@@ -155,16 +155,19 @@ def annotations(capture, take, truth):
             'captureSha256':capture['captureSha256'],'spans':spans,'landmarks':records,'floorLandmarks':[]}
 
 
-def run(source, out, take):
+def run(source, out, take, *, engine='colmap', slamer_intrinsics=None, slamer_estimate_focal=False):
     import ifcopenshell
     from . import camera_scene, route_memory
+    if engine not in ('colmap', 'slamer-v2') or (slamer_intrinsics is not None or slamer_estimate_focal) and engine != 'slamer-v2':
+        raise ValueError('Choose COLMAP or SLAMer, with optional prepared pinhole intrinsics for SLAMer.')
     out.mkdir(parents=True,exist_ok=False)
     case, arm = out/'case',out/'run'
     capture = rc.prepare(video=source/f'{take}.mp4',frames=FRAMES,out=case)
     truth = rc.read_json(source/'fixture.json')
     marks = annotations(capture,take,truth['takes'][take])
     rc.write_json(out/'marks.json',marks)
-    rc.execute(case=case,out=arm,engines=['colmap'],annotations=out/'marks.json')
+    rc.execute(case=case, out=arm, engines=[engine], annotations=out/'marks.json',
+               slamer_intrinsics=slamer_intrinsics, slamer_estimate_focal=slamer_estimate_focal)
     score = rc.score_run(case=case,run=arm,annotations=out/'marks.json',write_outputs=True)
     camera_result = score['runs'][0]
     result = {'schema':'brainsnn.synthetic-doorway-run.v1','take':take,'referenceBasis':'synthetic-fixture',
@@ -173,7 +176,7 @@ def run(source, out, take):
     if camera_result['status']=='completed':
         build = out/'build'
         try:
-            result['bundle'] = camera_scene.build(case,arm,'colmap',build)
+            result['bundle'] = camera_scene.build(case, arm, engine, build)
             model = ifcopenshell.open(str(build/'scene/scene.ifc'))
             result['ifcCounts'] = {t:len(model.by_type(t)) for t in ('IfcWall','IfcOpeningElement','IfcSlab')}
             scene, nav = build/'scene/scene.json',build/'nav2'
@@ -203,11 +206,16 @@ def main():
     start.add_argument('source',type=Path)
     start.add_argument('out',type=Path)
     start.add_argument('--take',required=True,choices=TAKES)
+    start.add_argument('--engine', choices=('colmap', 'slamer-v2'), default='colmap')
+    focal = start.add_mutually_exclusive_group()
+    focal.add_argument('--slamer-intrinsics', type=float, nargs=4, metavar=('FX', 'FY', 'CX', 'CY'))
+    focal.add_argument('--slamer-estimate-focal', action='store_true')
     args = parser.parse_args()
     if args.cmd=='render':
         render_inputs(args.out)
     else:
-        run(args.source,args.out,args.take)
+        run(args.source, args.out, args.take, engine=args.engine, slamer_intrinsics=args.slamer_intrinsics,
+            slamer_estimate_focal=args.slamer_estimate_focal)
 
 
 if __name__=='__main__':

@@ -591,6 +591,10 @@ jobs:
             tests/scene_compiler/test_nav2_floor_support.py tests/world/test_trade_coordination_interchange.py
       - name: Held-out appearance membership on authored frames
         run: python -m pytest tests/world/test_appearance_holdout.py -q
+      - name: First-party monocular mapping, stereo and withheld-camera review
+        run: |
+          python -m pytest -q tests/world/test_*slamer*.py
+          node --test tests/world/slamer-frame-review.test.mjs
       - name: Restore browsers matching the Node review driver
         id: review-browser-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

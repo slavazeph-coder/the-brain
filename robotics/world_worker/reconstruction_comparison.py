@@ -28,7 +28,7 @@ FRAME_SCHEMA = 'brainsnn.comparison-frames.v1'
 RUN_SCHEMA = 'brainsnn.comparison-run.v1'
 CAMERA_SCHEMA = 'brainsnn.comparison-cameras.v1'
 ENGINES = ('colmap', 'vggt', 'vggt-ba')
-SUPPORTED_ENGINES = (*ENGINES, 'metrictrail', 'depth-anything-3')
+SUPPORTED_ENGINES = (*ENGINES, 'metrictrail', 'depth-anything-3', 'slamer-v2')
 MAX_FRAMES = 60
 MAX_FRAME_BYTES = 8 * 1024 ** 2
 MAX_JSON_BYTES = 4 * 1024 ** 2
@@ -148,9 +148,13 @@ def _decode_video(source, wanted=None, target=None):
         'decoder': f'PyAV {av.__version__}'}
 
 
-def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None):
-    if (video is None) == (photos is None):
-        raise ValueError('Choose exactly one video or photo directory.')
+def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None, photo_inputs=None, video_name=None):
+    # The worker stores uploads under opaque IDs. Preserve its explicit order
+    # and original display names without copying or renaming source bytes.
+    if sum(value is not None for value in (video, photos, photo_inputs)) != 1:
+        raise ValueError('Choose exactly one video, photo directory or ordered photo input list.')
+    if photo_inputs is not None and not 3 <= len(photo_inputs) <= MAX_FRAMES:
+        raise ValueError('Supply 3 to 60 ordered photo inputs.')
     if type(frames) is not int or not 3 <= frames <= MAX_FRAMES:
         raise ValueError('Use 3 to 60 frames.')
     out = Path(out)
@@ -164,6 +168,8 @@ def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None
             from .sparse_colmap import video_input_options
             video_input_options(source)
             sources = [source_record(source, 'video')]
+            if video_name is not None:
+                sources[0]['name'] = video_name
             count, _, _ = _decode_video(source)
             selected = sample_indices(count, frames)
             count_again, rows, detail = _decode_video(source, set(selected), images)
@@ -171,10 +177,13 @@ def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None
                 raise ValueError('Video changed or decoded differently during preparation.')
             detail['selection'] = 'Uniform indices over all decoded frames; no engine-dependent selection.'
         else:
-            directory = Path(photos)
-            if directory.is_symlink() or not directory.is_dir():
-                raise ValueError('Use a regular local photo directory.')
-            candidates = sorted(p for p in directory.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp'))
+            if photo_inputs is None:
+                directory = Path(photos)
+                if directory.is_symlink() or not directory.is_dir():
+                    raise ValueError('Use a regular local photo directory.')
+                candidates = sorted(p for p in directory.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp'))
+            else:
+                candidates = [path for path, _name in photo_inputs]
             if len(candidates) > 10_000:
                 raise ValueError('Photo directory exceeds 10,000 candidates.')
             selected = sample_indices(len(candidates), frames)
@@ -183,6 +192,8 @@ def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None
             for index in selected:
                 source = regular_source(candidates[index], 64 * 1024 ** 2)
                 entry = source_record(source, 'image'); sources.append(entry)
+                if photo_inputs is not None:
+                    entry['name'] = photo_inputs[index][1]
                 target = images / f'frame_{len(rows):04d}.jpg'
                 info = prepare_photo(source, target, with_evidence=True)
                 if info['sourceSha256'] != entry['sha256'] or sha(source) != entry['sha256']:
@@ -190,7 +201,8 @@ def prepare(*, out, frames=32, video=None, photos=None, field_record_sha256=None
                 rows.append(frame_record(target, sourceIndex=len(sources)-1, sourceFrameIndex=index,
                     pts=None, timeBase=None, sourceWidth=info['sourceWidth'], sourceHeight=info['sourceHeight'],
                     exifOrientation=info['exifOrientation'], sourceToFramePixelCenter=info['sourceToPreparedPixelCenter']))
-            detail = {'selection': 'Uniform indices in lexicographic filename order; no engine-dependent selection.',
+            detail = {'selection': ('Uniform indices in lexicographic filename order; no engine-dependent selection.'
+                                    if photo_inputs is None else 'Uniform indices in the original upload order.'),
                       'candidatePhotos': len(candidates)}
         receipt = {'schema': FRAME_SCHEMA, 'createdAt': dt.datetime.now(dt.timezone.utc).isoformat(),
             'sources': sources, 'frames': rows,
@@ -464,6 +476,10 @@ def engine_main(args):
     started = time.monotonic()
     if args.engine == 'colmap':
         detail = run_colmap(Path(args.case).resolve() / 'frames', out)
+    elif args.engine == 'slamer-v2':
+        from . import comparison_slamer
+        detail = comparison_slamer.run(args.case, out, receipt, intrinsics=args.slamer_intrinsics,
+                                       estimate_focal=args.slamer_estimate_focal)
     elif args.engine == 'metrictrail':
         from . import comparison_metrictrail
         detail = comparison_metrictrail.run(Path(args.case).resolve(), out, receipt,
@@ -540,7 +556,8 @@ def bounded_process(command, log_path, *, timeout, env=None):
 
 def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=None, timeout=1800,
             python=sys.executable, annotations=None, metrictrail_install=None, evaluation_only=False,
-            da3_source=None, da3_model_dir=None, da3_model='small', da3_device='cpu', da3_process_res=252):
+            da3_source=None, da3_model_dir=None, da3_model='small', da3_device='cpu', da3_process_res=252,
+            slamer_intrinsics=None, slamer_estimate_focal=False):
     from . import comparison_measurements as measurements
     case = Path(case).resolve(); out = Path(out)
     receipt = validate_capture(case)
@@ -549,6 +566,11 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
         raise ValueError('Choose unique engine names from ' + ', '.join(SUPPORTED_ENGINES) + '.')
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 7200:
         raise ValueError('Engine timeout must be 1 to 7200 seconds.')
+    if 'slamer-v2' in engines and slamer_intrinsics is not None:
+        from . import comparison_slamer
+        if slamer_estimate_focal:
+            raise ValueError('Choose estimated or operator-supplied focal length.')
+        slamer_intrinsics, _ = comparison_slamer.camera_parameters(receipt['frames'][:1], slamer_intrinsics)
     if 'depth-anything-3' in engines:
         if da3_model not in ('small', 'base') or da3_device not in ('cpu', 'cuda'):
             raise ValueError('Choose a reviewed DA3 small/base model and an explicit cpu/cuda device.')
@@ -575,6 +597,12 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
         report['engineSettings'] = {'depth-anything-3': {
             'model': da3_model, 'device': da3_device, 'processRes': da3_process_res,
             'referenceCamerasUsed': False, 'heldOutReferencesUsedForInference': False}}
+    if 'slamer-v2' in engines:
+        report.setdefault('engineSettings', {})['slamer-v2'] = {
+            'preparedPixelIntrinsics': slamer_intrinsics,
+            'intrinsicsBasis': ('multi-view-estimated' if slamer_estimate_focal else
+                                'heuristic-long-side' if slamer_intrinsics is None else 'operator-supplied'),
+            'scaleBasis': 'arbitrary-units', 'referenceCamerasUsed': False, 'heldOutReferencesUsedForInference': False}
     write_json(out / 'run.json', report)
     env = {**os.environ, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1',
            'HF_DATASETS_OFFLINE': '1', 'PYTHONHASHSEED': '0', 'PYTHONUNBUFFERED': '1',
@@ -592,6 +620,10 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
             command += ['--metrictrail-install', str(Path(metrictrail_install).resolve())]
         if engine == 'metrictrail' and evaluation_only:
             command.append('--evaluation-only')
+        if engine == 'slamer-v2' and slamer_intrinsics is not None:
+            command += ['--slamer-intrinsics', *(str(value) for value in slamer_intrinsics)]
+        if engine == 'slamer-v2' and slamer_estimate_focal:
+            command.append('--slamer-estimate-focal')
         if engine == 'depth-anything-3':
             if da3_source is not None:
                 command += ['--da3-source', str(Path(da3_source).resolve())]
@@ -610,6 +642,8 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
         if log_path.is_file():
             log_path.rename(target / 'engine.log')
             row['log'] = {'name': 'engine.log', 'sha256': sha(target / 'engine.log')}
+        if engine == 'slamer-v2' and row['status'] != 'completed' and (target / 'tracking.json').is_file():
+            row['tracking'] = {'name': 'tracking.json', 'sha256': sha(target / 'tracking.json')}
         row['endToEndSeconds'] = receipt['preparation']['elapsedSeconds'] + row['coldWallSeconds']
         if row['status'] == 'completed':
             try:
@@ -871,6 +905,13 @@ def main(argv=None):
     worker.add_argument('--engine', required=True, choices=SUPPORTED_ENGINES)
     worker.add_argument('--vggt-source', type=Path); worker.add_argument('--vggt-checkpoint', type=Path)
     for command in (run, worker):
+        focal = command.add_mutually_exclusive_group()
+        focal.add_argument('--slamer-estimate-focal', action='store_true',
+                           help='Estimate a shared focal length from multi-view RGB geometry; '
+                                'refuse the arm if informative frame pairs disagree or are unavailable.')
+        focal.add_argument('--slamer-intrinsics', type=float, nargs=4, metavar=('FX', 'FY', 'CX', 'CY'),
+                             help='Pinhole intrinsics at prepared image size, integer pixel centres. '
+                                  'Default estimates focal length from the long side and centres the principal point.')
         command.add_argument('--metrictrail-install', type=Path, help='Local JSON with pinned ViPE interpreter, source and weights')
         command.add_argument('--evaluation-only', action='store_true', help='Enable the research-only MetricTrail arm')
         command.add_argument('--da3-source', type=Path, help='Clean pinned official DA3 source checkout')
@@ -888,7 +929,8 @@ def main(argv=None):
                 vggt_checkpoint=args.vggt_checkpoint, timeout=args.timeout, python=args.python, annotations=args.annotations,
                 metrictrail_install=args.metrictrail_install, evaluation_only=args.evaluation_only,
                 da3_source=args.da3_source, da3_model_dir=args.da3_model_dir, da3_model=args.da3_model,
-                da3_device=args.da3_device, da3_process_res=args.da3_process_res)
+                da3_device=args.da3_device, da3_process_res=args.da3_process_res,
+                slamer_intrinsics=args.slamer_intrinsics, slamer_estimate_focal=args.slamer_estimate_focal)
         elif args.command == 'score':
             result = score_run(case=args.case, run=args.run, annotations=args.annotations)
         elif args.command == 'self-test':

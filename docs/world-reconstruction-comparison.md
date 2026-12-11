@@ -9,6 +9,8 @@ For the optional MetricTrail research arm, follow [the same-frame phone trial](#
 
 For native Depth Anything 3 on those same inputs, follow [the DA3 comparison](#same-frame-depth-anything-3-comparison).
 
+For the first-party CPU engine, source-frame overlays and withheld-camera scoring, see [BrainSNN SLAMer v2](world-slamer-v2.md).
+
 Evaluate compatible outputs from other local tools with the [external camera review](#external-camera-review).
 
 For fresh shared SIFT correspondences, view-graph screening and a CPU replay from

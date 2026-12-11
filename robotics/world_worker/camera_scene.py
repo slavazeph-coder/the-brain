@@ -11,12 +11,28 @@ from robotics.scene_compiler import nav2_export
 from . import bim_review, comparison_measurements, reconstruction_comparison as rc, scene_usd
 from .measurement_check import points_sha256
 
-PLY_FILES = {'colmap': 'points.ply', 'vggt': 'vggt-depth-preview.ply', 'vggt-ba': 'vggt-ba-sparse-preview.ply'}
+PLY_FILES = {'colmap': 'points.ply', 'vggt': 'vggt-depth-preview.ply', 'vggt-ba': 'vggt-ba-sparse-preview.ply',
+             'slamer-v2': 'points.ply'}
+
+
+def point_cloud_descriptor(engine, detail):
+    """Select the supported geometry recorded by this arm at inference time."""
+    name = PLY_FILES[engine]
+    if engine in ('colmap', 'slamer-v2'):
+        outputs = [detail.get('preview', {})]
+        if engine == 'slamer-v2' and detail['dense']['status'] == 'available':
+            name, outputs = 'dense.ply', [detail['dense'].get('cloud', {})]
+    else:
+        outputs = detail.get('artifacts', [])
+    matches = [a for a in outputs if a.get('name') == name and a.get('coordinate_frame') == 'colmap'
+               and a.get('units') == 'arbitrary']
+    if len(matches) != 1:
+        raise ValueError('Missing camera point cloud descriptor.')
+    return matches[0]
 
 
 def calibrated_cloud(case, run, engine):
     """Bind a native PLY to the exact capture, cameras and worksheet before using its calibration span."""
-    name = PLY_FILES[engine]
     receipt = rc.validate_capture(case)
     record = rc.read_json(run / 'run.json')
     if (record.get('schema') != rc.RUN_SCHEMA or record.get('captureSha256') != receipt['captureSha256']
@@ -29,18 +45,18 @@ def calibrated_cloud(case, run, engine):
     if len(arms) != 1 or arms[0].get('status') != 'completed':
         raise ValueError('Selected camera arm did not complete.')
     result, cameras = rc.completed_cameras(run, arms[0], receipt)
-    detail = result['detail']
-    outputs = [detail.get('preview', {})] if engine == 'colmap' else detail.get('artifacts', [])
-    matches = [a for a in outputs if a.get('name') == name and a.get('coordinate_frame') == 'colmap'
-               and a.get('units') == 'arbitrary']
-    if len(matches) != 1:
-        raise ValueError('Missing camera point cloud descriptor.')
+    descriptor = point_cloud_descriptor(engine, result['detail'])
+    name = descriptor['name']
     ply = rc.regular_source(run / engine / name, 64 * 1024**2)
     digest = rc.sha(ply)
-    if digest != matches[0].get('sha256'):
+    if digest != descriptor.get('sha256'):
         raise ValueError('Missing or mismatched PLY checksum. Rerun this arm to bind geometry at inference.')
+    if engine == 'slamer-v2':
+        camera_hash = 'densePointCloudSha256' if name == 'dense.ply' else 'pointCloudSha256'
+        if cameras.get(camera_hash) != digest:
+            raise ValueError('SLAMer camera ledger refers to a different point cloud.')
     points = scene_usd.read_ply(ply)
-    if len(points) != matches[0].get('point_count') or not 30 <= len(points) <= 200_000 or rc.sha(ply) != digest:
+    if len(points) != descriptor.get('point_count') or not 30 <= len(points) <= 200_000 or rc.sha(ply) != digest:
         raise ValueError('Unexpected point cloud contents.')
     measured = comparison_measurements.score(cameras, marks, receipt)
     scale = measured['scale']
