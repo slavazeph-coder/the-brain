@@ -62,9 +62,18 @@ def check_delayed_example_keeps_newer_scene(page):
             options.locator('summary').click()
         page.locator('[data-action=da3-example]').click()
         page.wait_for_function('window.__da3DelayedExample.ready === 2')
-        # This scene selector changes sandbox intent without changing the map
+        # Both public controls change sandbox intent without changing the map
         # tab. A viewRevision-only guard used to miss this exact transition.
-        page.locator('#sandbox-scene').select_option('street')
+        scene_selector = page.locator('#sandbox-scene')
+        if scene_selector.is_visible():
+            scene_selector.select_option('street')
+        else:
+            # Phones hide the desktop selector; use the visible World picker
+            # with ordinary clicks, just as a person changing scenes would.
+            world_picker = page.locator('#robot-setup .setup-worlds')
+            if not world_picker.evaluate('(element) => element.open'):
+                page.locator('#setup-worlds-label').click()
+            world_picker.locator('[data-world="street"]').click()
         expect(page.locator('#workspace')).to_have_attribute('data-sandbox', 'street')
         page.evaluate('window.__da3DelayedExample.release()')
         page.wait_for_function('window.__da3DelayedExample.delivered === 2')
