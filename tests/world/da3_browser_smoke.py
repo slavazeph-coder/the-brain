@@ -169,7 +169,13 @@ def main():
                 with getattr(p,engine).launch(**options) as browser:
                     for width in (1360,390):
                         with browser.new_context(viewport={'width':width,'height':900},has_touch=width<500) as context:
-                            results.append(run_case(context.new_page(),url,engine,width))
+                            page=context.new_page()
+                            try:
+                                results.append(run_case(page,url,engine,width))
+                            except Exception:
+                                page.screenshot(path=str(OUTPUT/f'{engine}-{width}-failure.png'),timeout=5000)
+                                (OUTPUT/f'{engine}-{width}-failure.txt').write_text(page.locator('body').inner_text(timeout=5000))
+                                raise
                             print(f'PASS DA3 recorded reconstruction {engine} {width}px',flush=True)
     finally:
         server.shutdown();server.server_close()

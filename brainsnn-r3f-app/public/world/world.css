@@ -85,7 +85,7 @@
 .capture-recovery .pose-audit .micro{line-height:1.6;margin:9px 0}
 @media (prefers-reduced-motion:reduce){.capture-recovery .pose-strip *{transition:none!important}}
 .capture-path{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line,#1f2a3a);border-radius:10px}
-.capture-path .field-row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.capture-path .field-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .capture-path input[type=range]{flex:1;min-width:120px}
 .capture-path button{padding:4px 10px}
 
