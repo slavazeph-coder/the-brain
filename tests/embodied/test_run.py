@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from robotics.embodied.run import run_episode, run_study, main
-from robotics.embodied.contracts import validate_episode
+from robotics.embodied.contracts import validate_episode, validate_study
 
 
 def test_unavailable_engine_retains_failed_episode_without_native_execution():
@@ -64,14 +64,39 @@ def test_partial_native_failure_is_preserved_and_resources_close():
 
 
 @pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="native MuJoCo optional dependency")
-def test_cli_writes_valid_episode_and_refuses_overwrite(tmp_path):
-    output, config = tmp_path / "episode.json", tmp_path / "config.json"
-    config.write_text(json.dumps({"durationS": .5, "disturbanceAtS": .25}))
-    assert main(["--config", str(config), "--output", str(output)]) == 0
+@pytest.mark.parametrize("study", [False, True])
+def test_cli_creates_nested_output_and_rejects_overwrite_before_execution(tmp_path, monkeypatch, study):
+    output, config = tmp_path / "output" / "embodied" / "result.json", tmp_path / "config.json"
+    task = {"durationS": .5, "disturbanceAtS": .25}
+    config.write_text(json.dumps([task] if study else task))
+    args = ["--config", str(config), "--output", str(output)] + (["--study"] if study else [])
+    assert main(args) == 0
+    retained = output.read_bytes()
     value = json.loads(output.read_text())
-    validate_episode(value)
-    assert not value["metrics"]["heldAfterRelease"]
-    with pytest.raises(FileExistsError): main(["--config", str(config), "--output", str(output)])
+    if study:
+        validate_study(value)
+        assert len(value["episodes"]) == 2
+        assert all(not episode["metrics"]["heldAfterRelease"] for episode in value["episodes"])
+    else:
+        validate_episode(value)
+        assert not value["metrics"]["heldAfterRelease"]
+    def unexpected_execution(*args, **kwargs):
+        pytest.fail("An existing output must be rejected before starting an episode or study")
+    monkeypatch.setattr("robotics.embodied.run.run_episode", unexpected_execution)
+    monkeypatch.setattr("robotics.embodied.run.run_study", unexpected_execution)
+    with pytest.raises(FileExistsError): main(args)
+    assert output.read_bytes() == retained
+
+
+def test_cli_keeps_exclusive_creation_if_output_appears_during_execution(tmp_path, monkeypatch):
+    output = tmp_path / "result.json"
+    retained = b"another completed recording\n"
+    def concurrent_output(*args, **kwargs):
+        output.write_bytes(retained)
+        return {"status": "completed"}
+    monkeypatch.setattr("robotics.embodied.run.run_episode", concurrent_output)
+    with pytest.raises(FileExistsError): main(["--output", str(output)])
+    assert output.read_bytes() == retained
 
 
 @pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="native MuJoCo optional dependency")

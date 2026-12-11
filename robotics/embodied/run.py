@@ -150,6 +150,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.all_ablations and (not args.study or args.ablation != "none"):
         parser.error("--all-ablations requires --study and cannot be combined with --ablation")
+    # Fail before starting physics or opening an SDK recording when the output
+    # cannot replace an existing path. The final exclusive open also protects
+    # against a different process creating the file while this run executes.
+    if args.output.exists() or args.output.is_symlink():
+        raise FileExistsError(f"Output already exists: {args.output}")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     config = _read_json(args.config) if args.config else None
     binding = _read_json(args.site_binding) if args.site_binding else None
     if args.study:
