@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<sdf version="1.9"><world name="brainsnn-compliant-grasp-v1">
+  <physics name="default" type="sorosimpp">
+    <max_step_size>0.001</max_step_size><formulation>compliant</formulation>
+    <contact_margin>0.002</contact_margin>
+    <icf><max_iterations>80</max_iterations></icf>
+  </physics>
+  <surface>
+    <contact><model>kelvin_voigt</model><stiffness>100000</stiffness><damping>100</damping></contact>
+    <friction><coefficient>0.65</coefficient><rolling>0</rolling><spinning>0</spinning></friction>
+  </surface>
+  <model name="floor"><static>true</static><link name="floor"><collision name="floor"><geometry><plane><normal>0 0 1</normal></plane></geometry></collision></link></model>
+  <include><uri>compliant_grasp.urdf</uri><name>gripper</name><self_collide>true</self_collide></include>
+  <include><uri>grasp_support.urdf</uri><name>support</name></include>
+  <include><uri>grasp_object.urdf</uri><name>block</name><pose>0 0 0.1 0 0 0</pose><base>floating</base></include>
+  <disable_collisions a="floor" b="support/plate"/>
+</world></sdf>

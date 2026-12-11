@@ -19,6 +19,7 @@ import { createScanDirector } from '../src/lib/neuralMirror/index.js';
 import { compareEngineInputs, ENGINE_COMPARE_MAX_CHARS } from '../src/lib/engineComparison.js';
 import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
+import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
 
 
 const json = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
@@ -159,5 +160,10 @@ server.tool('brain_operations_rank',
   {baselineJson:z.string().max(2*1024*1024),candidatesJson:z.string().max(2*1024*1024),seeds:operationsSeeds,minimumThroughput:z.number().min(0).max(1e6).optional()},
   async ({baselineJson,candidatesJson,...args}) => json(executeOperationsTool('brain_operations_rank',{...args,baseline:operationsInput(baselineJson),candidates:operationsInput(candidatesJson)})));
 
+server.tool('brain_embodied_review',
+  'Reproduce grip-trial metrics and matched controller comparisons from an exported native episode or study. Retains failures, model identity and sensory ablations. Review only; no hardware command or biological-learning claim.',
+  {recordJson:z.string().max(32*1024*1024)},
+  async ({recordJson})=>json(await reviewEmbodiedRecord(recordJson)));
+
 await server.connect(transport);
-console.error('BrainSNN MCP server ready on stdio (14 tools).');
+console.error('BrainSNN MCP server ready on stdio (15 tools).');

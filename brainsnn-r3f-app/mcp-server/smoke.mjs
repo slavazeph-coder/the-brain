@@ -1,6 +1,7 @@
 // Smoke test: spawn the stdio MCP server, list tools, call a couple, assert.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { readFile } from 'node:fs/promises';
 
 const transport = new StdioClientTransport({ command: 'node', args: ['index.mjs'] });
 const client = new Client({ name: 'brainsnn-smoke', version: '0.0.1' });
@@ -12,6 +13,7 @@ console.log('tools:', names.join(', '));
 
 const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decode', 'brain_firewall', 'brain_layers', 'brain_multimodal_scan', 'brain_promotion_check', 'brain_soliton', 'brain_soliton_explore'];
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
+expected.push('brain_embodied_review');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -77,6 +79,14 @@ if(operationProposal.candidate.throughputPerHour!==operationComparison.candidate
 const operationRanking=JSON.parse((await client.callTool({name:'brain_operations_rank',arguments:{baselineJson:JSON.stringify(operation),candidatesJson:JSON.stringify([operation,operationCandidate]),seeds:[11]}})).content[0].text);
 if(operationRanking.rows.length!==2||!operationRanking.rows.some(r=>r.nondominated)||operationRanking.dispatchAllowed!==false)throw Error('Operations ranking lost its comparison contract.');
 console.log('operations → four MCP tools ran the actual local simulation');
+
+const embodiedSource=await readFile(new URL('../public/world/examples/embodied/mujoco-study.json',import.meta.url),'utf8');
+const embodied=JSON.parse((await client.callTool({name:'brain_embodied_review',arguments:{recordJson:embodiedSource}})).content[0].text);
+if(embodied.schema!=='brainsnn-embodied-review/v1'||embodied.dispatchAllowed!==false||embodied.trials.length!==2||embodied.pairs.length!==1||!embodied.trials.some(t=>t.controller.kind==='snn'&&t.metrics.neuralSpikeCount>0))throw Error('Embodied review did not reproduce the native recording.');
+const tamperedEmbodied=JSON.parse(embodiedSource);tamperedEmbodied.episodes[0].metrics.peakNormalForceN+=1;
+const rejectedEmbodied=await client.callTool({name:'brain_embodied_review',arguments:{recordJson:JSON.stringify(tamperedEmbodied)}});
+if(!rejectedEmbodied.isError)throw Error('Embodied review accepted altered trace metrics.');
+console.log('embodied → native trace review and tamper rejection passed');
 
 await client.close();
 console.log('SMOKE_OK');

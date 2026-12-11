@@ -1,0 +1,112 @@
+{
+  "schema": "brainsnn-cortical-sdk-qualification/v1",
+  "scope": "Actual installed CL SDK simulator I/O and HDF5 recording qualification with native MuJoCo. Synthetic source is a software control, not biological learning, a natural neural code, hardware timing or a qualified physical robot.",
+  "source": {
+    "file": "cl-sdk-exercise-final.json",
+    "sha256": "329123789b408e4cbd4aecf3f7fb7402c555d8bce90a9f440bc4e511cc13f1b3",
+    "bytes": 157743
+  },
+  "recording": {
+    "file": "2026-12-11_02-17-44.466+00-00_brainsnn-embodied.h5",
+    "sha256": "5dcf3751ac55f5de79ab0bf3ea10f526513ed5b89866c95357f0f8da9e0056b4",
+    "bytes": 7408627
+  },
+  "runtime": {
+    "physicsEngine": "mujoco",
+    "physicsVersion": "4.0.1",
+    "modelSha256": "6163a3c072ec3e7b92df972a811278db029e37fd01be3eefc95664f88a649d9e",
+    "clSdkVersion": "1.0.1",
+    "mode": "sdk",
+    "system": {
+      "cell_batch_id": "cl-sdk-cell-batch",
+      "chip_id": "cl-sdk-chip",
+      "project_id": "cl-sdk-project",
+      "system_id": "cl1-sdk-000"
+    },
+    "declaredSdkRandomSeed": "7",
+    "acceleratedTime": true,
+    "dataSource": "SDK built-in synthetic random source"
+  },
+  "installation": "python -m pip install -r robotics/embodied/requirements-cortical.txt",
+  "command": "env -u CL_SDK_REPLAY_PATH -u CL_SDK_DATA_SOURCE -u CL_SDK_DATA_SOURCE_CONFIG -u CL_SDK_DATA_SOURCE_METADATA CL_SDK_RANDOM_SEED=7 CL_SDK_ACCELERATED_TIME=1 python -m robotics.embodied --backend mujoco --controller cl-sdk --config robotics/embodied/examples/sdk-stress-task.json --cl-config robotics/embodied/examples/sdk-stimulation.json --recording-dir qualification/cl-recordings --output qualification/cl-sdk-episode.json",
+  "requiredTestCommand": "BRAINSNN_REQUIRE_CL_SDK=1 python -m pytest tests/embodied/test_cortical.py -q",
+  "task": {
+    "controlDtS": 0.02,
+    "disturbanceAtS": 1.0,
+    "durationS": 2.0,
+    "forceLimitN": 8.0,
+    "frictionAfter": 0.05,
+    "frictionBefore": 0.15,
+    "id": "compliant-grasp",
+    "massKg": 0.3,
+    "maxGripN": 8.0,
+    "minObjectHeightM": 0.055,
+    "seed": 7,
+    "split": "development",
+    "visionEnabled": true
+  },
+  "stimulationSettings": {
+    "calibrationReference": "sdk-only-interface-check",
+    "currentUa": 0.1,
+    "decreaseChannels": [
+      48,
+      49
+    ],
+    "increaseChannels": [
+      32,
+      33
+    ],
+    "inputChannels": [
+      8,
+      9
+    ],
+    "pulseWidthUs": 160,
+    "schema": "brainsnn-cortical-config/v1"
+  },
+  "status": "completed",
+  "failure": null,
+  "evidence": {
+    "biological": false,
+    "controllerLearning": "sdk-control-only",
+    "physicalRobot": false,
+    "physics": "native-simulation"
+  },
+  "hardwareTimingQualified": false,
+  "sdkJitterDetectionSupported": false,
+  "events": {
+    "requestedStimulations": 21,
+    "deliveredStimulations": 21,
+    "decodedSyntheticSpikes": 11,
+    "rawSampleFrames": 50501,
+    "allChannelSpikeEvents": 149,
+    "stimulationEvents": 21,
+    "applicationControlRows": 100
+  },
+  "metrics": {
+    "bilateralContactFraction": 0.35,
+    "contactFraction": 0.35,
+    "controlUpdates": 100,
+    "dropped": true,
+    "durationS": 2.0,
+    "finalObjectHeightM": 0.024999901961196218,
+    "forceLimitViolations": 0,
+    "frameCount": 101,
+    "heldAfterRelease": false,
+    "maxObservationAgeS": 0.020000000000000018,
+    "minimumObjectHeightM": 0.021658297675577302,
+    "neuralSpikeCount": 11,
+    "normalImpulseNs": 1.44747629306913,
+    "peakGripN": 1.02,
+    "peakNormalForceN": 1.4916750129009408,
+    "postReleaseSamples": 56,
+    "slipDistanceM": 0.035226682599866645
+  },
+  "recordingBoundary": "One read sample after the final tick ensures every application event is inside the recording half-open interval; it performs no additional control update or stimulation.",
+  "reproducibility": "Inputs and adapter behavior are reproducible; random-source startup alignment can change event counts. No exact biological or wall-clock latency reproducibility is claimed.",
+  "sourceFiles": {
+    "robotics/embodied/cortical.py": "1663b9fb17261cb41a3e8f8c9617f8aa15a2b4ec3eeec9925fbe59f55595d2bb",
+    "robotics/embodied/requirements-cortical.txt": "d8226638947131c4119968f370947b7cd964a0fc170d4446f2ecf1f5ba0715a1",
+    "robotics/embodied/examples/sdk-stress-task.json": "c1ca35a2b9deb0e3e1abdb23ed690155803ddd25116e485d88616920d1940547",
+    "robotics/embodied/examples/sdk-stimulation.json": "5da792ac621f6f724590b198cb00e01bb782459da727d00919308c1935f7861b"
+  }
+}

@@ -1,0 +1,44 @@
+<mujoco model="brainsnn-compliant-grasp-v1">
+  <compiler angle="radian"/>
+  <option timestep="0.001" gravity="0 0 -9.81" integrator="implicitfast" iterations="80" tolerance="1e-10"/>
+  <default>
+    <joint limited="true" damping="0.7" armature="0.0001"/>
+    <geom condim="3" friction="0.65 0.005 0.0001" solref="0.008 1" solimp="0.95 0.99 0.001"/>
+  </default>
+  <worldbody>
+    <geom name="floor" type="plane" size="0.3 0.3 0.01" rgba="0.13 0.16 0.2 1"/>
+    <body name="support" mocap="true" pos="0 0 0.065">
+      <geom name="support_geom" type="box" size="0.03 0.03 0.01" rgba="0.4 0.5 0.6 1"/>
+    </body>
+    <body name="left_carriage" pos="-0.055 0 0.15">
+      <joint name="left_slide" type="slide" axis="1 0 0" range="0 0.055"/>
+      <geom type="box" size="0.012 0.022 0.008" mass="0.035" contype="0" conaffinity="0"/>
+      <body name="left_finger">
+        <joint name="left_flex" type="hinge" axis="0 1 0" range="-0.3 0.3" stiffness="4" damping="0.05" armature="0.00001"/>
+        <geom name="left_pad" type="box" pos="0 0 -0.035" size="0.009 0.021 0.035" mass="0.025" rgba="0.15 0.8 0.9 1"/>
+        <site name="left_root" pos="0 0 0" size="0.002"/>
+        <site name="left_taxel" pos="0.009 0 -0.035" size="0.002"/>
+        <site name="left_tip" pos="0 0 -0.07" size="0.002"/>
+      </body>
+    </body>
+    <body name="right_carriage" pos="0.055 0 0.15">
+      <joint name="right_slide" type="slide" axis="-1 0 0" range="0 0.055"/>
+      <geom type="box" size="0.012 0.022 0.008" mass="0.035" contype="0" conaffinity="0"/>
+      <body name="right_finger">
+        <joint name="right_flex" type="hinge" axis="0 1 0" range="-0.3 0.3" stiffness="4" damping="0.05" armature="0.00001"/>
+        <geom name="right_pad" type="box" pos="0 0 -0.035" size="0.009 0.021 0.035" mass="0.025" rgba="0.15 0.8 0.9 1"/>
+        <site name="right_root" pos="0 0 0" size="0.002"/>
+        <site name="right_taxel" pos="-0.009 0 -0.035" size="0.002"/>
+        <site name="right_tip" pos="0 0 -0.07" size="0.002"/>
+      </body>
+    </body>
+    <body name="object" pos="0 0 0.1">
+      <freejoint name="object_free"/>
+      <geom name="object_geom" type="box" size="0.018 0.018 0.025" mass="0.1" rgba="0.95 0.6 0.2 1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="left_grip" joint="left_slide" ctrlrange="0 8" ctrllimited="true"/>
+    <motor name="right_grip" joint="right_slide" ctrlrange="0 8" ctrllimited="true"/>
+  </actuator>
+</mujoco>

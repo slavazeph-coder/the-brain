@@ -39,7 +39,11 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v104-dimensional-inspection/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v105-embodied-control/,'Changes to precache need a new cache version');
+  for (const asset of ['embodied-control.mjs','embodied-evidence.mjs','embodied-physics.mjs','embodied-worker.mjs','embodied-ui.mjs','embodied-site.mjs','embodied-tools.mjs','embodied.css','embodied-fixture.xml']) {
+    assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
+    assert.ok(readFileSync(new URL(asset,root)).length>0);
+  }
   for (const asset of ['dimensional-inspection.mjs','dimensional-inspection-panel.mjs','dimensional-inspection.css',
     ...['cloud.json','reference.json','manifest.json','report.json'].map(name=>`examples/dimensional-inspection/${name}`)]) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);

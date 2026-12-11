@@ -1,6 +1,6 @@
 # Touch Lab — BrainSNN World Builder
 
-Open `/world/?open=touch-lab` or `/world/touch-lab.html`. This is a review-only tactile workbench, not a certified safety system or a trained material classifier.
+Open `/world/?open=touch-lab` or `/world/touch-lab.html`. The workbench now includes a [native sensory-to-action grip trial](world-embodied-control.md) above the tactile recording review. The simulation and capture workflows retain separate evidence. Neither is a certified safety system or a trained material classifier.
 
 ## Delivered
 - Source-bound capture with 1–128 calibrated taxels, body-frame XYZ positions in metres, raw ADC counts, explicit origin, robot/device/frame and clock IDs, monotonic sequence/time checks, bounded 10,000 frames.

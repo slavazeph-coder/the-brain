@@ -20,6 +20,14 @@ await copyFile(resolve(root, 'vendor-licenses/mujoco-LICENSE.txt'), resolve(outp
 // Task exports use the store-only ZIP path for the original reference media.
 const taskVendor = resolve(root, 'public/world/vendor');
 await mkdir(taskVendor, { recursive: true });
+await copyFile(resolve(root, 'public/world/embodied-fixture.xml'), resolve(taskVendor, 'embodied-fixture.xml'));
+await build({
+  absWorkingDir: root,
+  entryPoints: ['src/world/embodied-view.js'],
+  outfile: resolve(taskVendor, 'embodied-view.mjs'),
+  platform: 'browser', format: 'esm', target: 'es2020', bundle: true, minify: true,
+  banner: { js: '/*! Three.js\n' + await readFile(resolve(root, 'node_modules/three/LICENSE'), 'utf8') + '*/' },
+});
 await build({
   absWorkingDir: root,
   stdin: { contents: "export { zipSync } from 'fflate';", resolveDir: root },

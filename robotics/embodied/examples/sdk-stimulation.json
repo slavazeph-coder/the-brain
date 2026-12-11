@@ -1,0 +1,9 @@
+{
+  "schema": "brainsnn-cortical-config/v1",
+  "inputChannels": [8, 9],
+  "increaseChannels": [32, 33],
+  "decreaseChannels": [48, 49],
+  "pulseWidthUs": 160,
+  "currentUa": 0.1,
+  "calibrationReference": "sdk-only-interface-check"
+}
