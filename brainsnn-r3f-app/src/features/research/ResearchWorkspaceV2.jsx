@@ -5,7 +5,7 @@ import { ResearchDrawer } from './ResearchDrawer.jsx';
 
 export function ResearchWorkspaceV2() {
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
       <ResearchDrawer />
       <NeuralRecordingPanel />
       <DecoderTranscriptPanel />

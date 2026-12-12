@@ -32,7 +32,53 @@ test('reviews and compares a local receipt, exports it exactly, and clears faile
   expect(JSON.parse(await readFile((await download.path())!, 'utf8'))).toEqual(receipt);
   expect(sentBodies.some((body) => body.includes(receipt.source.recordingId))).toBe(false);
   expect(await page.evaluate((marker) => Object.values(localStorage).some((value) => value.includes(marker)), receipt.source.recordingId)).toBe(false);
-  await panel.screenshot({ path: testInfo.outputPath('neural-recording-review.png') });
+  const layout = await panel.evaluate((element) => {
+    const bounds = (node: Element | null) => {
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return {
+        left: rect.left, right: rect.right, width: rect.width, height: rect.height,
+        clientWidth: node.clientWidth, scrollWidth: node.scrollWidth,
+        gridTemplateColumns: getComputedStyle(node).gridTemplateColumns,
+      };
+    };
+    return {
+      viewport: {
+        innerWidth: window.innerWidth,
+        clientWidth: document.documentElement.clientWidth,
+        visualWidth: window.visualViewport?.width,
+        devicePixelRatio: window.devicePixelRatio,
+      },
+      panel: bounds(element)!,
+      workspace: bounds(element.parentElement),
+      decoder: bounds(document.querySelector('[data-testid="decoder-transcript-panel"]')),
+    };
+  });
+  await testInfo.attach('neural-recording-layout', {
+    body: Buffer.from(JSON.stringify(layout, null, 2)), contentType: 'application/json',
+  });
+  // A tall element capture under mobile emulation can combine a device-pixel
+  // clip with the current visual viewport. Preserve actual viewport evidence
+  // at two review positions, with geometry measured independently above.
+  for (const [name, heading] of [
+    ['header', 'Neural recordings'], ['comparison', 'Compare two windows'],
+  ]) {
+    const target = panel.getByRole('heading', { name: heading, exact: true });
+    await target.evaluate((element) => {
+      element.scrollIntoView({ block: 'start', behavior: 'instant' });
+      window.scrollBy({ top: -100, behavior: 'instant' });
+    });
+    await expect(target).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`neural-recording-review-${name}.png`), scale: 'css' });
+  }
+  const viewportWidth = page.viewportSize()!.width;
+  expect(layout.panel.left).toBeGreaterThanOrEqual(-1);
+  expect(layout.panel.right).toBeLessThanOrEqual(viewportWidth + 1);
+  expect(layout.panel.width).toBeLessThanOrEqual(viewportWidth + 1);
+  expect(layout.panel.scrollWidth).toBeLessThanOrEqual(layout.panel.clientWidth + 1);
+  expect(layout.decoder!.left).toBeGreaterThanOrEqual(-1);
+  expect(layout.decoder!.right).toBeLessThanOrEqual(viewportWidth + 1);
+  expect(layout.decoder!.scrollWidth).toBeLessThanOrEqual(layout.decoder!.clientWidth + 1);
   const invalid = makeNeuralEmbeddingTestReceipt();
   invalid.usage.commercialUse = true;
   await panel.getByLabel('Open embedding receipt').setInputFiles(upload(invalid));

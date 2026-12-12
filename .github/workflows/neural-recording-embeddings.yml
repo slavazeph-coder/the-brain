@@ -11,6 +11,7 @@ on:
       - 'brainsnn-r3f-app/src/features/research/NeuralRecordingPanel.jsx'
       - 'brainsnn-r3f-app/src/features/research/neural-recording.css'
       - 'brainsnn-r3f-app/src/features/research/ResearchWorkspaceV2.jsx'
+      - 'brainsnn-r3f-app/src/features/research/DecoderTranscriptPanel.jsx'
       - 'brainsnn-r3f-app/tests/e2e/neural-recordings.spec.ts'
       - '.github/workflows/neural-recording-embeddings.yml'
   workflow_dispatch:
