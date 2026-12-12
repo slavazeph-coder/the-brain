@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Neural recording embeddings](neural-recording-embeddings-2026-12-11.md) — optional local Universal Brain Model adapter and source-bound latent review in Research; noncommercial weights, pretrained execution and downstream task qualification remain separate.
+
 → [SLAMer v2](../docs/world-slamer-v2.md) runs first-party RGB tracking, stereo densification and withheld-view scoring in the existing comparison and doorway workflows. Native scale remains relative. The six-frame Freiburg3 replay shows how strongly depth depends on lens calibration.
 
 → [Embodied sensory control](world-embodied-control.md) — native MuJoCo/SoRoSim grasp loops, persistent LIF and feedback controllers, Cortical SDK simulator recording, site-frame binding and honest held-out qualification inside Touch Lab.
