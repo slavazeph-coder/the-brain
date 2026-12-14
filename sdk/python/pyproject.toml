@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brainsnn-robot-client"
+version = "0.1.0"
+description = "Python client for BrainSNN robot proposals, simulation and outcome review"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["brainsnn"]

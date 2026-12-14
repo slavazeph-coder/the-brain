@@ -23,6 +23,10 @@
 
 ---
 
+## Robot Lab
+
+[Try the robotics API and Python SDK](docs/robot-intelligence.md) to compare tabletop plans, replay grip failures and check mobile routes on a saved site. The lab runs separately from the text analyzer. It supports simulation and review only.
+
 ## What this is
 
 **BrainSNN** is a content-response analyzer dressed as a brain. Paste a headline, ad, email

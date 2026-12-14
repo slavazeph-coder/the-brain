@@ -1,0 +1,290 @@
+{
+  "schema": "brainsnn.doorway-recovery-study.v1",
+  "basis": "synthetic-fixture",
+  "takes": {
+    "forward": {
+      "ifcCounts": {
+        "IfcWall": 7,
+        "IfcOpeningElement": 0,
+        "IfcSlab": 1
+      },
+      "mapCounts": {
+        "occupied": 704,
+        "free": 0,
+        "unknown": 14143
+      },
+      "route": {
+        "status": "unavailable",
+        "reason": "missing-reviewed-opening"
+      },
+      "source": {
+        "captureSha256": "aef4476c5d5bc692932999829d53e5f9a4d41140f09f108fa8150cb631a3a925",
+        "sourceVideoSha256": "edcc37d19d0b85086dce277f93155250b5ab50d3423003516fe19b37f0d2a943",
+        "sourcePlySha256": "e2092dcd935ba39b8dbb43fba1b2d4a298f7e361834f8fd5a14c7487052a0131",
+        "annotationSha256": "ac5faf5f445ec62e15a11840913f1d6a073d4ebe3e0052d65e81be2faa3a272d",
+        "pointsSha256": "dda10b3096d00487cd9b4711c464b08bf9c3d80a8980292aaba993205aea4064",
+        "engineResultSha256": "a05d03d59c927e9261fb5f58616654f5af0d4e6830a1b489375419476016a5f8",
+        "runSha256": "b229764d576874d02631c7426896ac2a66a359b70a59cea82b3cf67724ebc9ec",
+        "sceneSha256": "54336d2c0f2218d5efee9d66570602422bbd9f675682e4c7f408a6631acc2e96",
+        "cloudSha256": "76cc41350baae61628ecfbd4d07002609a1e9487aace73ce61b64fdb3a4f71e9",
+        "sourceIfcSha256": "631e9545089eb6962d89d782ca1963f15c0b0307f4b9ec7abdad5e32a8464b65",
+        "mapSha256": "71048ebcb39fdf37a616cf6a894e00ba3ec523344d096a135ed30839b19a8d70",
+        "doorwayTracksSha256": "97101e56dd3242366416faefea3baecf1aa77886a47abf83999dddd5859ad740",
+        "doorwayTrackerSha256": "6c203363f0605d7f4f76e70cbfba32f2e1ba49937335b1e9731afec41dcf9826"
+      },
+      "before": {
+        "continuousHeader": {
+          "points": 103,
+          "rows": 3,
+          "columns": 10,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 24,
+          "cells": 30
+        },
+        "leftPier": {
+          "points": 161,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 2,
+          "cellsWithTwoReturns": 20,
+          "cells": 20
+        },
+        "rightPier": {
+          "points": 163,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 19,
+          "cells": 20
+        },
+        "interiorFace": {
+          "points": 0,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        },
+        "interiorSlab": {
+          "points": 0,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        }
+      },
+      "after": {
+        "continuousHeader": {
+          "points": 606,
+          "rows": 3,
+          "columns": 10,
+          "minPointsPerCell": 4,
+          "cellsWithTwoReturns": 30,
+          "cells": 30
+        },
+        "leftPier": {
+          "points": 1162,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 32,
+          "cellsWithTwoReturns": 20,
+          "cells": 20
+        },
+        "rightPier": {
+          "points": 1063,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 21,
+          "cellsWithTwoReturns": 20,
+          "cells": 20
+        },
+        "interiorFace": {
+          "points": 0,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        },
+        "interiorSlab": {
+          "points": 0,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        }
+      },
+      "readback": {
+        "openingWidthMeters": 1.1157785930953326,
+        "openingHeightMeters": 2.091080817108209,
+        "maximumCornerErrorMeters": 6.280369834735101e-16,
+        "netWallVolumeM3": 0.9466968986594967,
+        "expectedNetWallVolumeM3": 0.946696898659496,
+        "wallCount": 1,
+        "openingCount": 1,
+        "voidRelationCount": 1,
+        "units": "m"
+      },
+      "candidateIfcSha256": "24b464e1cd8b35710a64e3da761949b236077baad6cff456a2708cc68bc955ea"
+    },
+    "reverse": {
+      "ifcCounts": {
+        "IfcWall": 7,
+        "IfcOpeningElement": 0,
+        "IfcSlab": 1
+      },
+      "mapCounts": {
+        "occupied": 614,
+        "free": 0,
+        "unknown": 14130
+      },
+      "route": {
+        "status": "unavailable",
+        "reason": "missing-reviewed-opening"
+      },
+      "source": {
+        "captureSha256": "b3bb1d58c356edf67aecde18325baa4a499d163bf81d365f39e223a668000f0e",
+        "sourceVideoSha256": "b4446771b33f39d2e9e75ce6a86311f3406492b6d65da70008a7df5aa9d98cb2",
+        "sourcePlySha256": "e806f61a1a93d40d50adbc46f9eceeb94aa6bbe4db4295f33014373fa5257f21",
+        "annotationSha256": "821de439cf611531a30e4901f14771e5ff66816a904f90d60b8e0a47c91c5f60",
+        "pointsSha256": "26d5567b93397ff90fe52efcd54bc8ff046c3864d916f4ffe30f031f066a6112",
+        "engineResultSha256": "01bd838f1036ac3bafeef0ec5110ba353f8c7543737eb8a4d688525a6cd76a91",
+        "runSha256": "195d7ea935ed74bb8250551d3c833c9f6a139761de4277512cc99a2a5aafcf8f",
+        "sceneSha256": "b072cf0471b47310d3728e27e0490c97e96c4d08915afcbd1fbe7b6aa62984c5",
+        "cloudSha256": "e08f8d532ca3474abdd24cb5d7917a1bb3a0bba30f5403b8cf10941762781a91",
+        "sourceIfcSha256": "726b75e648375e3f482502719c8c0c086de10b403d1342f0b6fdc5acb1aaedef",
+        "mapSha256": "216466151fe0e70249be078ff2b5e58737db658e0502be287c815d244f560c01"
+      },
+      "before": {
+        "continuousHeader": {
+          "points": 108,
+          "rows": 3,
+          "columns": 10,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 25,
+          "cells": 30
+        },
+        "leftPier": {
+          "points": 189,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 2,
+          "cellsWithTwoReturns": 20,
+          "cells": 20
+        },
+        "rightPier": {
+          "points": 171,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 1,
+          "cellsWithTwoReturns": 19,
+          "cells": 20
+        },
+        "interiorFace": {
+          "points": 1,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        },
+        "interiorSlab": {
+          "points": 1,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        }
+      },
+      "after": {
+        "continuousHeader": {
+          "points": 108,
+          "rows": 3,
+          "columns": 10,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 25,
+          "cells": 30
+        },
+        "leftPier": {
+          "points": 189,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 2,
+          "cellsWithTwoReturns": 20,
+          "cells": 20
+        },
+        "rightPier": {
+          "points": 171,
+          "rows": 10,
+          "columns": 2,
+          "minPointsPerCell": 1,
+          "cellsWithTwoReturns": 19,
+          "cells": 20
+        },
+        "interiorFace": {
+          "points": 1,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        },
+        "interiorSlab": {
+          "points": 1,
+          "rows": 10,
+          "columns": 6,
+          "minPointsPerCell": 0,
+          "cellsWithTwoReturns": 0,
+          "cells": 60
+        }
+      }
+    }
+  },
+  "physicalReadings": false,
+  "pair": {
+    "schema": "brainsnn.doorway-review-pair.v1",
+    "takes": {
+      "forward": {
+        "status": "review-candidate",
+        "recapture": [
+          "No map cells have sufficient floor evidence. Film the threshold and both approaches from several low, sideways views."
+        ],
+        "routeApproved": false,
+        "freeCellsInOriginalMap": 0,
+        "assemblySha256": "1ec79f7319ee264b4fd988d493e2c90e28e8ca9d52e64fcc5bd262caaff90804",
+        "sourceVideoSha256": "edcc37d19d0b85086dce277f93155250b5ab50d3423003516fe19b37f0d2a943",
+        "syntheticFixture": true,
+        "originalStatus": "incomplete-wall-surface-support",
+        "recovery": "rechecked",
+        "acceptedTracks": 8240,
+        "widthMeters": 1.1157785930953326,
+        "heightMeters": 2.091080817108209
+      },
+      "reverse": {
+        "status": "incomplete-wall-surface-support",
+        "recapture": [
+          "Move sideways while keeping the header above the opening visible in several views.",
+          "Move sideways while keeping the wall beside the second jamb visible in several views.",
+          "Inspect the opening for an obstruction and record both faces from a different angle.",
+          "No map cells have sufficient floor evidence. Film the threshold and both approaches from several low, sideways views."
+        ],
+        "routeApproved": false,
+        "freeCellsInOriginalMap": 0,
+        "assemblySha256": "c80e4e5fb293f86f88e55b955af2383f9721f36e61eb30fcd6497829eedd9623",
+        "sourceVideoSha256": "b4446771b33f39d2e9e75ce6a86311f3406492b6d65da70008a7df5aa9d98cb2",
+        "syntheticFixture": true,
+        "originalStatus": "incomplete-wall-surface-support",
+        "recovery": "vetoed-by-aperture-returns",
+        "acceptedTracks": 0
+      }
+    },
+    "status": "insufficient-evidence",
+    "toleranceMeters": 0.03,
+    "routeApproved": false,
+    "physicalRobotValidated": false,
+    "metricVerified": false
+  }
+}

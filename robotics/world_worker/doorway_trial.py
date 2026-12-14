@@ -285,22 +285,46 @@ def camera_check(row, annotations=None):
             'heldOut': spans, 'eligibleForSurveyClaim': False}
 
 
+def _opening_pair(reports):
+    """Compare candidate dimensions without feeding either view into the other fit."""
+    result = {'schema': 'brainsnn.doorway-review-pair.v1', 'takes': reports,
+              'status': 'insufficient-evidence', 'toleranceMeters': TARGET_METERS,
+              'routeApproved': False, 'physicalRobotValidated': False, 'metricVerified': False}
+    if any(reports.get(k, {}).get('status') not in ('review-candidate', 'needs-operator-review') for k in TAKES):
+        return result
+    a, b = (reports[k] for k in TAKES)
+    if (not a['sourceVideoSha256'] or not b['sourceVideoSha256']
+            or a['sourceVideoSha256'] == b['sourceVideoSha256'] or a['syntheticFixture'] != b['syntheticFixture']):
+        return result
+    diff = {key: abs(a[key] - b[key]) for key in ('widthMeters', 'heightMeters')}
+    result.update(difference=diff, status='needs-operator-review' if max(diff.values()) <= TARGET_METERS + 1e-12
+                  else 'inconsistent-dimensions')
+    return result
+
+
 def compile_arms(cases, run_dir, out, reviews=None, floor_support=None):
     from . import camera_scene
     plan_file = run_dir / 'plan.json'
-    mode = rc.read_json(plan_file).get('mode', 'camera-bim-route') if plan_file.is_file() else 'camera-bim-route'
+    plan = rc.read_json(plan_file) if plan_file.is_file() else {}
+    mode = plan.get('mode', 'camera-bim-route')
     if mode not in MODES or mode == 'camera-only':
         raise ValueError('Compilation requires a camera-bim-route trial with a robot profile.')
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp)/'builds'
         stage.mkdir()
+        recovery = {}
         for take in TAKES:
             for variant, engines in MODES[mode].items():
                 case, run_path = cases/take/'challenge'/variant, run_dir/take/variant
                 if not (run_path/'trial-arm.json').is_file():
                     continue
                 record = rc.read_json(run_path/'run.json')
+                if mode == 'slamer-bim-route' and reviews is None:
+                    if (rc.read_json(run_path/'trial-arm.json') != {
+                            'planSha256': rc.sha(plan_file), 'runSha256': rc.sha(run_path/'run.json')}
+                            or record.get('annotationSha256') != plan['worksheetSha256'][f'{take}/{variant}']):
+                        raise ValueError('Doorway arm differs from the predeclared plan.')
                 for engine in engines:
                     target = stage/take/variant/engine
                     if not any(r['engine']==engine and r['status']=='completed' for r in record['runs']):
@@ -313,6 +337,17 @@ def compile_arms(cases, run_dir, out, reviews=None, floor_support=None):
                     except (ValueError, RuntimeError, ImportError, OSError, subprocess.SubprocessError) as exc:
                         # Preserve failed calibration or export alongside successful engines.
                         rc.write_json(target.parent/f'{engine}-failure.json', {'reason':str(exc)[:500]})
+                        continue
+                    if mode == 'slamer-bim-route' and reviews is None:
+                        from .doorway_assembly import automatic_review
+                        review_result = automatic_review(case, run_path, target, target/'opening-review',
+                                                         plan['openingKey'])
+                        if ('sourceVideoSha256' in review_result and review_result['sourceVideoSha256']
+                                != plan['takes'][take]['sourceVideoSha256']):
+                            raise ValueError('Doorway review differs from the predeclared video.')
+                        recovery[take] = review_result
+        if mode == 'slamer-bim-route' and reviews is None:
+            rc.write_json(stage/'opening-review.json', _opening_pair(recovery))
         _publish_directory(stage, out)
 
 
