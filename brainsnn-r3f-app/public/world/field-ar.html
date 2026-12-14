@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06060a">
+  <title>BIM field view · BrainSNN World Builder</title>
+  <meta name="description" content="Align a building model with a camera or photo. Reveal wall layers, inspect service routes and review clashes on your device.">
+  <link rel="stylesheet" href="./field-ar.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+  <script type="module" src="./field-ar-ui.mjs"></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Site"><a href="/world/">BrainSNN <span>/ World Builder</span></a></nav>
+  <header>
+    <h1>BIM field view</h1>
+    <div class="row">
+      <button id="demo">Practice room</button>
+      <button id="model">Open model</button><input type="file" id="model-file" accept=".ifc,.json" hidden>
+      <button id="photo">Add photo</button><input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button id="camera" class="primary">Start camera</button>
+    </div>
+  </header>
+  <div class="row info"><strong id="source">Preparing room…</strong><span id="tracking" data-state="idle">No view</span><span id="fit"></span></div>
+  <div class="workspace">
+    <div class="column">
+      <section aria-label="Overlay" class="stage panel">
+        <div id="modes" role="group" aria-label="Choose overlay">
+          <button data-mode="align" aria-pressed="true">Align</button>
+          <button data-mode="wall" aria-pressed="false">Wall layers</button>
+          <button data-mode="clash" aria-pressed="false">Clashes</button>
+          <button data-mode="systems" aria-pressed="false">Systems</button>
+        </div>
+        <div id="viewport">
+          <canvas id="frame" width="1280" height="800" aria-label="BIM camera view. Tap an element or use the selector below." data-overlay="off"></canvas>
+          <div id="placeholder" hidden>Start the camera or add a site photo.</div>
+        </div>
+        <div class="strip row">
+          <label>Overlay<input type="range" id="opacity" min="0" max="1" value=".78" step=".01"></label>
+          <label id="pan-wrap">Viewpoint<input type="range" id="pan" min="0" max="1" value=".5" step=".01"></label>
+          <button id="freeze" disabled hidden>Freeze</button>
+          <button id="stop" hidden>Stop</button>
+          <button id="follow" hidden>Track corners</button>
+          <button id="corners" hidden>Mark corners</button>
+        </div>
+        <div id="guide" role="status" aria-live="polite"></div>
+      </section>
+      <div id="alert" role="alert" hidden></div>
+    </div>
+    <aside class="panel">
+      <div class="row spread"><h2 id="title">Alignment</h2><span class="eyebrow">Preview</span></div>
+      <p id="intro"></p>
+      <div id="align-panel">
+        <div class="row"><button id="setup-link">Set up on site</button><button id="print">Get marker</button></div>
+      </div>
+      <div id="wall-panel" hidden>
+        <label>Peel back finish<input id="reveal" type="range" min="0" max="1" step=".01" value=".82"></label>
+        <div id="layers" class="stack"></div>
+        <details id="assembly"><summary>Enter wall build-up</summary>
+          <p>Select a wall box. Enter layers from the back to the visible face, in millimetres. Check against the wall schedule.</p>
+          <label>Visible face<select id="face"><option>+Z</option><option>−Z</option><option>+X</option><option>−X</option></select></label>
+          <label>Material, thickness per line<textarea id="schedule" rows="4" maxlength="900" placeholder="Board, 13&#10;Insulation, 90&#10;Finish, 13"></textarea></label>
+          <div class="row"><button id="apply-layers">Show layers</button><button id="clear-layers">Reset</button></div>
+        </details>
+      </div>
+      <div id="clash-panel" hidden>
+        <div class="row spread"><b id="total"></b><button id="reroute" class="primary">Preview reroute</button></div>
+        <p id="change"></p><div id="issues" class="stack"></div>
+      </div>
+      <div id="systems-panel" hidden>
+        <label>Service<select id="trade"></select></label>
+        <div class="row"><button id="motion">Play flow</button><button id="readings">Load readings</button><button id="template">Get template</button><button id="watch" hidden>Follow file</button><input type="file" id="reading-file" accept=".json" hidden></div>
+        <p id="telemetry"></p><p id="watch-state" hidden></p>
+      </div>
+      <section class="inspect">
+        <label>Selected element<select id="pick"></select></label>
+        <p id="detail"></p>
+        <div id="use-box" class="row">
+          <label>Front<select id="front"><option>+Z</option><option>−Z</option><option>+X</option><option>−X</option></select></label>
+          <button id="use-face">Use face as reference</button>
+        </div><p id="omitted" hidden></p>
+      </section>
+      <section>
+        <div class="row spread"><h3>Check alignment</h3><button id="check">Mark point</button></div>
+        <p id="landmark"></p><output id="offset">No check yet</output>
+        <p>A point check estimates lateral error at one depth. Verify placement and dimensions independently on site.</p>
+      </section>
+    </aside>
+  </div>
+  <div class="lower">
+    <details class="panel" id="setup">
+      <summary>Camera and site coordinates</summary>
+      <p>Open a trade review, compiled scene or IFC slice. Use a known window or door to align a still frame and track short movements, or a printed marker for continuous tracking. Place a vertical square marker at a known model position. Print at 100% and measure its black edge. Keep the entire border visible. Camera and photos stay on this device.</p>
+      <form id="settings">
+        <div class="row">
+          <label>Reference<select id="reference"><option value="marker">Printed square</option><option value="rectangle">Window or door</option></select></label>
+          <label>Width · m<input id="size" type="number" min=".05" max="20" step="any" value=".16" required></label>
+          <label id="height-wrap" hidden>Height · m<input id="height" type="number" value="2" step="any" min=".05" max="20" disabled required></label>
+        </div>
+        <h3>Reference centre · metres</h3>
+        <div class="row coords">
+          <label>X<input id="ax" type="number" value="0" step="any" required></label>
+          <label>Y · up<input id="ay" type="number" value="1.7" step="any" required></label>
+          <label>Z<input id="az" type="number" value=".005" step="any" required></label>
+        </div>
+        <div class="row">
+          <label>Yaw · degrees<input id="yaw" type="number" min="-360" max="360" value="0" step="any" required></label>
+          <label>Horizontal view · degrees<input id="fov" type="number" min="20" max="130" step="any" value="65" required></label>
+        </div>
+        <details id="calibration"><summary>Calibrated image (optional)</summary>
+          <p>Use an undistorted image. Enter the resolution and intrinsics in pixels. The camera crop and orientation must match.</p>
+          <label class="use-cal"><input id="calibrated" type="checkbox"> Use calibrated lens</label>
+          <fieldset id="intrinsics" hidden disabled>
+            <div class="row coords">
+              <label>Width<input id="iw" type="number" min="1" max="32768" required></label>
+              <label>Height<input id="ih" type="number" min="1" max="32768" required></label>
+            </div>
+            <div class="row coords">
+              <label>Focal X<input id="fx" type="number" step="any" min="1" required></label>
+              <label>Focal Y<input id="fy" type="number" step="any" min="1" required></label>
+            </div>
+            <div class="row coords">
+              <label>Centre X<input id="cx" type="number" step="any" min="0" required></label>
+              <label>Centre Y<input id="cy" type="number" step="any" min="0" required></label>
+            </div>
+          </fieldset>
+        </details>
+        <p>Y points up. At 0° the face points toward +Z. Positive yaw turns toward +X. Enter the field of view of the current crop and orientation. The default angle is an estimate.</p>
+        <h3>Independent checkpoint · metres</h3>
+        <label>Feature name<input id="feature" maxlength="100" placeholder="E.g. left column head"></label>
+        <div class="row coords">
+          <label>X<input id="px" type="number" step="any"></label>
+          <label>Y · up<input id="py" type="number" step="any"></label>
+          <label>Z<input id="pz" type="number" step="any"></label>
+        </div>
+        <label>Review threshold · mm<input id="tolerance" type="number" min="1" max="1000" step="any" value="25" required></label>
+        <div class="row"><button class="primary">Apply setup</button><button type="button" id="save-setup">Save setup</button><button type="button" id="open-setup">Open setup</button></div>
+        <input type="file" id="setup-file" accept=".json" hidden>
+        <p id="setup-note"></p>
+      </form>
+    </details>
+    <details class="panel" id="record" open>
+      <summary>Field review</summary>
+      <label>Observation<textarea id="notes" rows="2" maxlength="1200" placeholder="What needs a closer look?"></textarea></label>
+      <div class="row"><button id="save" class="primary">Save review ZIP</button><button id="image">Save marked image</button></div>
+      <p>The ZIP contains the visible image, plain frame, model with notes and rates, setup and checks. It may contain site information. Keep it private. Freeze a camera view before saving.</p>
+      <div class="row"><a href="/world/?open=trade-coordination">Trade coordination</a><span id="revision"></span></div>
+    </details>
+  </div>
+  <footer>Model envelopes show proposed locations. They cannot verify concealed work or establish a safe drilling location. This preview does not certify site tolerances.</footer>
+</main>
+</body></html>

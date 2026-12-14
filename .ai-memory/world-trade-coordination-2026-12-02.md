@@ -110,3 +110,12 @@ authored provider contracts or successful type checking.
 ## Forma cabinet and capture kit
 
 The service-bay comparison reuses the coordinator's example and the ground planner. Its cabinet GLB has a separate 0.90 × 0.60 m planning footprint. Both placements use the same cart, start and goal. The dimensioned models rebuild with the isolated lockfile in `scripts/world-forma`. The capture kit uses two printable parts and a stationary ArUco sheet. Physical fit and real-room accuracy require field measurements. [Build and check the assets](../scripts/world-forma/README.md)
+
+## BIM field view · December 14
+
+[Field review](../docs/world-field-ar.md) uses the same current coordination
+model, source and envelope checks. The handoff opens /world/field-ar.html from
+an applied design. IFC alone gives envelopes. Never infer hidden services from
+them. The square and short tracked rectangle modes use metric Y-up wall
+references and image-space checks. The authored studio and synthetic video tests
+do not establish field accuracy. Keep a missing or stale pose out of exports.

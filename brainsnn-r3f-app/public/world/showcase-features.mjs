@@ -339,6 +339,13 @@ export const chapters = [
         core: true,
       },
       {
+        slug: 'field-ar',
+        label: 'Align BIM with a site view',
+        detail: 'Place a model over a camera or photo. Reveal wall layers, preview reroutes and check an independent landmark.',
+        access: 'Practice room · local',
+        target: '/world/field-ar.html',
+      },
+      {
         label: 'Manage scan-to-BIM projects',
         detail: 'Queue registered scans in separate projects, resume real processing jobs, review results and download the building files your worker produced.',
         access: 'Needs processing',
