@@ -41,6 +41,8 @@ const THREE_IMPORTERS = new Set([
   'src/world/embodied-view.js',
   // The Workspace room in 3D: its own IIFE bundle (scripts/build-room-renderer.mjs), loaded by public/world/index.html.
   'src/world/room-renderer.js',
+  // Object Studio is a standalone renderer loaded by /world/objects.html only.
+  'src/world/object-renderer.js',
   // Optional standalone lab with its own pinned r187 alias.
   'src/lab/meshlets/renderer.js',
 ]);

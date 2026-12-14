@@ -260,6 +260,13 @@ export const chapters = [
         focus: '#portable-object-panel > summary',
       },
       {
+        slug: 'object-studio',
+        label: 'Object Studio',
+        detail: 'Separate a scan into editable meshes. Relight the room, test a push or earthquake and export individual objects together in GLB.',
+        access: 'Local · Capture and examples',
+        target: '/world/objects.html',
+      },
+      {
         slug: 'gaussian-materials',
         label: 'Review materials and relight a scene',
         detail: 'Review supplied Gaussian materials, compare direct lighting, and inspect albedo, normals, roughness and metalness.',

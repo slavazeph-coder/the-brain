@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <title>Object Studio · BrainSNN World Builder</title>
+  <meta name="description" content="Turn a capture into individual editable meshes. Relight a room, reuse its objects and replay physics trials in the browser.">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./objects.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+  <script defer src="./vendor/object-studio.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><a href="./index.html" class="home">BrainSNN <span>/ World Builder</span></a><h1>Object Studio</h1></div>
+    <div class="actions">
+      <label class="compact">Scene<select id="scene">
+        <option value="living">Living room</option><option value="workshop">Robot workshop</option>
+        <option value="rgb">Desk · four photos</option><option value="desk">Desk · RGB-D</option><option value="custom" disabled>My scene</option>
+      </select></label>
+      <button id="import">Open a file</button><button id="undo" disabled>Undo</button>
+      <button id="save">Save scene</button><button id="glb" class="primary">Export GLB</button>
+    </div>
+  </header>
+  <div id="status" role="status">Preparing the studio…</div>
+  <div class="workspace">
+    <div class="left">
+      <section class="stage" aria-label="Editable scene">
+        <div id="view"></div>
+        <div class="badge" id="count"></div>
+        <span id="amber" hidden>Amber · estimated volume</span>
+        <div class="camera actions">
+          <button id="solo" aria-pressed="false">Isolate</button><button id="focus">Focus</button><button id="reset">Fit scene</button>
+        </div>
+        <div id="gesture">Select an object · Drag to orbit · Pinch to zoom</div>
+      </section>
+      <div class="light panel">
+        <label class="sun">Night <input type="range" id="day" min="0" max="1" step=".01" aria-label="Daylight"> Day</label>
+        <label><input type="checkbox" id="key"> Sun</label>
+        <label><input type="checkbox" id="fill"> Lamp</label>
+      </div>
+      <section id="envelope-panel" class="panel" hidden>
+        <div class="line"><h2>Missing coverage</h2><button id="envelope" aria-pressed="false">Show estimate</button></div>
+        <p id="estimate">Amber shows where an object could fit its camera masks. The estimate stays outside saved geometry and trials.</p>
+        <label id="sidecar">Load a matching mask envelope<input type="file" id="envelope-file" accept=".json"></label>
+      </section>
+      <section class="panel trial">
+        <div class="line"><h2>Physics trial</h2><span class="eyebrow">Simulation only</span></div>
+        <div class="trial-control">
+          <label>Test<select id="mode">
+            <option value="push">Push object</option><option value="robot">Robot push</option><option value="settle">Let objects settle</option>
+            <option value="quake">Earthquake</option><option value="zero">Zero gravity</option>
+            <option value="pull">Pull support</option>
+          </select></label>
+          <label id="strength-wrap">Strength <output id="strength-value">1.0×</output><input id="strength" type="range" min=".1" max="2" step=".1" value="1"></label>
+          <button id="run" class="primary">Run trial</button>
+        </div>
+        <p id="hint"></p>
+        <div id="playback" hidden>
+          <div class="scrub"><button id="play">Pause</button><input id="timeline" type="range" min="0" step="1" aria-label="Trial frame"><output id="time"></output></div>
+          <div id="result" aria-live="polite"></div>
+          <p id="motion"></p>
+          <div class="actions"><button id="restore">Back to edit</button><button id="apply">Keep this frame</button><button id="report">Save trial</button></div>
+        </div>
+      </section>
+      <section id="capture" class="panel" hidden>
+        <div class="photo"><img id="exposure" src="./examples/semantic-room/view-0.jpg" alt="Reference RGB exposure of the Freiburg desk">
+          <button id="next-photo">Photo 1 of 4 →</button></div>
+        <div><h2>Desk capture</h2><p id="method"></p>
+          <p>Gaps, overlaps and partial surfaces remain. Select a part, use Place on top to clear overlaps, then enable Movable for a trial.</p>
+          <a href="./examples/semantic-room/README.md">TUM RGB-D · Jürgen Sturm et al. · CC BY 4.0 · adapted</a></div>
+      </section>
+    </div>
+    <aside class="panel" aria-label="Object inspector">
+      <div class="line"><h2>Object</h2><span id="kind" class="eyebrow"></span></div>
+      <select id="pick" aria-label="Selected object"></select>
+      <p id="dimensions"></p>
+      <div class="actions"><button id="copy">Duplicate</button><button id="keep">Keep</button><button id="remove">Remove</button></div>
+      <section>
+        <h3>Position in metres</h3>
+        <div class="triple">
+          <label>X<input type="number" id="x" step=".05" min="-500" max="500"></label>
+          <label>Y · up<input type="number" id="y" step=".05" min="-500" max="500"></label>
+          <label>Z<input type="number" id="z" step=".05" min="-500" max="500"></label>
+        </div>
+        <div class="actions"><button id="ccw" aria-label="Rotate left 15 degrees">↶ 15°</button><button id="cw" aria-label="Rotate right 15 degrees">↷ 15°</button><button id="snap">Place on top</button></div>
+        <p id="placement"></p>
+      </section>
+      <section>
+        <div class="line"><h3>Material</h3><input type="color" id="color" aria-label="Material tint"></div>
+        <div class="pair">
+          <label>Roughness<input type="range" id="roughness" min="0" max="1" step=".01"></label>
+          <label>Metalness<input type="range" id="metalness" min="0" max="1" step=".01"></label>
+        </div>
+      </section>
+      <section>
+        <div class="line"><h3>Body</h3><label class="toggle"><input type="checkbox" id="movable"> Movable</label></div>
+        <div class="triple">
+          <label>Mass · kg<input type="number" id="mass" step="any" min=".001" max="50000"></label>
+          <label>Friction<input type="number" id="friction" min="0" max="1" step=".05"></label>
+          <label>Bounce<input type="number" id="restitution" min="0" max="1" step=".05"></label>
+        </div>
+        <p>Mass and contact settings are estimates. Trials use simple collision shapes.</p>
+      </section>
+      <section>
+        <h3>Object shelf</h3>
+        <p id="help-shelf">Keep an object, switch rooms, then place it above the selection.</p>
+        <div id="library" hidden>
+          <select id="shelf" aria-label="Kept object"></select><div class="actions"><button id="place">Place here</button><button id="forget">Forget</button></div>
+        </div>
+        <button id="asset">Save selected object</button>
+      </section>
+      <details><summary>Name and source</summary>
+        <label>Object name<input id="name" maxlength="100"></label><p id="source"></p>
+        <p>Selections stay in this tab. Download the scene to keep edits.</p>
+      </details>
+    </aside>
+  </div>
+  <footer>Use <a href="./splat.html">Arrange a room</a> to review a scan selection or return to <a href="./index.html">World Builder</a> to reconstruct your photos. Simulations never control a robot.</footer>
+</main>
+<dialog id="open" aria-labelledby="open-title">
+  <form id="open-form">
+    <div class="line"><h2 id="open-title">Open a scene or scan</h2><button id="close" type="button">Cancel</button></div>
+    <p>Choose a saved scene, object or trial, a Y-up PLY or SPLAT, or a reviewed .brainobject. Files stay on this device. Saved trials run again from their inputs.</p>
+    <input id="file" type="file" aria-label="Scene or scan" accept=".json,.ply,.splat,.brainobject">
+    <p id="incoming" hidden></p>
+    <fieldset id="scan" hidden><legend>Scan estimates</legend><div class="pair">
+      <label>Metres per unit<input id="scale" type="number" min=".001" max="1000" value="1" step="any" required></label>
+      <label>Grouping gap · m<input id="gap" type="number" min=".005" max="2" step="any" value=".08" required></label>
+    </div><p>Check scale first. Nearby points can merge and sparse surfaces can split into fragments. Review every proposal.</p></fieldset>
+    <div class="actions"><button class="primary" id="load" type="submit">Open scene</button><button id="collect" type="submit">Add to shelf</button></div>
+    <p id="file-status" role="status"></p>
+  </form>
+</dialog>
+</body></html>

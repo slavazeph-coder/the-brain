@@ -260,6 +260,25 @@ async function openAppearanceExample(){
   (currentKind==='mesh'?meshViewer:viewer).reset();
   if(await appearance.openBytes(example.inputBytes,opened))await appearance.run();
 }
+// Preserve the editor and its unsaved changes in this tab. Never send a GLB,
+// a preview transform or an edited layout as if it were the source scan.
+$('open-object-studio').addEventListener('click', event => {
+  const link = event.currentTarget;
+  const file = baseAppearance?.file;
+  link.href = './objects.html';
+  if (!file || currentKind === 'mesh' || !window.BroadcastChannel || !crypto.randomUUID) return;
+  const id = 'scan-' + crypto.randomUUID();
+  const channel = new BroadcastChannel(id);
+  link.href += '#' + id;
+  const timer = setTimeout(() => channel.close(), 30000);
+  channel.onmessage = ({data}) => {
+    if (data !== 'ready') return;
+    clearTimeout(timer);
+    channel.postMessage(file);
+    channel.close();
+    link.href = './objects.html';
+  };
+});
 $('asset').onchange = () => openAsset($('asset').files[0]);
 if (viewer) mountScanExamples({openAsset, input:$('asset')});
 else document.querySelectorAll('[data-scan-example]').forEach(button => { button.disabled = true; });

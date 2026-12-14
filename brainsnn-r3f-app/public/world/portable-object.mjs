@@ -138,6 +138,13 @@ export async function readPortableObject(buffer) {
   return object;
 }
 
+/** Give mesh tools an independent copy of the verified local samples. */
+export function portableSamples(object) {
+  const pack = PACKAGES.get(object);
+  if (!pack) throw Error('Open a portable object package first.');
+  return pack.points.slice();
+}
+
 function placementFor(value) {
   if (!vec3(value?.anchor) || !numeric(value.scale, .001, 1000) || !numeric(value.yawDegrees, -360, 360)) {
     throw Error('Enter a finite position, a scale between 0.001 and 1,000, and a turn within 360°.');
