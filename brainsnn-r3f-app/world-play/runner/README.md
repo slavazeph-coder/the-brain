@@ -111,3 +111,29 @@ python3 runner.py survey-mission.json --live --robot unit07 --site warehouseA \
 ```
 
 The review directory must allow creation of a sibling `.consumed` file. Each review path is consumed before connection, even if connection fails. The stop directory must already exist. Presence of the stop file, SIGINT, SIGTERM or SIGHUP requests a stop. On a fault the runner revokes its lease and requests cancellation of its own goal. It waits up to three seconds for a terminal action result and never auto-resumes. A terminal action response does not prove physical standstill. If motion is uncertain, use the independent site stop immediately and verify the robot is stationary.
+
+## Lost Signal • offline research preview
+
+Use Python 3.10+, NumPy and SciPy in an isolated research environment for this optional module. No new dependencies are needed for the normal route runner. Open **Robot missions → Projects → Lost Signal → Review a sensor or object recording**. Files remain local. Only use trusted, authorized inputs. Choose a fresh output path. The panel accepts up to 4 MB and 6,000 samples. Replay advances by sample index and shows elapsed seconds. The recording never becomes a robot command.
+
+### Motion
+
+Use a local [FORM-HOI](https://huggingface.co/datasets/nvidia/form-hoi) object pose array (N × 4 × 4, metres, homogeneous transforms, xyzw output quaternions). Use the actual source rate in place of 30. A sibling failure_segments.json is read automatically. Supply a normalized dictionary or nested lists of half-open integer ranges with --qc if the source schema differs. Every marked sample and its adjacent edges are excluded from the travel total. Absence of flags is no assurance of accuracy. Optional --hands takes an N × 2 × 3 NumPy array of left and right positions in the same coordinates. --span produces paired proxy points for inspection only, with no IK, collision or force model.
+
+    python signal_lab.py object poses.npy --fps 30 --out object.json
+    python signal_lab.py stereo tracked.npz --fps 30 --span 0.32 --out tracked.json
+
+The stereo archive contains projections (V × 3 × 4 calibrated pinhole matrices, positive depth), model (K × 3 metric object points) and pixels (N × V × (2+K) × 2 undistorted pixel coordinates). Supply two hand points followed by at least three non-collinear, corresponding object points. Alternatively supply synchronized grayscale images (N × V × H × W) and first-frame seeds (V × (2+K) × 2). Natural feature tracking searches ±7 pixels with forward/backward rejection. Start with short textured clips. Fast motion, occlusion and poor registration can reject the sequence. Whole-body pose inference and humanoid control are out of scope.
+
+For a load comparison, pre-register the clip to the selected 13 × 8 m floor. X is right, Y is down the plan and Z is up. Time zero is departure. This is a planar overlay with a fixed 46 cm object radius, no person model and no height filtering. At 10 Hz it can miss between-sample contacts. Short clips are marked partial. Flagged frames or gaps over 200 ms prevent comparison. Never interpret a positive gap as physical clearance.
+
+### Mapping and session review
+
+Use a local [Odyssey devkit](https://github.com/Fusion-Goettingen/odyssey-devkit) sequence. Confirm timestamp units, gyro radians per second, a level Z-up first scan, sensor frame alignment and relative sensor elevations for each deck before use. Example values are illustrative.
+
+    python signal_lab.py odyssey ParkingGarage1 --seconds-per-tick 1e-9 --heights 0 3.2 6.4 --limit 300 --out map.json
+    python signal_lab.py compare pair.npz --out proposal.json
+
+The reader expects metadata/lidar_timestamps.txt, ouster/TIMESTAMP.bin (float32 × 6), m300/imu.txt (time and gyro columns 0, 8–10) and optional refsys/lidar_poses_ref.txt. The reference only scores the estimated path after first-pose alignment. Gyro integration and constant velocity seed trimmed scan registration. Nearby keyframes can correct current pose locally. No global pose graph optimization, per-point deskew or accelerometer bias estimation is performed. Floor indices follow the supplied heights, with null for transitions. A 20 cm cell must recur in three scans to enter map.points.npy. Distant returns may include ghosts or genuine objects. Repeated reflections and parked vehicles can persist. Inspect map_at_capacity, flagged samples, residuals, loop candidates and reference errors before interpreting results.
+
+For pair.npz supply base and observed persistent xyz arrays plus guess, a coarse 4 × 4 transform from observed to base. Reject pairs on different floors before use. Review proposed additions and unobserved points over 40 cm from matches per session. These are manual review records. No shared map is changed. Repeated geometry can cause false matches. These methods have synthetic regression coverage only.
