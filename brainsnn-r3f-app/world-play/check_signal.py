@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 from scipy.spatial.transform import Rotation
-from runner.signal_lab import follow, interaction, stereo_track, compare_sessions, odyssey, localize, transform
+from runner.signal_lab import inspect_pairs, follow, interaction, stereo_track, compare_sessions, odyssey, localize, transform
 
 
 class Signal(unittest.TestCase):
@@ -44,6 +44,15 @@ class Signal(unittest.TestCase):
         with self.assertRaises(ValueError):
             localize(self.scans(), self.times, self.imu[::10], [0])
 
+    def test_gap_across_scan_boundary(self):
+        imu = self.imu[[0, 3, 6, 14, 17, 20]]
+        with self.assertRaisesRegex(ValueError, "dropout"):
+            localize(list(self.scans())[:3], self.times[:3], imu, [0])
+        # Gaps entirely outside the observed interval do not invalidate it.
+        padded = self.imu[[0, *range(10, 31), 80]]
+        out, _ = localize(list(self.scans())[1:4], self.times[1:4], padded, [0])
+        self.assertEqual(len(out["frames"]), 3)
+
     def test_odyssey_files(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -56,6 +65,9 @@ class Signal(unittest.TestCase):
             for k,s in zip([0,100,200], self.scans()):
                 np.hstack([s,s]).astype('<f4').tofile(root/f'ouster/{k}.bin')
             np.savetxt(root/'refsys/lidar_poses_ref.txt',self.track[:3,:3].reshape(3,12))
+            pairs = inspect_pairs(root, 3)
+            self.assertEqual([v["start"] for v in pairs["pairs"]], ["0","100"])
+            self.assertFalse(pairs["motionAuthorized"])
             data,_ = odyssey(root, 3, [0], .001)
             self.assertLess(data['rmse_m'], 1e-6)
 

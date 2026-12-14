@@ -192,6 +192,11 @@ def localize(scans, times, imu, heights, reference=None):
             and imu[0, 0] <= times[0] and imu[-1, 0] >= times[-1], "Check timestamps and IMU coverage")
     require(heights.ndim == 1 and len(heights) and np.isfinite(heights).all()
             and np.all(np.diff(heights) > 1.2), "Use ordered, distinct floor heights")
+    # Check raw bracketing samples before adding interpolated integration boundaries.
+    first = np.searchsorted(imu[:, 0], times[0]+1e-10, side="right")-1
+    last = np.searchsorted(imu[:, 0], times[-1]-1e-10, side="left")
+    imu = imu[first:last+1]
+    require(np.diff(imu[:, 0]).max() <= .051 and np.diff(times).max() <= .5, "IMU or scan dropout")
     history, frames, loops, rejected, residuals = [], [], [], 0, []
     memory = {}
     for i, raw in enumerate(scans):
@@ -206,10 +211,11 @@ def localize(scans, times, imu, heights, reference=None):
         if i:
             pose = history[-1].copy()
             t0, t1 = times[i-1:i+1]
-            knots = np.r_[t0, imu[(imu[:, 0] > t0) & (imu[:, 0] < t1), 0], t1]
-            require(np.diff(knots).max() <= .051 and t1-t0 <= .5, "IMU dropout")
+            lo = max(1, np.searchsorted(imu[:, 0], t0, side="right"))
+            hi = min(len(imu)-1, np.searchsorted(imu[:, 0], t1, side="left"))
+            knots = np.r_[t0, imu[lo:hi, 0], t1]
             mid = (knots[1:]+knots[:-1])/2
-            angular = np.column_stack([np.interp(mid, imu[:, 0], c) for c in imu[:, 1:].T])
+            angular = np.column_stack([np.interp(mid, imu[lo-1:hi+1, 0], c) for c in imu[lo-1:hi+1, 1:].T])
             for rot in Rotation.from_rotvec(angular*np.diff(knots)[:, None]).as_matrix():
                 pose[:3, :3] = pose[:3, :3] @ rot
             if i > 1:
@@ -273,6 +279,25 @@ def compare_sessions(base, observed, guess):
                 unobserved=changes(base, registered), review_required=True)
 
 
+def inspect_pairs(folder, limit):
+    """Independent, identity-seeded scan pairs. No IMU, global pose or floor claims."""
+    files = sorted((folder/'ouster').glob("*.bin"), key=lambda f: int(f.stem))[:limit]
+    require(2 <= len(files) <= 6000, "Select two or more scans")
+    rows = []
+    previous = None
+    for file in files:
+        xyz = np.fromfile(file, '<f4').reshape(-1, 6)[:, :3]
+        distance = np.linalg.norm(xyz, axis=1)
+        valid = xyz[(distance > .3) & (distance < 80)]
+        require(len(valid) >= 24, "Too few scan returns")
+        scan = valid[::max(1, int(np.ceil(len(valid)/4000)))].astype(float)
+        if previous is not None:
+            _, fit, count = align(scan, previous, np.eye(4))
+            rows.append(dict(start=stamp, end=file.stem, residual_m=fit, distant=count))
+        previous, stamp = scan, file.stem
+    return dict(schema="brainsnn.pair-review.v1", motionAuthorized=False, pairs=rows)
+
+
 def odyssey(folder, limit, heights, scale):
     times = np.loadtxt(folder/'metadata/lidar_timestamps.txt', dtype=np.int64)[:limit]
     imu = np.loadtxt(folder/'m300/imu.txt', usecols=(0, 8, 9, 10))
@@ -292,7 +317,7 @@ def odyssey(folder, limit, heights, scale):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("mode", choices=["odyssey", "object", "stereo", "compare"])
+    ap.add_argument("mode", choices=["pairs", "odyssey", "object", "stereo", "compare"])
     ap.add_argument("source", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--fps", type=float)
@@ -306,7 +331,10 @@ def main():
     require(not args.out.exists() and args.out.suffix == ".json", "Choose a new JSON output file")
     def load(path):
         return np.load(path, allow_pickle=False)
-    if args.mode == "odyssey":
+    if args.mode == "pairs":
+        require(2 <= args.limit <= 6000, "Choose a limit between 2 and 6000")
+        out = inspect_pairs(args.source, args.limit)
+    elif args.mode == "odyssey":
         require(args.seconds_per_tick and args.heights and 2 <= args.limit <= 6000, "Check time unit, levels and limit")
         out, points = odyssey(args.source, args.limit, args.heights, args.seconds_per_tick)
         with args.out.with_suffix(".points.npy").open("xb") as target:
