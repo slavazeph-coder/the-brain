@@ -140,3 +140,31 @@ def test_native_exports_replay_across_blas_dispatch():
         check=True, capture_output=True, text=True, timeout=45,
     )
     assert json.loads(rerun.stdout) == [review.review(row, native=True) for row in RUNS]
+
+
+def test_app_only_robot_review_package(tmp_path):
+    """Railway builds with only brainsnn-r3f-app and a standard-library Python."""
+    import runpy
+    import shutil
+    import zipfile
+
+    mcp = ROOT / "brainsnn-r3f-app/mcp-server"
+    sources = list(runpy.run_path(mcp / "package_reviewer.py")["files"]())
+    packaged = shutil.copy(mcp / "robot-review.pyz", tmp_path)
+    with zipfile.ZipFile(packaged) as archive:
+        assert [(f.filename, archive.read(f)) for f in archive.infolist()] == sources, (
+            "Regenerate with python brainsnn-r3f-app/mcp-server/package_reviewer.py"
+        )
+
+    def run(raw, *extra):
+        return subprocess.run([sys.executable, "-ISB", packaged, *extra], input=raw,
+                              text=True, capture_output=True, cwd=tmp_path, timeout=10)
+
+    for raw in RUNS:
+        result = run(raw)
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == review.review(raw)
+    tampered = json.loads(RUNS[0])
+    tampered["receipt"]["result"]["hardware_dispatch"] = True
+    assert run(json.dumps(tampered)).returncode == 1
+    assert run(RUNS[0], "--native").returncode == 2

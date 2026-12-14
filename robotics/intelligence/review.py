@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from hashlib import sha256
+from importlib.resources import files
 import json
 from pathlib import Path
 import re
@@ -106,7 +107,7 @@ def _check(record, native):
     if policy == "learned":
         policy = result["policy"]
         _require(policy in planner.POLICIES)
-        weights = Path(__file__).with_name("learned.weights.json")
+        weights = files("robotics.intelligence").joinpath("learned.weights.json")
         extra["weights_sha256"] = sha256(weights.read_bytes()).hexdigest()
     route = planner.plan(scene, req["start"], policy=policy)
     combined = route["passed"] and grip["passed"]
