@@ -9,3 +9,7 @@ coverage/
 
 # Externally licensed evaluation corpora are fetched locally, never vendored.
 datasets/
+
+# Rebuilt from the same runner and controllers that power the website.
+public/world/play/BrainSNN-Robot-SDK.zip
+public/world/play/openapi.json

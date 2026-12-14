@@ -69,8 +69,8 @@ export function mix(...values) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Sensors: a mount on the body and a fan of unit rays in the body frame (forward f, up y, side s).
-export function sensorRig(platformKey, enabled = {}, density = 'demo') {
-  const p = PLATFORMS[platformKey] || PLATFORMS.cleaner, d = DENSITY[density] || DENSITY.demo;
+export function sensorRig(platformKey, enabled = {}, density = 'demo', body = null) {
+  const p = body || PLATFORMS[platformKey] || PLATFORMS.cleaner, d = DENSITY[density] || DENSITY.demo;
   const on = {lidar: enabled.lidar !== false, front: enabled.front !== false, rear: enabled.rear !== false};
   const camY = Math.min(0.45, Math.max(0.08, p.height * 0.5)), rig = [];
   if (on.lidar) rig.push({id: 'lidar', spec: 'lidar', label: 'Roof lidar', forward: 0, y: p.height + 0.06, rays: lidarRays(d)});
@@ -489,10 +489,11 @@ export function placeOnRoute(truth, path, fromArc, toArc, size, rand, avoid = []
   return null;
 }
 
-export function createEpisode(worldInput, options = {}) {
+export function createEpisode(worldInput, options = {}, simulationBody = null) {
   validatePerturbations(options.perturbations, options.sensors);
   const world = options.preparedWorld || prepareWorld(worldInput);
-  const robotKey = PLATFORMS[options.robot] ? options.robot : 'cleaner', platform = PLATFORMS[robotKey];
+  const robotKey = simulationBody ? options.robot : PLATFORMS[options.robot] ? options.robot : 'cleaner';
+  const platform = simulationBody || PLATFORMS[robotKey];
   const margin = options.margin ?? 0.1, rc = Math.hypot(platform.width, platform.depth) / 2, radius = rc + margin;
   const seed = (options.seed >>> 0) || 1, perturb = {...PERTURBATION_DEFAULTS, ...(options.perturbations || {})};
   const streams = {sensor: rng(mix(seed, 1)), control: rng(mix(seed, 2)), perturb: rng(mix(seed, 3, perturb.crate ? 1 : 0, perturb.mapError ? 1 : 0, perturb.blackout ? 1 : 0)), drift: rng(mix(seed, 4))};
@@ -507,7 +508,7 @@ export function createEpisode(worldInput, options = {}) {
   const refPath = planPath(reference, null, start, goal, {radius});
   if (!refPath.ok) throw new Error(refPath.reason === 'goal-blocked' ? 'That goal is too close to an obstacle, a wall or unknown space for this robot. Choose open floor.' : refPath.reason === 'start-blocked' ? 'The start is blocked for this robot. Choose a smaller robot or another start.' : 'No route reaches that goal on the reviewed map.');
   const events = [], ep = {world, platform, robotKey, radius, rc, margin, seed, perturb, streams, map, reference, planner: reuse && options.planner ? options.planner : makePlanner(map), goal, start, events,
-    sensors: sensorRig(robotKey, options.sensors, options.density || 'demo'), density: options.density || 'demo', record: !!options.record,
+    sensors: sensorRig(robotKey, options.sensors, options.density || 'demo', platform), density: options.density || 'demo', record: !!options.record,
     controller: createController(platform, {samples: options.samples ?? (options.density === 'trial' ? 96 : 128), horizon: 20, record: !!options.record}),
     referenceDistance: refPath.length, ticks: 0, t: 0, outcome: null, path: null, progress: 0, lastPlan: -Infinity, noRouteSince: null, distance: 0, minClearance: Infinity,
     replans: [], extras, truth: null, crate: null, mapError: null, blackout: null, scan: null, lastCheck: {t: 0, x: start.x, z: start.z}, watch: {t: 0, x: start.x, z: start.z}, recovery: null, recoveries: 0, lastRecovery: -Infinity};
@@ -651,6 +652,7 @@ export function stepEpisode(ep) {
   if (ep.drift && ds > 0) { const r = ep.streams.drift, q = Math.sqrt(ds); ep.bias.x += ep.drift.position * q * r.normal(); ep.bias.z += ep.drift.position * q * r.normal(); ep.bias.th += ep.drift.heading * q * r.normal(); }
   ep.estPose = {x: tp.x + ep.bias.x, z: tp.z + ep.bias.z, th: tp.th + ep.bias.th};
   const score = scoreFootprint(ep.truth, ep.platform, tp);
+  ep.motion = {v, w, clearance:score.clearance};
   if (score.clearance < ep.minClearance) ep.minClearance = score.clearance;
   if (score.contact) return finish(ep, 'contact', {with: score.contact});
   if (score.keepOut) return finish(ep, 'keep-out', {zone: score.keepOut});

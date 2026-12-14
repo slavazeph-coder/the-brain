@@ -47,7 +47,7 @@ const LOOP = [
   ['Understand', 'New, moved and removed objects are told apart from gaps in the scan, including plain boxes with nothing to track.', 'understand'],
   ['Remember', 'Changes are proposed to the site record. A named person approves them; nothing applies itself.', 'remember'],
   ['Adapt', 'Each robot is replanned with its own footprint and height, and told when it can no longer pass.', 'adapt'],
-  ['Share', 'Approved routes go to every robot that works the site.', 'share'],
+  ['Share', 'Export a route for simulation and local review with the robot SDK.', 'share'],
 ];
 
 // Files a pilot delivers (docs/sales/site-to-sim-pilot.md) and Walk exports.
@@ -132,10 +132,10 @@ export function FrontDoor() {
           <div className="fd-hero-copy">
             <p className="fd-eyebrow">Free robot game</p>
             <h1 id="fd-title">Can the robot <span>get through?</span></h1>
-            <p className="fd-lead">A box blocks the way to the kitchen. Change the room and see which way the robot goes. Then try it with a space of your own.</p>
+            <p className="fd-lead">Move a box. See how the robot finds a new path. Can a bigger bot fit too? Try it in the game or scan your own room with a phone.</p>
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
-              <a className="fd-pill" href="/companies/" onClick={() => track('front_door_opened', { door: 'companies' })}>For companies</a>
+              <a className="fd-pill" href="/world/play/index.html">Robot missions</a>
             </div>
             <ol className="fd-steps" aria-label="How to play">
               <li><Move size={18} aria-hidden="true" />Move a box</li>

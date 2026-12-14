@@ -1,0 +1,19 @@
+{
+  "schema": "brainsnn.mission.v1",
+  "world": {
+    "schema": "brainsnn.world.v1",
+    "name": "Offline sample",
+    "width": 13,
+    "depth": 8,
+    "start": {"x":1.5, "z":3.5},
+    "provenance":"authored",
+    "scaleReviewed":true,
+    "mapReviewed":true,
+    "objects":[{"x":3,"z":2,"w":1,"d":1,"h":1,"kind":"obstacle","id":"o1","name":"Crate"}]
+  },
+  "robot":{"id":"rover","width":0.78,"depth":0.86,"margin":0.10,"speed":0.65},
+  "goals":[{"x":1.5,"z":4},{"x":10,"z":4}],
+  "route":[{"x":1.5,"z":3.5},{"x":1.5,"z":4},{"x":10,"z":4}],
+  "source":"game",
+  "motionAuthorized":false
+}

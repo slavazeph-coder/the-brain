@@ -1,0 +1,122 @@
+/* The same floor stays visible behind every project action. */
+header{--pad:clamp(18px,2.3vw,48px);padding-inline:var(--pad)}
+nav{gap:clamp(5px,1.1vw,19px)}
+nav button{padding-inline:7px;gap:7px}
+nav .on{background:linear-gradient(0deg,#5ffaff12,transparent 80%)}
+nav .longnav{margin-right:-3px}
+#revision{position:absolute;bottom:clamp(11px,2vh,28px);left:var(--side)}
+.revChip{font-size:13px;line-height:1;color:#a9bed4;gap:6px;padding:4px 0}
+.revChip svg{width:14px;height:14px}
+.revChip:hover{color:var(--cyan);background:none}
+.fp #revision{display:none}
+#mission h1{overflow:hidden;max-width:min(330px,25vw);text-overflow:ellipsis;white-space:nowrap}
+#mission .setBtn{margin:0;min-height:38px;border-radius:11px}
+#mission .toolrow{flex-wrap:wrap}
+#mission .siteBtn{color:var(--cyan);border-color:#386477;background:#0f2b3cee}
+#mission .fixNow{color:#ffe3ad;background:#352b20;border-color:#83603a}
+#mission .toolrow button:hover{filter:brightness(1.24)}
+#mission .toolrow .setBtn{font-size:13px;gap:7px}
+.build #mission .toolrow .setBtn{font-size:0;gap:0}
+#mission h1[title*="Harbour"]{font-size:clamp(19px,2.1vw,32px)}
+.botcard strong{max-width:126px;white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
+dialog.space{width:min(688px,95vw);background:linear-gradient(150deg,#172a42,#0e1c30 65%,#0c192b);padding:24px 27px 25px}
+dialog h2,.space p,.space h3,.space .eyebrow,.api .eyebrow,.space .info{overflow-wrap:anywhere}
+.space h2{margin-bottom:17px}
+.space h3{font-size:19px;margin:19px 0 11px}
+.space .entry{min-height:65px;border-radius:13px;white-space:normal;line-height:1.36;background:#182b42b3;padding:12px 13px}
+.space .entry:hover,.space .entry.selected{background:#193b4d;border-color:#387d8b}
+.space .entry>svg{color:#77e9f4;flex-shrink:0}
+.space .entry small{font-size:14px;line-height:1.37}
+.space .entry .info{overflow:visible;min-width:0}
+.space .actions{margin-top:15px;gap:9px}
+.spaceFocus,.projectChoices,.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.spaceFocus{border:1px solid #34516b;background:#0a1727;border-radius:16px;align-items:center;grid-template-columns:43% 1fr;gap:16px;padding:12px}
+.spaceFocus>div{min-width:0}
+.spaceFocus .actions{justify-content:start;margin-top:10px}
+.spaceFocus h3{margin:4px 0;font-size:22px}
+.spaceFocus p,.spaceText{font-size:14px}
+.spaceText{margin-top:15px}
+.spaceFocus .link{padding:5px 5px 5px 0}
+.planGraphic{width:100%;border-radius:11px;display:block;background:repeating-linear-gradient(0deg,transparent 0 19px,#1a304958 19px 20px),repeating-linear-gradient(90deg,transparent 0 19px,#1a304958 19px 20px),#08131f}
+.detail .planGraphic{max-height:235px;margin-bottom:16px}
+.miniTag,figcaption{font-size:12px;color:#6cefea;font-weight:700;text-transform:uppercase;letter-spacing:1.1px}
+.spaceFocus+.projectChoices{margin-top:14px}
+.space h3+.entries{margin-top:0}
+figure{margin:0}figcaption{margin-block:2px 10px}.pair{margin-bottom:16px}
+.reviewRows{display:grid;gap:8px;margin-top:16px}
+.reviewRows .entry{padding:10px 14px}
+.reviewRows .entry:after{content:"";height:7px;width:7px;border:solid #a9bed3;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:5px}
+.problem{margin-top:16px;border:1px solid #614c31;background:#302a25;border-radius:10px;color:#ffda97;font-size:14px;padding:12px 14px}
+.rail{display:flex;justify-content:space-around;flex-wrap:wrap;border-top:1px solid #33455b;margin-top:20px;padding-top:14px}
+.railLink{font:600 14px Inter;color:#97e3f4;padding:6px}
+.space textarea{font:16px/1.46 Inter;background:#0a1727;color:var(--ink);border:1px solid #385571;resize:vertical;border-radius:10px;padding:11px;width:100%}
+.space textarea:focus-visible{outline:2px solid var(--cyan)}
+.space progress{accent-color:var(--cyan);width:100%;margin:20px 0}
+.space .case{grid-template-columns:1.5fr 1fr .75fr .8fr}
+.hash{font-size:13px;margin-top:14px;overflow-wrap:anywhere;color:var(--sub)}
+.api .routeId{overflow-wrap:anywhere}
+#graceform .actions{margin-top:0}
+#projectList{max-height:245px;overflow-y:auto;padding:3px}
+#projectList>.row{justify-content:space-between}
+#projectList .entry{flex:1;min-width:0}
+@media(min-width:941px) and (max-width:1150px){
+ nav{gap:3px}nav button{font-size:14px;gap:5px}
+ nav .longnav{display:none}
+}
+@media(min-width:711px) and (max-width:940px){
+ nav{gap:3px}nav button{font-size:14px;padding:0 5px}
+ #tools .starcount{display:none}
+ #revision{display:none}
+}
+@media(max-width:940px){#mission .toolrow{gap:5px}#mission .toolrow .setBtn{font-size:0;gap:0;min-height:34px;padding:8px}#mission h1{max-width:225px}#mission .sm{padding:0 9px;min-height:34px;height:34px}#mission p{font-size:14px}}
+@media(max-width:710px) and (min-height:536px){
+ #mission h1{max-width:calc(100vw - 138px);font-size:clamp(21px,6.8vw,30px)}
+ .build #mission .sm{height:33px}
+ #mission .toolrow .setBtn{font-size:0;gap:0;min-height:34px;padding:8px}
+ #mission .toolrow{margin-top:8px}
+ #revision{display:none}nav{gap:1px;padding-inline:2.8vw}nav button{padding:0 4px;font-size:14px}
+ .botcard strong{max-width:74px}
+ .build #mission .toolrow{flex-wrap:nowrap}
+ #mission p{line-height:1.4;max-width:min(245px,62vw)}
+ .playing #mission .toolrow{display:none}
+}
+@media(max-width:560px){
+ dialog.space{width:96vw;max-height:94dvh;padding:17px 14px 20px}
+ .space .entry small{font-size:13px}
+ .space .entry{padding:10px;min-height:58px;gap:9px}
+ .space .actions{gap:6px}
+ .space .link{padding:6px 8px;font-size:14px}
+ .space h2{font-size:26px}
+ .spaceFocus{grid-template-columns:36% 1fr;padding:10px;gap:10px}
+ .spaceFocus h3{font-size:18px}
+ .spaceFocus .actions{gap:4px}
+ .spaceFocus .actions button{font-size:13px;padding:6px 5px;height:auto}
+ .spaceFocus .actions svg{display:none}
+ .miniTag,figcaption{letter-spacing:.4px}
+ .projectChoices{grid-template-columns:1fr;gap:8px}
+ .space .case{grid-template-columns:1.3fr .95fr .7fr .8fr;gap:4px;font-size:13px}
+ .space .case.labels{font-size:12px;letter-spacing:0}
+ .space .secondary,.space .primary{padding:0 10px;font-size:14px;gap:6px}
+ .pair {gap:6px}
+ .pair figure{min-width:0}
+ #mission h1[title*="Harbour"]{font-size:20px}
+}
+@media(max-width:380px){nav button{font-size:13px;padding-inline:2px}.build #mission .sm svg{display:none}.build #mission .sm{padding-inline:8px}.space .actions svg{display:none}.space .case{font-size:12px}}
+@media(max-height:535px){#revision,#mission .siteBtn,#mission .fixNow,#mission p{display:none}#mission h1{max-width:23vw}#tools .starcount{display:none}#mission .toolrow{flex-wrap:nowrap}#mission .sm{padding:0 6px;font-size:12px}#mission .sm svg{display:none}#mission .toolrow .setBtn{font-size:0;gap:0}#mission .toolrow{margin-top:6px}.build #mission .toolrow{gap:3px}}
+.reportTop{display:grid;grid-template-columns:44% 1fr;gap:16px;align-items:center;margin:12px 0}
+.reportRow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding:7px 0;font-size:14px}
+.reportRow span{text-align:right;color:var(--sub);overflow-wrap:anywhere}
+@media(max-width:530px){.reportTop{grid-template-columns:1fr;gap:3px}.reportTop .planGraphic{max-height:158px}}
+@media print{
+ @page{margin:14mm;size:auto}
+ body,main,dialog.reportView{margin:0!important;overflow:visible!important;position:static!important;background:#fff!important;color:#162537!important;max-height:none!important;height:auto!important;width:100%!important;max-width:none!important;border:0!important;padding:0!important;box-shadow:none!important;isolation:auto!important}
+ main>*:not(.reportView),main:after,main:before,.reportView button,.reportView .actions,dialog::backdrop{display:none!important}
+ .reportView .between{margin:0 0 10px}
+ .reportView *{color:#162537!important;print-color-adjust:exact}
+ .reportView .problem{background:#fff2dc;border:1px solid #dfcea4}
+ .reportView .reportRow{padding:5px 0;font-size:10pt;border-color:#ccd5dd}
+ .reportView p{font-size:10pt}
+ .reportView .reportTop{grid-template-columns:44% 1fr}
+ .reportView h3{font-size:14pt;margin:13px 0 4px}
+ .reportView .miniTag,.reportView .eyebrow{color:#046362!important}
+}

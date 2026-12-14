@@ -1,0 +1,823 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BrainSNN Edge API",
+    "version": "1.0.0",
+    "description": "Native clients on an isolated local host. Offline replay and local survey review only. No remote approval or motion control. Times are numeric Unix seconds."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8765"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check API availability",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/v1/missions/validate": {
+      "post": {
+        "operationId": "validate",
+        "summary": "Check a mission and hash its exact bytes",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "Use the original JSON file with Content-Length from 1 to 2097152 bytes. No transfer or content encoding.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/replays": {
+      "post": {
+        "operationId": "replay",
+        "summary": "Queue an offline replay",
+        "responses": {
+          "200": {
+            "description": "Existing job for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Job accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,80}$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Use the original JSON file with Content-Length from 1 to 2097152 bytes. No transfer or content encoding.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stages": {
+      "post": {
+        "operationId": "stage",
+        "summary": "Save a survey for separate on-site review",
+        "responses": {
+          "200": {
+            "description": "Existing job for this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Job accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,80}$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Use the original JSON file with Content-Length from 1 to 2097152 bytes. No transfer or content encoding.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyMission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{id}": {
+      "get": {
+        "operationId": "status",
+        "summary": "Read job status",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    "/v1/jobs/{id}/events": {
+      "get": {
+        "operationId": "events",
+        "summary": "Read events after the exclusive sequence cursor",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "BrainSNN-Event-View",
+            "description": "Read the last 512 events by default, or up to 4096 with history. Check truncated on every page.",
+            "schema": {
+              "type": "string",
+              "enum": ["live", "history"],
+              "default": "live"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999999999,
+              "default": 0
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/v1/jobs/{id}/cancel": {
+      "post": {
+        "operationId": "cancel",
+        "summary": "Request cancellation and return the current job state",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "ok",
+          "version",
+          "liveDispatch"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "version": {
+            "type": "string",
+            "const": "1.0.0"
+          },
+          "liveDispatch": {
+            "type": "boolean",
+            "const": false
+          }
+        }
+      },
+      "Position": {
+        "type": "object",
+        "required": [
+          "x",
+          "z"
+        ],
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "z": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          }
+        }
+      },
+      "Obstacle": {
+        "type": "object",
+        "required": [
+          "x",
+          "z",
+          "w",
+          "d"
+        ],
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "z": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          },
+          "d": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          }
+        }
+      },
+      "Robot": {
+        "type": "object",
+        "required": [
+          "id",
+          "width",
+          "depth",
+          "margin",
+          "speed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "margin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 3
+          }
+        }
+      },
+      "World": {
+        "type": "object",
+        "required": [
+          "schema",
+          "width",
+          "depth",
+          "provenance",
+          "mapReviewed",
+          "scaleReviewed",
+          "start",
+          "objects"
+        ],
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.world.v1"
+          },
+          "width": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "authored",
+              "generated"
+            ]
+          },
+          "mapReviewed": {
+            "type": "boolean",
+            "const": true
+          },
+          "scaleReviewed": {
+            "type": "boolean",
+            "const": true
+          },
+          "start": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Obstacle"
+            },
+            "minItems": 0,
+            "maxItems": 128
+          },
+          "floor": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3,
+            "maxItems": 256
+          }
+        }
+      },
+      "Mission": {
+        "type": "object",
+        "required": [
+          "schema",
+          "source",
+          "world",
+          "robot",
+          "goals",
+          "route",
+          "motionAuthorized"
+        ],
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.mission.v1"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "game",
+              "survey"
+            ]
+          },
+          "world": {
+            "$ref": "#/components/schemas/World"
+          },
+          "robot": {
+            "$ref": "#/components/schemas/Robot"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            },
+            "minItems": 1,
+            "maxItems": 128
+          },
+          "route": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Position"
+            },
+            "minItems": 2,
+            "maxItems": 20000
+          },
+          "motionAuthorized": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "description": "Send the original UTF-8 export bytes. All distances are in metres and speed is in m/s. The server checks bounds, ordered goals, scale, swept clearances and runtime limits.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "survey"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "world": {
+                  "properties": {
+                    "provenance": {
+                      "type": "string",
+                      "const": "observed"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SurveyMission": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Mission"
+          },
+          {
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "survey"
+              }
+            }
+          }
+        ],
+        "description": "A surveyed, observed world with rectangular floor is required for local review."
+      },
+      "Validation": {
+        "type": "object",
+        "required": [
+          "sha256",
+          "model",
+          "goals",
+          "distance_m",
+          "source",
+          "stageable",
+          "motionAuthorized"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "goals": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "distance_m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "game",
+              "survey"
+            ]
+          },
+          "stageable": {
+            "type": "boolean"
+          },
+          "motionAuthorized": {
+            "type": "boolean",
+            "const": false
+          }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "sha256",
+          "model",
+          "goals",
+          "created_at",
+          "updated_at",
+          "last_seq",
+          "error"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "replay",
+              "stage"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "staged",
+              "cancelling",
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "goals": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "created_at": {
+            "type": "number",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "number",
+            "minimum": 0
+          },
+          "last_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "seq",
+          "epoch",
+          "event"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "epoch": {
+            "type": "number",
+            "minimum": 0
+          },
+          "event": {
+            "type": "string"
+          },
+          "virtual_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline",
+              "nav2"
+            ]
+          },
+          "mission_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "goal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "goals": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "xy": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "remaining_m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "terminal_state_confirmed": {
+            "type": "boolean"
+          },
+          "world_xz": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Estimated position in the original BrainSNN world, in metres."
+          },
+          "pose_stamp_s": {
+            "type": "number",
+            "description": "Localization timestamp, virtual seconds in offline mode."
+          }
+        }
+      },
+      "EventPage": {
+        "type": "object",
+        "required": [
+          "events",
+          "next",
+          "truncated"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "next": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "BRAINSNN_TOKEN, 32\u2013128 random URL-safe alphanumerics, underscores or hyphens."
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Invalid request, authorization, unavailable job, conflict, refusal, timeout or unavailable service",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

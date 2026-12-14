@@ -1,0 +1,16 @@
+{
+  "name": "@brainsnn/edge-client",
+  "version": "0.1.0",
+  "description": "Local mission validation, replay, review queue and telemetry for BrainSNN",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "types": "./index.d.mts",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test.mjs", "smoke": "node smoke.mjs" }
+}
