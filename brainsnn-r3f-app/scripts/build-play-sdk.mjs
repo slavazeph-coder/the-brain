@@ -20,7 +20,7 @@ function include(directory, prefix=''){
 }
 include(runner)
 for(const name of ['arena/site-core.js','world/core.mjs','world/autonomy.mjs','world/residual-policy.mjs',
-  ...['lab','preflight','field','model','sim'].map(x=>'world/play/'+x+'.mjs')]){
+  ...['lab','preflight','field','model','sim','signal'].map(x=>'world/play/'+x+'.mjs')]){
   files['simulation/'+name]=readFileSync(join(root,'public',name))
 }
 writeFileSync(join(play,'openapi.json'),files['openapi.json'])

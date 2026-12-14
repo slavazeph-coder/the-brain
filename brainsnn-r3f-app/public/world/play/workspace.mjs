@@ -1,3 +1,4 @@
+import {openSignal} from './signal-ui.mjs'
 import {writeSpace} from '../space.mjs'
 import {normalizeWorld} from '../core.mjs'
 import {takeCapture,captureHref} from './capture.mjs'
@@ -72,13 +73,14 @@ export function workspace(ui){
      return problem(error.message)
    }
    const demo=new URL(location.href).searchParams.get('demo')
-   if(['harbour','cargo','projects','room','sdk','team'].includes(demo)){
+   if(['harbour','cargo','projects','room','sdk','team','signal'].includes(demo)){
      window.history.replaceState(null,'',location.pathname)
      if(['harbour','cargo'].includes(demo))return actionFor(demo==='cargo'?'drill':'harbour')
    }
    try{const id=localStorage.getItem(storageKey),last=id&&await db.load(id)
     if(last?.schema===projectSchema)mount(last,false);else mount(p)
    }catch{mount(p)}
+   if(demo==='signal')openSignal({panel,start,download})
    if(demo==='projects')projects()
    if(demo==='room')openRoom(roomTools)
    if(demo==='team')cloud.open()
@@ -99,7 +101,7 @@ export function workspace(ui){
   panel('Projects','<div class="spaceFocus">'+image(board(),state.result.ok?state.result.route:null)+'<div><div class="miniTag" id="savedstate"></div><h3>'+esc(p.title)+'</h3><p>'+esc(board().custom?.id||robots[board().bot].name)+' · '+(board().stops.length+1)+(board().stops.length?' targets · ':' target · ')+code(rev().n)+'</p>'+actions(btn('cloud','Team projects','secondary sm','FolderOpen'),btn('rename','Rename','secondary sm','PenLine'),btn('bundle','Export project','secondary sm','Download'))+'</div></div>'+
   '<div class="projectChoices">'+sub('Test my site','Import a project, trace a plan or create a floor','ScanLine','site')+sub('Play a mission','Choose a shift or play this layout','Gamepad2','missions')+
   sub('Living room','Design a route through the furniture','Box','room')+sub('World Builder','Open this floor in the 3D workspace','Layers','openInBuilder')+'</div>'+
-  '<h3>Shared examples</h3><div class="projectChoices">'+sub('Harbour Road','XIO Connect · Clear Aisle 7','Warehouse','harbour')+sub('Cargo drill','Shift 22 · Test a blocked lane','Package','drill')+'</div>'+
+  '<h3>Shared examples</h3><div class="projectChoices">'+sub('Lost Signal','Find your floor and time a crossing','ScanLine','signal')+sub('Harbour Road','XIO Connect · Clear Aisle 7','Warehouse','harbour')+sub('Cargo drill','Shift 22 · Test a blocked lane','Package','drill')+'</div>'+
   '<h3>On this device</h3><div class="entries" id="projectList"></div>'+
   actions('<a class="link" href="/" target="_top">BrainSNN home</a>',link('timeline','Revision history','Clock3'),link('library','Saved layouts','FolderOpen'),link('more','More tools','Boxes')),'BrainSNN World')
   status()
@@ -326,6 +328,7 @@ export function workspace(ui){
  }
  function actionFor(k,v){
   switch(k){
+   case 'signal':openSignal({panel,start,download});break
    case 'cloud':cloud.open();break
    case 'room':openRoom(roomTools);break
    case 'tabletop':openTabletop({panel,rev,save,btn,review});break

@@ -120,3 +120,17 @@ figure{margin:0}figcaption{margin-block:2px 10px}.pair{margin-bottom:16px}
  .reportView h3{font-size:14pt;margin:13px 0 4px}
  .reportView .miniTag,.reportView .eyebrow{color:#046362!important}
 }
+
+.signal .sgTabs{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.signal .sgTabs button{flex:auto;min-height:38px;padding:8px;font-size:14px}
+.signal button[aria-pressed=true]{color:#75ffeb;border-color:#5edcca;background:#163e48}
+.signal canvas{display:block;width:100%;height:auto;margin:10px 0;position:static;border:1px solid #264964;border-radius:14px}
+.signal input[type=range]{width:65%;flex:auto;accent-color:#65ead9;padding:0}
+.signal #sgStatus:not(:empty){margin:10px 0;background:#0c1b2d;padding:10px;color:#ffdb89;border-radius:10px}
+.signal [hidden]{display:none!important}
+.signal details{padding-top:12px;border-top:1px solid #334966;margin-top:10px}
+.signal summary{cursor:pointer;color:#87ecff}
+.signal input[type=file]{width:100%;display:block;margin:10px 0}
+.signal a{color:#73e6ff}
+.signal .sgFit{display:grid;grid-template-columns:54px 1fr 68px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.signal meter{width:100%}

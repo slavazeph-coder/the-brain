@@ -63,3 +63,9 @@ Blender 4.3 source files for the stage, props and robots are in `models/`. Runti
 Rebuild the SDK with `node scripts/build-play-sdk.mjs` from the app directory. The industrial models use `models/industrial.py` with arguments `100 48` and `models/fieldbots.py`. Encode the transparent stage and portraits as WebP. For each robot, combine the 16 numbered 384 px frames in row-major order on a 4 × 4 transparent sheet. The camera uses a 2.6 metre orthographic span and 36 degree elevation.
 
 This package has only been tested in simulation, in a browser, through local HTTP and against mocked navigation responses. The loopback Python server is intended for controlled integration. Real localization, map registration, safety controls, connectivity, Linux service management and the specific vehicle require separate commissioning.
+
+## Lost Signal
+
+Open Projects → Lost Signal or /world/play/index.html?demo=signal. Select the deck from simulated rise and beacon pairs, test a departure time and inspect the nearest approach. The five puzzles share Rover's actual simulation and use scripted crossing envelopes scored separately from the controller. The clear floor starts a new authored project after the crossing. The real-world height and route are unverified. Score, recording review and map comparisons confer no hardware permissions.
+
+Run node --test check-signal.mjs and python check_signal.py with NumPy and SciPy here. See [the offline SDK](runner/README.md) for scan, motion and session import formats. The source recordings are not bundled.
