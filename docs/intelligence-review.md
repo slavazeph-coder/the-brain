@@ -22,6 +22,8 @@ The default mode uses the Python standard library. It verifies the scene, normal
 
 Set `recomputeNative` to true to rerun the MuJoCo grip fixture and, for learned plans, the neural selector. The reviewer requires the same strategy and the exact grip summary, including source, model and trace digests. A missing runtime, changed code or floating-point drift across hosts can prevent exact reproduction. Review fails instead of silently switching to recorded metrics.
 
+The MuJoCo contact sensor uses a fixed scalar evaluation order for the small vector products in shear and slip. Different OpenBLAS kernels previously gave the same verdict with different trace hashes. All five recordings were regenerated after correcting this. The test suite replays them with both the host defaults and a baseline x86-64 kernel on x86-64. All 144 grip study outcomes stayed the same. Previous exports retain their original readings and are expected to fail native validation against the changed simulation source.
+
 Both modes cover the local tabletop form, including blocked routes, with the five planner choices and four grip controllers. The tool rejects extra fields, duplicate keys, unrecognized profiles, peer requests, images and altered simulation claims. It runs one isolated Python process at a time with a 15-second deadline. The review uses no service connection or database.
 
 An internally consistent export can still come from an unknown author. The tool cannot authenticate an issuer, confirm that the site revision remains current, or verify the timestamp, plan ID, stated price or measured latency against a live service. It makes no hardware approval.

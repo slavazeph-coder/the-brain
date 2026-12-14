@@ -118,3 +118,25 @@ def test_closed_json_and_isolated_cli():
     invalid = subprocess.run(standalone + [str(SOURCE)], input="private", text=True,
                              capture_output=True, timeout=10)
     assert invalid.returncode == 1 and "private" not in invalid.stderr and not invalid.stdout
+
+
+def test_native_exports_replay_across_blas_dispatch():
+    """The same fixture must replay even when NumPy selects another dot kernel."""
+    import os
+    import platform
+
+    env = dict(os.environ, OPENBLAS_NUM_THREADS="1")
+    if platform.machine().lower() in ("amd64", "x86_64"):
+        # The generic x86-64 kernel uses no AVX-512-specific arithmetic. Never
+        # require advanced instructions on runners without them.
+        env["OPENBLAS_CORETYPE"] = "Prescott"
+    rerun = subprocess.run(
+        [sys.executable, "-c", (
+            "import json, sys\n"
+            "from robotics.intelligence.review import review\n"
+            "print(json.dumps([review(row, native=True) for row in json.load(sys.stdin)]))"
+        )],
+        cwd=ROOT, input=json.dumps(RUNS), env=env,
+        check=True, capture_output=True, text=True, timeout=45,
+    )
+    assert json.loads(rerun.stdout) == [review.review(row, native=True) for row in RUNS]

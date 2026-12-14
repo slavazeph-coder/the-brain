@@ -119,7 +119,7 @@ When a site changes, save the reviewed replacement against its current revision.
 | 24 simulated grip stress cases | Fixed held 18, adaptive 17, original feedback and spiking controllers 4 each. |
 | Simulated PiPER workshop route | 57 of 57 positions met a 1 mm solver tolerance. |
 | Two authored doorway passes | One reviewable opening. Neither crossing was approved. |
-| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 172.67 ms median and 278.37 ms p95. Replanning with the verified original grip result took 9.24 ms median and 13.60 ms p95. |
+| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 172.10 ms median and 216.83 ms p95. Replanning with the verified original grip result took 8.87 ms median and 15.81 ms p95. |
 
 The benchmark includes Python SDK serialization, localhost HTTP, validation, SQLite and result checks. It repeatedly uses one fixed scene and start position with new request IDs. It excludes camera processing, public network transit, GPU inference and hardware. It cannot establish a commercial latency advantage.
 
