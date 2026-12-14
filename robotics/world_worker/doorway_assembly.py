@@ -2,6 +2,7 @@
 
 python -m robotics.world_worker.doorway_assembly --case CASE --run RUN --build BUILD --out NEW_DIR
 
+For SLAMer video, --recover-tracks can add five-view triangulations before a second check.
 Produces a review-only IFC containing exactly one candidate wall and one semantic
 void. Coordinates are in the source scene frame. Keep the two existing flanks in
 the original model until a reviewer decides whether to replace them. Never append
@@ -106,12 +107,14 @@ def candidate(points, walls, jamb_hosts, cloud_points, floor_y):
     regions={
         'continuousHeader':(l-FLANK_STRIP,r+FLANK_STRIP,head+TRIM,ceiling),
         'leftPier':(l-FLANK_STRIP,l-TRIM,sill+.12,head-.12),
-        'rightPier':(r+TRIM,r+FLANK_STRIP,sill+.12,head-.12),
-        'interiorFace':(l+TRIM,r-TRIM,sill+.12,head-.12)}
+        'rightPier':(r+TRIM,r+FLANK_STRIP,sill+.12,head-.12)}
     evidence={key:support(x,y,n,*region) for key,region in regions.items()}
     # Use every retained return for a negative check. A panel near the rear face
     # of the modeled slab can contradict the opening even when the front band is empty.
     # Project to the actual modeled cut rather than the tilted observation-plane height.
+    full = xyz - origin
+    evidence['interiorFace'] = support(full @ horizontal, full @ vertical, full @ facing,
+                                       l+TRIM, r-TRIM, sill+.12, head-.12)
     evidence['interiorSlab']=support(xyz@along,xyz[:,1],xyz@normal-plane.mean(),left+TRIM,right-TRIM,
                                     bottom[1]+.12,top[1]-.12,depth_limit=depth/2+.01)
     if any(evidence[key]['minPointsPerCell']<MIN_HITS for key in ('continuousHeader','leftPier','rightPier')):
@@ -192,6 +195,7 @@ def readback(path,c,source):
         props=element.get_pset(product,'Pset_BrainSNNProposal')
         if (not props or props.get('Reviewed') is not False or props.get('sourcePlySha256')!=source['sourcePlySha256']
                 or props.get('sceneSha256')!=source['sceneSha256'] or props.get('sourceIfcSha256')!=source['sourceIfcSha256']
+                or any(props.get(k) != v for k, v in source.items() if k.endswith('Sha256') and isinstance(v, str))
                 or props.get('HeaderPoints')!=c['coverage']['continuousHeader']['points']):
             raise ValueError('Candidate IFC source or review provenance mismatch.')
     settings=ifcopenshell.geom.settings(); settings.set('use-world-coords',True)
@@ -214,7 +218,24 @@ def readback(path,c,source):
             'wallCount':1,'openingCount':1,'voidRelationCount':1,'units':'m'}
 
 
-def assemble(case,run,build,out,opening='entry'):
+def _recapture(fit):
+    cells = fit.get('coverage', {})
+    instructions = []
+    for key, region in [('continuousHeader', 'header above the opening'),
+                        ('leftPier', 'wall beside the first jamb'), ('rightPier', 'wall beside the second jamb')]:
+        row = cells.get(key)
+        if row and row['cellsWithTwoReturns'] < row['cells']:
+            instructions.append(f"Move sideways while keeping the {region} visible in several views.")
+    if any(cells.get(k, {}).get('points') for k in ('interiorFace', 'interiorSlab')):
+        instructions.append('Inspect the opening for an obstruction and record both faces from a different angle.')
+    if fit.get('status') == 'needs-operator-review':
+        return []
+    if not instructions and fit.get('status') != 'review-candidate':
+        instructions.append('Check the split host, jamb marks, sill and soffit against the original frames.')
+    return instructions
+
+
+def assemble(case,run,build,out,opening='entry', *, recover_tracks=False):
     case,run,build,out=map(Path,(case,run,build,out))
     proposal=doorway_proposal.propose(case,run,build,opening)
     source=dict(proposal['source'])
@@ -231,6 +252,13 @@ def assemble(case,run,build,out,opening='entry'):
     for key in ('observedLandmarksWorldYUp', 'rejectedSills'):
         if key in proposal:
             report[key] = proposal[key]
+    tracks = None
+    if recover_tracks and proposal['engine'] != 'slamer-v2':
+        raise ValueError('Five-view track recovery requires SLAMer video.')
+    if recover_tracks and proposal['status'] == 'needs-operator-review':
+        # Preserve the established, explicitly reviewed single-wall workflow.
+        report.update(singleWallProposal=proposal, status='needs-operator-review')
+        report.pop('reason')
     if proposal['status']=='split-host':
         capture=rc.validate_capture(case)
         record=rc.read_json(run/'run.json')
@@ -241,14 +269,45 @@ def assemble(case,run,build,out,opening='entry'):
         marks=rc.read_json(run/'annotations.json')
         pts,_=doorway_proposal.observed_points(cameras,marks,capture,cloud)
         fit=candidate(pts,scene['walls'],proposal['jambHosts'],cloud['points'],scene['floor_y'])
+        if recover_tracks and fit['status'] == 'incomplete-wall-surface-support':
+            report['originalFit'] = fit
+            if any(fit['coverage'][key]['points'] for key in ('interiorFace', 'interiorSlab')):
+                # No extra surface support could cancel this contradiction.
+                report['recovery'] = {'status': 'vetoed-by-aperture-returns'}
+            else:
+                from . import doorway_tracks
+                tracks, details = doorway_tracks.recover(case, capture, cameras, cloud['fromSource'], pts)
+                original = np.asarray(cloud['points'], dtype=float)[:, :3]
+                combined = np.vstack((original, tracks[:, 1:4]))
+                fit = candidate(pts, scene['walls'], proposal['jambHosts'], combined, scene['floor_y'])
+                report['recovery'] = {'status': 'rechecked', **details}
         report.update(status=fit['status'],candidate=fit)
         report.pop('reason')
+    report['recapture'] = _recapture(report.get('candidate', report))
+    report['routeApproved'] = False
+    if recover_tracks:
+        from .fleet_nav2 import load_nav2_map
+        grid = load_nav2_map(build / 'nav2')
+        if (grid.revision_sha256 != manifest.get('mapSha256')
+                or grid.source_scene_sha256 != source['sceneSha256']
+                or grid.source_cloud_sha256 != source['cloudSha256']):
+            raise ValueError('Doorway floor map differs from the original build.')
+        source['mapSha256'] = grid.revision_sha256
+        free = sum(row.count('.') for row in grid.scene.rows)
+        report['freeCellsInOriginalMap'] = free
+        if not free:
+            report['recapture'].append('No map cells have sufficient floor evidence. Film the threshold and both approaches from several low, sideways views.')
     # Recheck the source commitment after all reused receipts and points were read.
     if doorway_proposal.propose(case,run,build,opening)!=proposal or rc.sha(build/'scene/scene.ifc')!=source['sourceIfcSha256']:
         raise ValueError('Source geometry or annotations changed during fitting.')
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage=Path(tmp)/'output'; stage.mkdir()
+        if tracks is not None:
+            path = stage / 'tracks.npy'
+            np.save(path, tracks.astype('<f8'), allow_pickle=False)
+            source['doorwayTracksSha256'] = rc.sha(path)
+            source['doorwayTrackerSha256'] = report['recovery']['algorithmSha256']
         if report['status']=='review-candidate':
             file=stage/'candidate.ifc'
             write_candidate(file,fit,source,report['scaleBasis'],opening)
@@ -259,17 +318,43 @@ def assemble(case,run,build,out,opening='entry'):
     return report
 
 
+def automatic_review(case, run, build, out, opening='entry'):
+    """A separate sidecar for an unreviewed SLAMer arm. Never alter its score."""
+    try:
+        fit = assemble(case, run, build, out, opening, recover_tracks=True)
+    except (ValueError, RuntimeError, OSError, KeyError, ImportError, np.linalg.LinAlgError) as exc:
+        return {'status': 'unavailable', 'reason': str(exc)[:500], 'routeApproved': False}
+    summary = {key: fit[key] for key in ('status', 'recapture', 'routeApproved', 'freeCellsInOriginalMap')}
+    summary.update(assemblySha256=rc.sha(Path(out) / 'assembly.json'),
+                   sourceVideoSha256=fit['source']['sourceVideoSha256'],
+                   syntheticFixture=fit['syntheticFixture'])
+    if 'recovery' in fit:
+        summary.update(originalStatus=fit['originalFit']['status'], recovery=fit['recovery']['status'],
+                       acceptedTracks=fit['recovery'].get('acceptedTracks', 0))
+    if 'nativeReadback' in fit:
+        summary.update(widthMeters=fit['nativeReadback']['openingWidthMeters'],
+                       heightMeters=fit['nativeReadback']['openingHeightMeters'])
+    elif 'singleWallProposal' in fit:
+        proposal = fit['singleWallProposal']['candidate']
+        summary.update(status='needs-operator-review', widthMeters=proposal['widthMeters'],
+                       heightMeters=proposal['heightMeters'])
+    elif 'reason' in fit:
+        summary['reason'] = fit['reason']
+    return summary
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     for k in ('case','run','build','out'):
         p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--opening',default='entry')
+    p.add_argument('--recover-tracks', action='store_true', help='Retry sparse split walls with five-view SLAMer tracks.')
     try:
         report=assemble(**vars(p.parse_args()))
     except (KeyError,ValueError,OSError,RuntimeError) as exc:
         p.exit(2,str(exc)+'\n')
     print(report['status'])
-    return 0 if report['status']=='review-candidate' else 3
+    return 0 if report['status'] in ('review-candidate', 'needs-operator-review') else 3
 
 
 if __name__=='__main__':

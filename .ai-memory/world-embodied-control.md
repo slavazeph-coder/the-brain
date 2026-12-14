@@ -16,3 +16,9 @@ description: Native sensory-to-action control, shared source evidence, SoRoSim a
 - `site_frames.py` and `embodied-site.mjs` bind points through metric SE(3) calibrations and current map/pose clocks, retaining body coordinates on stale/lost/unknown-scale input. Recompute every imported spatial receipt. Vega was the reference; no Vega API/model is configured.
 - Generated renderer/runtime bundles stay ignored. Three.js importer is explicitly allowed because it is bundled separately and imported only after opening a trial.
 - Session memory sync helper was unavailable; memory is preserved through the normal repository commit.
+
+## Robot Lab, December 2026
+
+[Private Robot Lab API](../docs/robot-intelligence.md) uses the existing MuJoCo grip fixture for independent proposal screening. Preserve the original held-out failures. The fixed preload held 18/24 new stress cases and adaptive held 17/24. The learned selector trailed exhaustive geometric checks by seven paths in 352 cases. Signed-in site access uses a separate local ledger. Never interpret a recorded path, an OpenPI chunk, a position-only PiPER solution or an IFC candidate as physical clearance. The Grace review consumes the original Save JSON bytes.
+
+Robot Lab signup and prepaid checkout are optional server integrations. Both start disabled. Use a separate ledger for every Stripe mode and tenant credentials separate from World Projects. The portable viewer excludes account forms and service calls. The pinned π0.5 client has loopback protocol coverage with a synthetic policy. Run the checkpoint check against a real GPU before claiming model execution. The PiPER field reviewer accepts matching recorded evidence for comparison only and rejects the H variant. The mobile workbench must let a user scroll to controls after loading an unanchored tool page.

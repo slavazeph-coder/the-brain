@@ -77,6 +77,17 @@ def cabinet(page):
             studio.locator('#studio-search-open').click()
             studio.locator('#studio-search').fill('cabinet placements')
             studio.locator('#studio-panel [data-studio-target="/world/cabinet-placement.html"]').click()
+            expect(studio.locator('#studio-workbench')).to_have_attribute('data-state', 'ready')
+            if page.viewport_size['width'] == 390:
+                # Revealing a control in the lower part of the nested frame must not
+                # snap the parent page back to its header just before the click.
+                visible = studio.locator('#studio-workbench-frame').evaluate("""async frame => {
+                    frame.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    await new Promise(requestAnimationFrame);
+                    await new Promise(requestAnimationFrame);
+                    return frame.getBoundingClientRect().bottom <= innerHeight + 1;
+                }""")
+                assert visible, 'The workbench scrolled the cabinet controls off screen'
         workbench.locator(f'[data-cabinet-placement="{placement}"]').click()
         status = workbench.locator('[data-cabinet-status]')
         expect(status).to_have_attribute('data-outcome', outcome)

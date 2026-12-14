@@ -249,7 +249,9 @@ export function createWorkbench({ root, onClose = () => {}, onCapture = null, on
       return;
     }
     root.scrollIntoView({ block: 'start', behavior: 'instant' });
-    settleUntil = Date.now() + 8000;
+    // Only an anchor can pull the parent away during navigation. Re-centering
+    // plain pages also undoes the browser's scroll to reveal an iframe control.
+    settleUntil = next.hash ? Date.now() + 8000 : 0;
     title.focus({ preventScroll: true });
   }
 

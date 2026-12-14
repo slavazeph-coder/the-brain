@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // BrainSNN MCP Bridge (Layer 19) — a stdio MCP server that exposes the
 // deterministic BrainSNN engine to agents (Claude Code / Codex). Every tool
-// runs fully offline (no model keys) by importing the same src/lib functions
-// the web app uses.
+// runs locally. Robot Lab review also uses the local Python planner.
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -19,6 +18,7 @@ import { createScanDirector } from '../src/lib/neuralMirror/index.js';
 import { compareEngineInputs, ENGINE_COMPARE_MAX_CHARS } from '../src/lib/engineComparison.js';
 import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
+import { reviewRobotRecord } from './robot-review.mjs';
 import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
 
 
@@ -165,5 +165,15 @@ server.tool('brain_embodied_review',
   {recordJson:z.string().max(32*1024*1024)},
   async ({recordJson})=>json(await reviewEmbodiedRecord(recordJson)));
 
+server.registerTool('brain_robot_review', {
+  title: 'Review a Robot Lab simulation',
+  description: 'Check the original Robot Lab Save JSON export and recompute the local tabletop route, including blocked runs. Optional native mode also reruns the grip and learned selector. Offline review only. Does not authenticate the issuer, approve deployment or move hardware.',
+  inputSchema: {
+    recordJson: z.string().min(1).max(512 * 1024),
+    recomputeNative: z.boolean().optional(),
+  },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+}, async args => json(await reviewRobotRecord(args)));
+
 await server.connect(transport);
-console.error('BrainSNN MCP server ready on stdio (15 tools).');
+console.error('BrainSNN MCP server ready on stdio (16 tools).');

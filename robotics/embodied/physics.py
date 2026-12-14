@@ -84,6 +84,19 @@ def _quaternion_from_rotation(rotation):
     return [sign * component / norm for component in quaternion]
 
 
+def _contact_dot(a, b):
+    # These are two- and three-component sensor vectors. Fix the product and
+    # summation order so CPU-specific BLAS kernels cannot change a trace hash.
+    total = 0.0
+    for i in range(len(a)):
+        total += float(a[i]) * float(b[i])
+    return total
+
+
+def _contact_norm(v):
+    return math.sqrt(_contact_dot(v, v))
+
+
 class MujocoEnvironment:
     """Two inward motor-driven jaws, each with a compliant hinge finger.
 
@@ -194,13 +207,13 @@ class MujocoEnvironment:
                 if force <= 1e-9:
                     continue
                 normal[side] += force
-                shear[side] += float(np.linalg.norm(wrench[1:3]))
+                shear[side] += _contact_norm(wrench[1:3])
                 object_point_v = object_velocity[3:] + np.cross(object_velocity[:3], contact.pos - data.xpos[self.object_id])
                 pad_point_v = pad_velocity[side][3:] + np.cross(pad_velocity[side][:3], contact.pos - data.xpos[self.pad_bodies[side]])
                 relative = object_point_v - pad_point_v
                 axis = np.asarray(contact.frame).reshape(3, 3)[0]
-                tangent_v = relative - axis * float(relative @ axis)
-                slip_sum[side] += force * float(np.linalg.norm(tangent_v))
+                tangent_v = relative - axis * _contact_dot(relative, axis)
+                slip_sum[side] += force * _contact_norm(tangent_v)
                 contacts += 1
         fingers = [[data.site_xpos[index].tolist() for index in sites] for sites in self._sites]
         return dict(

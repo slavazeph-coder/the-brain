@@ -13,7 +13,7 @@ console.log('tools:', names.join(', '));
 
 const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decode', 'brain_firewall', 'brain_layers', 'brain_multimodal_scan', 'brain_promotion_check', 'brain_soliton', 'brain_soliton_explore'];
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
-expected.push('brain_embodied_review');
+expected.push('brain_embodied_review', 'brain_robot_review');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -87,6 +87,30 @@ const tamperedEmbodied=JSON.parse(embodiedSource);tamperedEmbodied.episodes[0].m
 const rejectedEmbodied=await client.callTool({name:'brain_embodied_review',arguments:{recordJson:JSON.stringify(tamperedEmbodied)}});
 if(!rejectedEmbodied.isError)throw Error('Embodied review accepted altered trace metrics.');
 console.log('embodied → native trace review and tamper rejection passed');
+
+const robotSource = await readFile(new URL('../public/platform/robot-lab/runs.js', import.meta.url), 'utf8');
+const rawRuns = JSON.parse(robotSource.match(/^window\.BRAINSNN_RUNS_RAW = (.+);$/m)[1]);
+const native = process.argv.includes('--native-robot');
+const review = (recordJson) => client.callTool({
+  name: 'brain_robot_review', arguments: { recordJson, recomputeNative: native },
+});
+const reasons = new Set();
+for (const raw of rawRuns) {
+  const response = await review(raw);
+  if (response.isError) throw Error(response.content[0].text);
+  const report = JSON.parse(response.content[0].text);
+  if (report.schema !== 'brainsnn-robot-review/v1' || report.dispatchAllowed !== false ||
+      report.motion.recomputed !== true || report.grasp.recomputed !== native ||
+      report.passed !== (report.motion.passed && report.grasp.passed) ||
+      report.reason !== JSON.parse(raw).receipt.result.reason) throw Error('Unexpected robot review.');
+  reasons.add(report.reason);
+}
+for (const reason of ['ok', 'collision', 'grasp_failed']) {
+  if (!reasons.has(reason)) throw Error('Robot review missed ' + reason);
+}
+const altered = rawRuns[0].replace('"hardware_dispatch":false', '"hardware_dispatch":true');
+if (!(await review(altered)).isError) throw Error('Robot review accepted altered dispatch flag.');
+console.log('robot →', rawRuns.length, 'local reviews and tamper rejection passed', native ? '(native)' : '(route)');
 
 await client.close();
 console.log('SMOKE_OK');

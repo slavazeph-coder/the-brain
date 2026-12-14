@@ -1,0 +1,193 @@
+{
+  "schema": "brainsnn.tabletop-selector-study.v1",
+  "simulation_only": true,
+  "model_sha256": "f8a5b31efd355ed2b015812fd60eacbe60b0cab51bc6e997928b7c164876d2cf",
+  "training": {
+    "auto_refused": 12,
+    "epochs": 320,
+    "first_seed": 23085,
+    "generated": 1536,
+    "initial_seed": 23921,
+    "labelled_scenes_sha256": "1f5513586ea72d4f4e1b11339b7149ed03b23381ea59c6d863f217dfe81885aa",
+    "labels": {
+      "detour": 807,
+      "direct": 588,
+      "lift": 129
+    }
+  },
+  "source_sha256": {
+    "learned.py": "98ac5ecc057b68605d7a73295c6d8a71c4e71603e31d12282c0a61d0bf9af590",
+    "planner.py": "e3b7f30dd2f5563c277df54fdd73229889f6a85ac6f362e7b2a15f9dcca1a53d",
+    "learned_study.py": "55be1d13791bc0170f67f66ffa59d4ede08a61f9edf16d21a6c18cc5c6bb671f"
+  },
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "machine": "x86_64",
+  "splits": {
+    "in_family": {
+      "first_seed": 50353,
+      "cases": 256,
+      "strategies": {
+        "auto": {
+          "passed": 253,
+          "plan_time": {
+            "p50_us": 1162.66,
+            "p95_us": 2421.61
+          },
+          "failures": {
+            "collision": 3
+          },
+          "paired_with_learned": 249,
+          "mean_paired_m": 0.934659,
+          "learned_on_same_m": 0.942792
+        },
+        "learned": {
+          "passed": 249,
+          "plan_time": {
+            "p50_us": 480.15,
+            "p95_us": 964.44
+          },
+          "failures": {
+            "collision": 7
+          },
+          "paired_with_learned": 249,
+          "mean_paired_m": 0.942792,
+          "learned_on_same_m": 0.942792
+        },
+        "direct": {
+          "passed": 100,
+          "plan_time": {
+            "p50_us": 368.36,
+            "p95_us": 689.5
+          },
+          "failures": {
+            "collision": 156
+          },
+          "paired_with_learned": 100,
+          "mean_paired_m": 0.900015,
+          "learned_on_same_m": 0.900015
+        },
+        "lift": {
+          "passed": 229,
+          "plan_time": {
+            "p50_us": 412.61,
+            "p95_us": 853.17
+          },
+          "failures": {
+            "collision": 27
+          },
+          "paired_with_learned": 225,
+          "mean_paired_m": 1.051652,
+          "learned_on_same_m": 0.939963
+        },
+        "detour": {
+          "passed": 243,
+          "plan_time": {
+            "p50_us": 392.67,
+            "p95_us": 764.67
+          },
+          "failures": {
+            "collision": 13
+          },
+          "paired_with_learned": 243,
+          "mean_paired_m": 0.930865,
+          "learned_on_same_m": 0.935004
+        }
+      },
+      "selector_time": {
+        "p50_us": 74.48,
+        "p95_us": 169.81
+      },
+      "matches_auto": 233,
+      "auto_passed_learned_failed": [
+        50434,
+        50447,
+        50482,
+        50590
+      ],
+      "cases_sha256": "abe27a4372d945f22976a2b64b0dbaf0ebe9a7ac30ebbdb474df285e306d7f45"
+    },
+    "clutter": {
+      "first_seed": 92341,
+      "cases": 96,
+      "strategies": {
+        "auto": {
+          "passed": 46,
+          "plan_time": {
+            "p50_us": 3754.0,
+            "p95_us": 14358.9
+          },
+          "failures": {
+            "collision": 50
+          },
+          "paired_with_learned": 43,
+          "mean_paired_m": 1.294041,
+          "learned_on_same_m": 1.295642
+        },
+        "learned": {
+          "passed": 43,
+          "plan_time": {
+            "p50_us": 1598.07,
+            "p95_us": 5417.94
+          },
+          "failures": {
+            "collision": 53
+          },
+          "paired_with_learned": 43,
+          "mean_paired_m": 1.295642,
+          "learned_on_same_m": 1.295642
+        },
+        "direct": {
+          "passed": 5,
+          "plan_time": {
+            "p50_us": 1022.16,
+            "p95_us": 2044.98
+          },
+          "failures": {
+            "collision": 91
+          },
+          "paired_with_learned": 5,
+          "mean_paired_m": 1.077249,
+          "learned_on_same_m": 1.077249
+        },
+        "lift": {
+          "passed": 31,
+          "plan_time": {
+            "p50_us": 1328.59,
+            "p95_us": 3554.24
+          },
+          "failures": {
+            "collision": 65
+          },
+          "paired_with_learned": 29,
+          "mean_paired_m": 1.401992,
+          "learned_on_same_m": 1.313177
+        },
+        "detour": {
+          "passed": 36,
+          "plan_time": {
+            "p50_us": 1279.35,
+            "p95_us": 6548.8
+          },
+          "failures": {
+            "collision": 60
+          },
+          "paired_with_learned": 35,
+          "mean_paired_m": 1.263163,
+          "learned_on_same_m": 1.263163
+        }
+      },
+      "selector_time": {
+        "p50_us": 150.36,
+        "p95_us": 3133.7
+      },
+      "matches_auto": 41,
+      "auto_passed_learned_failed": [
+        92346,
+        92351,
+        92376
+      ],
+      "cases_sha256": "74e901b22fd600548e92d9b7824d7f04a57e958001172e3d75defe7d35571f61"
+    }
+  }
+}

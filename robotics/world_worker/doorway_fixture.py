@@ -181,6 +181,9 @@ def run(source, out, take, *, engine='colmap', slamer_intrinsics=None, slamer_es
             result['ifcCounts'] = {t:len(model.by_type(t)) for t in ('IfcWall','IfcOpeningElement','IfcSlab')}
             scene, nav = build/'scene/scene.json',build/'nav2'
             result['mapCounts'] = rc.read_json(nav/'nav2-map.json')['counts']
+            if engine == 'slamer-v2':
+                from .doorway_assembly import automatic_review
+                result['openingReview'] = automatic_review(case, arm, build, out/'opening-review')
             robot = {'id':'fixture-cart','radiusM':.25,'heightM':1.,'marginM':.05}
             goal = {'id':'cross','openingKey':'entry','direction':1 if take=='forward' else -1,'approachM':.50}
             try:

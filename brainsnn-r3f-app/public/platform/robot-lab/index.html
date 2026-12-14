@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <title>Robot lab · BrainSNN</title>
+  <meta name="description" content="Compare recorded robot plans, inspect the grasp simulation and replay each motion on a tabletop.">
+  <link rel="stylesheet" href="./lab.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script defer src="./runs.js"></script>
+  <script defer src="./stage.js"></script>
+  <script defer src="./lab.js"></script>
+</head>
+<body>
+<header>
+  <div class="row">
+    <span class="brand"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></span>
+    <span class="section-name">Robot lab</span>
+    <a id="back" class="right" href="/platform/" hidden>Developer platform</a>
+    <button type="button" id="connect" class="outline">Run locally</button>
+  </div>
+</header>
+<main>
+  <noscript>Enable JavaScript for trajectory playback.</noscript>
+  <p class="eyebrow">Tabletop simulation</p>
+  <h1>Move the print to the tray</h1>
+  <p class="intro">Compare routes around the barrier and check whether the gripper holds the print. No hardware moves.</p>
+  <p id="alert" role="alert" hidden></p>
+  <section id="local" hidden aria-label="Local planning">
+    <form id="plan">
+      <label>Planner<select id="planner">
+        <option value="auto">Auto</option><option value="direct">Direct</option>
+        <option value="lift">Lift</option><option value="detour">Detour</option>
+        <option value="learned">Learned</option>
+      </select></label>
+      <label>Controller<select id="controller">
+        <option value="adaptive">Adaptive</option><option value="feedback">Feedback</option><option value="snn">SNN</option><option value="fixed">Fixed</option>
+      </select></label>
+      <label>Mass (g)<input type="number" id="mass" value="120" min="30" max="300" required></label>
+      <label>Friction<input type="number" id="friction" value="0.25" min="0.05" max="1.5" step="0.01" required></label>
+      <button type="submit" id="run" class="primary">Simulate</button>
+    </form>
+    <p id="usage"></p>
+    <p id="site"></p>
+    <div id="account" class="row">
+      <button type="button" id="fleet" class="text-button" aria-controls="fleet-view" aria-expanded="false">Fleet summary</button>
+      <button type="button" id="refresh" class="text-button">Refresh usage</button>
+      <button type="button" id="checkout" class="outline right" hidden>Buy credit</button>
+    </div>
+    <div id="topup" hidden>
+      <p class="note" id="payment-note" role="status"></p>
+      <a id="pay" href="" target="_blank" rel="noopener noreferrer" hidden>Continue to Stripe ↗</a>
+    </div>
+    <section id="fleet-view" hidden aria-label="Recent plans">
+      <p class="note" id="fleet-status" role="status"></p>
+      <div id="fleet-list"></div>
+    </section>
+  </section>
+  <div class="bench">
+    <div class="viewer">
+      <div class="row tools">
+        <span class="source" id="source">Loading runs</span>
+        <div class="row switch right" role="group" aria-label="Camera">
+          <button id="iso" aria-pressed="true">3D</button>
+          <button id="top" aria-pressed="false">Top</button>
+        </div>
+      </div>
+      <canvas id="stage" role="img" aria-label="Tabletop with a gripper, print, barrier and target tray"></canvas>
+      <div class="row legend">
+        <span>Print</span><span>Barrier</span><span>Tray</span><span>Tool path</span>
+      </div>
+      <div class="row playback">
+        <button type="button" id="play" class="primary" disabled>Play</button>
+        <div class="transport">
+          <input type="range" id="timeline" aria-label="Trajectory frame" min="0" max="1" value="0" disabled>
+          <div class="row readout">
+            <span id="clock">0.00 s</span>
+            <span class="right" id="event"></span>
+          </div>
+        </div>
+        <select id="speed" aria-label="Playback speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+      </div>
+    </div>
+    <section class="results" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading">Compare runs</h2>
+        <button class="text-button right" type="button" id="export" disabled>Save JSON ↓</button>
+      </div>
+      <div id="runs" role="group" aria-label="Select a simulation"></div>
+      <p id="verdict" role="status"></p>
+      <dl class="metrics">
+        <div><dt>Tool travel</dt><dd id="distance">—</dd></div>
+        <div><dt>Motion time</dt><dd id="duration">—</dd></div>
+        <div><dt>Grip slip</dt><dd id="slip">—</dd></div>
+        <div><dt>Sampled peak force</dt><dd id="force">—</dd></div>
+      </dl>
+      <p id="settings"></p>
+      <button type="button" class="outline" id="recheck" hidden>Recheck saved plan</button>
+      <p id="check-status" role="status"></p>
+    </section>
+  </div>
+  <p class="note">Dashed lines show the planned tool path through the 3D scene, including sections behind the barrier. The separate grasp test simulates contact between two pads. The print stays at its starting point in failed runs. Physical reach and clearance remain unverified.</p>
+  <section class="inspect">
+    <div class="row">
+      <h2>Inspect this run</h2>
+      <button id="copy" type="button" class="text-button right">Copy</button>
+    </div>
+    <div class="row tabs" role="group" aria-label="Inspect data">
+      <button id="python" aria-pressed="true">Python SDK</button>
+      <button id="request" aria-pressed="false">Request</button>
+      <button id="receipt" aria-pressed="false">Receipt</button>
+    </div>
+    <pre tabindex="0"><code id="code"></code></pre>
+    <details>
+      <summary>Verify a saved run offline</summary>
+      <p class="note">Choose Save JSON and place the file in the repository root. With the local dependencies installed, rerun the motion and grasp checks against the saved inputs. The result covers the recorded scene only.</p>
+      <pre tabindex="0"><code>python -m robotics.intelligence.review --native &lt; brainsnn-tabletop.json</code></pre>
+    </details>
+  </section>
+</main>
+<dialog id="connection" aria-labelledby="dialog-title">
+  <div class="row">
+    <h2 id="dialog-title">Run locally</h2>
+    <button class="text-button right" id="close" type="button">Close</button>
+  </div>
+  <div id="setup">
+    <p>The recordings play without a key. To change the planner, controller or grip conditions, start the BrainSNN Intelligence service from your repository and open its lab page.</p>
+    <pre tabindex="0"><code id="commands"></code></pre>
+  </div>
+  <!-- BEGIN ACCOUNT FORMS -->
+  <details id="signup" hidden>
+    <summary>Get or replace an API key</summary>
+    <p>We’ll email you a code. Verifying it replaces any previous key for this account and cancels pending plans. Your history and allowance stay with your account.</p>
+    <form id="start-signup">
+      <label>Email<input type="email" id="email" autocomplete="email" required maxlength="254"></label>
+      <button type="submit" class="outline" id="send-code">Email a code</button>
+    </form>
+    <form id="verify-signup" hidden>
+      <label>Email code<input id="otp" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}" required maxlength="10"></label>
+      <button type="submit" class="outline" id="verify-code">Verify and issue key</button>
+      <button type="button" class="text-button" id="restart">Start over</button>
+    </form>
+    <p role="alert" id="signup-error" hidden></p>
+  </details>
+  <form id="login" hidden autocomplete="off">
+    <p>Use your Intelligence API key on this server. The key stays in this tab’s memory until you disconnect or reload.</p>
+    <label>API key<input type="password" id="key" autocomplete="off" spellcheck="false" required maxlength="256"></label>
+    <div id="issued" hidden>
+      <p role="status">Your new key is ready. Save it securely before connecting. You can only view it here once.</p>
+      <button type="button" class="outline" id="copy-key">Copy key</button>
+      <button type="button" class="text-button" id="show-key">Show key</button>
+    </div>
+    <label>Site ID<input id="site-id" required maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]*" value="workshop"></label>
+    <p>Connect to read your site and usage. Simulating a plan may consume your account allowance.</p>
+    <p id="login-error" role="alert" hidden></p>
+    <button class="primary" id="login-button" type="submit">Connect</button>
+  </form>
+  <!-- END ACCOUNT FORMS -->
+</dialog>
+</body>
+</html>

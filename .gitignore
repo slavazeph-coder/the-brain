@@ -31,3 +31,6 @@ brainsnn-r3f-app/public/world/room-renderer.js
 
 # Optional Three.js r187 lab is assembled from the npm lockfile.
 brainsnn-r3f-app/public/lab/meshlets/runtime/
+
+# Private local trial recordings and usage summaries
+/output/robot-lab/
