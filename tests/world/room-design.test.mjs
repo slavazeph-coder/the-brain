@@ -107,3 +107,20 @@ test('unplaced evidence is preserved without fabricating a pose or opening the r
   assert.equal(s.objects.length,5);
   assert.throws(()=>proposalMap(c,s,request.start,true),/unplaced/);
 });
+
+test('reviewed doors retain closed thin leaves even on rotated walls and cannot be removed by a draft',async()=>{
+  const e=sample(),w=e.scene.walls[1],id='aaaa1111-0000-4000-8000-abc456789abc';
+  e.scene.openings=[{id:'entry',kind:'door',doorComponentId:id,hostWall:w.name,hostComponentId:w.componentId,
+    offsetMeters:.5,sillMeters:0,widthMeters:1,heightMeters:2}];
+  const {scene:s,context:c}=await readRoom(envelope(e));
+  const door=s.objects.find(o=>o.id===id);
+  assert.deepEqual(door.size,[1,2,.05]);
+  near(door.position[2],w.centre[2]+(1-w.size[0]/2)*Math.sin(w.yaw_degrees*Math.PI/180));
+  near(door.position[1],1);
+  const p=designBrief(c,s,'walls clay');
+  assert.equal(roomDraft(c,p).edits.length,2);
+  assert.ok(!p.objects.find(o=>o.id===id).material.finish);
+  assert.throws(()=>roomDraft(c,{...s,objects:s.objects.filter(o=>o.id!==id)}),/closed door/);
+  e.scene.openings[0].doorComponentId=w.componentId;
+  await assert.rejects(readRoom(envelope(e)),/distinct component/);
+});

@@ -46,12 +46,14 @@ export function mountFinishes({getState,design,commit,showObject}) {
       }
     }
     for (const b of $('swatches').children) b.setAttribute('aria-pressed',String(b.dataset.finish===m.finish));
-    const structural = type !== 'all';
+    const door = design.door(o), structural = door || type !== 'all';
+    for (const b of $('swatches').children) b.disabled = door;
+    for (const field of ['name','color','roughness','metalness','mass','friction','restitution']) $(field).disabled = door;
     $('swap').hidden = structural;
     $('swap-note').hidden = !o.assetId;
     $('remove').disabled = structural || scene.objects.length===1;
     for (const field of ['x','y','z','movable','snap','cw','ccw']) $(field).disabled = structural;
-    $('design-status').textContent = changed ?
+    $('design-status').textContent = door ? 'Closed reference door. Verify swing and clearance on site.' : changed ?
       'Layout changed. Recheck routes and supports. Any unseen floor remains unknown.' :
       'Only appearance changes with a swatch. Flooring thickness and friction stay as entered.';
     $('design-status').classList.toggle('warning',changed);

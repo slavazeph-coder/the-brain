@@ -2,6 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 import json
 import hashlib
+import math
 import struct
 import tempfile
 import unittest
@@ -226,8 +227,47 @@ class TestRoomDesign(unittest.TestCase):
         attr = doc["accessors"][prim["attributes"]["TEXCOORD_0"]]
         offset = doc["bufferViews"][attr["bufferView"]]["byteOffset"]
         u, v = struct.unpack_from("<ff", data, offset + 28 + struct.unpack_from("<I", data, 12)[0])
-        self.assertAlmostEqual(u, -2.1 / 2.88, places=6)
-        self.assertAlmostEqual(v, -2.7 / 2.88, places=6)
+        # First floor vertex is (0, 0, 4.2) in Studio's floor-relative frame.
+        self.assertAlmostEqual(u, -4.2 / 2.88, places=6)
+        self.assertAlmostEqual(v, 0, places=6)
+
+    def test_studio_uvs_on_rotated_split_wall_with_nonzero_floor(self):
+        scene = {"schema": "brainsnn.scene.v1", "units": "m", "floor_y": 7.5,
+                 "cloudPointsSha256": "f"*64, "unknown": [],
+                 "objects": [{"name": "floor_observed", "centre": [4., 7.49, -3.],
+                              "size": [10., .02, 10.]}],
+                 "walls": [{"name": "wall_1", "centre": [4., 9., -3.], "yaw_degrees": 30,
+                            "size": [6., 3., .1]}],
+                 "openings": [{"id": "window", "kind": "opening", "reviewed": True,
+                               "hostWall": "wall_1", "offsetMeters": 1., "widthMeters": 2.,
+                               "heightMeters": 1., "sillMeters": 1.}]}
+        scene = graph.attach_component_ids(scene)
+        draft = {**binding(scene), "edits": [
+            dict(self.paint, componentId=scene["walls"][0]["componentId"], face=side,
+                 materialId="tile-porcelain", scale=1.5, angle=60) for side in ("+z", "-z")]}
+        data = bundle(encode(scene), encode(draft))["proposal.glb"]
+        doc, _ = read_glb(data)
+        binary = data[28 + struct.unpack_from("<I", data, 12)[0]:]
+
+        def vectors(attr, fmt):
+            view = doc["bufferViews"][doc["accessors"][attr]["bufferView"]]
+            start = view["byteOffset"]
+            return list(struct.iter_unpack(fmt, binary[start:start+view["byteLength"]]))
+
+        textured = [m["primitives"][0]["attributes"] for m in doc["meshes"]
+                    if "TEXCOORD_0" in m["primitives"][0]["attributes"]]
+        self.assertEqual(len(textured), 2)
+        for attrs in textured:
+            points = vectors(attrs["POSITION"], "<fff")
+            uvs = vectors(attrs["TEXCOORD_0"], "<ff")
+            self.assertEqual(len(uvs), 4*6)  # Left, sill, lintel and right.
+            for (x, y, z), (u, v) in zip(points, uvs, strict=True):
+                # Studio rotates room coordinates by the inverse 30° yaw.
+                # Its V origin is the floor plane and not the wall centre.
+                along = (math.sqrt(3)*x + z)/2
+                height = y - 7.5
+                self.assertAlmostEqual(u, (along - math.sqrt(3)*height)/3.6, places=6)
+                self.assertAlmostEqual(v, (math.sqrt(3)*along + height)/3.6, places=6)
 
     def test_bundle_replay_and_no_replace(self):
         with tempfile.TemporaryDirectory() as work:

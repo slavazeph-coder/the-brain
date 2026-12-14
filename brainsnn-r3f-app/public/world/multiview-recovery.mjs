@@ -203,7 +203,8 @@ function stateFor(header, referenceIds) {
     referenceIds.every(id => rig.cameras.get(id)?.centreM) && new Set(referenceIds).size === referenceIds.length,
     'Choose at least two different fixed cameras and leave another camera to monitor.');
   return {rig,refs:new Set(referenceIds),roles:new Map(),current:new Map(rig.cameras),baselines:new Map(rig.cameras),
-    controlHistory:new Map(),history:new Map(),partitions:new Map(),total:0,last:-1};
+    controlHistory:new Map(),history:new Map(),partitions:new Map(),
+    lastCameraTime:new Map(),frameOwner:new Map(),total:0,last:-1};
 }
 
 function advance(state, rawFrame) {
@@ -223,6 +224,16 @@ function advance(state, rawFrame) {
         'A camera must use one source frame and time per synchronized sample.');
       observed.set(id,obs);
     }
+  }
+  // Check once per observed camera, not once per landmark. The master clock
+  // may advance while a stale camera frame still falls inside its sync window.
+  for (const [id,{videoTimeS,frameSha256}] of observed) {
+    check(videoTimeS > (state.lastCameraTime.get(id) ?? -1),
+      'Camera timestamps must increase, including after a dropout.');
+    check(!state.frameOwner.has(frameSha256) || state.frameOwner.get(frameSha256) === id,
+      'The same frame cannot supply observations for different cameras.');
+    state.lastCameraTime.set(id,videoTimeS);
+    state.frameOwner.set(frameSha256,id);
   }
   // Build the 3-D controls independently of every monitored camera and witness.
   // Do not turn a floor assumption into a pseudo-surveyed landmark.

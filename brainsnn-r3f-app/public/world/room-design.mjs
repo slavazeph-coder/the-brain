@@ -15,7 +15,8 @@ const hash = v => typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const close = (a,b) => a.length===b.length && a.every((v,i)=>Math.abs(v-b[i])<1e-7);
 export const component = id => id.split('_part_')[0];
 export const floorRow = c => c.scene.objects.find(o=>o.name==='floor_observed');
-export const isStructure = (c,id) => c && (floorRow(c)?.componentId===id || c.scene.walls.some(w=>w.componentId===component(id)));
+export const isDoor = (c,id) => !!c && (c.scene.openings??[]).some(h=>h.kind==='door' && h.doorComponentId===id);
+export const isStructure = (c,id) => c && (isDoor(c,id) || floorRow(c)?.componentId===id || c.scene.walls.some(w=>w.componentId===component(id)));
 export function faceFor(c,obj) {
   if (!c) return obj.id==='floor'?'top':obj.id==='wall'?'+z':null;
   const f=floorRow(c);
@@ -51,6 +52,11 @@ export async function verifyRoom(c) {
   check(s.objects.filter(o=>o.name==='floor_observed').length===1 && !unplaced(floorRow(c)) && !floorRow(c).yaw_degrees,'A single aligned floor is required.');
   const walls=new Set(s.walls.map(o=>o.name));
   check(walls.size===s.walls.length && (s.openings??[]).every(h=>walls.has(h.hostWall)),'Check opening hosts.');
+  for(const h of s.openings??[]) if(h.kind==='door'){
+    check(typeof h.doorComponentId==='string' && /^[0-9a-f-]{36}$/.test(h.doorComponentId) &&
+      !ids.has(h.doorComponentId),'A door must have a distinct component ID.');
+    ids.add(h.doorComponentId);
+  }
   return {schema:c.schema,sceneCanonical:canonical,scene:s,binding:{schema:b.schema,
     sceneSha256:sha,sourceSha256:b.sourceSha256,revision:b.revision}};
 }
@@ -105,6 +111,13 @@ export function roomScene(c) {
       append(wall,id,[cx+mid*Math.cos(yaw),cy+(y+t-H)/2,cz+mid*Math.sin(yaw)],
         [b-a,t-y,T],wall.label==='wall'?wall.name:wall.label||wall.name,'#e9e1cf');
     });
+    for(const h of s.openings??[]){
+      if(h.kind!=='door' || h.hostWall!==wall.name)continue;
+      const mid=h.offsetMeters+(h.widthMeters-L)/2;
+      const y=cy+h.sillMeters+(h.heightMeters-H)/2;
+      append({...wall,name:'door_'+h.id},h.doorComponentId,[cx+mid*Math.cos(yaw),y,cz+mid*Math.sin(yaw)],
+        [h.widthMeters,h.heightMeters,Math.min(.05,T)],'Closed door '+h.id,'#8d654a');
+    }
   }
   return validateScene({schema:SCENE_SCHEMA,units:'m',frame:'right-handed-y-up',title:'Room design · revision '+binding.revision,objects});
 }
@@ -123,6 +136,10 @@ export function roomDraft(c,scene) {
   for(const before of source.objects){
     const id=before.id,o=byId.get(id),key=component(id),face=faceFor(c,before);
     byId.delete(id);
+    if(isDoor(c,id)){
+      check(same(o,before),'Keep the original closed door in the design. Save free edits as a studio scene.');
+      continue;
+    }
     if (face) {
       check(o && same(o.geometry,before.geometry) && close(o.position,before.position) && close(o.rotation,before.rotation)
         && same(o.size,before.size),'Keep the source structure fixed. Save free edits as a studio scene.');
@@ -195,7 +212,7 @@ export function designBrief(c,scene,brief) {
         return {...o,material:{...finishMaterial(key,faceFor(c,o)),substrate:o.material.substrate??{
           color:o.material.color,metalness:o.material.metalness,roughness:o.material.roughness}}};
       }
-      check(!faceFor(c,o),'Keep floor and walls fixed.');
+      check(!faceFor(c,o) && !isDoor(c,o.id),'Keep floor, walls and doors fixed.');
       if(swap)return replaceFurniture(o,swap[2].replaceAll(' ','-'));
       const distance=Number(move[2])/100,dir=move[3],position=[...o.position];
       check(distance>0&&distance<=5,'Use a move from 1 to 500 cm.');

@@ -69,12 +69,14 @@ def _faces(item):
         yield side, [corners[i] for i in order]
 
 
-def _uv(point, host, finish):
-    # The same host-relative coordinates span all pieces left by an opening.
-    dx, dy, dz = (v - o for v, o in zip(point, host["centre"]))
+def _uv(point, host, finish, floor_y):
+    # Studio's projectFinish adds the inverse-rotated room position to each local
+    # vertex. Apply that same rotation to the world point, with Y relative to
+    # the floor, so split faces and the browser share a single pattern origin.
+    wx, wy, wz = point
     yaw = math.radians(host.get("yaw_degrees", 0))
-    x = dx * math.cos(yaw) + dz * math.sin(yaw)
-    y = dz * math.cos(yaw) - dx * math.sin(yaw) if finish["face"] == "top" else dy
+    x = wx * math.cos(yaw) + wz * math.sin(yaw)
+    y = wz * math.cos(yaw) - wx * math.sin(yaw) if finish["face"] == "top" else wy - floor_y
     theta = math.radians(finish["angle"])
     period = finish["scale"] * MATERIALS[finish["materialId"]][2]
     c, s = math.cos(theta) / period, math.sin(theta) / period
@@ -82,7 +84,8 @@ def _uv(point, host, finish):
 
 
 class _Glb:
-    def __init__(self, proposal):
+    def __init__(self, proposal, floor_y):
+        self.floor_y = floor_y
         self.raw = bytearray()
         self.ids = {}
         self.count = 0
@@ -146,7 +149,7 @@ class _Glb:
             raise ValueError("Rebase the room closer to the origin before export.")
         attrs = {"POSITION": self.attribute(points, 3)}
         if finish and not material.startswith("paint-"):
-            attrs["TEXCOORD_0"] = self.attribute([_uv(v, item, finish) for v in points], 2)
+            attrs["TEXCOORD_0"] = self.attribute([_uv(v, item, finish, self.floor_y) for v in points], 2)
         primitive = {"mode": 4, "attributes": attrs, "material": self.material(material)}
         key = item["componentId"]
         name = f"{key}/{side}"
@@ -214,7 +217,7 @@ def _parts(item):
 
 
 def render(scene, proposal):
-    glb = _Glb(proposal)
+    glb = _Glb(proposal, scene["floor_y"])
     finishes = {(f["componentId"], f["face"]): f for f in proposal["finishes"]}
     overrides = {o["componentId"]: o for o in proposal["objectOverrides"]}
     openings = scene.get("openings", [])

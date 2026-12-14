@@ -253,3 +253,44 @@ test('flat targets cannot initialize an unconstrained camera and bad reserved pi
   assert.match(camera(b.frames[0]).reason,/reserved/);
   assert.ok(b.frames[0].points.every(p=>!p.fitCameraIds.includes('cam-c')));
 });
+
+test('a newer master sample cannot reuse or rewind camera time across a dropout', async()=>{
+  const {frames,...header}=study;
+  const first=frames[1];
+  for(const step of [0,-.001]){
+    const missing=structuredClone(first), resumed=structuredClone(first);
+    missing.timeS+=.002;
+    resumed.timeS+=.004;
+    for(const p of missing.points){
+      p.observations=p.observations.filter(o=>o.cameraId!=='cam-c');
+      for(const o of p.observations)o.videoTimeS+=.002;
+    }
+    for(const p of resumed.points)for(const o of p.observations){
+      o.videoTimeS+=o.cameraId==='cam-c'?step:.004;
+    }
+    await assert.rejects(run({...header,frames:[first,missing,resumed]}),/Camera timestamps must increase/);
+    const stream=createRecoveryStream(header,refs);
+    stream.push(first);
+    assert.equal(camera(stream.push(missing)).state,'missing');
+    assert.throws(()=>stream.push(resumed),/Camera timestamps must increase/);
+    await assert.rejects(stream.finish(),/closed/);
+  }
+});
+
+test('copying a reference image into another view never supplies independent evidence', async()=>{
+  const {frames,...header}=study;
+  for(const cameraId of ['cam-c','cam-d']){
+    for(const index of [0,1]){
+      const copied=structuredClone(frames[index]);
+      for(const p of copied.points){
+        observed(p,cameraId).frameSha256=observed(frames[0].points[0],'cam-a').frameSha256;
+      }
+      const samples=[...frames.slice(0,index),copied];
+      await assert.rejects(run({...header,frames:samples}),/different cameras/);
+      const stream=createRecoveryStream(header,refs);
+      if(index)stream.push(frames[0]);
+      assert.throws(()=>stream.push(copied),/different cameras/);
+      await assert.rejects(stream.finish(),/closed/);
+    }
+  }
+});

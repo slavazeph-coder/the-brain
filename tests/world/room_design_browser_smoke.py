@@ -12,7 +12,8 @@ from playwright.sync_api import expect, sync_playwright
 from object_studio_browser_smoke import PUBLIC, download
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from robotics.scene_compiler.room_design import bundle
+from robotics.scene_compiler.room_design import bundle, encode, room_input
+from robotics.scene_compiler.component_graph import attach_component_ids
 
 
 def exercise(browser, origin, width):
@@ -59,6 +60,26 @@ def exercise(browser, origin, width):
         page.click('#load')
         expect(page.locator('#rd-export')).to_be_enabled()
         assert json.loads(download(page, 'rd-export')) == json.loads(draft)
+        if width == 1360:
+            source = json.loads(room)['scene']
+            source.pop('componentGraph')
+            for row in source['walls'] + source['objects']:
+                row.pop('componentId')
+            source['openings'] = [dict(id='entry', kind='door', reviewed=True, hostWall='wall_1',
+                offsetMeters=.5, widthMeters=1., heightMeters=2., sillMeters=0.)]
+            envelope = room_input(attach_component_ids(source))
+            page.click('#import')
+            page.locator('#file').set_input_files({'name':'room-input.json', 'mimeType':'application/json',
+                                                  'buffer':encode(envelope)})
+            page.click('#load')
+            door = envelope['scene']['openings'][0]['doorComponentId']
+            page.select_option('#pick', door)
+            for control in ['#remove', '#x', '#color', '[data-finish="paint-sage"]']:
+                expect(page.locator(control)).to_be_disabled()
+            page.click('#select-wall')
+            page.click('[data-finish="paint-sage"]')
+            result = bundle(encode(envelope), download(page, 'rd-export'))
+            assert math.isclose(json.loads(result['takeoff.json'])['materialM2']['paint-sage'], 12.58)
         assert not errors, errors
     except Exception:
         print('Page errors', errors)

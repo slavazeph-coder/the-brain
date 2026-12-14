@@ -1,5 +1,5 @@
 import example from './example-room.json';
-import {readRoom,roomDraft,component,faceFor,floorRow,estimateFinishes,designBrief,proposalMap,compareRoutes} from '../../public/world/room-design.mjs';
+import {readRoom,roomDraft,component,faceFor,isDoor,floorRow,estimateFinishes,designBrief,proposalMap,compareRoutes} from '../../public/world/room-design.mjs';
 import {FINISHES} from '../../public/world/object-finishes.mjs';
 import {ROBOTS} from '../../public/world/core.mjs';
 
@@ -141,7 +141,7 @@ export function mountRoomDesign({root,getState,openScene,commit,save,status}) {
     if(scene()===previous)openScene(exampleRoom.scene,'custom','Authored design example. Try the reviewable room brief.',exampleRoom.context);
   });
   if(location.hash==='#design')queueMicrotask(()=>el('example').click());
-  return {update,importScene:readRoom,context:()=>context,face:o=>faceFor(context,o),
+  return {update,importScene:readRoom,context:()=>context,door:o=>isDoor(context,o.id),face:o=>faceFor(context,o),
     component:id=>context?component(id):id,setContext(value){
       lastScene=null;context=value;
       if(!value)return;
