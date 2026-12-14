@@ -1,8 +1,9 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v110-room-recovery';
+const CACHE = 'world-shell-front-door-workbenches-v111-room-camera-recovery';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
+  './field-ar-camera.mjs', './field-ar-marker.mjs', './field-ar-model.mjs', './field-ar-overlay.mjs', './field-ar-pose.mjs', './field-ar-review.mjs', './field-ar-room.mjs', './field-ar-tracker.mjs', './field-ar-ui.mjs', './field-ar.css', './field-ar.html',
   './object-finishes.mjs', './room-design.mjs', './room-baked.mjs', './room-baked-ui.mjs', './multiview-recovery.mjs', './multiview-recovery-ui.mjs',
   './objects.html', './objects.css', './vendor/object-studio.js', './vendor/object-worker.js',
   './spatial-review-ui.mjs', './spatial-review-map.mjs', './spatial-review-data.mjs', './spatial-review-worker.mjs', './spatial-kernel.mjs', './spatial-kernel-license.txt',
