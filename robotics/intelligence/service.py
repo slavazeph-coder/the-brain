@@ -47,6 +47,9 @@ def create_app(
     worker_secret=None,
     hosts=("localhost", "127.0.0.1"),
     parallelism=2,
+    signup=None,
+    billing=None,
+    public_origin=None,
 ):
     if type(price_microusd) != int or not 0 <= price_microusd < 2**53:
         raise ValueError("Invalid usage rate")
@@ -59,6 +62,23 @@ def create_app(
         raise ValueError("Use a dedicated policy secret of at least 32 characters")
     if not hosts or any("*" in host for host in hosts):
         raise ValueError("Explicit hosts required")
+    if public_origin is not None:
+        from urllib.parse import urlsplit
+        import re
+
+        target = urlsplit(public_origin)
+        if (
+            target.scheme != "https"
+            or not target.hostname
+            or public_origin != f"https://{target.hostname}"
+            or len(target.hostname) > 253
+            or not re.fullmatch(
+                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]",
+                target.hostname,
+            )
+        ):
+            raise ValueError("Use one canonical HTTPS origin without a port or path")
+        hosts = (target.hostname,)
     engine = engine or Engine()
     app = FastAPI(
         title="BrainSNN Robot Intelligence",
@@ -105,6 +125,11 @@ def create_app(
             )
         ):
             return _error(400, "duplicate_headers")
+        if public_origin and (
+            request.url.scheme != "https"
+            or f"https://{headers.get('host', '')}" != public_origin
+        ):
+            return _error(403, "public_origin_required")
         if (
             "origin" in headers
             and headers["origin"] != f"{request.url.scheme}://{headers.get('host', '')}"
@@ -178,11 +203,27 @@ def create_app(
             "service": "brainsnn-intelligence",
             "version": 1,
             "hardware_dispatch": False,
+            "signup": signup is not None,
         }
 
     @app.get("/v1/models")
     def models(key: str = Depends(auth)):
-        return {**engine.models(), "price_microusd": price_microusd, "payments": False}
+        return {
+            **engine.models(),
+            "price_microusd": price_microusd,
+            "payments": billing is not None and billing.public()["livemode"],
+            "billing": billing.public() if billing is not None else None,
+        }
+
+    if signup is not None:
+        from .signup import register_signup
+
+        register_signup(app, ledger, signup)
+
+    if billing is not None:
+        from .billing import register_billing
+
+        register_billing(app, ledger, billing, auth)
 
     @app.get("/v1/sites/{site_id}")
     def site(site_id: str, revision: int | None = None, key: str = Depends(auth)):

@@ -52,6 +52,8 @@ def main():
             import uvicorn
 
             from .engine import Engine
+            from .billing import Billing
+            from .signup import Signup
             from .providers import OpenPI, Peer
             from .service import create_app
 
@@ -60,17 +62,33 @@ def main():
                 Peer(remote, os.getenv("BRAINSNN_PEER_TOKEN", "")) if remote else None
             )
             engine = Engine(peer, OpenPI.configured())
+            signup, billing = Signup.from_env(), Billing.from_env()
+            origin = os.getenv("BRAINSNN_LAB_ORIGIN") or None
+            if billing is not None:
+                if args.price_microusd <= 0:
+                    parser.error(
+                        "Set an explicit positive plan price for prepaid usage"
+                    )
+                if not billing.livemode and origin in (
+                    f"http://127.0.0.1:{args.port}",
+                    f"http://localhost:{args.port}",
+                ):
+                    origin = None
             app = create_app(
                 db,
                 engine,
                 price_microusd=args.price_microusd,
                 worker_secret=os.getenv("BRAINSNN_WORKER_TOKEN"),
+                signup=signup,
+                billing=billing,
+                public_origin=origin,
             )
             uvicorn.run(
                 app,
                 host="127.0.0.1",
                 port=args.port,
-                proxy_headers=False,
+                proxy_headers=origin is not None,
+                forwarded_allow_ips="127.0.0.1",
                 access_log=False,
                 limit_concurrency=32,
                 timeout_keep_alive=5,

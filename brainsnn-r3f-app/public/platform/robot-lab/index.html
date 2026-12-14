@@ -43,6 +43,19 @@
     </form>
     <p id="usage"></p>
     <p id="site"></p>
+    <div id="account" class="row">
+      <button type="button" id="fleet" class="text-button" aria-controls="fleet-view" aria-expanded="false">Fleet summary</button>
+      <button type="button" id="refresh" class="text-button">Refresh usage</button>
+      <button type="button" id="checkout" class="outline right" hidden>Buy credit</button>
+    </div>
+    <div id="topup" hidden>
+      <p class="note" id="payment-note" role="status"></p>
+      <a id="pay" href="" target="_blank" rel="noopener noreferrer" hidden>Continue to Stripe ↗</a>
+    </div>
+    <section id="fleet-view" hidden aria-label="Recent plans">
+      <p class="note" id="fleet-status" role="status"></p>
+      <div id="fleet-list"></div>
+    </section>
   </section>
   <div class="bench">
     <div class="viewer">
@@ -118,14 +131,35 @@
     <p>The recordings play without a key. To change the planner, controller or grip conditions, start the BrainSNN Intelligence service from your repository and open its lab page.</p>
     <pre tabindex="0"><code id="commands"></code></pre>
   </div>
+  <!-- BEGIN ACCOUNT FORMS -->
+  <details id="signup" hidden>
+    <summary>Get or replace an API key</summary>
+    <p>We’ll email you a code. Verifying it replaces any previous key for this account and cancels pending plans. Your history and allowance stay with your account.</p>
+    <form id="start-signup">
+      <label>Email<input type="email" id="email" autocomplete="email" required maxlength="254"></label>
+      <button type="submit" class="outline" id="send-code">Email a code</button>
+    </form>
+    <form id="verify-signup" hidden>
+      <label>Email code<input id="otp" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}" required maxlength="10"></label>
+      <button type="submit" class="outline" id="verify-code">Verify and issue key</button>
+      <button type="button" class="text-button" id="restart">Start over</button>
+    </form>
+    <p role="alert" id="signup-error" hidden></p>
+  </details>
   <form id="login" hidden autocomplete="off">
     <p>Use your Intelligence API key on this server. The key stays in this tab’s memory until you disconnect or reload.</p>
     <label>API key<input type="password" id="key" autocomplete="off" spellcheck="false" required maxlength="256"></label>
+    <div id="issued" hidden>
+      <p role="status">Your new key is ready. Save it securely before connecting. You can only view it here once.</p>
+      <button type="button" class="outline" id="copy-key">Copy key</button>
+      <button type="button" class="text-button" id="show-key">Show key</button>
+    </div>
     <label>Site ID<input id="site-id" required maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]*" value="workshop"></label>
-    <p>Connect to read your site and usage. Simulating a plan may consume your local allowance.</p>
+    <p>Connect to read your site and usage. Simulating a plan may consume your account allowance.</p>
     <p id="login-error" role="alert" hidden></p>
     <button class="primary" id="login-button" type="submit">Connect</button>
   </form>
+  <!-- END ACCOUNT FORMS -->
 </dialog>
 </body>
 </html>

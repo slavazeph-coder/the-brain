@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from dataclasses import dataclass, field
+from importlib.metadata import version
+from importlib.util import find_spec
+from pathlib import Path
 from secrets import token_hex
 from urllib.parse import urlsplit
 
@@ -133,6 +137,32 @@ class Peer:
             raise RuntimeError("Remote policy unavailable or invalid") from None
 
 
+# Only these four Python files participate in the pinned Arena wire protocol.
+# The upstream version number alone does not identify a source revision.
+_WIRE_FILES = {
+    "__init__.py": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed",
+    "base_policy.py": "88e98e0f06293f3c4767db675061664c4bba12f87242ba1e64377d1b8de8069e",
+    "websocket_client_policy.py": "36557cb0b91ccf31cd4fb4b508306850d76ed0feb4028dac5182d0f5a5d88005",
+    "msgpack_numpy.py": "c04568948fcee52b691e3be4b6cffb759f7e79ad67530fcd5d23095a0d13c057",
+}
+
+
+def _verify_wire(url):
+    spec = find_spec("openpi_client")
+    if not spec or not spec.origin:
+        raise ImportError("Install the pinned OpenPI client")
+    folder = Path(spec.origin).parent
+    for filename, digest in _WIRE_FILES.items():
+        if hashlib.sha256((folder / filename).read_bytes()).hexdigest() != digest:
+            raise ValueError("Unexpected OpenPI client source")
+    if version("websockets") != "15.0.1" or version("msgpack") != "1.1.0":
+        raise ValueError("Install the pinned Arena WebSocket and MessagePack libraries")
+    from websockets.uri import get_proxy, parse_uri
+
+    if get_proxy(parse_uri(url)) is not None:
+        raise ValueError("Require a direct connection to the configured policy host")
+
+
 @dataclass(frozen=True)
 class OpenPI:
     """Use the repo's existing bounded OpenPI client and exact metadata check."""
@@ -154,7 +184,7 @@ class OpenPI:
             raise ValueError("Invalid OpenPI checkpoint revision")
         if not 0 < original.inference_timeout <= 30:
             raise ValueError("Invalid OpenPI timeout")
-        import openpi_client  # noqa: F401
+        _verify_wire(original.policy_url)
 
         return cls(original)
 
@@ -164,6 +194,8 @@ class OpenPI:
         try:
             policy = runtime.connect_policy(self.settings)
             try:
+                # A handshake can outlive the capture window. Never forward stale frames.
+                request.check_clock()
                 response = policy.infer(
                     {
                         "prompt": request.task,
@@ -183,7 +215,15 @@ class OpenPI:
                 or not np.isfinite(actions).all()
             ):
                 raise ValueError()
+            reported_ms = response.get("server_timing", {}).get("infer_ms")
+            if reported_ms is not None and (
+                type(reported_ms) not in (int, float)
+                or not math.isfinite(reported_ms)
+                or not 0 <= reported_ms <= self.settings.inference_timeout * 1000
+            ):
+                raise ValueError()
             return {
+                "server_reported_inference_ms": reported_ms,
                 "profile": core.PROFILE_ID,
                 "checkpoint": self.settings.checkpoint_revision,
                 "action_space": "LIBERO OSC_POSE delta and gripper",

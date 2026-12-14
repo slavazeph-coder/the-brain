@@ -79,6 +79,8 @@ An accepted candidate has one row per 50 ms of simulated time. A row holds XYZ a
 - For a [PiPER position check](intelligence-piper.md), use `brain.connect(robot="piper", environment="print-cell")` and supply `base_m=[0,0,0]` in the plan. The result includes `reach` for paths with actions. This model excludes PiPER-H, orientation, link collisions and physical calibration.
 - For a [mobile route](intelligence-mobile.md), use a separate site with `robot="mobile"`. Save a grid or a BrainSNN Nav2 export. Call `robot.plan("navigate", revision=1, start=[0.75,1.25], goal=[2.75,1.25], radius_m=0.15)`. Unknown and occupied cells block travel. The [doorway recovery workflow](intelligence-doorway.md) can generate an IFC candidate without changing occupancy.
 
+For the base PiPER, [compare independently recorded tool positions and interventions](intelligence-field.md) to the exact saved simulation using a calibrated frame. The offline check rejects PiPER-H and unsupported tools. It cannot dispatch motion or verify real-world task completion.
+
 ## Observations and site memory
 
 A tabletop caller can attach an upright RGB PNG or JPEG as `frame` bytes. Provide a rectified overhead view of the entire work surface with one compact red pick marker and one compact blue place marker. The lower-left corner is the origin. Use 32 to 1024 pixels on each side and match the surface aspect ratio within 2%. The local check rejects ambiguous marks. If either centre differs from the stored XY position by more than half the envelope radius or 10 mm, whichever is smaller, the service returns `scene_changed` without actions. It also abstains if a pixel exceeds that tolerance. It does not detect new obstacles, infer depth, or calibrate a camera.
@@ -103,13 +105,24 @@ When a site changes, save the reviewed replacement against its current revision.
 | POST /v1/plans/{plan_id}/outcomes | Append a reported result |
 | GET /v1/fleet | Compare recent proposals across current site revisions, grouped by site, profile and model |
 | GET /v1/usage or /v1/usage.csv | Read totals or paginated estimates |
+| POST /v1/signup/start and /v1/signup/verify | Optional email verification and key issuance or replacement |
+| POST /v1/billing/checkout | Optional authenticated one-time prepaid Checkout session |
+| POST /v1/billing/webhook | Optional signed Stripe delivery |
 | POST /v1/policy | Optional stateless geometry service with its own operator secret |
 
 **Hybrid.** A second instance with `BRAINSNN_WORKER_TOKEN` enables the policy route for a dedicated operator credential of at least 32 characters. On the calling instance set `BRAINSNN_PEER_URL` and `BRAINSNN_PEER_TOKEN`. Use a distinct port and database for a local pair. The client accepts HTTPS origins or HTTP loopback. Keep the service private. Requests require `model="hybrid", share_geometry=True`. The peer receives geometry, start position and a nonce. Images, task text and project credentials stay local. The caller checks the response binding and independently tests the returned path. There is no automatic cloud fallback. The policy worker is unmetered and intended for a trusted backend.
 
-**OpenPI.** The Panda LIBERO adapter reuses [Arena's existing pinned policy client](../robotics/arena/docs/arena-runtime-protocol.md) and metadata verification. Install the pinned OpenPI client in the service environment only when using this adapter. Keep the GPU server separate. Set `ARENA_CHECKPOINT_REVISION`, `ARENA_OPENPI_REVISION`, `ARENA_POLICY_URL` and optional `ARENA_POLICY_API_KEY` per Arena configuration. Use `robot="panda-libero"` with `{"kind":"libero","episode":"trial-1"}` as the site record. Supply `model="pi05"`, a task, two already-processed 224 × 224 RGB images as `agentview` and `wrist`, eight state values in the Arena order, the capture timestamp and explicit `share_observation=True`. The adapter exposes five seven-value LIBERO rows with `requires_libero_rollout`. These are a separate action space. A successful response has no tabletop verdict. The adapter was contract-tested with a test double. Running the real model requires the checkpoint and compatible GPU.
+**OpenPI.** The Panda LIBERO adapter reuses [Arena's existing pinned policy client](../robotics/arena/docs/arena-runtime-protocol.md) and metadata verification. Install the pinned OpenPI client in the service environment only when using this adapter. Keep the GPU server separate. Set `ARENA_CHECKPOINT_REVISION`, `ARENA_OPENPI_REVISION`, `ARENA_POLICY_URL` and optional `ARENA_POLICY_API_KEY` per Arena configuration. Use `robot="panda-libero"` with `{"kind":"libero","episode":"trial-1"}` as the site record. Supply `model="pi05"`, a task, two already-processed 224 × 224 RGB images as `agentview` and `wrist`, eight state values in the Arena order, the capture timestamp and explicit `share_observation=True`. The adapter exposes five seven-value LIBERO rows with `requires_libero_rollout`. These are a separate action space. A successful response has no tabletop verdict. The [OpenPI tests](intelligence-openpi.md) exercised the pinned client on a local WebSocket connection to a synthetic policy. A real model run requires the checkpoint and a compatible GPU.
 
-**Private pilot limits.** See [credential administration, estimated rates and data retention](intelligence-ledger.md). The default rate is zero. No payment processor runs. A persistent tenant has one operator-provisioned key for all its sites. There is no public registration. Before a hosted release, separately validate isolation, access roles, retention and deletion, backups, network limits, monitoring, provider authorizations and payment settlement. Production and field qualification remain separate from these checks.
+## Accounts and hosting
+
+The CLI starts with a zero plan rate. Email registration and Stripe payments are disabled by default. The lab displays the controls only when the service advertises them. The public recordings have no account access.
+
+- [Email signup](intelligence-signup.md) issues a personal API key through a verified email challenge. In the service, select **Connect API** and **Get or replace an API key**. Store the key before connecting. Verifying a new code replaces the previous key for that account.
+- [Optional Stripe Checkout](intelligence-billing.md) adds credit to the authenticated account only after a matching signed paid event. Test and live modes require separate databases. Test delivery and refunds before enabling live mode. No live transactions were made during development.
+- [Fleet summary](intelligence-ledger.md) shows recent plans for current site revisions, grouping the simulation decisions separately from reports. Select **Refresh usage** after a payment. A billing hold pauses new plans. Each account has one key across all of its sites. World Projects credentials remain separate.
+
+For a private HTTPS pilot, set `BRAINSNN_LAB_ORIGIN` to a canonical lower-case HTTPS origin such as `https://lab.example.com`, with no path, port or trailing slash. Use a dedicated host and a local reverse proxy forwarding to the loopback service. The proxy must preserve the canonical Host and overwrite forwarded headers with the actual client IP and HTTPS scheme. Only loopback is trusted. Set request and storage limits and keep the ledger on a persistent private volume. Validate access roles, monitoring, retention, deletion, backups and provider delivery separately before offering public access. The operator must configure external services. Running the trial never activates these endpoints.
 
 ## What was measured
 
@@ -119,7 +132,7 @@ When a site changes, save the reviewed replacement against its current revision.
 | 24 simulated grip stress cases | Fixed held 18, adaptive 17, original feedback and spiking controllers 4 each. |
 | Simulated PiPER workshop route | 57 of 57 positions met a 1 mm solver tolerance. |
 | Two authored doorway passes | One reviewable opening. Neither crossing was approved. |
-| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 172.10 ms median and 216.83 ms p95. Replanning with the verified original grip result took 8.87 ms median and 15.81 ms p95. |
+| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 189.33 ms median and 351.78 ms p95. Replanning with the verified original grip result took 10.76 ms median and 21.71 ms p95. |
 
 The benchmark includes Python SDK serialization, localhost HTTP, validation, SQLite and result checks. It repeatedly uses one fixed scene and start position with new request IDs. It excludes camera processing, public network transit, GPU inference and hardware. It cannot establish a commercial latency advantage.
 

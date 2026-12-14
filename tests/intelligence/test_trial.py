@@ -49,6 +49,8 @@ def test_single_command_trial(tmp_path, monkeypatch):
     assert all("bsnn_" not in p.read_text() for p in path.parent.iterdir())
     page = path.read_text()
     assert "data-recording-only" in page
+    assert 'id="signup"' not in page and 'id="key"' not in page
+    assert "fetch(" not in page and "checkout.stripe.com" not in page
     rows = json.loads(
         page.split("window.BRAINSNN_RUNS_RAW = ", 1)[1].split(";\n", 1)[0]
     )

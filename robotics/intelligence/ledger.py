@@ -26,6 +26,9 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
   tenant TEXT PRIMARY KEY, credential TEXT UNIQUE, cap INTEGER NOT NULL CHECK (cap >= 0)
 );
+CREATE TABLE IF NOT EXISTS billing_holds (
+  tenant TEXT PRIMARY KEY REFERENCES accounts, intent TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sites (
   tenant TEXT NOT NULL REFERENCES accounts, site_id TEXT NOT NULL, revision INTEGER NOT NULL,
   scene TEXT NOT NULL, scene_sha256 TEXT NOT NULL, retry TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -335,6 +338,8 @@ class Ledger:
                               (tenant, retry)).fetchone()
             if live:
                 raise LedgerError(409, 'plan_pending' if tuple(live) == identity else 'idempotency_conflict')
+            if db.execute('SELECT 1 FROM billing_holds WHERE tenant=?', (tenant,)).fetchone():
+                raise LedgerError(409, 'billing_review_required')
             if cost > _totals(db, acc, now)['remaining_microusd']:
                 raise LedgerError(429, 'budget_exceeded')
             scene = db.execute('SELECT scene,scene_sha256 FROM sites WHERE tenant=? AND site_id=? AND revision=?',
@@ -468,6 +473,9 @@ class Ledger:
         with self._tx() as db:
             acc = _account(db, key)
             result = _totals(db, acc, int(time.time()))
+            result['billing_review_required'] = bool(db.execute(
+                'SELECT 1 FROM billing_holds WHERE tenant=?', (acc['tenant'],)
+            ).fetchone())
             for field in ('model', 'robot'):
                 rows = db.execute(f"""SELECT {field}, COUNT(*) AS plans, SUM(cost_microusd) AS spent_microusd
                                       FROM plans WHERE tenant=? GROUP BY {field}

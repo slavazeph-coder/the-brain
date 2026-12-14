@@ -144,3 +144,18 @@ summary { color: var(--soft); cursor: pointer }
   .playback { padding-block: 12px }
 }
 details pre { margin-top: 12px }
+
+#account { flex-wrap: wrap; gap: 4px 16px; margin-top: 8px }
+#fleet-view, #topup { border-top: 1px solid var(--line); margin-top: 12px }
+#fleet-list { display: grid; gap: 8px; margin-top: 10px; max-height: 270px; overflow: auto }
+#fleet-list > div { padding: 10px 12px; border-radius: 8px; background: #151e29; overflow-wrap: anywhere }
+#fleet-list p { font-size: .84rem; margin-top: 4px }
+#signup { padding: 10px 0; border-block: 1px solid var(--line) }
+#signup summary, #pay { color: var(--cyan) }
+#pay { display: inline-block; padding-block: 10px; text-decoration: underline }
+dialog { max-height: min(92dvh, 840px); overflow-y: auto }
+dialog p { font-size: .9rem; overflow-wrap: anywhere }
+@media(max-width: 600px) {
+  #checkout { width: 100% }
+  dialog { padding: 16px }
+}

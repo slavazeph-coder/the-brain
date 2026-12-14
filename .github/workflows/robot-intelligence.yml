@@ -45,6 +45,12 @@ jobs:
       - run: python -m pip install -r robotics/intelligence/requirements.txt ./sdk/python pytest==9.2.0 playwright==1.62.0
       - name: Test the installed SDK, native simulation, ledger and withheld scenes
         run: python -m pytest tests/intelligence -q
+      - name: Exercise the pinned OpenPI client on the local WebSocket transport
+        run: |
+          git clone --quiet --no-checkout --filter=blob:none https://github.com/Physical-Intelligence/openpi.git "$RUNNER_TEMP/openpi-source"
+          git -C "$RUNNER_TEMP/openpi-source" checkout --quiet 215abfb217dbac7d5f1273282331b9b1866c0479 -- packages/openpi-client
+          python -m pip install --no-deps --target "$RUNNER_TEMP/openpi-wire" websockets==15.0.1 msgpack==1.1.0 "$RUNNER_TEMP/openpi-source/packages/openpi-client"
+          PYTHONPATH="$RUNNER_TEMP/openpi-wire" BRAINSNN_REQUIRE_OPENPI_WIRE=1 python -m pytest -q tests/intelligence/test_openpi_check.py
       - name: Check saved receipts via the Grace MCP transport
         working-directory: brainsnn-r3f-app/mcp-server
         run: |

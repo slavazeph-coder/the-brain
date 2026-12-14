@@ -26,8 +26,8 @@ from robotics.intelligence.review import review
 
 
 @contextmanager
-def serve(db):
-    app = create_app(db, price_microusd=125)
+def serve(db, **options):
+    app = create_app(db, price_microusd=125, **options)
     app.mount('/platform', StaticFiles(directory=ROOT / 'brainsnn-r3f-app/public/platform'))
     with socket.socket() as endpoint:
         endpoint.bind(('127.0.0.1', 0))
@@ -150,6 +150,106 @@ def live(page, base, key, ledger, folder):
     assert key not in page.evaluate('JSON.stringify([localStorage,sessionStorage,location.href])')
 
 
+def account_flow(page, db, folder):
+    """Use real server routes. All external HTTP calls terminate at a test transport."""
+    import hmac
+    import time
+    from urllib.parse import parse_qs
+    import httpx
+    from robotics.intelligence.billing import Billing
+    from robotics.intelligence.signup import Signup
+
+    session = {}
+    email = 'robot@example.com'
+
+    def provider(request):
+        if request.url.host == 'project.supabase.co':
+            assert json.loads(request.content)['email'] == email
+            if request.url.path == '/auth/v1/otp':
+                return httpx.Response(200, json={})
+            assert request.url.path == '/auth/v1/verify'
+            if json.loads(request.content)['token'] != '018622':
+                return httpx.Response(403)
+            return httpx.Response(200, json={
+                'token_type': 'bearer', 'access_token': 'mock-access',
+                'user': {'id': 'da68d693-b5db-4cea-9a85-7aa526756118', 'email': email,
+                         'email_confirmed_at': '2026-10-10T12:00:00Z'}
+            })
+        assert request.url.host == 'api.stripe.com'
+        if request.url.path == '/v1/account':
+            return httpx.Response(200, json={'id': 'acct_pilot'})
+        assert request.url.path == '/v1/checkout/sessions'
+        form = parse_qs(request.content.decode())
+        assert form['line_items[0][price_data][unit_amount]'] == ['500']
+        session.update(id='cs_test_sample', object='checkout.session', livemode=False, mode='payment',
+                       currency='usd', amount_total=500, status='open',
+                       client_reference_id=form['client_reference_id'][0],
+                       url='https://checkout.stripe.com/c/pay/test')
+        return httpx.Response(200, json=session)
+
+    mock = httpx.MockTransport(provider)
+    signup = Signup('https://project.supabase.co', 'sb_publishable_'+'x'*32, 'z'*40, 125, mock)
+    billing = Billing('acct_pilot', 'sk_test_'+'a'*32, 'whsec_'+'b'*32, 500,
+                      'https://lab.example.com', False, mock)
+    with serve(db, signup=signup, billing=billing) as base:
+        page.goto(base+'/lab/')
+        expect(page.locator('#connect')).to_have_text('Connect API')
+        page.click('#connect')
+        page.click('#signup summary')
+        page.fill('#email', email)
+        page.click('#send-code')
+        page.fill('#otp','111111')
+        page.click('#verify-code')
+        expect(page.locator('#signup-error')).to_be_visible()
+        page.fill('#otp','018622')
+        page.click('#verify-code')
+        expect(page.locator('#issued')).to_be_visible()
+        key = page.input_value('#key')
+        assert key.startswith('bsnn_') and not page.input_value('#otp')
+        assert not page.input_value('#email')
+        page.click('#show-key')
+        expect(page.locator('#key')).to_have_attribute('type','text')
+        page.click('#login-button')
+        expect(page.locator('#checkout')).to_have_text('Test adding US$5.00 credit')
+        page.click('#run')
+        expect(page.locator('#source')).to_have_text('Local API · Auto')
+        page.click('#fleet')
+        expect(page.locator('#fleet-list')).to_contain_text('1 passed')
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        assert key not in json.dumps(verify_download(page, folder))
+        page.click('#checkout')
+        expect(page.locator('#pay')).to_have_attribute('href','https://checkout.stripe.com/c/pay/test')
+        expect(page.locator('#payment-note')).to_contain_text('Test checkout')
+        assert db.usage(key)['remaining_microusd'] == 0
+        paid = dict(session, status='complete', payment_status='paid', payment_intent='pi_demo')
+        payload = json.dumps(dict(id='evt_demo', object='event', type='checkout.session.completed',
+                                  livemode=False, data={'object': paid})).encode()
+        ts = str(int(time.time()))
+        sig = hmac.digest(billing.webhook_secret.encode(), ts.encode()+b'.'+payload, 'sha256').hex()
+        with httpx.Client(base_url=base, trust_env=False) as client:
+            for _ in range(2):
+                result = client.post('/v1/billing/webhook', content=payload, headers={
+                    'Stripe-Signature': f't={ts},v1={sig}', 'Content-Type': 'application/json'})
+                assert result.status_code == 200
+        page.click('#refresh')
+        expect(page.locator('#usage')).to_contain_text('$5.000125')
+        expect(page.locator('#pay')).to_be_hidden()
+        assert db.usage(key)['remaining_microusd'] == 5000000
+        db_tenant = db.authenticate(key)
+        with db._tx(True) as conn:
+            conn.execute('INSERT INTO billing_holds VALUES(?,?)',
+                         (db_tenant, 'pi_demo'))
+        page.click('#refresh')
+        expect(page.locator('#usage')).to_contain_text('paused for billing review')
+        expect(page.locator('#run')).to_be_disabled()
+        expect(page.locator('#checkout')).to_be_disabled()
+        page.click('#connect')
+        expect(page.locator('#fleet-view')).to_be_hidden()
+        assert not page.input_value('#key')
+        assert key not in page.evaluate('JSON.stringify([localStorage,sessionStorage,location.href])')
+        assert key not in page.content() and 'mock-access' not in page.content()
+
+
 def main():
     with TemporaryDirectory() as tmp, sync_playwright() as driver:
         folder = Path(tmp)
@@ -174,11 +274,16 @@ def main():
                     if width == 390:
                         live(page, base, key, db, folder)
                     page.close()
+            page = browser.new_page(viewport={'width': 390, 'height': 844})
+            page.set_default_timeout(8000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            account_flow(page, db, folder)
+            page.close()
             assert not errors, errors
         finally:
             browser.close()
             db.close()
-    print('Robot lab passed offline, site and local service checks.')
+    print('Robot lab passed offline, site, service, account and simulated checkout checks.')
 
 
 if __name__ == '__main__':

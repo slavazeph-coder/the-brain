@@ -13,7 +13,7 @@ BRAINSNN_API_KEY="$(python -m robotics.intelligence provision workshop --cap-mic
 python -m robotics.intelligence serve --price-microusd 1000
 ```
 
-This example sets a lifetime test budget of US$1.00 and assigns US$0.001 to each committed proposal. Both amounts default to zero. A free proposal still appears in usage. These figures are operator estimates. The software never collects payments or issues a tax invoice.
+This example sets a lifetime test budget of US$1.00 and assigns US$0.001 to each committed proposal. Both amounts default to zero. A free proposal still appears in usage. These figures are operator estimates. Default usage reports are estimates. They do not initiate a payment or issue a tax invoice. [Optional Stripe Checkout](intelligence-billing.md) can add prepaid credits when configured. A billing hold pauses new proposals, with `billing_review_required` in the usage response.
 
 Use `python -m robotics.intelligence rotate workshop` to replace the active credential, or `python -m robotics.intelligence revoke workshop` to disable it. Rotation can restore access after revocation. Keep the new credential private. These operations invalidate outstanding reservations and leave all settled usage and history intact. A request already sent to a remote provider may finish there.
 

@@ -12,12 +12,25 @@ LAB = PUBLIC / "platform" / "robot-lab"
 FONTS = PUBLIC / "brand" / "fonts"
 
 
+def _offline_only(text, start, end):
+    if (
+        text.count(start) != 1
+        or text.count(end) != 1
+        or text.index(start) > text.index(end)
+    ):
+        raise ValueError("Missing service boundaries in the Robot Lab assets")
+    return text.partition(start)[0] + text.partition(end)[2]
+
+
 def portable_html(records=None) -> str:
     def embed_font(match):
         data = (FONTS / match[1]).read_bytes()
         return f'url("data:font/woff2;base64,{b64encode(data).decode()}")'
 
     page = (LAB / "index.html").read_text(encoding="utf-8")
+    page = _offline_only(
+        page, "<!-- BEGIN ACCOUNT FORMS -->", "<!-- END ACCOUNT FORMS -->"
+    )
     for href, path in [
         ("./lab.css", LAB / "lab.css"),
         ("/brand/brand.css", PUBLIC / "brand" / "brand.css"),
@@ -37,6 +50,10 @@ def portable_html(records=None) -> str:
     scripts = []
     for filename in ("runs.js", "stage.js", "lab.js"):
         source = (LAB / filename).read_text(encoding="utf-8")
+        if filename == "lab.js":
+            source = _offline_only(
+                source, "// BEGIN SERVICE CONTROLS", "// END SERVICE CONTROLS"
+            )
         if filename == "runs.js" and records is not None:
             rows = [
                 json.dumps(row, allow_nan=False, separators=(",", ":"))
