@@ -35,6 +35,8 @@ def args():
     p.add_argument("--cloud", required=True); p.add_argument("--detections"); p.add_argument("--fov", type=float, default=60.0)
     p.add_argument("--names", help="object-names JSON from the worker's naming step: model suggestions for separated objects")
     p.add_argument("--out", required=True); p.add_argument("--min-cluster", type=int, default=12)
+    p.add_argument("--room-surfaces", action="store_true",
+                   help="Omit point display markers from the Blender mesh for photo projection")
     p.add_argument("--allow-unverified", action="store_true", help="compile non-multi-view clouds anyway (experiments only)")
     p.add_argument("--scene", help="Saved scene.json to edit; requires --edits and the exact original --cloud")
     p.add_argument("--edits", help="Source/revision-bound component-edits JSON; requires --scene and a fresh --out")
@@ -613,23 +615,32 @@ def add_unknown(scene):
 def component_metadata(scene):
     """Carry the same identity into GLB extras and Blender without using mutable labels as keys."""
     records = {o['name']: o for o in scene['objects'] if 'name' in o}
+    kinds = {name: 'floor' if name == 'floor_observed' else 'object' for name in records}
     for wall in scene['walls']:
         for part in wall_parts(wall, scene.get('openings', [])):
             records[part['name']] = part
+            kinds[part['name']] = 'wall'
     for door in door_parts(scene['walls'], scene.get('openings', [])):
         records[door['name']] = door
+        kinds[door['name']] = 'door'
     for name, record in records.items():
         ob = bpy.data.objects.get(name)
         if ob is not None:
+            if record.get('componentId'):
+                ob['componentKind'] = kinds[name]
+                if scene.get('cloudPointsSha256'):
+                    ob['cloudPointsSha256'] = scene['cloudPointsSha256']
             for key in ('componentId', 'hostComponentId', 'provenance', 'sourceProvenance',
                         'dimensionProvenance', 'supportPointsScope', 'label'):
                 if record.get(key) is not None:
                     ob[key] = record[key]
 
 
-def render_components(scene, pts):
+def render_components(scene, pts, *, room_surfaces=False):
     """Rebuild edited geometry from the canonical scene, keeping source points as evidence."""
-    reset(); add_points(pts)
+    reset()
+    if not room_surfaces:
+        add_points(pts)
     records = [(o, OBJECT_COLOURS[i % len(OBJECT_COLOURS)]) for i, o in enumerate(scene['objects']) if 'centre' in o]
     records += [(part, (.75,.75,.78,1)) for wall in scene['walls'] for part in wall_parts(wall, scene.get('openings', []))]
     records += [(door, (.42,.30,.18,1)) for door in door_parts(scene['walls'], scene.get('openings', []))]
@@ -685,7 +696,7 @@ def main():
         scene = apply_edits(saved, json.loads(edit_path.read_text()))
         if evidence is not None:
             scene['comparisonEvidence'] = evidence
-        out.mkdir(parents=True); render_components(scene, pts); write_scene(out, scene, pts)
+        out.mkdir(parents=True); render_components(scene, pts, room_surfaces=a.room_surfaces); write_scene(out, scene, pts)
         print('SCENE_EDIT_OK', scene['componentGraph']['revision'])
         return
     out.mkdir(parents=True, exist_ok=True)
@@ -702,7 +713,8 @@ def main():
                       "source": cloud.get("source"), "floor_y": floor_y, "objects": [], "walls": [], "unknown": []}
     if evidence is not None:
         scene['comparisonEvidence'] = evidence
-    add_points(pts)
+    if not a.room_surfaces:
+        add_points(pts)
     # Floor: the observed footprint (2–98% core), a thin slab at floor_y.
     _, rec = add_box("floor_observed", [ex[0], floor_y - 0.02, ez[0]], [ex[1], floor_y, ez[1]], "observed", "floor", (0.55, 0.45, 0.30, 1))
     scene["objects"].append(rec)

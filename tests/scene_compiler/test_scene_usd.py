@@ -232,6 +232,19 @@ scene = attach_component_ids(scene, points_sha256(cloud))
         self.assertFalse(component_fit['metricVerified'])
         artifacts = json.loads((out / 'manifest.json').read_text())['artifacts']
         self.assertIn({'name': 'component-fit.json', 'kind': 'evidence'}, artifacts)
+        self.assertIn({'name': 'room-input.json', 'kind': 'evidence'}, artifacts)
+        room_bytes = (out / 'room-input.json').read_bytes()
+        room = json.loads(room_bytes)
+        self.assertEqual(evidence['room_design']['sha256'], hashlib.sha256(room_bytes).hexdigest())
+        self.assertEqual(room['scene'], json.loads((out / 'scene.json').read_bytes()))
+        self.assertEqual(room['binding']['sceneSha256'], hashlib.sha256(room['sceneCanonical'].encode()).hexdigest())
+        self.assertEqual(room['binding']['sourceSha256'], graph['graph']['sourceSha256'])
+        from unittest.mock import patch
+        with patch.object(su, 'ARTIFACT_LIMIT', len(artifacts) - 1):
+            crowded, full = self.run_handoff(handoff('m'), fake=fake)
+        self.assertFalse(crowded['room_design']['written'])
+        self.assertFalse((full / 'room-input.json').exists())
+        self.assertEqual(json.loads((full / 'manifest.json').read_text())['artifacts'], artifacts[:-1])
         self.assertLessEqual(len(artifacts), 32)
         self.assertEqual({a['name'] for a in artifacts if a['kind'] == 'nav-map'},
                          {'nav2-map.pgm', 'nav2-map.yaml', 'nav2-map.json'})

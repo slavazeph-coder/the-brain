@@ -22,14 +22,19 @@ function canonical(x){if(Array.isArray(x))return '['+x.map(canonical).join(',')+
 function median(xs){if(!xs.length)return null;const a=[...xs].sort((x,y)=>x-y),i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;}
 function rms(xs){return xs.length?Math.sqrt(xs.reduce((s,x)=>s+x*x,0)/xs.length):null;}
 function sorted(x){return [...x].sort((a,b)=>a.id.localeCompare(b.id,'en'));}
-export function cameraModel(raw){
+export function cameraModel(raw){ return validateCamera(raw, false); }
+function validateCamera(raw, allowPending){
   keys(raw,['id','sourceSha256','width','height','fx','fy','cx','cy','centreM','cameraToWorldRotation','offsetS','lens']);
   const w=number(raw.width,16,8192),h=number(raw.height,16,8192);check(Number.isInteger(w)&&Number.isInteger(h),'Image dimensions must be integers.');
   check(raw.lens==='undistorted-pinhole','Undistorted pinhole frames only; no guessed lens correction.');
-  const rotation=raw.cameraToWorldRotation;check(Array.isArray(rotation)&&rotation.length===3,'Expected 3x3 rotation.');
-  const R=rotation.map(r=>vec(r,3,-1,1));
-  check(R.every((r,i)=>R.every((s,j)=>Math.abs(dot(r,s)-(i===j?1:0))<1e-5))&&Math.abs(dot(R[0],cross(R[1],R[2]))-1)<1e-5,'Camera rotation must be proper and orthonormal.');
-  return {id:id(raw.id),sourceSha256:hash(raw.sourceSha256),width:w,height:h,fx:number(raw.fx,1,100000),fy:number(raw.fy,1,100000),cx:number(raw.cx,0,w-1),cy:number(raw.cy,0,h-1),centreM:vec(raw.centreM,3),cameraToWorldRotation:R,offsetS:number(raw.offsetS,-30,30),lens:raw.lens};
+  const pending=allowPending && raw.centreM===null && raw.cameraToWorldRotation===null;
+  let R=null;
+  if(!pending){
+    const rotation=raw.cameraToWorldRotation;check(Array.isArray(rotation)&&rotation.length===3,'Expected 3x3 rotation.');
+    R=rotation.map(r=>vec(r,3,-1,1));
+    check(R.every((r,i)=>R.every((s,j)=>Math.abs(dot(r,s)-(i===j?1:0))<1e-5))&&Math.abs(dot(R[0],cross(R[1],R[2]))-1)<1e-5,'Camera rotation must be proper and orthonormal.');
+  }
+  return {id:id(raw.id),sourceSha256:hash(raw.sourceSha256),width:w,height:h,fx:number(raw.fx,1,100000),fy:number(raw.fy,1,100000),cx:number(raw.cx,0,w-1),cy:number(raw.cy,0,h-1),centreM:pending?null:vec(raw.centreM,3),cameraToWorldRotation:R,offsetS:number(raw.offsetS,-30,30),lens:raw.lens};
 }
 export function project(camera,point){
   const r=sub(point,camera.centreM),R=camera.cameraToWorldRotation;
@@ -78,7 +83,10 @@ function rowsFor(raw,cameras,time,tolerance){
     const camera=cameras.get(id(o.cameraId));check(camera&&!seen.has(camera.id),'Unknown or duplicate camera.');seen.add(camera.id);
     const t=number(o.videoTimeS,0,600);check(Math.abs(t-camera.offsetS-time)<=tolerance+1e-9,'Unsynchronized observation.');
     const sigmaPx=number(o.sigmaPx,.25,100);check(['fit','holdout'].includes(o.role),'Observation role required.');
-    const pixel=vec(o.pixel,2,0,8192);return {camera,pixel,sigmaPx,frameSha256:hash(o.frameSha256),role:o.role,videoTimeS:t,ray:pixelRay(camera,pixel)};
+    const pixel=vec(o.pixel,2,0,8192);
+    check(pixel[0]<camera.width&&pixel[1]<camera.height,'Pixel outside calibrated image.');
+    return {camera,pixel,sigmaPx,frameSha256:hash(o.frameSha256),role:o.role,videoTimeS:t,
+      ray:camera.centreM===null?null:pixelRay(camera,pixel)};
   }).sort((a,b)=>a.camera.id.localeCompare(b.camera.id,'en'));
 }
 /** Pairwise hypotheses, robust reprojection agreement and independent held-out checks.
@@ -116,10 +124,10 @@ export function triangulate(rows,{floorY=null,reprojectionGatePx=6}={}){
   const held=holdout.map(o=>{const error=residual(o,p);return {cameraId:o.camera.id,frameSha256:o.frameSha256,pixelError:Number.isFinite(error)?error:null,withinGate:Number.isFinite(error)&&error<=gate};});
   return {status:'reconstructed-hypothesis',reason:null,pointM:p,fitCameraIds:accepted.map(o=>o.camera.id),rejectedCameraIds:fit.filter(o=>!accepted.includes(o)).map(o=>o.camera.id),fitResiduals,holdout:held,medianFitPx:median(fitResiduals.map(x=>x.pixelError)),basis:floorY===null?'multi-ray-least-squares':'explicit-floor-assumption'};
 }
-export async function reconstruct(raw){
-  check(typeof raw==='string'&&encoder.encode(raw).length<=MAX_BYTES,'Input exceeds 8 MiB.');
-  const x=JSON.parse(raw);
-  keys(x,['schema','scope','authorization','roomSha256','frame','cameras','timeToleranceS','reprojectionGatePx','maxSpeedMps','frames'],['skeleton']);
+// Both fixed-rig replay and time-varying recovery enforce the same evidence contract.
+export {canonical, median, MAX_FRAMES, MAX_OBSERVATIONS, MAX_BYTES};
+export function evidenceRig(x, {allowPending=false}={}){
+  keys(x,['schema','scope','authorization','roomSha256','frame','cameras','timeToleranceS','reprojectionGatePx','maxSpeedMps'],['skeleton']);
   check(x.schema==='brainsnn.multiview-evidence.v1'&&x.frame==='right-handed-y-up-local-m','Explicit metric local frame required.');
   check(['equipment','calibration-target','consented-pose-study'].includes(x.scope),'Use non-personal equipment, calibration targets or consented pose study only.');
   keys(x.authorization,['localOnly','authorizedRecording','consentedParticipants','identityTracking']);
@@ -127,7 +135,7 @@ export async function reconstruct(raw){
   check(typeof x.authorization.consentedParticipants==='boolean'&&(x.scope!=='consented-pose-study'||x.authorization.consentedParticipants===true),'Consent declaration required for pose study.');
   const roomSha256=hash(x.roomSha256),tolerance=number(x.timeToleranceS,.001,.05),gate=number(x.reprojectionGatePx,1,30),speed=number(x.maxSpeedMps,.01,30);
   check(Array.isArray(x.cameras)&&x.cameras.length>=2&&x.cameras.length<=MAX_CAMERAS,'Use two to eight cameras.');
-  const cameras=new Map();for(const c of x.cameras){const cam=cameraModel(c);check(!cameras.has(cam.id),'Duplicate camera.');cameras.set(cam.id,cam);}
+  const cameras=new Map();for(const c of x.cameras){const cam=validateCamera(c,allowPending);check(!cameras.has(cam.id),'Duplicate camera.');cameras.set(cam.id,cam);}
   let skeleton=null;
   if(x.skeleton!==undefined){
     check(x.scope==='consented-pose-study','Landmark topology only for consented pose studies.');
@@ -135,30 +143,60 @@ export async function reconstruct(raw){
     const joints=x.skeleton.jointIds.map(id),set=new Set(joints);check(set.size===joints.length&&Array.isArray(x.skeleton.edges)&&x.skeleton.edges.length<=256,'Invalid skeleton topology.');
     const edges=x.skeleton.edges.map(e=>{check(Array.isArray(e)&&e.length===2&&set.has(e[0])&&set.has(e[1])&&e[0]!==e[1],'Invalid skeleton edge.');return [...e];});skeleton={jointIds:joints,edges};
   }
-  check(Array.isArray(x.frames)&&x.frames.length>=1&&x.frames.length<=MAX_FRAMES,'Frame budget exceeded.');
-  let last=-1,total=0;const previous=new Map(),out=[];
-  for(const f of x.frames){
-    keys(f,['timeS','points']);const t=number(f.timeS,0,300);check(t>last,'Frame times must increase.');last=t;
-    check(Array.isArray(f.points)&&f.points.length<=MAX_POINTS,'Point budget exceeded.');
-    const seen=new Set(),points=[];
-    for(const row of f.points){
-      keys(row,['id','observations'],['floorY']);const name=id(row.id);check(!seen.has(name)&&(!skeleton||skeleton.jointIds.includes(name)),'Duplicate or unknown landmark.');seen.add(name);
-      const observations=rowsFor(row.observations,cameras,t,tolerance);total+=observations.length;check(total<=MAX_OBSERVATIONS,'Observation budget exceeded.');
-      const result=triangulate(observations,{floorY:row.floorY===undefined?null:number(row.floorY,-100,100),reprojectionGatePx:gate});
-      const prior=previous.get(name);
-      if(result.pointM&&prior&&t-prior.t<=.5&&norm(sub(result.pointM,prior.p))/(t-prior.t)>speed){
-        points.push({id:name,status:'unknown',reason:'Speed continuity gate; no replacement position inferred.',pointM:null,rejectedCandidate:result});continue;
-      }
-      if(result.pointM)previous.set(name,{t,p:result.pointM});
-      points.push({id:name,...result});
+  return {roomSha256,tolerance,gate,speed,cameras,skeleton};
+}
+export function evidenceRows(f,{skeleton,cameras,tolerance},last){
+  keys(f,['timeS','points']);
+  const t=number(f.timeS,0,300);
+  check(t>last,'Frame times must increase.');
+  check(Array.isArray(f.points)&&f.points.length<=MAX_POINTS,'Point budget exceeded.');
+  const seen=new Set();
+  const points=f.points.map(row=>{
+    keys(row,['id','observations'],['floorY']);
+    const name=id(row.id);
+    check(!seen.has(name)&&(!skeleton||skeleton.jointIds.includes(name)),'Duplicate or unknown landmark.');
+    seen.add(name);
+    return {id:name,floorY:row.floorY===undefined?null:number(row.floorY,-100,100),
+      observations:rowsFor(row.observations,cameras,t,tolerance)};
+  });
+  return {timeS:t,points};
+}
+export function fuseFrame(frame,{gate,speed,skeleton},previous){
+  const t=frame.timeS,seen=new Set(),points=[];
+  for(const {id:name,observations,floorY} of frame.points){
+    seen.add(name);
+    const result=triangulate(observations,{floorY,reprojectionGatePx:gate});
+    const prior=previous.get(name);
+    if(result.pointM&&prior&&t-prior.t<=.5&&norm(sub(result.pointM,prior.p))/(t-prior.t)>speed){
+      points.push({id:name,status:'unknown',reason:'Speed continuity gate; no replacement position inferred.',pointM:null,rejectedCandidate:result});continue;
     }
-    if(skeleton)for(const name of skeleton.jointIds)if(!seen.has(name))points.push({id:name,status:'unknown',reason:'No landmark observation.',pointM:null});
-    out.push({timeS:t,points});
+    if(result.pointM)previous.set(name,{t,p:result.pointM});
+    points.push({id:name,...result});
   }
+  if(skeleton)for(const name of skeleton.jointIds)if(!seen.has(name))points.push({id:name,status:'unknown',reason:'No landmark observation.',pointM:null});
+  return {timeS:t,points};
+}
+export function evidenceMetrics(out,cameraCount,total){
   const points=out.flatMap(f=>f.points),known=points.filter(p=>p.pointM),fits=known.flatMap(p=>p.fitResiduals.map(v=>v.pixelError)),held=known.flatMap(p=>p.holdout);
-  const report={schema:'brainsnn.multiview-report.v1',sourceSha256:await digest(raw),roomSha256,scope:x.scope,authorization:x.authorization,frame:x.frame,cameras:sorted([...cameras.values()]),skeleton,frames:out,
-    coverage:{cameraCount:cameras.size,frames:out.length,observations:total,points:points.length,reconstructed:known.length,unknown:points.length-known.length},
+  return {
+    coverage:{cameraCount:cameraCount,frames:out.length,observations:total,points:points.length,reconstructed:known.length,unknown:points.length-known.length},
     metrics:{medianFitReprojectionPx:median(fits),rmsFitReprojectionPx:rms(fits),fitViewCount:fits.length,holdoutViewCount:held.length,holdoutWithinGate:held.filter(o=>o.withinGate).length,holdoutUnavailable:held.filter(o=>o.pixelError===null).length,medianHoldoutReprojectionPx:median(held.filter(o=>o.pixelError!==null).map(o=>o.pixelError))},
+  };
+}
+export async function reconstruct(raw){
+  check(typeof raw==='string'&&encoder.encode(raw).length<=MAX_BYTES,'Input exceeds 8 MiB.');
+  const {frames,...x}=JSON.parse(raw);
+  const rig=evidenceRig(x),{roomSha256,cameras,skeleton}=rig;
+  check(Array.isArray(frames)&&frames.length>=1&&frames.length<=MAX_FRAMES,'Frame budget exceeded.');
+  let last=-1,total=0;const previous=new Map(),out=[];
+  for(const f of frames){
+    const frame=evidenceRows(f,rig,last);last=frame.timeS;
+    total+=frame.points.reduce((n,row)=>n+row.observations.length,0);
+    check(total<=MAX_OBSERVATIONS,'Observation budget exceeded.');
+    out.push(fuseFrame(frame,rig,previous));
+  }
+  const report={schema:'brainsnn.multiview-report.v1',sourceSha256:await digest(raw),roomSha256,scope:x.scope,authorization:x.authorization,frame:x.frame,cameras:sorted([...cameras.values()]),skeleton,frames:out,
+    ...evidenceMetrics(out,cameras.size,total),
     limits:['Operator-declared correspondences, camera calibrations and consent are not independently authenticated.','Fit reprojection is not independent accuracy. Occlusion, metric ground truth and physical safety require separate checks.','Unknown points are not reconstructed or interpolated. No automatic detection, re-identification, live surveillance or hardware control.'],
     reviewRequired:true,physicalValidated:false,modelExecutionVerified:false,hardwareCommandsAllowed:false};
   return {...report,reportSha256:await digest(canonical(report))};

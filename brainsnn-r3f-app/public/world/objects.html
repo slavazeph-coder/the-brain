@@ -34,7 +34,7 @@
         <div class="badge" id="count"></div>
         <span id="amber" hidden>Amber · estimated volume</span>
         <div class="camera actions">
-          <button id="solo" aria-pressed="false">Isolate</button><button id="focus">Focus</button><button id="reset">Fit scene</button>
+          <button id="compare" aria-pressed="false" disabled>Before</button><button id="solo" aria-pressed="false">Isolate</button><button id="focus">Focus</button><button id="reset">Fit scene</button>
         </div>
         <div id="gesture">Select an object · Drag to orbit · Pinch to zoom</div>
       </section>
@@ -43,6 +43,34 @@
         <label><input type="checkbox" id="key"> Sun</label>
         <label><input type="checkbox" id="fill"> Lamp</label>
       </div>
+      <section class="panel finishes" id="finishes" aria-label="Room finishes">
+        <div class="line">
+          <h2>Room finishes</h2>
+          <div class="actions" id="targets">
+            <button id="select-wall">Wall</button><button id="select-floor">Floor</button>
+          </div>
+        </div>
+        <div class="line finish-target">
+          <span id="finish-target"></span>
+          <label id="face-wrap" class="compact">Side<select id="finish-face">
+            <option value="+z">Front · +Z</option><option value="-z">Back · −Z</option>
+          </select></label>
+        </div>
+        <div id="swatches" role="group" aria-label="Apply a finish"></div>
+        <div class="line finish-tools">
+          <span id="selected-finish"></span>
+          <label class="compact" id="repeat-wrap">Scale<select id="finish-repeat">
+            <option value="0.5">½×</option><option value="1">1×</option><option value="1.5">1½×</option><option value="2">2×</option>
+          </select></label>
+          <label class="compact" id="angle-wrap">Direction<select id="finish-angle">
+            <option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="135">135°</option>
+          </select></label>
+          <button id="strip-finish">Restore finish</button>
+        </div>
+        <p id="design-status" role="status"></p>
+        <label id="retain-wrap" hidden><input type="checkbox" id="retain-original"> Include the original in Save scene, including removed objects</label>
+      </section>
+      <section class="panel" id="room-design"></section>
       <section id="envelope-panel" class="panel" hidden>
         <div class="line"><h2>Missing coverage</h2><button id="envelope" aria-pressed="false">Show estimate</button></div>
         <p id="estimate">Amber shows where an object could fit its camera masks. The estimate stays outside saved geometry and trials.</p>
@@ -80,6 +108,10 @@
       <select id="pick" aria-label="Selected object"></select>
       <p id="dimensions"></p>
       <div class="actions"><button id="copy">Duplicate</button><button id="keep">Keep</button><button id="remove">Remove</button></div>
+      <div id="swap" class="actions">
+        <select id="catalogue" aria-label="Replacement furniture"></select><button id="replace">Replace</button>
+      </div>
+      <p id="swap-note" hidden>Catalogue model · check dimensions, loading and supports. Use Before to compare with the opened scene.</p>
       <section>
         <h3>Position in metres</h3>
         <div class="triple">
@@ -125,7 +157,7 @@
 <dialog id="open" aria-labelledby="open-title">
   <form id="open-form">
     <div class="line"><h2 id="open-title">Open a scene or scan</h2><button id="close" type="button">Cancel</button></div>
-    <p>Choose a saved scene, object or trial, a Y-up PLY or SPLAT, or a reviewed .brainobject. Files stay on this device. Saved trials run again from their inputs.</p>
+    <p>Choose a metric room, saved scene, object or trial, a Y-up PLY or SPLAT, or a reviewed .brainobject. Files stay on this device. Saved trials run again from their inputs.</p>
     <input id="file" type="file" aria-label="Scene or scan" accept=".json,.ply,.splat,.brainobject">
     <p id="incoming" hidden></p>
     <fieldset id="scan" hidden><legend>Scan estimates</legend><div class="pair">

@@ -13,13 +13,13 @@ import zipfile
 if __package__ in (None,''):
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 
-from robotics.world_worker import mesh_pipeline, mesh_views
+from robotics.world_worker import mesh_owners, mesh_pipeline, mesh_views
 from robotics.world_worker.registered_job_inputs import inputs
 
 ENGINE = 'registered-visual-mesh'
 
 
-def run(request,*,blender,depth_model=None):
+def run(request,*,blender,depth_model=None,room_surfaces=False):
     job,handoff,out = inputs(request)
     with tempfile.TemporaryDirectory(dir=out.parent,prefix='visual-mesh-') as temp:
         bundle = Path(temp)/'bundle'
@@ -27,7 +27,7 @@ def run(request,*,blender,depth_model=None):
         # are never enlarged. More expensive 4K bakes remain available locally.
         manifest = mesh_pipeline.build(bundle,job=job,handoff=handoff,count=16,image_edge=2048,
                                       texture_edge=1024,sensor_edge=128,formats=('obj',),
-                                      blender=blender,depth_model=depth_model,floorplan=True,
+                                      blender=blender,depth_model=depth_model,floorplan=True,room_surfaces=room_surfaces,
                                       surface_detail=depth_model is not None)
         mesh = bundle/'appearance/textured.glb'
         source_sha = manifest['visualGlbSha256']
@@ -42,6 +42,31 @@ def run(request,*,blender,depth_model=None):
                   'mesh-quality.json':bundle/'quality.json',
                   'floorplan-preview.json':bundle/'floorplan/floorplan-preview.json',
                   'floorplan-preview.png':bundle/'floorplan/floorplan-preview.png'}
+        appearance = json.loads(copies['appearance.json'].read_bytes())
+        owners = {}
+        if 'owners' in manifest or 'ownersSha256' in appearance:
+            path = bundle/'appearance/owners.json'
+            raw = mesh_views._bytes(path, mesh_owners.MAX_BYTES)
+            owners = json.loads(raw)
+            if (manifest.get('owners') != 'appearance/owners.json'
+                    or hashlib.sha256(raw).hexdigest() != manifest.get('ownersSha256')
+                    or manifest['ownersSha256'] != appearance.get('ownersSha256')
+                    or owners.get('schema') != mesh_owners.SCHEMA
+                    or owners.get('sourceGlbSha256') != appearance.get('inputGlb', {}).get('sha256')
+                    or owners.get('texturedGlbSha256') != source_sha
+                    or appearance.get('texturedGlbSha256') != source_sha):
+                raise ValueError('Triangle ownership differs from the visual bake.')
+            copies[path.name] = path
+        if 'roomInput' in manifest:
+            path = bundle/'capture/room-input.json'
+            raw = mesh_views._bytes(path, 16 * 1024**2)
+            room = json.loads(raw)
+            if (manifest['roomInput'] != 'capture/room-input.json'
+                    or hashlib.sha256(raw).hexdigest() != manifest.get('roomInputSha256')
+                    or room.get('schema') != 'brainsnn.room-input.v1'
+                    or ('cloudPointsSha256' in owners and owners['cloudPointsSha256'] != room['binding']['sourceSha256'])):
+                raise ValueError('Room input differs from the compiler export.')
+            copies[path.name] = path
         if depth_model is not None:
             directory = bundle/'registered-depth-fusion'
             points = directory/'observed-points.ply'
@@ -101,9 +126,10 @@ def main():
     p.add_argument('--input-manifest',type=Path,required=True)
     p.add_argument('--blender',required=True)
     p.add_argument('--depth-model',type=Path)
+    p.add_argument('--room-surfaces',action='store_true')
     args=p.parse_args()
     request=json.loads(mesh_views._bytes(args.input_manifest,65536))
-    print(json.dumps(run(request,blender=args.blender,depth_model=args.depth_model),indent=2))
+    print(json.dumps(run(request,blender=args.blender,depth_model=args.depth_model,room_surfaces=args.room_surfaces),indent=2))
 
 
 if __name__=='__main__':

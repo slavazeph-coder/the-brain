@@ -1,0 +1,320 @@
+{
+  "binding": {
+    "revision": 0,
+    "sceneSha256": "3ad19ac102abd0b5784af796867a0116d07364a428f03aff07afc5c410cba333",
+    "schema": "brainsnn.room-design.draft1",
+    "sourceSha256": "cb09b5704bda9f4d7a880a2d97e38fe97f15d0695ec633f6c165ca259a7875ea"
+  },
+  "scene": {
+    "certified": false,
+    "clearanceVerified": false,
+    "cloudPointsSha256": "cb09b5704bda9f4d7a880a2d97e38fe97f15d0695ec633f6c165ca259a7875ea",
+    "componentGraph": {
+      "certified": false,
+      "components": [
+        {
+          "componentId": "1e58a1e1-5f8b-59c8-afb0-4abe8cb7525b",
+          "index": 0,
+          "kind": "wall",
+          "sourceName": "wall_1"
+        },
+        {
+          "componentId": "d19c7157-17c9-504a-936d-e8000f8133b9",
+          "index": 1,
+          "kind": "wall",
+          "sourceName": "wall_2"
+        },
+        {
+          "componentId": "1d434085-46ad-506b-8016-479112425566",
+          "index": 0,
+          "kind": "object",
+          "sourceName": "floor_observed"
+        },
+        {
+          "componentId": "97aa25c0-b6e3-5531-93bf-af58724d1fcf",
+          "index": 1,
+          "kind": "object",
+          "sourceName": "object_1"
+        },
+        {
+          "componentId": "1ca44213-a0ce-598c-a63c-9306a0367bd7",
+          "index": 2,
+          "kind": "object",
+          "sourceName": "object_2"
+        }
+      ],
+      "contentSha256": "209f80b1e0cb83847b2ec7098d2b056b97d0d98b6ce5acf53fc24d5981b0f532",
+      "editHistory": [],
+      "evidenceStatus": "source-scene",
+      "invalidatedEvidence": [],
+      "metricVerified": false,
+      "namespaceBasis": "supplied-source-sha256",
+      "revision": 0,
+      "schema": "brainsnn.component-graph.v1",
+      "sourceSceneSha256": "4edab55e6a1f86f6367011e72169f7372c890e7cfac85304b70e380cc560810e",
+      "sourceSha256": "cb09b5704bda9f4d7a880a2d97e38fe97f15d0695ec633f6c165ca259a7875ea"
+    },
+    "floor_y": 0,
+    "metricVerified": false,
+    "metric_verified": false,
+    "objects": [
+      {
+        "centre": [
+          2.7,
+          -0.01,
+          2.1
+        ],
+        "componentId": "1d434085-46ad-506b-8016-479112425566",
+        "label": "floor",
+        "name": "floor_observed",
+        "provenance": "authored",
+        "size": [
+          5.4,
+          0.02,
+          4.2
+        ],
+        "yaw_degrees": 0
+      },
+      {
+        "centre": [
+          2.7,
+          0.43,
+          0.63
+        ],
+        "componentId": "97aa25c0-b6e3-5531-93bf-af58724d1fcf",
+        "kind": "separated",
+        "label": "Sofa",
+        "name": "object_1",
+        "provenance": "authored",
+        "size": [
+          2.68,
+          0.86,
+          0.9
+        ],
+        "yaw_degrees": 0
+      },
+      {
+        "centre": [
+          2.7,
+          0.21,
+          2.03
+        ],
+        "componentId": "1ca44213-a0ce-598c-a63c-9306a0367bd7",
+        "kind": "separated",
+        "label": "Table",
+        "name": "object_2",
+        "provenance": "authored",
+        "size": [
+          1.6,
+          0.42,
+          0.78
+        ],
+        "yaw_degrees": 0
+      }
+    ],
+    "physicalRobotValidated": false,
+    "schema": "brainsnn.scene.v1",
+    "source": "Authored demonstration room, no capture or physical measurements",
+    "units": "m",
+    "unknown": [
+      [
+        2.1,
+        1.71,
+        0.6
+      ],
+      [
+        2.7,
+        1.71,
+        0.6
+      ],
+      [
+        2.1,
+        2.31,
+        0.04
+      ],
+      [
+        2.14,
+        2.31,
+        0.04
+      ],
+      [
+        2.18,
+        2.31,
+        0.04
+      ],
+      [
+        2.22,
+        2.31,
+        0.04
+      ],
+      [
+        2.26,
+        2.31,
+        0.04
+      ],
+      [
+        2.3,
+        2.31,
+        0.04
+      ],
+      [
+        2.34,
+        2.31,
+        0.04
+      ],
+      [
+        2.38,
+        2.31,
+        0.04
+      ],
+      [
+        2.42,
+        2.31,
+        0.04
+      ],
+      [
+        2.46,
+        2.31,
+        0.04
+      ],
+      [
+        2.5,
+        2.31,
+        0.04
+      ],
+      [
+        2.54,
+        2.31,
+        0.04
+      ],
+      [
+        2.58,
+        2.31,
+        0.04
+      ],
+      [
+        2.62,
+        2.31,
+        0.04
+      ],
+      [
+        2.66,
+        2.31,
+        0.04
+      ],
+      [
+        2.7,
+        2.31,
+        0.04
+      ],
+      [
+        2.74,
+        2.31,
+        0.04
+      ],
+      [
+        2.78,
+        2.31,
+        0.04
+      ],
+      [
+        2.82,
+        2.31,
+        0.04
+      ],
+      [
+        2.86,
+        2.31,
+        0.04
+      ],
+      [
+        2.9,
+        2.31,
+        0.04
+      ],
+      [
+        2.94,
+        2.31,
+        0.04
+      ],
+      [
+        2.98,
+        2.31,
+        0.04
+      ],
+      [
+        3.02,
+        2.31,
+        0.04
+      ],
+      [
+        3.06,
+        2.31,
+        0.04
+      ],
+      [
+        3.1,
+        2.31,
+        0.04
+      ],
+      [
+        3.14,
+        2.31,
+        0.04
+      ],
+      [
+        3.18,
+        2.31,
+        0.04
+      ],
+      [
+        3.22,
+        2.31,
+        0.04
+      ],
+      [
+        3.26,
+        2.31,
+        0.04
+      ]
+    ],
+    "walls": [
+      {
+        "centre": [
+          2.7,
+          1.35,
+          -0.05
+        ],
+        "componentId": "1e58a1e1-5f8b-59c8-afb0-4abe8cb7525b",
+        "label": "Back wall",
+        "name": "wall_1",
+        "provenance": "authored",
+        "size": [
+          5.4,
+          2.7,
+          0.1
+        ],
+        "yaw_degrees": 0
+      },
+      {
+        "centre": [
+          -0.05,
+          1.35,
+          2.1
+        ],
+        "componentId": "d19c7157-17c9-504a-936d-e8000f8133b9",
+        "label": "Left wall",
+        "name": "wall_2",
+        "provenance": "authored",
+        "size": [
+          4.2,
+          2.7,
+          0.1
+        ],
+        "yaw_degrees": 90
+      }
+    ]
+  },
+  "sceneCanonical": "{\"certified\":false,\"clearanceVerified\":false,\"cloudPointsSha256\":\"cb09b5704bda9f4d7a880a2d97e38fe97f15d0695ec633f6c165ca259a7875ea\",\"componentGraph\":{\"certified\":false,\"components\":[{\"componentId\":\"1e58a1e1-5f8b-59c8-afb0-4abe8cb7525b\",\"index\":0,\"kind\":\"wall\",\"sourceName\":\"wall_1\"},{\"componentId\":\"d19c7157-17c9-504a-936d-e8000f8133b9\",\"index\":1,\"kind\":\"wall\",\"sourceName\":\"wall_2\"},{\"componentId\":\"1d434085-46ad-506b-8016-479112425566\",\"index\":0,\"kind\":\"object\",\"sourceName\":\"floor_observed\"},{\"componentId\":\"97aa25c0-b6e3-5531-93bf-af58724d1fcf\",\"index\":1,\"kind\":\"object\",\"sourceName\":\"object_1\"},{\"componentId\":\"1ca44213-a0ce-598c-a63c-9306a0367bd7\",\"index\":2,\"kind\":\"object\",\"sourceName\":\"object_2\"}],\"contentSha256\":\"209f80b1e0cb83847b2ec7098d2b056b97d0d98b6ce5acf53fc24d5981b0f532\",\"editHistory\":[],\"evidenceStatus\":\"source-scene\",\"invalidatedEvidence\":[],\"metricVerified\":false,\"namespaceBasis\":\"supplied-source-sha256\",\"revision\":0,\"schema\":\"brainsnn.component-graph.v1\",\"sourceSceneSha256\":\"4edab55e6a1f86f6367011e72169f7372c890e7cfac85304b70e380cc560810e\",\"sourceSha256\":\"cb09b5704bda9f4d7a880a2d97e38fe97f15d0695ec633f6c165ca259a7875ea\"},\"floor_y\":0,\"metricVerified\":false,\"metric_verified\":false,\"objects\":[{\"centre\":[2.7,-0.01,2.1],\"componentId\":\"1d434085-46ad-506b-8016-479112425566\",\"label\":\"floor\",\"name\":\"floor_observed\",\"provenance\":\"authored\",\"size\":[5.4,0.02,4.2],\"yaw_degrees\":0},{\"centre\":[2.7,0.43,0.63],\"componentId\":\"97aa25c0-b6e3-5531-93bf-af58724d1fcf\",\"kind\":\"separated\",\"label\":\"Sofa\",\"name\":\"object_1\",\"provenance\":\"authored\",\"size\":[2.68,0.86,0.9],\"yaw_degrees\":0},{\"centre\":[2.7,0.21,2.03],\"componentId\":\"1ca44213-a0ce-598c-a63c-9306a0367bd7\",\"kind\":\"separated\",\"label\":\"Table\",\"name\":\"object_2\",\"provenance\":\"authored\",\"size\":[1.6,0.42,0.78],\"yaw_degrees\":0}],\"physicalRobotValidated\":false,\"schema\":\"brainsnn.scene.v1\",\"source\":\"Authored demonstration room, no capture or physical measurements\",\"units\":\"m\",\"unknown\":[[2.1,1.71,0.6],[2.7,1.71,0.6],[2.1,2.31,0.04],[2.14,2.31,0.04],[2.18,2.31,0.04],[2.22,2.31,0.04],[2.26,2.31,0.04],[2.3,2.31,0.04],[2.34,2.31,0.04],[2.38,2.31,0.04],[2.42,2.31,0.04],[2.46,2.31,0.04],[2.5,2.31,0.04],[2.54,2.31,0.04],[2.58,2.31,0.04],[2.62,2.31,0.04],[2.66,2.31,0.04],[2.7,2.31,0.04],[2.74,2.31,0.04],[2.78,2.31,0.04],[2.82,2.31,0.04],[2.86,2.31,0.04],[2.9,2.31,0.04],[2.94,2.31,0.04],[2.98,2.31,0.04],[3.02,2.31,0.04],[3.06,2.31,0.04],[3.1,2.31,0.04],[3.14,2.31,0.04],[3.18,2.31,0.04],[3.22,2.31,0.04],[3.26,2.31,0.04]],\"walls\":[{\"centre\":[2.7,1.35,-0.05],\"componentId\":\"1e58a1e1-5f8b-59c8-afb0-4abe8cb7525b\",\"label\":\"Back wall\",\"name\":\"wall_1\",\"provenance\":\"authored\",\"size\":[5.4,2.7,0.1],\"yaw_degrees\":0},{\"centre\":[-0.05,1.35,2.1],\"componentId\":\"d19c7157-17c9-504a-936d-e8000f8133b9\",\"label\":\"Left wall\",\"name\":\"wall_2\",\"provenance\":\"authored\",\"size\":[4.2,2.7,0.1],\"yaw_degrees\":90}]}",
+  "schema": "brainsnn.room-input.v1"
+}

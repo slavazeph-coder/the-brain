@@ -39,7 +39,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v109-object-studio/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v110-room-recovery/,'Changes to precache need a new cache version');
   for (const asset of ['embodied-control.mjs','embodied-evidence.mjs','embodied-physics.mjs','embodied-worker.mjs','embodied-ui.mjs','embodied-site.mjs','embodied-tools.mjs','embodied.css','embodied-fixture.xml',
     'reconstruction-quality.mjs','slamer-frame-review.mjs','examples/depth-anything3/reconstruction.ply','examples/depth-anything3/reconstruction.json']) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
@@ -64,7 +64,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
     assert.ok(readFileSync(new URL(asset, root)).length > 0);
   }
-  for (const asset of ["multiview-lab.html","multiview-lab.css","multiview-lab.mjs","multiview-evidence.mjs","multiview-example.mjs","multiview-sync.mjs","multiview-sync-worker.mjs"]) {
+  for (const asset of ["object-finishes.mjs","room-design.mjs","room-baked.mjs","room-baked-ui.mjs","multiview-recovery.mjs","multiview-recovery-ui.mjs","multiview-lab.html","multiview-lab.css","multiview-lab.mjs","multiview-evidence.mjs","multiview-example.mjs","multiview-sync.mjs","multiview-sync-worker.mjs"]) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);
     assert.ok(readFileSync(new URL(asset,root)).length>0);
   }

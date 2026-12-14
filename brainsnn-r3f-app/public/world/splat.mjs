@@ -1,5 +1,6 @@
 import { MAX_FILE_BYTES, STRIDE, parseVisualAsset } from './visual-geometry.mjs';
 import { createVisualViewer } from './visual-viewer.mjs';
+import {mountBakedRoom} from './room-baked-ui.mjs';
 import { createMeshViewer } from './mesh-viewer.mjs';
 import { mountCameraTour } from './camera-tour-ui.mjs';
 import { mountObjectify } from './objectify-ui.mjs';
@@ -22,7 +23,23 @@ const scanFrames = mountSlamerFrameReview($('slamer-frame-review'));
 let displayFlipped = false;
 let baseAppearance = null, objectCount = 0, objectInteraction = false, variantEpoch = 0, stagedVariant = null, tourKey = null;
 const tour = mountCameraTour({ root: $('camera-tour'), getViewer: () => currentKind === 'mesh' ? meshViewer : viewer });
-function syncCaptureBlock(){tour.setPreviewBlocked(lampActive||materialActive,materialActive?'Return to original appearance before previewing or recording a source-bound camera path.':undefined);}
+let bakedActive = false;
+const baked = mountBakedRoom({
+  root:$('baked-room'), getViewer:() => meshViewer,
+  onActive(active) {
+    if (bakedActive === active) return;
+    bakedActive = active;
+    syncCaptureBlock();
+    $('flip').disabled = active;
+    $('surface-panel').hidden = active;
+    if (active) {
+      $('surface-mode').value = 'original';
+      meshViewer.surfaceMode('original');
+      appearance?.clear('Restore the original mesh to review source observations.');
+    } else if (meshAppearance) appearance?.setSource(meshAppearance);
+  },
+});
+function syncCaptureBlock(){tour.setPreviewBlocked(lampActive||materialActive||bakedActive,materialActive||bakedActive?'Return to original appearance before previewing or recording a source-bound camera path.':undefined);}
 function bindTour(source, transform = 'identity', placement = 'identity', translation = [0, 0, 0], origin = 'unknown') {
   const key = source ? JSON.stringify([source, transform, placement, translation, origin]) : null;
   if (key === tourKey) return;
@@ -162,6 +179,8 @@ async function sourceFor(file, buffer) {
   return { name: file.name, bytes: file.size, sha256: Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2, '0')).join('') };
 }
 function clearInspection() {
+  baked.setSource(null);
+  if (bakedActive) { bakedActive = false; syncCaptureBlock(); }
   sensorViews.setSource(null);
   surfaceReport=null; meshSource=null; meshAppearance=null; $('surface-mode').value='original'; $('stripe-frequency').value='18';
   $('surface-panel').hidden=true; $('surface-download').disabled=true;
@@ -203,7 +222,8 @@ async function openAsset(file, origin = 'unknown') {
       const source=await sourceFor(file,buffer);
       if (token !== epoch) return;
       meshSource=source; sensorViews.setSource(source);
-      meshAppearance={source,file,buffer,origin};appearance?.setSource(meshAppearance);
+      meshAppearance={source,file,buffer,origin,sourceTranslation:parsed.sourceTranslation};appearance?.setSource(meshAppearance);
+      baked.setSource(meshAppearance);
       bindTour(source, 'identity', 'bbox-min-origin', parsed.sourceTranslation, origin);
       $('surface-panel').hidden=false;
       loaded(true);
@@ -316,10 +336,11 @@ if (fixture !== null && viewer) void openBundledFixture(fixture);
 
 $('frame').onclick = () => { tour.cancel(); (currentKind === 'mesh' ? meshViewer : viewer)?.reset(); };
 $('flip').onclick = async () => {
+  if (bakedActive) return;
   if (objectCount) { status('Reset object edits before changing the display axis.'); return; }
   displayFlipped = !displayFlipped;
   appearance?.clear('The display orientation changed. Restore the original orientation and reopen the matching appearance input.');
-  if (currentKind === 'mesh') { tour.invalidate(displayFlipped ? 'flip-y-z' : 'identity'); meshViewer?.flip(); if(!displayFlipped&&meshAppearance)appearance?.setSource(meshAppearance);return; }
+  if (currentKind === 'mesh') { baked.setSource(displayFlipped ? null : meshAppearance); tour.invalidate(displayFlipped ? 'flip-y-z' : 'identity'); meshViewer?.flip(); if(!displayFlipped&&meshAppearance)appearance?.setSource(meshAppearance);return; }
   if (!baseAppearance) return;
   const token = ++epoch; variantEpoch++; stagedVariant = null; objectInteraction = false; bindTour(null); loaded(false);
   displayAppearance(displayedPoints(baseAppearance.parsed), baseAppearance.parsed.kind);
@@ -350,7 +371,7 @@ $('surface-download').onclick=()=>{
 };
 $('remove').onclick = () => { epoch++; portable.clear(); bindTour(null); clearAppearance(); viewer?.clear(); meshViewer?.clear(); clearInspection(); $('asset').value = ''; loaded(false); status('Asset cleared from this viewer.'); };
 window.addEventListener('brainsnn-workshop-suspend', () => { tour.suspend(); lamp?.cancelPlacement?.(); materials?.suspend(); appearance?.suspend(); });
-window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; sensorViews.setSource(null); scanFrames.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); appearance?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
+window.addEventListener('pagehide', () => { disposed = true; epoch++; variantEpoch++; baked.setSource(null); sensorViews.setSource(null); scanFrames.setSource(null); portable.destroy(); objectify.destroy(); lamp?.dispose(); materials?.dispose(); appearance?.dispose(); tour.destroy(); viewer?.destroy(); meshViewer?.destroy(); });
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 // The empty viewer offers the same practice room as the button above it.

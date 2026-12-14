@@ -678,12 +678,17 @@ jobs:
       - name: Geometric verification of revisits across a phone walkthrough
         run: python -m pytest -q tests/world/test_colmap_revisits.py
       - name: Scene compiler and scene-usd hand-off contracts (no Blender or COLMAP)
-        run: python -m unittest tests.scene_compiler.test_geometry tests.scene_compiler.test_scene_usd tests.scene_compiler.test_ifc_export
+        run: python -m unittest tests.scene_compiler.test_geometry tests.scene_compiler.test_scene_usd tests.scene_compiler.test_ifc_export tests.scene_compiler.test_room_design
       - name: Paired doorway, native IFC approach and controlled occupancy exports
         run: python -m pytest -q tests/world/test_doorway_trial.py tests/world/test_ifc_approach.py tests/world/test_doorway_route_controls.py
       - name: Build production app
         working-directory: brainsnn-r3f-app
         run: npm run build
+      - name: Object Studio finishes and browser to room compiler round trip
+        run: |
+          python tests/world/object_studio_browser_smoke.py
+          python tests/world/object_finishes_browser_smoke.py
+          python tests/world/room_design_browser_smoke.py
       - name: Shared trade coordination, reroute review and exchange files
         timeout-minutes: 4
         env:

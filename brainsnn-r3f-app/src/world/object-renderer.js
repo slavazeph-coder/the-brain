@@ -1,5 +1,7 @@
 /** Object Studio. The validated document is the single source for preview and GLB.
  * The work surface, lights, selection guides and trial poses never enter the export. */
+import { FINISHES } from '../../public/world/object-finishes.mjs';
+import { finishPixels, projectFinish } from './object-surface.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -39,54 +41,78 @@ function pose(mesh, object) {
   mesh.quaternion.fromArray(object.rotation).normalize();
 }
 
-function makeMesh(object) {
-  const geometry = makeGeometry(object);
-  // All colour is in the material and optional vertex samples. Primitive UVs
-  // would otherwise be unused attributes copied into every GLB.
+// Texture pixels are bounded by the fixed set of patterns. GPU resources belong
+// to each scene and are released when the user leaves it or edits a material.
+const pixels = new Map();
+function texture(pattern, cache) {
+  if (!pixels.has(pattern)) pixels.set(pattern,finishPixels(pattern));
+  if (!cache.has(pattern)) {
+    const map = new THREE.DataTexture(pixels.get(pattern),256,256);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = THREE.LinearFilter;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    map.needsUpdate = true;
+    cache.set(pattern,map);
+  }
+  return cache.get(pattern);
+}
+
+function makeMesh(object, textures) {
+  let geometry = makeGeometry(object);
   geometry.deleteAttribute('uv');
-  const material = new THREE.MeshStandardMaterial({
-    color: object.material.color,
-    roughness: object.material.roughness,
-    metalness: object.material.metalness,
-    vertexColors: !!geometry.getAttribute('color'),
-    // The scan converters emit exposed voxel faces. Interpolating normals
-    // across their corners would suggest rounded, contiguous surfaces.
-    flatShading: object.source.kind !== 'authored' && object.geometry.type === 'mesh',
+  const surface = object.material;
+  if (surface.finish) geometry = projectFinish(THREE, geometry, object);
+  const style = ({color,roughness,metalness}) => new THREE.MeshStandardMaterial({
+    color, roughness, metalness, vertexColors: !!geometry.getAttribute('color'),
+    flatShading: (object.source.kind !== 'authored' || !!object.assetId) && object.geometry.type === 'mesh',
     side: object.geometry.type === 'mesh' ? THREE.DoubleSide : THREE.FrontSide,
   });
-  const mesh = new THREE.Mesh(geometry, material);
+  const material = style(surface);
+  const pattern = FINISHES[surface.finish]?.pattern;
+  if (pattern) material.map = texture(pattern,textures);
+  const parts = surface.finish && geometry.groups.some(g => g.materialIndex === 1)
+    ? [material,style(surface.substrate ?? {color:'#d4d0c6',roughness:.88,metalness:0})] : material;
+  const mesh = new THREE.Mesh(geometry, parts);
   mesh.name = object.name;
   mesh.userData = {
     id: object.id, source: object.source, size: object.size, shape: object.geometry.type,
     physics: object.physics,
+    ...(object.assetId ? {assetId:object.assetId} : {}),
+    ...(surface.finish ? {surface} : {}),
   };
   pose(mesh, object);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
 
+const firstMaterial = mesh => Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
 function release(mesh) {
   mesh.geometry.dispose();
-  mesh.material.dispose();
+  if (Array.isArray(mesh.material)) mesh.material.forEach(m=>m.dispose());
+  else mesh.material.dispose();
 }
 
 /** One independently editable glTF node per object. Physics inputs are supplemental
  * metadata for review. They do not constitute a glTF physics extension. */
 export async function exportObjectGLB(scene) {
-  const output = new THREE.Scene();
+  const output = new THREE.Scene(), textures = new Map();
   output.name = scene.title;
   output.userData = { schema: scene.schema, units: scene.units, frame: scene.frame,
     lighting: scene.lighting, simulationOnly: true };
   try {
     for (const object of scene.objects) {
-      const mesh = makeMesh(object);
+      const mesh = makeMesh(object,textures);
       // glTF uses face normals when the NORMAL attribute is absent.
-      if (mesh.material.flatShading) mesh.geometry.deleteAttribute('normal');
+      if (firstMaterial(mesh).flatShading) mesh.geometry.deleteAttribute('normal');
       output.add(mesh);
     }
     return await new GLTFExporter().parseAsync(output, { binary: true, trs: true });
   } finally {
     output.children.forEach(release);
+    textures.forEach(map=>map.dispose());
   }
 }
 
@@ -138,6 +164,7 @@ export function createObjectRenderer(container, { onSelect = () => {} } = {}) {
   scene.add(key.target, rim.target, ...lamps, ground, grid, guide, objects);
   container.append(canvas);
 
+  const textures = new Map();
   const meshes = new Map(), center = new THREE.Vector3();
   let span = 1, selected = null, isolated = null, down = null, visible = true, frame = 0, disposed = false;
   let emitter = null;
@@ -184,15 +211,15 @@ export function createObjectRenderer(container, { onSelect = () => {} } = {}) {
     key.position.set(.68, .52 + day * .72, .55).normalize().multiplyScalar(span * 2).add(center);
     rim.position.set(-1, .75, -1).multiplyScalar(span).add(center);
     rim.intensity = lighting.fill ? .7 - day * .32 : 0;
-    emitter?.material.emissive.setScalar(0);
+    if (emitter) firstMaterial(emitter).emissive.setScalar(0);
     emitter = meshes.get(lighting.fillObject);
     if (emitter && lighting.fill) {
-      emitter.material.emissive.copy(emitter.material.color).multiplyScalar(1.7 - day);
+      firstMaterial(emitter).emissive.copy(firstMaterial(emitter).color).multiplyScalar(1.7 - day);
     }
     const power = emitter ? .05 + .18 * (1 - day) : .09 + .62 * (1 - day);
     lamps.forEach((lamp, i) => {
       lamp.color.set('#ffae68');
-      if (emitter) lamp.color.lerp(emitter.material.color, .4);
+      if (emitter) lamp.color.lerp(firstMaterial(emitter).color, .4);
       const weight = emitter ? 1 / lamps.length : Number(i === 0);
       lamp.intensity = lighting.fill ? power * span ** 2 * weight : 0;
     });
@@ -252,7 +279,7 @@ export function createObjectRenderer(container, { onSelect = () => {} } = {}) {
     objects.clear();
     meshes.clear();
     for (const object of document.objects) {
-      const mesh = makeMesh(object);
+      const mesh = makeMesh(object,textures);
       meshes.set(object.id, mesh);
       objects.add(mesh);
     }
@@ -408,6 +435,7 @@ export function createObjectRenderer(container, { onSelect = () => {} } = {}) {
       controls.dispose();
       objects.children.forEach(release);
       meshes.clear();
+      textures.forEach(map=>map.dispose());
       [ground, grid, guide].forEach(release);
       key.shadow.dispose();
       removeEnvironment();

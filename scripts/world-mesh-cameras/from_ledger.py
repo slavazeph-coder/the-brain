@@ -149,7 +149,7 @@ def choose_camera_indices(points, views, scale, count):
     return sorted(chosen)
 
 
-def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
+def build(job, handoff, output, *, count=32, edge=1024, blender='blender', room_surfaces=False):
     if type(count) is not int or type(edge) is not int or not 1 <= count <= 32 or not 2 <= edge <= 4096:
         raise ValueError('Select 1–32 views and a longest edge between 2 and 4096 pixels.')
     job = camera_frames._root(job)
@@ -225,14 +225,20 @@ def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
         target = work/'compiled'
         cmd = [blender,'--background','--factory-startup','--disable-autoexec','-t','1','--python-exit-code','1',
                '--python',str(ROOT/'robotics/scene_compiler/scene_compiler.py'),'--','--cloud',str(copy),'--out',str(target)]
+        if room_surfaces:
+            cmd.append('--room-surfaces')
         with (work/'blender.log').open('wb') as log:
             try:
                 subprocess.run(cmd,check=True,stdout=log,stderr=subprocess.STDOUT,timeout=600)
             except subprocess.CalledProcessError as exc:
                 raise ValueError('Scene compile failed: '+(work/'blender.log').read_text(errors='replace')[-1300:]) from exc
-        scene = json.loads((target/'scene.json').read_text())
+        scene_bytes = (target/'scene.json').read_bytes()
+        scene = json.loads(scene_bytes)
         if scene.get('cloudPointsSha256') != points_sha256(cloud):
             raise ValueError('Compiler scene differs from the verified handoff points.')
+        from robotics.scene_compiler.room_design import write_room_input
+        room_input = write_room_input(target/'scene.json', stage/'room-input.json',
+                                      expected_scene_sha=digest(scene_bytes))
         shutil.copyfile(target/'scene.glb',stage/'scene.glb')
         _, glb = mesh_views.load_mesh(stage/'scene.glb')
         glb_hash = glb['sha256']
@@ -246,6 +252,7 @@ def build(job, handoff, output, *, count=32, edge=1024, blender='blender'):
         write_json(stage/'views.json',manifest)
         mesh_views.load_views(stage/'views.json', glb_hash)
         write_json(stage/'source.json', dict(schema='brainsnn.mesh-camera-bridge.v1',
+                   roomInput=room_input, pointMarkersOmitted=room_surfaces,
                    sourceGlbSha256=glb_hash,handoffSha256=digest(raw),sourceCloudSha256=views[0]['source_cloud_sha256'],
                    viewsSha256=digest((stage/'views.json').read_bytes()),
                    ledgerSha256=ledger_hash, sources=record['sources'], metrology=scale_record,
@@ -265,9 +272,11 @@ def main():
     parser.add_argument('--count', type=int, default=32)
     parser.add_argument('--edge', type=int, default=1024)
     parser.add_argument('--blender', default='blender')
+    parser.add_argument('--room-surfaces', action='store_true', help='Omit point display markers from the GLB.')
     args = parser.parse_args()
     try:
-        build(args.job,args.handoff,args.out,count=args.count,edge=args.edge,blender=args.blender)
+        build(args.job,args.handoff,args.out,count=args.count,edge=args.edge,blender=args.blender,
+              room_surfaces=args.room_surfaces)
     except (ValueError, RuntimeError, OSError, object_names.NamingSkipped, subprocess.TimeoutExpired) as error:
         parser.exit(2,str(error)+'\n')
     print(args.out/'views.json')

@@ -52,10 +52,12 @@ def quality_report(appearance,target):
 
 def build(out, *, job=None, handoff=None, depth=None, poses=None,
           count=32, image_edge=4096, texture_edge=2048, sensor_edge=160,
-          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None, floorplan=False, cut_y=None, multi_scan=None, meshopt=False, surface_detail=False):
+          voxel=.04, formats=('obj',), coverage_target=.8, blender='blender', depth_model=None, floorplan=False, cut_y=None, multi_scan=None, meshopt=False, surface_detail=False, room_surfaces=False):
     native = job is not None and handoff is not None and depth is None and poses is None and multi_scan is None
     registered = depth is not None and poses is not None and job is None and handoff is None and multi_scan is None
     combined = multi_scan is not None and all(x is None for x in (job,handoff,depth,poses))
+    if room_surfaces and (not native or depth_model is not None):
+        raise ValueError('--room-surfaces requires the native component mesh without depth fusion.')
     if depth_model is not None and not native:
         raise ValueError('--depth-model is only for native camera-job inputs.')
     if native and surface_detail and depth_model is None:
@@ -75,7 +77,8 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
         detail_args = ['--surface-detail'] if surface_detail else []
         if native:
             run_script('scripts/world-mesh-cameras/from_ledger.py','--job',job,'--handoff',handoff,
-                       '--out',capture,'--count',count,'--edge',image_edge,'--blender',blender)
+                       '--out',capture,'--count',count,'--edge',image_edge,'--blender',blender,
+                       *(['--room-surfaces'] if room_surfaces else []))
             mesh,views = capture/'scene.glb',capture/'views.json'
             if depth_model is not None:
                 fused = stage/'registered-depth-fusion'
@@ -156,6 +159,15 @@ def build(out, *, job=None, handoff=None, depth=None, poses=None,
                     'meshoptDelivery':'delivery/meshopt-delivery.json' if meshopt else None,
                     'portableManifest':'portable/manifest.json' if formats else None,
                     'visualOnly':True,'metricVerified':False,'collisionValidated':False,'artifacts':artifacts}
+        if 'ownersSha256' in receipt:
+            if digest(appearance/'owners.json') != receipt['ownersSha256']:
+                raise ValueError('Triangle ownership changed during export.')
+            manifest.update(owners='appearance/owners.json', ownersSha256=receipt['ownersSha256'])
+        if native and capture_receipt.get('roomInput', {}).get('written'):
+            room_sha = capture_receipt['roomInput']['sha256']
+            if digest(capture/'room-input.json') != room_sha:
+                raise ValueError('Design room input changed during export.')
+            manifest.update(roomInput='capture/room-input.json', roomInputSha256=room_sha)
         if surface_detail:
             manifest['observedPointCloud'] = cloud.relative_to(stage).as_posix()
         (stage/'manifest.json').write_text(json.dumps(manifest,indent=2,allow_nan=False)+'\n')
@@ -176,6 +188,7 @@ def main():
     p.add_argument('--meshopt',action='store_true',help='Optional lossless delivery derivative; requires web app npm dependencies.')
     p.add_argument('--surface-detail',action='store_true',help='Refine TSDF resolution within measured sampling and resource bounds; include a source-indexed visual point cloud.')
     p.add_argument('--voxel',type=float,default=.04)
+    p.add_argument('--room-surfaces',action='store_true',help='Project onto native components without display markers.')
     p.add_argument('--floorplan',action='store_true',help='Export a geometric top-down preview with pixel-to-world mapping.')
     p.add_argument('--cut-y',type=float,help='Optional explicit mesh-frame Y cut height for the preview.')
     p.add_argument('--depth-model',type=Path,help='Pinned Depth Anything V2 Small ONNX; infer from exact registered photos.')

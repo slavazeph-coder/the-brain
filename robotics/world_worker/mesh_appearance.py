@@ -40,7 +40,17 @@ def photograph(views_path, frame):
             raise ValueError('Choose opaque photographs for appearance baking.')
         if image.getexif().get(274, 1) != 1:
             raise ValueError('Apply EXIF orientation and update the calibration before baking.')
-        return image.convert('RGB')
+        result = image.convert('RGB')
+        result.info.pop('excludeMask', None)  # Ignore image metadata using our internal key.
+    if 'excludeMask' in frame:
+        raw = read_asset(views_path, frame['excludeMask'], MAX_IMAGE_BYTES)
+        with Image.open(BytesIO(raw)) as mask:
+            if (mask.format != 'PNG' or mask.mode != 'L' or mask.size != result.size
+                    or mask.getexif().get(274, 1) != 1 or 'transparency' in mask.info
+                    or getattr(mask, 'n_frames', 1) != 1 or any(mask.histogram()[1:255])):
+                raise ValueError('Use a registered single-channel binary exclusion mask (0/255 PNG).')
+            result.info['excludeMask'] = mask.copy()
+    return result
 
 
 def registered_depth(views_path, frame):
@@ -144,9 +154,18 @@ def texture(image, pixels, faces, frame, raycaster, edge_limit, depth):
     lower = np.maximum(np.floor(pixels.min(axis=(0, 1))).astype(int) - 2, 0)
     upper = np.minimum(np.ceil(pixels.max(axis=(0, 1))).astype(int) + 3, image.size)
     crop = image.crop((*lower, *upper))
+    excluded = image.info.get('excludeMask')
+    if excluded is not None:
+        excluded = excluded.crop((*lower, *upper))
     original_size = np.array(crop.size)
     if max(crop.size) > edge_limit:
-        crop.thumbnail((edge_limit, edge_limit), Image.Resampling.LANCZOS)
+        if excluded is None:
+            crop.thumbnail((edge_limit, edge_limit), Image.Resampling.LANCZOS)
+        else:
+            # Sample RGB and mask at exactly the same pixel. Interpolating RGB
+            # first would bleed excluded foreground into neighbouring texels.
+            crop.thumbnail((edge_limit, edge_limit), Image.Resampling.NEAREST, reducing_gap=None)
+            excluded = excluded.resize(crop.size, Image.Resampling.NEAREST)
     scale = np.asarray(crop.size) / original_size
     raster_points = (pixels - lower + .5) * scale - .5
     coverage = Image.new('1', crop.size)
@@ -179,6 +198,8 @@ def texture(image, pixels, faces, frame, raycaster, edge_limit, depth):
                                                       & (np.abs(measured - z) <= np.maximum(.04, .025 * z)))
     supported = uncontested_faces(raster_points, faces, hit_ids)
     observed = np.isin(hit_ids, faces[supported]) & depth_valid
+    if excluded is not None:
+        observed &= np.asarray(excluded) == 0
     if observed.any():
         has_texel = np.unique(hit_ids[observed])
         supported &= np.isin(faces, has_texel)
@@ -223,7 +244,7 @@ def coverage_regions(triangles, areas, owner, candidates, maximum=20):
     return rows
 
 
-def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
+def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE, *, emitted=None):
     frames = [frame for frame in views['frames'] if 'rgb' in frame]
     if not 1 <= len(frames) <= MAX_CAMERAS:
         raise ValueError(f'Choose 1 to {MAX_CAMERAS} posed photographs for the appearance bake.')
@@ -285,7 +306,10 @@ def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
             roughnessFactor=1.0, doubleSided=True)
         scene.add_geometry(surface_part(triangles[accepted], material, uv[supported]),
                            geom_name=f'photo-{index}')
+        if emitted is not None:
+            emitted[f'photo-{index}'] = accepted
         receipts.append({'id': frame['id'], 'photoSha256': frame['rgb']['sha256'],
+                         **({'excludeMaskSha256': frame['excludeMask']['sha256']} if 'excludeMask' in frame else {}),
                          'triangles': len(accepted), 'textureSize': list(image.size),
                          'depthChecked': 'depth' in frame, 'visibleTexels': visible_texels})
     if not receipts:
@@ -294,6 +318,8 @@ def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
         neutral = trimesh.visual.material.PBRMaterial(name='Unobserved surface', baseColorFactor=[.35, .35, .35, 1],
                                                      metallicFactor=0.0, roughnessFactor=1.0, doubleSided=True)
         scene.add_geometry(surface_part(triangles[owner < 0], neutral), geom_name='no-photo-coverage')
+        if emitted is not None:
+            emitted['no-photo-coverage'] = np.flatnonzero(owner < 0)
     return trimesh.exchange.gltf.export_glb(scene), {
         'triangles': len(triangles), 'texturedTriangles': int((owner >= 0).sum()),
         'untexturedTriangles': int((owner < 0).sum()), 'triangleCoverage': float(np.mean(owner >= 0)),
@@ -312,20 +338,24 @@ def bake(mesh, views, views_path, edge_limit=MAX_TEXTURE_EDGE):
 def write_bundle(mesh_path, views_path, out, edge_limit):
     from tempfile import TemporaryDirectory
     from .mesh_views import load_mesh, load_views
+    from .mesh_owners import SourceFaces
     from robotics.scene_compiler.nav2_export import _publish_directory
 
     if out.exists() or out.is_symlink():
         raise FileExistsError('Choose a fresh output directory.')
-    triangles, source = load_mesh(mesh_path)
+    ownership = SourceFaces()
+    triangles, source = load_mesh(mesh_path, on_geometry=ownership.collect)
     views, views_sha = load_views(views_path, source['sha256'])
     if not len(triangles) or len(triangles) > MAX_FACES:
         raise ValueError('Choose a mesh with 1 to 200,000 triangles for appearance baking.')
     vertices = triangles.reshape(-1, 3)
     mesh = trimesh.Trimesh(vertices=vertices, faces=np.arange(len(vertices)).reshape(-1, 3), process=False)
-    glb, coverage = bake(mesh, views, views_path, edge_limit)
+    emitted = {}
+    glb, coverage = bake(mesh, views, views_path, edge_limit, emitted=emitted)
     if len(glb) > 50 * 1024**2:
         raise ValueError('The textured GLB exceeds 50 MiB. Choose a smaller texture edge or fewer photos.')
     glb_sha = sha(glb)
+    owners = ownership.bind(source['sha256'], triangles, glb, emitted)
     # Derived sensor views must bind the exact new GLB bytes. No photos are required
     # to raycast it, so avoid making relative photo paths resolve in a new directory.
     pose_keys = ('schema', 'poseSource', 'scaleBasis', 'coordinateFrame', 'cameraAxes', 'poseConvention', 'translationUnits')
@@ -333,10 +363,10 @@ def write_bundle(mesh_path, views_path, out, edge_limit):
     if 'syntheticFixture' in views:
         rebound['syntheticFixture'] = views['syntheticFixture']
     rebound['sourceGlbSha256'] = glb_sha
-    rebound['frames'] = [{key:value for key,value in frame.items() if key not in ('rgb','depth')} for frame in views['frames']]
+    rebound['frames'] = [{key:value for key,value in frame.items() if key not in ('rgb','depth','excludeMask')} for frame in views['frames']]
     rebound_bytes = (json.dumps(rebound, indent=2, allow_nan=False) + '\n').encode()
     receipt = {'schema': 'brainsnn.mesh-photo-bake.v1', 'inputGlb': source, 'inputViewsSha256': views_sha,
-               'texturedGlbSha256': glb_sha, 'meshCameraViewsSha256': sha(rebound_bytes),
+               'ownersSha256': sha(owners), 'texturedGlbSha256': glb_sha, 'meshCameraViewsSha256': sha(rebound_bytes),
                'scaleBasis': views['scaleBasis'], 'metricAccuracyValidated': False,
                'physicalRobotValidated': False, 'method': 'coverage-ranked multi-view selection and alternate-camera recovery with per-texel visibility masks',
                **coverage}
@@ -346,6 +376,7 @@ def write_bundle(mesh_path, views_path, out, edge_limit):
         stage = Path(tmp) / 'bundle'
         stage.mkdir()
         (stage / 'textured.glb').write_bytes(glb)
+        (stage / 'owners.json').write_bytes(owners)
         (stage / 'mesh-camera-views.json').write_bytes(rebound_bytes)
         (stage / 'appearance.json').write_text(json.dumps(receipt, indent=2, allow_nan=False) + '\n')
         _publish_directory(stage, out)

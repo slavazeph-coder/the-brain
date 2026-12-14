@@ -1,5 +1,6 @@
 /** The same bounded, metre-based document feeds the editor, physics and exporter.
  * No input can mark a scene as qualified or grant an action on a physical device. */
+import {finishMaterial, FURNITURE} from './object-finishes.mjs';
 const requireValue = (test, what) => {
   if (!test) throw new Error('Check ' + what + ' in the object scene.');
 };
@@ -56,13 +57,26 @@ export function validateScene(value) {
     const {color, roughness, metalness} = material ?? {};
     requireValue(typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) &&
       between(roughness, 0, 1) && between(metalness, 0, 1), 'material');
+    let surface = {color,roughness,metalness};
+    if (material.finish !== undefined) {
+      surface = {...finishMaterial(material.finish, material.face, material.scale, material.angle), ...surface};
+      if (material.substrate !== undefined) {
+        const base = material.substrate;
+        requireValue(typeof base?.color === 'string' && /^#[0-9a-f]{6}$/i.test(base.color) &&
+          between(base.roughness,0,1) && between(base.metalness,0,1), 'underlying material');
+        surface.substrate = {color:base.color, roughness:base.roughness, metalness:base.metalness};
+      }
+    }
+    const {assetId} = entry;
+    requireValue(assetId === undefined || (typeof assetId === 'string' && Object.hasOwn(FURNITURE, assetId) &&
+      size.every((v,i) => v === FURNITURE[assetId].size[i])), 'catalogue asset');
     const {fixed, mass, friction, restitution} = physics ?? {};
     requireValue(typeof fixed === 'boolean' && between(mass, 0.001, 50000) &&
       between(friction, 0, 1) && between(restitution, 0, 1), 'fixed state, mass or contact parameters');
     const {kind, sha256, ref} = source ?? {};
     requireValue(['authored', 'selection', 'capture', 'import'].includes(kind) && printable(ref, 160) &&
       (kind === 'authored' || typeof sha256 === 'string' && /^[a-f0-9]{64}$/.test(sha256)), 'source reference');
-    return {id, name, position, rotation, size, geometry, material: {color, roughness, metalness},
+    return {id, name, position, rotation, size, geometry, material: surface, ...(assetId ? {assetId} : {}),
       physics: {fixed, mass, friction, restitution}, source: kind === 'authored' ? {kind, ref} : {kind, ref, sha256}};
   });
   const lighting = {day, key, fill};
