@@ -105,6 +105,38 @@ def _reuse(prior, scene, req):
     return sample
 
 
+def _piper_route(scene, start, req: Piper, route):
+    """Choose the first reachable path in geometric order, before testing grip."""
+    from . import piper
+
+    first = piper.check([[*start, 0], *route["actions"]], req.base_m)
+    if req.model != "auto":
+        return {**route, "reach": first}
+
+    candidates = route["candidates"]
+    attempts = [{"policy": route["policy"], "reach": first}]
+    # Every strategy starts at the same point with the same solver initialization.
+    if not first["passed"] and first["failed_sample"] != 0:
+        alternatives = (
+            c for c in candidates if c["passed"] and c["policy"] != route["policy"]
+        )
+        for other in sorted(
+            alternatives,
+            key=lambda c: (c["duration_s"], c["distance_m"], -c["min_clearance_m"]),
+        ):
+            trial = planner.plan(scene, start, policy=other["policy"])
+            check = piper.check([[*start, 0], *trial["actions"]], req.base_m)
+            attempts.append({"policy": trial["policy"], "reach": check})
+            if check["passed"]:
+                return {
+                    **trial,
+                    "candidates": candidates,
+                    "reach": check,
+                    "reach_attempts": attempts,
+                }
+    return {**route, "reach": first, "reach_attempts": attempts}
+
+
 def _tabletop(scene, req: Tabletop, peer, prior):
     start = planner.validate_start(scene, req.start)
     markers = vision.check_overhead(req.frame, scene) if req.frame is not None else None
@@ -150,6 +182,8 @@ def _tabletop(scene, req: Tabletop, peer, prior):
             policy = learned.select(scene, start)
             spec["weights_sha256"] = learned.VERSION
         route = planner.plan(scene, start, policy=policy)
+    if isinstance(req, Piper) and route["actions"]:
+        route = _piper_route(scene, start, req, route)
     # These are separate checks. We do not infer arm dynamics from a tool path.
     sample = sample or grasp.simulate_grasp(req.controller, req.mass_kg, req.friction)
     return {
@@ -224,17 +258,10 @@ class Engine:
         else:
             result = _tabletop(scene, req, self.peer, prior)
             if isinstance(req, Piper):
-                from . import piper
-
                 result["base_m"] = req.base_m
-                if result["actions"]:
-                    screen = piper.check(
-                        [[*result["start"], 0], *result["actions"]], req.base_m
-                    )
-                    result["reach"] = screen
-                    if not screen["passed"]:
-                        result["passed"] = False
-                        result["reason"] = "position_ik_unresolved"
+                if "reach" in result and not result["reach"]["passed"]:
+                    result["passed"] = False
+                    result["reason"] = "position_ik_unresolved"
         req.check_clock()
         return {
             **result,

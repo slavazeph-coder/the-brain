@@ -111,6 +111,12 @@ class Brain:
     def models(self):
         return self._request("models")
 
+    def fleet(self, limit=50):
+        """Summarize recent plans and operator reports for current site revisions."""
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Fleet limit must be 1 to 100 plans")
+        return self._request(f"fleet?limit={limit}")
+
     def usage(self):
         return self._request("usage")
 
@@ -182,8 +188,16 @@ class Robot:
         self, receipt, *, status, source, notes="", idempotency_key=None, **fields
     ):
         self._check(receipt)
+        # The result digest alone does not bind it to a particular plan or site.
+        stored = self.get_plan(receipt["plan_id"])
+        for field in (
+            "plan_id", "site_id", "robot", "revision", "model",
+            "request_sha256", "result_sha256", "scene_sha256",
+        ):
+            if stored[field] != receipt.get(field):
+                raise ValueError("Receipt does not match the stored plan")
         return self._brain._request(
-            "plans/" + _id(receipt["plan_id"]) + "/outcomes",
+            "plans/" + _id(stored["plan_id"]) + "/outcomes",
             dict(fields, status=status, source=source, notes=notes),
             idempotency_key,
         )

@@ -298,6 +298,11 @@ def create_app(
     ):
         return ledger.outcome(key, plan_id, body.model_dump(), idem)
 
+    @app.get("/v1/fleet")
+    def fleet(limit: int = 50, key: str = Depends(auth)):
+        """Current revisions only. Latest report per source among each plan's last 16 reports."""
+        return ledger.fleet(key, limit)
+
     @app.get("/v1/usage")
     def usage(key: str = Depends(auth)):
         return ledger.usage(key)

@@ -12,6 +12,20 @@ python scripts/robot-lab-export.py --output output/BrainSNN-Robot-Lab.html
 
 Open the exported HTML. Choose a run, move the timeline and switch between 3D and top views. Compare the failed straight path with the selected detour. Save JSON preserves the original numbers for [offline Grace review](intelligence-review.md). The offline file plays existing outcomes. A private service can compute new ones.
 
+## Run a fresh trial
+
+After installing the dependencies below, run `python -m robotics.intelligence trial` from the repository root. It starts a temporary loopback service with an isolated account, plans the five sample transfers through the SDK and rechecks each proposal. It shuts the service down and prints a link to a new interactive recording in `output/robot-lab/trial-*/`. The same folder contains a fleet summary and a usage CSV. Each trial uses a new directory. No persistent key, payment details, private site or remote model is needed.
+
+To use the same disposable service from a Python program, call the SDK inside this context.
+
+```python
+from robotics.intelligence.trial import local_trial
+
+with local_trial() as brain:
+    print(brain.models())
+    print(brain.fleet())
+```
+
 ## Start a private lab
 
 From the repository root on Linux with Python 3.12, run the following commands. Provision once per tenant and store the printed key securely.
@@ -71,7 +85,7 @@ A tabletop caller can attach an upright RGB PNG or JPEG as `frame` bytes. Provid
 
 Frames require `captured_at_ms` from the acquisition clock in Unix milliseconds. The default maximum age is 3 seconds. `max_age_ms` accepts 1 to 30,000. Keep clocks synchronized. The service checks the declared time before inference and before persistence, including retries. A recorded result can be inspected later. Its old camera observation is never reused as proof of current visibility.
 
-When a site changes, save the reviewed replacement against its current revision. Older plans remain inspectable. An outdated revision cannot be used for a new proposal or recheck. `robot.history()` includes the recent attempts and reported outcomes at the site across profiles. `robot.record(plan, status="failed", source="field", notes="...")` records an operator statement. Attach an evidence SHA-256 when available. Neither receipt hashes nor an operator's report prove physical performance.
+When a site changes, save the reviewed replacement against its current revision. Older plans remain inspectable. An outdated revision cannot be used for a new proposal or recheck. `robot.history()` includes the recent attempts and reported outcomes at the site across profiles. `robot.record(plan, status="failed", source="field", notes="...")` records an operator statement. Attach an evidence SHA-256 when available. Neither receipt hashes nor an operator's report prove physical performance. Use `brain.fleet()` for a [bounded view across sites](intelligence-ledger.md). Its simulation counts stay separate from operator reports, and it flags truncated data and excluded revisions.
 
 ## API and model providers
 
@@ -87,6 +101,7 @@ When a site changes, save the reviewed replacement against its current revision.
 | GET /v1/plans/{plan_id} | Retrieve original result with current revision status |
 | POST /v1/plans/{plan_id}/simulate | Check the stored path using its result SHA-256. No peer call or new usage charge. Empty paths return the original refusal. |
 | POST /v1/plans/{plan_id}/outcomes | Append a reported result |
+| GET /v1/fleet | Compare recent proposals across current site revisions, grouped by site, profile and model |
 | GET /v1/usage or /v1/usage.csv | Read totals or paginated estimates |
 | POST /v1/policy | Optional stateless geometry service with its own operator secret |
 
@@ -94,7 +109,7 @@ When a site changes, save the reviewed replacement against its current revision.
 
 **OpenPI.** The Panda LIBERO adapter reuses [Arena's existing pinned policy client](../robotics/arena/docs/arena-runtime-protocol.md) and metadata verification. Install the pinned OpenPI client in the service environment only when using this adapter. Keep the GPU server separate. Set `ARENA_CHECKPOINT_REVISION`, `ARENA_OPENPI_REVISION`, `ARENA_POLICY_URL` and optional `ARENA_POLICY_API_KEY` per Arena configuration. Use `robot="panda-libero"` with `{"kind":"libero","episode":"trial-1"}` as the site record. Supply `model="pi05"`, a task, two already-processed 224 × 224 RGB images as `agentview` and `wrist`, eight state values in the Arena order, the capture timestamp and explicit `share_observation=True`. The adapter exposes five seven-value LIBERO rows with `requires_libero_rollout`. These are a separate action space. A successful response has no tabletop verdict. The adapter was contract-tested with a test double. Running the real model requires the checkpoint and compatible GPU.
 
-**Private pilot limits.** See [credential administration, estimated rates and data retention](intelligence-ledger.md). The default rate is zero. No payment processor runs. Each tenant has one operator-provisioned key for all its sites. There is no public registration. Before a hosted release, separately validate isolation, access roles, retention and deletion, backups, network limits, monitoring, provider authorizations and payment settlement. Production and field qualification remain separate from these checks.
+**Private pilot limits.** See [credential administration, estimated rates and data retention](intelligence-ledger.md). The default rate is zero. No payment processor runs. A persistent tenant has one operator-provisioned key for all its sites. There is no public registration. Before a hosted release, separately validate isolation, access roles, retention and deletion, backups, network limits, monitoring, provider authorizations and payment settlement. Production and field qualification remain separate from these checks.
 
 ## What was measured
 
@@ -104,7 +119,7 @@ When a site changes, save the reviewed replacement against its current revision.
 | 24 simulated grip stress cases | Fixed held 18, adaptive 17, original feedback and spiking controllers 4 each. |
 | Simulated PiPER workshop route | 57 of 57 positions met a 1 mm solver tolerance. |
 | Two authored doorway passes | One reviewable opening. Neither crossing was approved. |
-| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 168.99 ms median and 262.88 ms p95. Replanning with the verified original grip result took 8.57 ms median and 17.46 ms p95. |
+| [Local HTTP benchmark](qualification/intelligence/loopback.json) | In 50 paired warm requests on one x86-64 CPU host, full planning with grip simulation took 172.67 ms median and 278.37 ms p95. Replanning with the verified original grip result took 9.24 ms median and 13.60 ms p95. |
 
 The benchmark includes Python SDK serialization, localhost HTTP, validation, SQLite and result checks. It repeatedly uses one fixed scene and start position with new request IDs. It excludes camera processing, public network transit, GPU inference and hardware. It cannot establish a commercial latency advantage.
 

@@ -6,22 +6,16 @@ import argparse
 import hashlib
 import json
 import platform
-import socket
 from collections import Counter
 from math import ceil
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from threading import Event, Thread
 from time import perf_counter
 
 import mujoco
 import numpy
-import uvicorn
-from brainsnn import Brain
 
 from .examples import REQUEST, SCENE
-from .ledger import Ledger
-from .service import create_app
+from .trial import local_trial
 
 
 def timing(times):
@@ -110,6 +104,7 @@ def sample(brain, count):
                 "planner.py",
                 "ledger.py",
                 "benchmark.py",
+                "trial.py",
                 "contracts.py",
             }
         },
@@ -118,31 +113,8 @@ def sample(brain, count):
 
 
 def measure(count):
-    with TemporaryDirectory() as directory, socket.socket() as sock:
-        db = Ledger(Path(directory) / "benchmark.sqlite")
-        key = db.provision("benchmark", 0)
-        sock.bind(("127.0.0.1", 0))
-        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
-        config = uvicorn.Config(
-            create_app(db), access_log=False, proxy_headers=False, log_level="error"
-        )
-        server = uvicorn.Server(config)
-        thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
-        thread.start()
-        try:
-            for _ in range(500):
-                if server.started:
-                    break
-                if not thread.is_alive():
-                    break
-                Event().wait(0.01)
-            if not server.started:
-                raise RuntimeError("Local server could not start")
-            return sample(Brain(api_key=key, base_url=url), count)
-        finally:
-            server.should_exit = True
-            thread.join(timeout=10)
-            db.close()
+    with local_trial() as brain:
+        return sample(brain, count)
 
 
 def main():

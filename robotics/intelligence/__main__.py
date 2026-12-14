@@ -24,10 +24,19 @@ def main():
     cap.add_argument("tenant")
     cap.add_argument("--expected", type=int, required=True)
     cap.add_argument("--cap-microusd", type=int, required=True)
+    trial = subs.add_parser(
+        "trial", help="Run five simulations in a disposable local service"
+    )
+    trial.add_argument("--output", type=Path, default=Path("output/robot-lab"))
     serve = subs.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--price-microusd", type=int, default=0)
     args = parser.parse_args()
+    if args.cmd == "trial":
+        from .trial import run_trial
+
+        print(run_trial(args.output).resolve().as_uri())
+        return
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     db = Ledger(args.db)
     try:

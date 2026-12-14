@@ -412,6 +412,58 @@ class Ledger:
                                           'outcomes': [_outcome(report) for report in recent]})
             return {'site_id': site_id, 'revision': latest, 'plans': plans}
 
+    def fleet(self, key: str, limit: int = 50) -> dict:
+        """Recent settled proposals in one tenant snapshot. Never infer physical success."""
+        with self._tx() as db:
+            tenant = _account(db, key)['tenant']
+            limit = _int(limit, 1, 100)
+            rows = db.execute("""SELECT plan_id,site_id,revision,robot,model,result,result_sha256
+                                 FROM plans WHERE tenant=? ORDER BY sequence DESC LIMIT ?""",
+                              (tenant, limit + 1))
+            groups = {}
+            scanned = stale = size = 0
+            truncated = False
+            for row in rows:
+                size += len(row['result'].encode())
+                if scanned == limit or size > 8 * _MIB:
+                    truncated = True
+                    break
+                scanned += 1
+                if row['revision'] != _latest(db, tenant, row['site_id']):
+                    stale += 1
+                    continue
+                identity = {k: row[k] for k in ('site_id', 'revision', 'robot', 'model')}
+                group = groups.setdefault(tuple(identity.values()), {
+                    **identity, 'plans': 0, 'simulation': {'passed': 0, 'failed': 0, 'unchecked': 0},
+                    'operator_reported': {}, 'plans_with_truncated_reports': 0,
+                })
+                group['plans'] += 1
+                result = _read(row, 'result')
+                verdict = 'unchecked'
+                if result.get('simulation_checked') is True and type(result.get('passed')) is bool:
+                    verdict = 'passed' if result['passed'] else 'failed'
+                group['simulation'][verdict] += 1
+
+                reports = db.execute("""SELECT report,report_sha256 FROM outcomes
+                                        WHERE tenant=? AND plan_id=? ORDER BY sequence DESC LIMIT 17""",
+                                     (tenant, row['plan_id']))
+                seen = set()
+                for index, report_row in enumerate(reports):
+                    if index == 16:
+                        group['plans_with_truncated_reports'] += 1
+                        break
+                    report = _read(report_row, 'report')
+                    source, status = report.get('source'), report.get('status')
+                    if source not in ('simulation', 'field', 'operator') or source in seen:
+                        continue
+                    if status not in ('success', 'failed', 'inconclusive', 'intervened'):
+                        continue
+                    seen.add(source)
+                    counts = group['operator_reported'].setdefault(source, {})
+                    counts[status] = counts.get(status, 0) + 1
+            return {'scanned_plans': scanned, 'stale_excluded': stale, 'truncated': truncated,
+                    'groups': list(groups.values()), 'physical_validated': False}
+
     def usage(self, key: str) -> dict:
         with self._tx() as db:
             acc = _account(db, key)

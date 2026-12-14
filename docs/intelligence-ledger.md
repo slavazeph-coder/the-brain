@@ -28,6 +28,14 @@ For direct operator access, instantiate `Ledger(path)` against the same local fi
 - After a process interruption, a reservation expires automatically. An expired attempt cannot settle or cancel a replacement. The accounting guarantee covers the local ledger only. A retry may repeat external inference if a provider responded before a local interruption.
 - `GET /v1/usage` returns lifetime totals, active reservations and the top 100 model and robot labels by estimated spend, with truncation flags. `GET /v1/usage.csv?after=0&limit=1000` returns a page in settlement order. Continue with the last row's tenant-local sequence until only the header remains. One US dollar equals 1,000,000 micro-USD. Prices, caps and sequence cursors use nonnegative integers up to 2⁵³−1.
 
+## Compare recent plans across sites
+
+Use `brain.fleet()` or `GET /v1/fleet?limit=50` for one tenant snapshot. Each group describes a site, current revision, robot profile and requested model. A profile may represent many devices. The endpoint counts settled plans once, including a retried plan only once. It reads newest first, stopping at the requested limit (1–100, default 50) or 8 MiB of stored results. Check `truncated` for older plans outside the window. The window includes outdated plans in `scanned_plans`. They count towards `stale_excluded` and contribute nothing to the groups.
+
+- `simulation` counts the service's original pass or failure when it performed a check. A changed scene observation or a proposal awaiting a LIBERO rollout counts as `unchecked`.
+- `operator_reported` keeps the latest valid status per plan per declared source among its newest 16 reports. One plan may contribute to each of the simulation, operator and field categories. Never add the three as separate trials. Missing entries have no qualifying report within the window. Check `plans_with_truncated_reports` in each group for plans with more than 16 reports. A declared field success remains unverified.
+- `robot.record()` fetches the original plan before submitting a report. It checks the site, robot, revision, model and receipt digests. Reports can still be attached to an older revision and inspected in site history.
+
 ## Evidence and retention
 
 `GET /v1/sites/{site_id}/history` lists the latest 20 proposals by default, up to 100. Each entry includes the number of reports, the three most recent reports and whether its scene revision is current. Late reports are attached to the original proposal. A claimed field result remains operator-reported. It cannot verify physical execution. Historical plans are available through `GET /v1/plans/{plan_id}`.

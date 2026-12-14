@@ -54,3 +54,54 @@ def test_invalid_rows(bad):
 def test_invalid_base():
     with pytest.raises(ValueError):
         piper.check([[0, 0, 0, 0]], [0, math.inf, 0])
+
+
+def _study(base, model="auto", **options):
+    from robotics.intelligence.contracts import Piper
+    from robotics.intelligence.engine import Engine
+    from robotics.intelligence.examples import REQUEST, SCENE
+
+    request = Piper(**dict(REQUEST, robot="piper", base_m=base, model=model, **options))
+    return Engine().compute(SCENE, request)
+
+
+def test_auto_checks_alternate_reach_before_one_grasp(monkeypatch):
+    from robotics.intelligence import grasp
+
+    original = grasp.simulate_grasp
+    calls = []
+
+    def count(*args):
+        calls.append(args)
+        return original(*args)
+
+    monkeypatch.setattr(grasp, "simulate_grasp", count)
+    base = [.37, .34, 0]
+    chosen = _study(base)
+    assert len(calls) == 1
+    assert chosen["passed"] and chosen["policy"] == "lift"
+    assert chosen["reach"]["checked"] == 65
+    assert len(chosen["candidates"]) == 3
+    attempts = chosen["reach_attempts"]
+    assert [a["policy"] for a in attempts] == ["detour", "lift"]
+    assert attempts[0]["reach"]["failed_sample"] == 36
+    assert attempts[1]["reach"] == chosen["reach"]
+    assert chosen["actions"] == _study(base, "lift")["actions"]
+    detour = _study(base, "detour")
+    assert not detour["passed"] and detour["reason"] == "position_ik_unresolved"
+    assert detour["reach"] == attempts[0]["reach"] and "reach_attempts" not in detour
+    replay = _study(base, "replay", actions=chosen["actions"])
+    assert replay["passed"] and replay["actions_sha256"] == chosen["actions_sha256"]
+    failed = _study(base, controller="snn")
+    assert failed["policy"] == "lift" and failed["reach"]["passed"]
+    assert not failed["passed"] and failed["reason"] == "grasp_failed"
+
+
+def test_auto_preserves_original_failure_when_none_resolve():
+    result = _study([.4, .13, 0])
+    assert not result["passed"] and result["reason"] == "position_ik_unresolved"
+    assert result["policy"] == "detour" and result["reach"] == result["reach_attempts"][0]["reach"]
+    assert [a["reach"]["failed_sample"] for a in result["reach_attempts"]] == [28, 40]
+    bad_start = _study([1, 1, 1])
+    assert not bad_start["passed"] and len(bad_start["reach_attempts"]) == 1
+    assert bad_start["reach"]["failed_sample"] == 0
