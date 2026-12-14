@@ -33,3 +33,11 @@ python scripts/world-demo/benchmark/tum_desk_holdout.py desk-job desk-example rg
 ```
 
 The generator checks the SHA-256 of the original archive. To repeat model inference, run `robotics.world_worker.instance_mask_detector` with the pinned local weights and use one `--frame-id` for each of the four `role: fusion` entries in `views.json`.
+
+## Object Studio
+
+The [Object Studio](../../objects.html) desk options are additional adaptations of the same CC BY 4.0 sources, with the fifth image excluded from reconstruction. The two local paths have different inputs. Neither establishes complete object geometry or measured physics.
+
+- `objects.json` contains four individually editable meshes built from the supplied RGB-D cloud, four mask frames and the validated instance receipt.
+- `rgb-objects.json` contains three partial meshes produced with SLAMer v2 using only the four RGB images for reconstruction, supplied camera calibration, baseline and up direction, a 2.5 m crop and the pinned local Mask R-CNN detector. `rgb-report.json` records the run settings and source hashes. Original monitor and book labels have little visible support. The chair lacked sufficient evidence in this run.
+- `rgb-envelope.json` records the separate mask-intersection hypothesis for the RGB monitor in this specific scene. The estimated volume is excluded from physics and export. The other two mask pairs had insufficient angular separation.

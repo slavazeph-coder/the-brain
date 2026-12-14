@@ -25,3 +25,13 @@ Root release owns offline assets and combined CI. New modules:
 `operational-twin-physics.mjs` and `operational-twin-interactive-example.mjs`.
 Tests: `operational-physics.test.mjs`, `operational_native_qualification.py`,
 `operational_physics_browser_smoke.py`, plus prior operational twin regressions.
+
+## Object Studio — December 14
+
+See [Object Studio](../docs/world-object-studio.md) for the local photo/video,
+registered-mask and reviewed-scan routes to editable, source-linked meshes.
+The application entry is /world/objects.html. The standalone renderer and
+short-lived worker are built by scripts/build-object-studio.mjs in the app.
+Cannon trials and the two-link arm contact example are simulation only.
+The TUM desk RGB run had very low monitor coverage in a withheld view.
+Keep mask-based volume hypotheses out of mesh exports and collision data.

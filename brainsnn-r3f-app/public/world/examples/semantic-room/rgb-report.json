@@ -1,0 +1,125 @@
+{
+  "schema": "brainsnn.photo-objects.v1",
+  "captureSha256": "a4582a43f82cfe2d5f8dde328b638f01f9b3bcc293487349ac4d63d539199d7c",
+  "preparedFrames": 4,
+  "registeredFrames": 4,
+  "camerasSha256": "b91db42ff70962a03e26c37891d744527c12422431a0a5db42fe70760b9c086b",
+  "cloud": "dense.ply",
+  "cloudSha256": "b39fbf646b25317d458e57ef10316cfd0e1cd90db49f55f553fa9f92d6e5f6df",
+  "alignment": {
+    "anchor": 0,
+    "up": [
+      -0.009900865689173565,
+      -0.8520856732497378,
+      -0.5233086835713181
+    ],
+    "assumedUp": false,
+    "worldToUpright": [
+      [
+        0.9999509852280786,
+        -0.008436799334309806,
+        -0.005181462958242967,
+        0
+      ],
+      [
+        -0.009900865689173565,
+        -0.8520856732497378,
+        -0.5233086835713181,
+        0
+      ],
+      [
+        0,
+        0.5233343346843713,
+        -0.8521274400818615,
+        0
+      ]
+    ],
+    "baseline": [
+      0,
+      3,
+      0.5437664
+    ],
+    "metresPerUnit": 0.38842217244075433
+  },
+  "radius": 2.5,
+  "intrinsics": {
+    "basis": "operator-supplied-prepared-pixel-intrinsics",
+    "params": [
+      517.3,
+      516.5,
+      318.6,
+      255.3
+    ],
+    "model": "PINHOLE",
+    "pixelConvention": "integer-centres"
+  },
+  "outsideRadius": 778,
+  "uprightSha256": "277957f4dfda9876d082b644a34b318ac5bfffdb4102b2e26119f230585fdb87",
+  "decomposition": {
+    "defaults": "Fixed box contacts, mass, friction, restitution, roughness and metalness are unmeasured.",
+    "generator": "Torchvision Mask R-CNN COCO_V1 SHA256 bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0, score 0.75",
+    "instancesSha256": "38cae13ad63a63eb01fbf6e17a17e32743348929f712ae03de901202a2e0a30d",
+    "maskFileChecked": true,
+    "maskSha256": "ed559f0f45e95a2d53651e819a59c35497b8fd8587c404bf156cca0145756ff1",
+    "method": "local-detector",
+    "metricVerified": false,
+    "originalMaskSha256": null,
+    "physicalAccuracyValidated": false,
+    "source": {
+      "coordinateFrame": "right-handed-y-up",
+      "ledgerSha256": "f5cd0e08b8c57e3fec4a5420c06032caa48b19efd27883d38cf06673afda8221",
+      "pointCount": 15889,
+      "pointsSha256": "7eef1142d79563f86ba2dde6262231a0842a6b112a3382185195c9ba2c723081",
+      "sourceArtifactSha256": "b39fbf646b25317d458e57ef10316cfd0e1cd90db49f55f553fa9f92d6e5f6df",
+      "sourceSha256": "99cf3fb2e6e936563636cbea503d2cd28b37fdedc1408eeba25d70e5952e60e4",
+      "units": "m"
+    },
+    "surfaces": [
+      {
+        "cellSizeM": [
+          0.03058972829335493,
+          0.029069664716834264,
+          0.029851475233778967
+        ],
+        "id": "instance-ed3d9c622a6d6f0222ce7060",
+        "occupiedCells": 13,
+        "pointCount": 23
+      },
+      {
+        "cellSizeM": [
+          0.02974842740877647,
+          0.02956740533855488,
+          0.029961437856007547
+        ],
+        "id": "instance-9dbe20b15bfcf36efb78297a",
+        "occupiedCells": 991,
+        "pointCount": 8601
+      },
+      {
+        "cellSizeM": [
+          0.032134299117126786,
+          0.03196223851333885,
+          0.02964967944145902
+        ],
+        "id": "instance-0533b0d5b864bfdde07ff1c8",
+        "occupiedCells": 18,
+        "pointCount": 47
+      }
+    ],
+    "targetCellM": 0.03,
+    "translationM": [
+      0,
+      1.5735015905733065,
+      0
+    ],
+    "unassignedCount": 7218
+  },
+  "warnings": [
+    "Check labels, partial surfaces and ground height. Imported parts start fixed."
+  ],
+  "sceneSha256": "a86ad69704d0e3e33979b9c84ef54a7c826797b1d270094f58fc1317de562481",
+  "metricVerified": false,
+  "gravityVerified": false,
+  "segmentationVerified": false,
+  "physicalRobotValidated": false
+}
