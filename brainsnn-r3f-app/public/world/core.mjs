@@ -1,6 +1,14 @@
 /** Deterministic, bounded geometry planning. This module never executes a learned policy. */
-import '../arena/site-core.js';
-const siteCore=globalThis.BrainSNNSiteCore;
+// The same UMD asset publishes an API on the global in a browser or worker,
+// and through CommonJS's default export in the unpacked Node scenario runner.
+import * as siteModule from '../arena/site-core.js';
+const siteCore=siteModule.default ?? globalThis.BrainSNNSiteCore;
+
+export function floorSegmentClear(a, b, floor, radius) {
+  // The site helper allows a 1e-8 geometry tolerance. The runner treats
+  // contact with a polygon edge as blocked, so include that tolerance here.
+  return siteCore.segmentClear([a.x, a.z], [b.x, b.z], { floor, obstacles: [] }, radius + 2e-8);
+}
 export const SCHEMA = 'brainsnn.world.v1';
 // The requested start/goal cannot be reached on this grid, distinct from invalid planning inputs.
 export class RouteUnavailableError extends Error {}

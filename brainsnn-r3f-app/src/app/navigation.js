@@ -10,6 +10,7 @@ export const NAV_ITEMS = [
   { id: 'companies', label: 'For companies', mobileLabel: 'Companies', href: '/companies/', icon: Briefcase, description: 'One API for checked sites: what you get, the pilot, the sandbox, security and status.' },
 ];
 export const OVERFLOW_ITEMS = [
+  { id: 'missions', label: 'Robot missions', mobileLabel: 'Missions', href: '/world/play/index.html', icon: Bot, description: 'Run delivery missions, compare layouts and export a simulation for the robot SDK.' },
   { id: 'walk', label: 'Walk (phone app)', mobileLabel: 'Walk', href: '/world/?open=walk', icon: Footprints, description: 'Map a space with your phone: GPS track, tapped features, photos and video.' },
   { id: 'developers', label: 'Developer platform', mobileLabel: 'Developers', href: '/world/?open=developer-platform', icon: Code2, description: 'Developer platform: sandbox, API explorer, client review, keys and usage.' },
   { id: 'scan', label: 'Photo and video studio', mobileLabel: 'Scan', href: '/world/?open=photo-video-studio', icon: Camera, description: 'Preview your phone video or photos and prepare for reconstruction.' },

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06060a">
+<title>Robot missions | BrainSNN</title>
+<meta name="description" content="Play robot missions, test your floor, compare route changes and prepare a reviewed robot project.">
+<link rel="canonical" href="https://www.brainsnn.com/world/play/index.html">
+<link rel="icon" href="mark.svg">
+<link rel="preload" as="image" href="art/field/sector.webp">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="field.css">
+<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="/brand/brand.css">
+</head>
+<body>
+<main>
+ <canvas id="board" aria-label="Robot game. Select a star to visit it. Move objects by dragging them or with Tab and arrow keys." tabindex="0"></canvas>
+ <header>
+  <button class="brand" data-act="home" aria-label="BrainSNN projects"><img src="mark.svg" width="34" height="37" alt="">BrainSNN</button>
+  <nav id="nav" aria-label="Game modes"></nav>
+  <div id="tools"></div>
+ </header>
+ <div id="revision"></div>
+ <section id="mission" aria-label="Mission"></section>
+ <div id="palette" hidden></div>
+ <div id="camera"></div>
+ <button id="onboard" data-act="onboard" hidden>
+  <canvas id="feed" width="320" height="180"></canvas>
+  <span id="camTitle"></span>
+  <span id="camData"></span>
+ </button>
+ <section id="readout" hidden></section>
+ <div id="bottom">
+  <div id="bot"></div>
+  <div id="dock"></div>
+  <div id="numbers"></div>
+ </div>
+ <div id="tip"></div>
+ <div id="toast" role="status" hidden></div>
+ <div id="loading"><img src="mark.svg" width="42" alt="">Loading warehouse…</div>
+ <dialog id="modal" aria-labelledby="title"></dialog>
+ <input type="file" id="traceFile" accept=".json,application/json" hidden>
+ <input type="file" id="drawing" accept="image/png,image/jpeg,image/webp" hidden>
+ <input type="file" id="file" accept=".json,application/json" hidden>
+</main>
+<script type="module" src="app.mjs"></script>
+</body></html>

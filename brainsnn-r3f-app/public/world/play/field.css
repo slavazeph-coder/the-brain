@@ -1,0 +1,127 @@
+body:not(.arcade) .portrait img{width:105%;top:50%}
+nav{gap:clamp(4px,1.5vw,26px)}
+.setBtn{margin-top:14px;font-size:13px;gap:8px;color:#bdcfe2;background:#132237d9;padding:8px 13px;border:1px solid #31425a;border-radius:10px}
+.setBtn svg{color:#74e9fa;width:16px;height:16px}
+.setBtn.changed{color:var(--cyan);border-color:#418b98}
+.toolrow .setBtn{margin:0;font-size:0;gap:0;padding:10px}
+#readout{left:var(--side);top:calc(var(--top) + clamp(20px,4.2vh,64px) + 158px);right:auto;text-align:left;text-shadow:1px 1px 4px #051120}
+.build #readout{top:calc(var(--top) + 171px)}
+#onboard{position:absolute;display:block;top:calc(var(--top) + clamp(20px,3.7vh,60px));right:var(--side);width:clamp(196px,16.2vw,260px);background:#0d1828;overflow:hidden;border:1px solid #41556b;border-radius:15px;box-shadow:0 8px 23px #01050c66;isolation:isolate}
+#onboard:hover{border-color:#75eafa}
+#feed{width:100%;aspect-ratio:16/9;display:block}
+#feed.night{filter:brightness(.52) saturate(.64)}
+#camTitle,#camData{display:flex;align-items:center;gap:8px}
+#camTitle{font:600 13px Inter;padding:9px 12px;color:#e5f1fe;background:var(--panel);border-top:1px solid var(--edge)}
+#camTitle svg:first-child{color:var(--cyan)}
+#camTitle svg:last-child{margin-left:auto}
+#camData{position:absolute;left:0;top:0;right:0;background:linear-gradient(180deg,#040e1ad9,#0000);font:600 11px Inter;color:white;padding:10px 10px 20px;text-shadow:0 1px 2px #07101b}
+#camData .live{color:#78fcf7;letter-spacing:.8px}
+#camData .live:before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin:0 6px 2px 0}
+#camData em{font-style:normal;color:#ffbf50}
+.fp #board,.fp #palette,.fp #mission,.fp #camera,.fp #readout{display:none}
+.fp #onboard{position:absolute;inset:var(--top) 0 0;width:100%;height:calc(100% - var(--top));border:none;box-shadow:none;border-radius:0;display:flex;align-items:center;justify-content:center;background:#080f1b;padding-bottom:91px}
+.fp #feed{display:block;max-height:100%;aspect-ratio:16/9;object-fit:contain}
+.fp #camTitle,.fp #camData{position:absolute;top:18px;display:flex;background:#0b1729ed;border-radius:12px;border:1px solid #465d76;line-height:normal;padding:12px 16px;font-size:14px}
+.fp #camTitle{right:var(--side)}
+.fp #camData{left:var(--side);right:auto;gap:17px}
+.fp #camTitle>*{display:block}
+.fp #numbers,.fp #tip{background:#080f1fdf;padding:9px 13px;border-radius:13px}
+.fp #tip{bottom:7px}
+#conditions{gap:15px}
+#conditions input[type=range]{padding:6px 0;accent-color:var(--cyan);margin:0}
+#conditions .tick{display:flex;gap:11px;align-items:center;color:#e9f4ff}
+.tick input{margin:0;width:18px;height:18px;accent-color:var(--cyan)}
+#conditions select{background:#0a1626;color:white;border-radius:9px;border:1px solid #304969;padding:10px 12px}
+#loadLabel{font-size:16px;color:var(--ink)}
+#conditions .small,#conditions .actions{margin-top:0}
+.estimate{font-size:13px;color:var(--cyan)}
+dialog.api{width:min(656px,94vw)}
+.api .actions.export{justify-content:flex-start;margin:16px 0 12px;gap:9px}
+.api .export>*{padding:0 15px;height:43px;font-size:14px}
+.routeId{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:14px;flex-wrap:wrap}
+.routeId svg{color:var(--cyan)}
+.routeId span{margin-left:auto;color:#ffc86b}
+.api p,.api .small{font-size:14px}
+.api code{font-family:ui-monospace,monospace;color:#ddf9ff}
+.api .code{position:relative;margin-top:11px}
+.api .code .icon{position:absolute;right:5px;top:5px;width:34px;height:34px;color:#9de5fa}
+.api pre{margin:0;background:#080f1b;color:#c2f6fb;padding:14px 45px 14px 14px;border:1px solid #2b4056;border-radius:12px;font:13px/1.55 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.api .tabs{display:flex;gap:8px;margin:13px 0 5px}
+.api .tabs button{font-size:14px;padding:7px 13px;border-radius:10px}
+.api summary{cursor:pointer;font:700 18px Space;letter-spacing:-.3px}
+.api details{margin-top:20px}
+.api details p{margin-top:8px}
+.api .files{margin-top:15px;gap:2px;justify-content:flex-start}
+.api .files .link{padding:7px 10px}
+#testset{margin-top:21px}
+.case{display:grid;grid-template-columns:1.5fr 1fr .75fr .8fr;font-size:14px;color:#bccedf;padding:13px 0;border-bottom:1px solid #32435a;gap:5px}
+.case strong{color:var(--ink)}
+.case span:nth-child(n+3){text-align:right}
+.case.labels{font-size:12px;letter-spacing:1px;text-transform:uppercase}
+.case .good{color:#6feed0}
+@media(max-width:1120px){nav{gap:3px}nav button{gap:6px}.longnav{display:none}}
+@media(max-width:940px){
+ #readout{font-size:12px;top:calc(var(--top) + 145px)}
+ .setBtn{font-size:12px;padding:7px 10px;margin-top:9px}
+ nav button{padding-inline:6px}
+}
+@media(max-width:1000px),(max-height:710px){
+ #onboard{width:fit-content;top:calc(var(--top) + 19px)}
+ #camTitle{padding:10px}#feed,#camTitle svg:last-child,#camData{display:none}
+}
+@media(max-width:780px) and (min-height:536px){
+ #onboard{right:calc(var(--side) + 171px);top:calc(var(--top) + 32px)}
+ #camTitle span{display:none}
+}
+@media(max-width:710px) and (min-height:536px){
+ nav button>svg{display:none}
+ nav button{padding:0 6px;font-size:14px}
+ #onboard{right:calc(var(--side) + 51px);top:calc(var(--top) + 20px);border-radius:12px}
+ #mission{max-width:calc(100vw - 133px)}
+ .build #mission .toolrow{gap:5px}
+ .build #mission .setBtn{padding:8px}
+ .fp #onboard{padding-bottom:95px}
+ .fp #camTitle,.fp #camData{padding:11px 10px;font-size:12px;gap:8px}
+ .fp #camTitle svg:last-child,.fp #camTitle span{display:none}
+ .fp #numbers{bottom:124px;padding:7px}
+ .fp #tip{bottom:6px;padding:3px 7px}
+ .api .export>*{font-size:13px;padding:0 11px;gap:6px}
+ .api .code pre{font-size:12px;padding:11px 36px 11px 10px}
+ .api .tabs button{padding:6px 10px}
+ .case{font-size:12px}.case.labels{font-size:10px;letter-spacing:.3px}
+ .api .files .link{padding:6px}
+ .api .routeId{font-size:13px;gap:6px}
+}
+@media(max-height:710px) and (max-width:710px) and (min-height:536px){
+ .fp #numbers{bottom:105px}
+ .setBtn{margin-top:6px;padding-block:6px}
+}
+@media(max-width:390px){
+ .api .export>*{padding:0 9px}
+ .build #mission .sm{padding:0 6px}
+ nav button{padding-inline:4px;font-size:13px}
+}
+@media(max-height:535px){
+ #onboard{top:52px;right:65px}#camTitle span{display:none}
+ #readout{display:none}
+ .fp #onboard{padding-bottom:47px}
+ .fp #camTitle,.fp #camData{padding:8px 10px;top:6px;font-size:12px}
+ #mission .setBtn{font-size:11px;padding:5px 7px;margin-top:5px}
+ .build #mission .setBtn{font-size:0;margin:0}
+ #camera .glass:last-child{display:none}
+}
+@media(max-width:760px) and (max-height:535px){
+ nav button{font-size:12px;padding:0 4px}nav button>svg{display:none}
+ #tools .starcount{display:none}
+}
+@media(max-width:710px) and (min-height:536px){
+ body:not(.fp) #onboard{right:var(--side);top:calc(var(--top) + 116px);width:81px}
+ body:not(.fp) #onboard #camTitle{justify-content:center;gap:6px}
+ body:not(.fp) #onboard #camTitle svg:last-child{display:block;width:14px;margin-left:0}
+}
+#traceMap{width:100%;background:#091423;border-radius:12px;margin:14px 0}
+#scrub{accent-color:#ffc053;padding:12px 0;margin:7px 0 0}
+#sampleStats{margin-top:5px}
+.planLine{color:#6eeaff}.actualLine{color:#ffbc4d}
+.api p.quick{margin:16px 0 0;padding:12px 14px;border:1px solid #2b485c;background:#0d2736;border-radius:12px}
+.quick .link{padding:3px 0 3px 5px}

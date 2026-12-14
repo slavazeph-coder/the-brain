@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
+
 → [SLAMer v2](../docs/world-slamer-v2.md) runs first-party RGB tracking, stereo densification and withheld-view scoring in the existing comparison and doorway workflows. Native scale remains relative. The six-frame Freiburg3 replay shows how strongly depth depends on lens calibration.
 
 → [Embodied sensory control](world-embodied-control.md) — native MuJoCo/SoRoSim grasp loops, persistent LIF and feedback controllers, Cortical SDK simulator recording, site-frame binding and honest held-out qualification inside Touch Lab.

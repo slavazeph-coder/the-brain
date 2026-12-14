@@ -97,6 +97,7 @@ const HOME = {
   ],
   primaryLinks: [
     { path: '/world/game.html', label: 'Play the robot game' },
+    { path: '/world/play/index.html', label: 'Run robot missions' },
     { path: '/world/game.html?practice=make-room', label: 'Drop a box in the planner' },
     { path: '/world/?open=add-photos-or-a-walkthrough', label: 'Try your own space' },
     { path: '/companies/', label: 'For companies' },

@@ -84,6 +84,14 @@ function showStars(count, pop = false) {
 }
 function stopAnimation() { cancelAnimationFrame(frame); frame = 0; }
 
+// Only authored games carry moves, using the existing bounded challenge format.
+// The fragment stays in the browser. A plain link is enough for non-game pages.
+function updateRoomLink() {
+  const link = $('play-room');
+  if (!link) return;
+  link.href = '/world/play/index.html' + (level.unscored ? '' : '#room=' + encodeChallenge(level, world, 0));
+  link.textContent = level.unscored ? 'Play robot missions' : 'Try this room in robot missions';
+}
 function showLevel(i, { moves = {}, quiet = false } = {}) {
   stopAnimation(); drop();
   index = i; level = LEVELS[i]; last = null;
@@ -112,6 +120,7 @@ function showLevel(i, { moves = {}, quiet = false } = {}) {
     $('hint').textContent = level.movable.length ? 'Choose an object or tap it in the room.' : 'Press Go.';
     $('next').hidden = practice || !((progress.stars[level.id] || 0) > 0 && i < LEVELS.length - 1);
   }
+  updateRoomLink();
   renderObjectChoices();
   renderLevels();
   if (!practice && challenge?.level.id !== level.id) history.replaceState(null, '', `#level=${level.id}`);
@@ -294,6 +303,7 @@ function nudge(dx, dz) {
     return false;
   }
   world = outcome.world; last = null;
+  updateRoomLink();
   renderer.setWorld(world); renderer.setResult(null); renderer.setSelected(picked);
   $('result').replaceChildren(el('p', { class: 'game-note', text: 'The room changed. Press Go to try it.' }));
   return true;

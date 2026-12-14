@@ -115,6 +115,41 @@ async function openProjectReview(key=''){
 $('project-review-close').addEventListener('click',()=>$('project-review-dialog').close());
 $('project-review-dialog').addEventListener('close',()=>{projectReviewLoadAbort?.abort();projectReviewLoadAbort=null;projectReview.cancel();});
 $('scene-project-review').addEventListener('click',()=>void openProjectReview(sceneContext?.jobKey));
+// Deliver a bounded planning copy to the exact game tab. Keep the original
+// walkthrough, the worker credentials and any unsaved edits in this window.
+let playHandoff=null;
+function playThisMap(){
+  if(!world||['street','capture'].includes(robotSetupState().origin)||sceneWorkspace.isOpen()||(sources.length&&untouchedSample(world))){
+    status('Open a planning map first. For a phone capture, propose a map and review the scale and obstacles.',true);return;
+  }
+  const issue=planningGate(world);
+  if(issue){status(issue,true);return;}
+  const {width,depth,margin,speed}=robot, goal=result?.goal;
+  const snapshot={schema:'brainsnn.workspace-snapshot.v1',motionAuthorized:false,world:normalizeWorld(world),
+    robot:{id:robotCapability?.id||robotId,width,depth,margin,speed},goal:goal?{x:goal.x,z:goal.z}:null};
+  const content=JSON.stringify(snapshot);
+  if(new TextEncoder().encode(content).length>512*1024){status('This map exceeds 512 KiB. Split it into smaller areas before playing.',true);return;}
+  const nonce=crypto.randomUUID(),target=window.open('/world/play/index.html#builder='+nonce,'_blank');
+  if(!target){status('Allow a new tab for the game or use Save map to project.',true);return;}
+  playHandoff?.();
+  let sent=false;
+  const timeout=setTimeout(()=>{cleanup();status('The game did not receive this map. Choose Play this map to try again.',true);},60000);
+  function cleanup(){window.removeEventListener('message',receive);clearTimeout(timeout);playHandoff=null;}
+  function receive({origin,source,data}){
+    if(origin!==location.origin||source!==target||data?.nonce!==nonce)return;
+    if(!sent&&data.type==='brainsnn-play-ready'){
+      sent=true;target.postMessage({type:'brainsnn-play-map',nonce,content},location.origin);
+    }else if(sent&&data.type==='brainsnn-play-result'){
+      cleanup();
+      if(data.ok===true)status('Map copied to the simulator. Confirm the destination in Route review.');
+      else status('The game could not read the map. Check your map and robot dimensions.',true);
+    }
+  }
+  window.addEventListener('message',receive);playHandoff=cleanup;
+  status('Opening a simulation copy of this map. Your original stays here.');
+}
+$('play-this-map')?.addEventListener('click',playThisMap);
+window.addEventListener('pagehide',()=>playHandoff?.());
 // A deliberate same-origin handoff copies one bounded map snapshot, never the
 // worker credential or original capture media. The Projects page asks the user
 // to select a workspace and explicitly retain these bytes before any upload.
