@@ -3,7 +3,10 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const reviewer = fileURLToPath(new URL('../../robotics/intelligence/review.py', import.meta.url));
+// Railway's app-only build cannot access the repository's sibling robotics tree.
+// The portable reviewer is generated from those sources and checked byte for byte.
+const reviewer = fileURLToPath(new URL('./robot-review.pyz', import.meta.url));
+const nativeReviewer = fileURLToPath(new URL('../../robotics/intelligence/review.py', import.meta.url));
 const limit = 512 * 1024;
 let reviewing = false;
 
@@ -14,7 +17,7 @@ export async function reviewRobotRecord({ recordJson, recomputeNative = false })
   try {
     // No shell, caller-provided arguments, file paths, service credentials or network peers.
     // Isolated Python ignores user site packages. Native replay requires a virtual environment.
-    const args = recomputeNative ? ['-IB', reviewer, '--native'] : ['-ISB', reviewer];
+    const args = recomputeNative ? ['-IB', nativeReviewer, '--native'] : ['-ISB', reviewer];
     const text = await new Promise((resolve, reject) => {
       const child = execFile('python3', args, {
         timeout: 15_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024,

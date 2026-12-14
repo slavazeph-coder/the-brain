@@ -48,3 +48,19 @@ For a local export, the equivalent command from the repository root reads stdin.
 ```bash
 python -m robotics.intelligence.review --native < brainsnn-tabletop.json
 ```
+
+## App-only builds
+
+The Railway app build includes Python 3 and a standard-library zip application for
+ordinary route review. It can reproduce route decisions and check the recorded
+grip summary. Native grasp replay requires the full checkout and its physics
+environment. Asking for native replay never falls back to the portable reviewer.
+
+After changing a packaged Python source or the learned weights, rebuild the
+archive from the repository root. The parity test checks every file and verifies
+the five recordings from a directory outside the checkout.
+
+```bash
+python brainsnn-r3f-app/mcp-server/package_reviewer.py
+python -m pytest -q tests/intelligence/test_review.py
+```
