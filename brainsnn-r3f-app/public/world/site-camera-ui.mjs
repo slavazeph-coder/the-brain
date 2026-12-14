@@ -25,6 +25,7 @@ export function mountSiteCamera({host, baseline, download, isCurrent, onDraft, o
   root.open = cameraMode;
   root.innerHTML = `<summary>Review a delivery bay</summary>
     <p>Check a fixed camera frame against a work area before deciding whether to hold a delivery.</p>
+    <p><a href="/world/?open=dock-replay" target="_blank" rel="noopener">Track forklifts and pallets in 3D</a> using a calibrated camera and a local clip.</p>
     <div class="ws-files"><label>Camera observations JSON<input type="file" data-sc-file="bundle" accept=".json,application/json"></label>
       <button type="button" data-sc-action="example">Open authored bay example</button></div>
     <div data-sc-processing></div>

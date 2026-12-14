@@ -32,6 +32,7 @@ export const siteTools = [
   tool('shelf-inventory', 'robot', 'Find a product on a shelf', 'Review a frame from a store walk, locate its SKU and plan a simulated aisle visit.', '/world/shelf-inventory.html', 'Has an example'),
   tool('industrial-planning', 'robot', 'Plan a factory layout', 'Compare material flow, capacity, relocation and independently evaluated factory alternatives.', '/world/industrial-planning.html', 'Authored example'),
   tool('operations-simulator', 'robot', 'Configure and simulate an operation', 'Change racks, shuttles and lifts, replay work and compare throughput, queues and equipment cost.', '/world/industrial-planning.html?mode=operations', 'Authored example'),
+  tool('dock-replay', 'robot', 'Replay a loading dock', 'Fit forklifts and pallets to a fixed camera, inspect their movement in 3D and measure time in each bay.', '/world/industrial-planning.html?mode=dock', 'Local video · authored example'),
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
   tool('robot-test-pricing', 'robot', 'Robot test pricing', 'See what 10 to 100,000 test episodes cost and how the runtime price is built.', '/arena/index.html#campaigns', 'On this device'),

@@ -37,3 +37,12 @@ same engine. `scripts/world-operations.mjs` provides offline JSON CLI access.
 These tools do not connect a remote voice provider or dispatch physical robots.
 
 See `docs/world-operations.md` for implemented model assumptions and validation.
+
+## Fixed-camera dock replay, December 14
+
+The [dock workflow](../docs/world-dock-replay.md) lives in Industrial planning at
+`?mode=dock` with workspace entry `/world/?open=dock-replay`. It uses separate
+camera controls and asset landmarks. Imported and manually seeded tracks stay
+distinct from simulated operations and delivery-bay decisions. Only an operator
+review of site scale enables the registered World Replay export. The optional
+offline detector requires a separately trained checkpoint.
