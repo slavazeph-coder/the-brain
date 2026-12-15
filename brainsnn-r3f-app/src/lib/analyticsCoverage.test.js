@@ -78,8 +78,8 @@ describe('analytics coverage', () => {
     // The other direction. A name on the list and in no source file is either a
     // funnel step that was never instrumented or a leftover from deleted code;
     // both make the list a worse description of reality than it looks.
-    // The robot game and the For companies page are static pages that post to /api/events themselves.
-    const staticPages = ['public/world/game.mjs', 'public/companies/index.html'];
+    // The robot game, Wire a robot brain and the For companies page are static pages that post to /api/events themselves.
+    const staticPages = ['public/world/game.mjs', 'public/world/wire.mjs', 'public/companies/index.html'];
     const sources = [...sourceFiles(), ...staticPages].map((file) => readFileSync(file, 'utf8'));
     const unreferenced = [...ALLOWED].filter(
       (name) => !sources.some((source) => source.includes(`'${name}'`) || source.includes(`"${name}"`)),
