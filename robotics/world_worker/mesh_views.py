@@ -57,14 +57,14 @@ def _static_triangles(doc):
             raise ValueError('Sparse GLB accessors are unsupported.')
 
 
-def load_mesh(path):
+def load_mesh(path, *, on_geometry=None):
     """Return scene-transformed triangles and the digest of the very bytes decoded."""
     path = Path(path)
     raw = _bytes(path, 50 * 1024**2)
     cf._text(path.name, 'GLB basename', 240)
     try:
         triangles, _ = decode_mesh(raw, max_faces=MAX_FACES, max_accessors=3_000_000,
-                                   check_document=_static_triangles)
+                                   check_document=_static_triangles, on_geometry=on_geometry)
     except (IndexError, KeyError, TypeError, OverflowError, RecursionError) as error:
         raise ValueError('Malformed GLB triangle data.') from error
     if not len(triangles) or np.abs(triangles).max() > 10_000_000:
@@ -120,7 +120,7 @@ def load_views(path, source_sha256):
     seen = set()
     for frame in frames:
         cf._exact(frame, ('id', 'width', 'height', 'fx', 'fy', 'cx', 'cy', 'worldFromCamera'),
-                  'camera frame', ('rgb', 'depth'))
+                  'camera frame', ('rgb', 'depth', 'excludeMask'))
         key = frame['id']
         if not isinstance(key, str) or not ID.fullmatch(key) or key in seen:
             raise ValueError('Camera frame IDs must be unique ASCII slugs.')
@@ -132,7 +132,9 @@ def load_views(path, source_sha256):
         if pose[-1] != [0, 0, 0, 1]:
             raise ValueError('Camera-to-world pose must have affine last row.')
         cf._pose(pose[:3])
-        for kind in ('rgb', 'depth'):
+        if 'excludeMask' in frame and 'rgb' not in frame:
+            raise ValueError('An exclusion mask requires a corresponding RGB photograph.')
+        for kind in ('rgb', 'depth', 'excludeMask'):
             if kind in frame:
                 _asset_descriptor(frame, kind)
     return views, hashlib.sha256(raw).hexdigest()

@@ -1,3 +1,4 @@
+import {mountRecovery} from './multiview-recovery-ui.mjs';
 import {reconstruct,verifyReport,silhouetteIoU,fuseSurfaceColor} from './multiview-evidence.mjs';
 import {authoredMultiview} from './multiview-example.mjs';
 import {authoredSyncRequest} from './multiview-sync.mjs';
@@ -6,6 +7,13 @@ const $=id=>document.getElementById(id), canvas=$('plot'),ctx=canvas.getContext(
 let source=null,report=null,master=0,playing=false,raf=0,last=0,loadEpoch=0,syncEpoch=0,worker=null,syncBundle=null,checksEpoch=0,checksBundle=null;
 const clips=new Map(),MAX_CLIP=128*1024*1024;
 let bounds=null,drawnSample=null;
+const recovery = mountRecovery({authorized:$('authorized'), metric, read, download});
+/** Same-page SDK entry point. An authorized operator supplies a local NDJSON
+ * byte stream. Revocation, replacing the input or closing the page cancels it. */
+export function reviewRecoveryFeed(stream, referenceCameraIds) {
+  return recovery.feed(stream, referenceCameraIds);
+}
+
 const status=(id,text)=>{$(id).textContent=text;};
 const format=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'Unknown';
 function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -85,11 +93,20 @@ function makeClips(){
   }
 }
 async function load(make,{authored=false}={}){
+  recovery.clear();
+  $('recover-current').disabled = true;
+  $('recover-current').onclick = null;
   const epoch=++loadEpoch;clearClips();report=null;source=null;bounds=null;drawnSample=null;$('export').disabled=true;$('scrub').disabled=true;$('play').disabled=true;$('metrics').replaceChildren();draw();status('status','Reconstructing explicit correspondences…');
   try{const raw=await make();if(!authored&&!$('authorized').checked)throw Error('Authorization required.');
     const next=await reconstruct(raw);if(epoch!==loadEpoch)return;
     source=raw;report=next;master=next.frames[0].timeS;$('scrub').min=String(master);$('scrub').max=String(next.frames.at(-1).timeS);$('scrub').disabled=false;$('export').disabled=false;$('play').disabled=next.frames.length<2;
     const c=next.coverage,m=next.metrics;
+    $('recover-current').disabled = next.cameras.length<3;
+    $('recover-current').onclick = () => {
+      if (epoch!==loadEpoch) return;
+      void recovery.load({raw,authored});
+      $('recovery').scrollIntoView({block:'start'});
+    };
     $('metrics').replaceChildren(metric('Calibrated views (declared)',c.cameraCount),metric('Reconstructed / unknown',c.reconstructed+' / '+c.unknown),metric('Median fit reprojection',format(m.medianFitReprojectionPx,3)+' px'),metric('Held-out within gate',m.holdoutWithinGate+' / '+m.holdoutViewCount));
     status('status',(authored?'AUTHORED FIXTURE · ':'LOCAL EVIDENCE · ')+'Review required. '+next.reportSha256);makeClips();showTime();
   }catch(e){if(epoch===loadEpoch)status('status','Rejected: '+e.message);}
@@ -110,7 +127,12 @@ $('sync-input').onchange=()=>{const f=$('sync-input').files?.[0];if(f)runSync(()
 $('sync-export').onclick=()=>{if(syncBundle)download('brainsnn-audio-calibration.json',syncBundle);};
 $('authorized').onchange=()=>{
   const a=$('authorized').checked;$('input').disabled=!a;$('sync-input').disabled=!a;$('check-input').disabled=!a;
-  if(!a){loadEpoch++;syncEpoch++;checksEpoch++;worker?.terminate();worker=null;syncBundle=null;checksBundle=null;source=null;report=null;bounds=null;drawnSample=null;clearClips();$('export').disabled=true;$('scrub').disabled=true;$('sync-export').disabled=true;$('check-export').disabled=true;$('metrics').replaceChildren();$('sync-result').hidden=true;$('check-result').hidden=true;status('status','Local source cleared.');status('coverage','');status('sync-status','Local calibration cleared.');status('check-status','Local evidence cleared.');draw();}
+  if(!a){
+    $('recover-current').disabled = true;
+    $('recover-current').onclick = null;
+    for (const id of ['input','sync-input','check-input']) $(id).value = '';
+    for (const id of ['sync-result','check-result']) $(id).textContent = '';
+    loadEpoch++;syncEpoch++;checksEpoch++;worker?.terminate();worker=null;syncBundle=null;checksBundle=null;source=null;report=null;bounds=null;drawnSample=null;clearClips();$('export').disabled=true;$('scrub').disabled=true;$('sync-export').disabled=true;$('check-export').disabled=true;$('metrics').replaceChildren();$('sync-result').hidden=true;$('check-result').hidden=true;status('status','Local source cleared.');status('coverage','');status('sync-status','Local calibration cleared.');status('check-status','Local evidence cleared.');draw();}
   else for(const c of clips.values())c.input.disabled=false;
 };
 $('check-input').onchange=async()=>{

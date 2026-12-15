@@ -262,7 +262,7 @@ export const chapters = [
       {
         slug: 'object-studio',
         label: 'Object Studio',
-        detail: 'Separate a scan into editable meshes. Relight the room, test a push or earthquake and export individual objects together in GLB.',
+        detail: 'Separate a scan into editable meshes, change finishes and furniture, estimate materials, compare robot routes and export GLB.',
         access: 'Local · Capture and examples',
         target: '/world/objects.html',
       },

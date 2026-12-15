@@ -746,6 +746,19 @@ def run(request: dict, *, blender: str, naming_client=None, naming_views=None, d
         (out / drawing_set.PDF_NAME).unlink(missing_ok=True)
         evidence['drawing_set'] = {'written': False, 'reason': f'Left out: the job already publishes {ARTIFACT_LIMIT} files.'}
         (out / 'scene-usd.json').write_text(json.dumps(evidence, indent=2, allow_nan=False))
+    # Room design uses the final bytes including the fit report. Never displace an
+    # existing artifact when a job already fills the worker's manifest.
+    if graph and cloud['units'] == 'm':
+        if len(artifacts) < ARTIFACT_LIMIT:
+            from robotics.scene_compiler.room_design import write_room_input
+            room = write_room_input(out / 'scene.json', out / 'room-input.json',
+                                    expected_scene_sha=component_export['sourceFiles']['scene']['sha256'])
+            if room['written']:
+                artifacts.append({'name': 'room-input.json', 'kind': 'evidence'})
+        else:
+            room = {'written': False, 'reason': 'Room input skipped because the artifact manifest is full.'}
+        evidence['room_design'] = room
+        (out / 'scene-usd.json').write_text(json.dumps(evidence, indent=2, allow_nan=False))
     (out / 'manifest.json').write_text(json.dumps({'artifacts': artifacts}, allow_nan=False))
     return evidence
 

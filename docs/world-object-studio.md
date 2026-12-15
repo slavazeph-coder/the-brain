@@ -11,6 +11,16 @@
 5. Open the original **Robot workshop** and run **Robot push**. The simulated arm lowers its open fingers, pushes the part, lifts and returns. Only contact forces move the part. This exercise is tied to the authored arrangement, dimensions and physical inputs. Editing those requires reopening the original example to use the arm trial. Other trials work on edited layouts. The example has no connection to a real device.
 6. **Export GLB** writes one node per scene object with transforms, base colour, roughness, metalness and any retained vertex colours. Node extras carry IDs, source references, dimensions and physics inputs. Scene extras preserve preview lighting settings. A conventional glTF reader sees editable meshes. Physics, replay and studio lights need a compatible consumer. Export always uses the editable layout, so keep a trial frame before exporting it.
 
+## Edit a room and compare designs
+
+Open [Plan a room](https://www.brainsnn.com/world/objects.html#design) for an authored room or choose **Open a file** and load a compiler-generated `room-input.json`. The room input carries the original scene, its canonical bytes, revision and hashes. Use a saved studio scene to continue editing. A raw compiler `scene.json` by itself lacks the required binding.
+
+1. **Select a finish target.** Choose Wall or Floor for quick access. Select another surface directly in 3D or from the object list. Switch the wall side between local +Z and −Z. A wall divided around an opening shares a finish across the matching face on every piece. Each wall has one active finish side. Changing sides returns the previous one to its base material. Visible vertex colours stay in the source mesh.
+2. **Try a material.** Choose paint, wood, stone, porcelain, carpet, concrete or epoxy. Pattern repeats are based on model metres. At 1× the boards are 18 cm wide and the tiles are 60 cm square. The preview applies the selected scale and angle in the surface plane. Colours, grain, joints and lighting are illustrative. A swatch changes no geometry, friction or thickness. **Restore finish** returns to the saved tint. The fallback plan view only shows a representative colour.
+3. **Move, remove or replace an item.** The catalogue includes a compact table, lounge chair and two-seat sofa. Replacements retain the object's ID and the bottom elevation of an upright object. The new geometry and mass are authored estimates. Inspect collisions and other supported items after every change. Previously hidden floor remains unknown to planning. A selected object in a multi-part authored example can be just one component, such as a tabletop.
+4. **Compare Before and After.** Before temporarily displays the opened source with original lights and objects. Editing and export are paused during comparison. Undo steps backwards through recent edits. For ordinary studio scenes, select **Include the original** before saving to retain removed geometry for future comparisons. Otherwise the saved scene becomes the baseline on reopening. Metric room saves always retain their input for draft verification. Keep source files private and check the 32 MiB scene limit.
+5. **Save or export.** The GLB keeps the selected swatch details in node extras, with embedded patterns on UV-mapped geometry. An ordinary GLB reader can show the chosen materials. It cannot recover the original baseline, certify a physical route or apply a design draft. Keep the JSON scene for continued editing. The compiler accepts a narrower set of named room finishes and furniture operations.
+
 ## Import a capture
 
 | What you have | What to do |
@@ -45,5 +55,6 @@ npm run build
 node --test src/world/object-*.test.js ../tests/world/object-*.test.mjs ../tests/world/photo-objects.test.mjs
 cd ..
 python tests/world/object_studio_browser_smoke.py
+python tests/world/object_finishes_browser_smoke.py
 python -m pytest -q tests/world/test_semantic_object*.py tests/world/test_slamer_photo_objects.py
 ```

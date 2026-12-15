@@ -4,8 +4,9 @@ on:
     paths:
       - 'brainsnn-r3f-app/public/world/multiview-*'
       - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
-      - 'tests/world/multiview-evidence.test.mjs'
-      - 'tests/world/multiview_browser_smoke.py'
+      - 'tests/world/multiview*.test.mjs'
+      - 'tests/world/multiview*browser_smoke.py'
+      - 'scripts/world-demo/multiview-csv.mjs'
       - 'scripts/world_native_*.py'
       - 'tests/world/native_*_test.py'
       - 'scripts/requirements-native-multiview.txt'
@@ -17,8 +18,9 @@ on:
     paths:
       - 'brainsnn-r3f-app/public/world/multiview-*'
       - 'brainsnn-r3f-app/public/world/world-replay-core.mjs'
-      - 'tests/world/multiview-evidence.test.mjs'
-      - 'tests/world/multiview_browser_smoke.py'
+      - 'tests/world/multiview*.test.mjs'
+      - 'tests/world/multiview*browser_smoke.py'
+      - 'scripts/world-demo/multiview-csv.mjs'
       - 'scripts/world_native_*.py'
       - 'tests/world/native_*_test.py'
       - 'scripts/requirements-native-multiview.txt'
@@ -40,7 +42,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: node --test tests/world/multiview-evidence.test.mjs
+      - run: node --test tests/world/multiview*.test.mjs
   browser:
     runs-on: ubuntu-24.04
     container:
@@ -54,6 +56,7 @@ jobs:
           persist-credentials: false
       - run: python -m pip install playwright==1.64.0
       - run: python tests/world/multiview_browser_smoke.py
+      - run: python tests/world/multiview_recovery_browser_smoke.py
 
   native-contracts:
     runs-on: ubuntu-24.04
@@ -71,4 +74,4 @@ jobs:
           .native-venv/bin/python -m pip install --only-binary=:all: -r scripts/requirements-native-multiview.txt
       - run: .native-venv/bin/python -m py_compile scripts/world_native_*.py
       - run: .native-venv/bin/python -m unittest discover -s tests/world -p 'native_*_test.py' -v
-      - run: node --test tests/world/multiview-evidence.test.mjs
+      - run: node --test tests/world/multiview*.test.mjs

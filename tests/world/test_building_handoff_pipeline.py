@@ -98,13 +98,30 @@ def test_a_drawing_problem_never_costs_the_job_its_scene(tmp_path, monkeypatch):
 
 
 def test_the_drawing_set_gives_way_when_the_manifest_is_full(tmp_path, monkeypatch):
-    (tmp_path / 'first').mkdir(); (tmp_path / 'second').mkdir()
-    out, result = run_scene(tmp_path / 'first', monkeypatch)
-    full = len(json.loads((out / 'manifest.json').read_text())['artifacts'])
-    monkeypatch.setattr(scene_usd, 'ARTIFACT_LIMIT', full - 2)
-    out, result = run_scene(tmp_path / 'second', monkeypatch)
-    names = [row['name'] for row in json.loads((out / 'manifest.json').read_text())['artifacts']]
-    assert len(names) == full - 2 and 'drawing-set.pdf' not in names and not (out / 'drawing-set.pdf').exists()
+    # Keep the original no-drawing case and check both intermediate limits.
+    # The optional room input must give way before either drawing artifact.
+    first = tmp_path / 'first'
+    first.mkdir()
+    out, result = run_scene(first, monkeypatch)
+    full = json.loads((out / 'manifest.json').read_text())['artifacts']
+    optional = ['room-input.json', 'drawing-preview.json', 'drawing-set.pdf']
+    assert set(optional) <= {row['name'] for row in full}
+    for missing in range(1, len(optional) + 1):
+        path = tmp_path / f'fewer-{missing}'
+        path.mkdir()
+        limit = len(full) - missing
+        monkeypatch.setattr(scene_usd, 'ARTIFACT_LIMIT', limit)
+        out, result = run_scene(path, monkeypatch)
+        actual = json.loads((out / 'manifest.json').read_text())['artifacts']
+        assert len(actual) == limit
+        assert actual == [row for row in full if row['name'] not in optional[:missing]]
+        names = [row['name'] for row in actual]
+        assert all((out / name).is_file() for name in names)
+        assert all(not (out / name).exists() for name in optional[:missing])
+        assert not result['room_design']['written'] and 'manifest is full' in result['room_design']['reason']
+        assert result['drawing_set']['written'] is (missing < 3)
+        assert json.loads((out / 'scene-usd.json').read_text())['drawing_set'] == result['drawing_set']
+    assert 'drawing-set.pdf' not in names and not (out / 'drawing-set.pdf').exists()
     assert 'drawing-preview.json' not in names and not (out / 'drawing-preview.json').exists()
     assert result['drawing_set']['written'] is False and 'already publishes' in result['drawing_set']['reason']
     assert json.loads((out / 'scene-usd.json').read_text())['drawing_set'] == result['drawing_set']
@@ -117,4 +134,5 @@ def test_worker_site_and_adapter_agree_on_the_artifact_bound():
     # A count by hand of everything scene_usd can publish at once: the walkthrough's six files and every optional
     # export. It does not follow the exporters; the guard tested above is what keeps a longer manifest from failing a job.
     worst = 6 + 3 + 3 + 3 + len(building_handoff.FILES) + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 3 + 1 + 1
-    assert worst == 33 <= MAX_ARTIFACTS, 'reconstruction, scene, CAD, stand-ins, building, drawings, evidence, fit, checks, components, Nav2, cloud, names'
+    worst += 1  # room-input.json comes after existing outputs
+    assert worst == 34 <= MAX_ARTIFACTS, 'reconstruction, scene, CAD, stand-ins, building, drawings, evidence, fit, checks, components, Nav2, cloud, names'

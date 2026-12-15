@@ -34,6 +34,34 @@ In [World Builder's asset viewer](https://www.brainsnn.com/world/splat.html), lo
 
 GLB is the visual interchange output. The existing IFC, DXF and USD exports remain the paths for editable building geometry and simulator handoff. Inspect visual geometry and collision geometry separately. The workbench does not relay source images to a third-party service.
 
+## Keep walls, flooring and objects selectable after photo projection
+
+For a registered native camera job, use the same measured handoff with the room surface option.
+
+```sh
+python -m robotics.world_worker.mesh_pipeline \
+  --job /path/to/worker-job --handoff /path/to/arena-cloud.json \
+  --room-surfaces --out room-bundle
+```
+
+The compiler normally draws each source point as a tetrahedron. Those display markers can hide a wall from the photo projector. Passing `--room-surfaces` omits the markers from the Blender mesh while retaining the input evidence, component boxes, reviewed openings and unknown cells. The camera bridge and private `registered_mesh_job.py` accept the same flag. The worker operator chooses this mode instead of a depth-model argument. A depth-fused mesh has different topology and does not inherit component identity from a nearby wall.
+
+When the compiler accepts the source scene, `capture/room-input.json` supplies the editable scene and its revision. Keep these three files from the same `appearance/` directory together for photo review.
+
+- `textured.glb` contains photo groups and, when needed, neutral triangles.
+- `owners.json` maps each GLB mesh and primitive to a list of original triangle IDs in draw order. Look up a local triangle with `parts[mesh].sourceFaces[localTriangle]`. Use the resulting row in both `componentByFace` and `sideByFace`. The worker checks the exported indices, winding, coordinates and complete one-to-one source coverage before publication.
+- `appearance.json` records the original mesh hash, the textured mesh hash and `ownersSha256`. The private adapter also exposes these files as individual artifacts. Hashes detect mismatched bytes when checked against a trusted receipt. They do not verify that the underlying component assignment is correct.
+
+In [Arrange a room scan](https://www.brainsnn.com/world/splat.html), open `textured.glb`. Under **Change finishes on a photo-textured room**, choose `owners.json` and `appearance.json`. Tap a surface or select it from the list. Preview up to 32 flat colour and roughness edits, undo an edit, restore the original or export the proposed GLB. Source-bound recording stays disabled until the original is restored.
+
+Local wall sides are `+z` and `-z` before yaw. The floor uses its component ID and `top`. Explicit node extras can also carry an authored `componentId` and `face`. Unknown or unassigned triangles retain null IDs and null sides, even if they have photographic colour. Conversely, known untextured faces can be selected for design previews. A generic fused mesh may have no selectable faces at all. Do not apply a sidecar to a remeshed or re-exported asset.
+
+### Exclude foreground pixels
+
+Before running the standalone bake, a registered camera frame with an RGB image can include an optional `excludeMask` descriptor with `path` and `sha256`, following the same relative-file rules as `rgb`. Supply a single-channel 8-bit PNG in the exact rectified camera raster. White (255) excludes a pixel and black (0) keeps it eligible. Other values or dimensions fail validation. Masked downsampling uses the same nearest sample for RGB and mask to avoid blending excluded colour into adjacent pixels.
+
+A triangle with no remaining supported texels can be retried against another camera. A partially supported triangle keeps neutral pixels where masked. If all cameras lack usable pixels the bake fails. This workflow requires prepared masks and does not fill unseen backgrounds. Outputs remain visual evidence and proposals. Survey accuracy, collision clearance and real robot operation require separate checks.
+
 ## Reference comparison
 
 SpAItial documents a guided capture product with textured GLB and companion FBX, USDZ and OBJ conversions. It provides reconstructed cameras and pixel-to-world floorplans. The splat and textured mesh can have different camera registrations. This BrainSNN implementation requires visible registered evidence, uses a local GLB and displays where texture coverage is missing. It does not claim Echo-3 visual parity or independent metric accuracy. [SpAItial capture API](https://docs.spaitial.ai/api/capture-worlds) · [SpAItial export specifications](https://docs.spaitial.ai/api/exports)

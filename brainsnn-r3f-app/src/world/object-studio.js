@@ -1,5 +1,7 @@
 import {validateScene, addObject, applyFrame, inspectPlacement, trialRecord, readTrialInputs, yawBy, MAX_SCENE_BYTES} from '../../public/world/object-scene.mjs';
 import {livingRoom, robotWorkshop} from '../../public/world/object-examples.mjs';
+import {mountRoomDesign} from './room-design.js';
+import {mountFinishes} from './object-finish-controls.js';
 import {createObjectPlan} from './object-plan.js';
 import rgb from '../../public/world/examples/semantic-room/rgb-objects.json';
 import desk from '../../public/world/examples/semantic-room/objects.json';
@@ -20,6 +22,8 @@ const option = (name, value) => new Option(name, String(value));
 const point = ['x','y','z'];
 let scene, active, view, exporter, sceneKey, isolated = false, pending, trial, raf, scanFile, loadEpoch = 0;
 const history = [], shelf = [];
+let design, finishes, original, comparing = false;
+const getState = () => ({scene, original, active});
 const deskHash = desk.objects[0].source.sha256;
 const rgbHash = rgb.objects[0].source.sha256;
 
@@ -74,6 +78,7 @@ function describeTrial() {
 }
 
 function showObject(id) {
+  if (comparing) return;
   active = id;
   if (!$('amber').hidden && isolated && !envelopes.some(o => o.id === id)) toggleEnvelope(false);
   const o = selected();
@@ -93,7 +98,8 @@ function showObject(id) {
   $('placement').classList.toggle('warning', !!conflicts.length);
   $('placement').textContent = conflicts.length ? 'Bounds overlap ' + conflicts.slice(0,2).join(', ') + '. Use Place on top to clear them.' :
     supported ? 'Bounds rest on a surface.' : 'No support directly below. Place on top uses ' + support + '.';
-  $('remove').disabled = scene.objects.length < 2;
+  finishes.update();
+  design.update();
   describeTrial();
   if (trial) describeMotion();
 }
@@ -153,6 +159,23 @@ function prepareEnvelope(digest) {
   toggleEnvelope(false);
 }
 
+function compare(enabled) {
+  if (enabled) {
+    clearTrial();
+    toggleEnvelope(false);
+    if (isolated) setIsolation(false);
+  }
+  comparing = enabled;
+  $('compare').textContent = enabled ? 'After' : 'Before';
+  $('compare').setAttribute('aria-pressed', String(enabled));
+  document.querySelectorAll('.workspace .panel,header .actions').forEach(panel => { panel.inert = enabled; });
+  const shown = enabled ? original : scene;
+  view.setScene(shown);
+  view.select(enabled ? null : active);
+  $('count').textContent = enabled ? 'Original' : scene.objects.length + (scene.objects.length===1?' object':' objects');
+  status(enabled ? 'Original layout and lighting. Choose After to return to your edits.' : 'Proposed layout. Edits are active.');
+}
+
 function display(next, id, key, frame = false) {
   if (scene) clearTrial();
   scene = next;
@@ -167,6 +190,8 @@ function display(next, id, key, frame = false) {
     key === 'desk' ? 'Four registered colour and depth views support 1,982 of 6,166 samples across four proposals. Only five samples support the book.' :
       'This edit references the Freiburg desk. Check each source before using the geometry.';
   $('undo').disabled = history.length === 0;
+  $('compare').disabled = scene === original;
+  $('retain-wrap').hidden = !!design.context() || scene === original;
   $('day').value = scene.lighting.day;
   for (const lamp of ['key','fill']) $(lamp).checked = scene.lighting[lamp];
   view.setScene(scene);
@@ -175,13 +200,18 @@ function display(next, id, key, frame = false) {
   showObject(id);
 }
 
-function openScene(raw, key, message) {
+function openScene(raw, key, message, context = null, originalRaw = raw) {
   const next = validateScene(raw);
+  const base = originalRaw === raw ? next : validateScene(originalRaw);
   if (history.length && !window.confirm('Replace your edits? Save the scene first if you want to keep them.')) {
     $('scene').value = sceneKey;
     return false;
   }
+  if (comparing) compare(false);
   history.length = 0;
+  original = base;
+  $('retain-original').checked = false;
+  design.setContext(context);
   $('mode').value = key === 'workshop' ? 'robot' : 'push';
   display(next, next.objects[0].id, key, true);
   status(message);
@@ -189,6 +219,7 @@ function openScene(raw, key, message) {
 }
 
 function commit(next, id = active, message = 'Layout updated. Trials use the latest edit.') {
+  if (comparing) return;
   try {
     const clean = validateScene(next);
     if ($('mode').value === 'robot' && (scene.objects.length !== clean.objects.length ||
@@ -208,7 +239,9 @@ function commit(next, id = active, message = 'Layout updated. Trials use the lat
   } catch (e) { showObject(active); displayError(e); }
 }
 function change(patch) {
-  commit({...scene, objects: scene.objects.map(o => o.id === active ? {...o, ...patch} : o)});
+  const component = patch.material && design.component(active);
+  commit({...scene, objects: scene.objects.map(o => o.id === active || (component && design.component(o.id) === component)
+    ? {...o, ...patch} : o)});
 }
 function place(o) {
   try {
@@ -318,7 +351,7 @@ async function readFile(event) {
   $('file-status').textContent = 'Preparing objects…';
   $('load').disabled = $('collect').disabled = $('file').disabled = true;
   try {
-    let raw, message, digest;
+    let raw, message, digest, context, base;
     if (/\.json$/i.test(file.name)) {
       if (file.size > MAX_SCENE_BYTES) throw Error('Scene files must be at most 32 MiB.');
       const bytes = await file.arrayBuffer();
@@ -342,7 +375,16 @@ async function readFile(event) {
         $('open').close();
         return;
       }
-      message = 'Scene loaded. Source IDs are supplied by the file. Check collision shapes before simulating.';
+      const converted = await design.importScene(raw, bytes);
+      if (epoch !== loadEpoch) return;
+      if (converted) {
+        ({scene: raw, context, original: base} = converted);
+        digest = null;
+      } else if (raw?.schema === 'brainsnn.object-scene.v1' && raw.comparisonSource) {
+        base = raw.comparisonSource;
+      }
+      message = context ? 'Room loaded. Select a wall or floor to try a finish. Check measurements independently.' :
+        'Scene loaded. Source IDs are supplied by the file. Check collision shapes before simulating.';
     } else {
       const result = await work({action:'scan', file, options:{metresPerUnit: +$('scale').value, gap: +$('gap').value}});
       if (!result) return;
@@ -356,7 +398,7 @@ async function readFile(event) {
     if (epoch !== loadEpoch) return;
     const clean = validateScene(raw);
     if (event.submitter === $('collect')) keep(clean.objects);
-    else if (openScene(clean, 'custom', message) && digest) prepareEnvelope(digest);
+    else if (openScene(clean, 'custom', message, context, base) && digest) prepareEnvelope(digest);
     $('open').close();
   } catch (e) {
     if (epoch === loadEpoch) $('file-status').textContent = e.message;
@@ -377,6 +419,7 @@ function example(key) {
 }
 
 function bindControls() {
+  $('compare').onclick = () => compare(!comparing);
   $('envelope').onclick = () => toggleEnvelope($('amber').hidden);
   $('envelope-file').onchange = async e => {
     const file = e.target.files[0], expected = scene;
@@ -467,7 +510,15 @@ function bindControls() {
     try { commit(applyFrame(scene, trial.result.frames[+$('timeline').value]), active, 'Trial frame kept as an edit.'); }
     catch (e) { displayError(e); }
   };
-  $('save').onclick = () => save('brainsnn-scene.json', scene);
+  $('save').onclick = () => {
+    const roomDesign = design.context();
+    const output = roomDesign ? {...scene,roomDesign} : $('retain-original').checked && scene!==original ?
+      {...scene,comparisonSource:original} : scene;
+    if (new Blob([JSON.stringify(output)]).size > MAX_SCENE_BYTES) {
+      return status('This scene exceeds the 32 MiB reopen limit. Omit the original or reduce the mesh count and save again.',true);
+    }
+    save('brainsnn-scene.json',output);
+  };
   $('asset').onclick = () => save('brainsnn-object.json', validateScene({...scene, title:selected().name,
     lighting:undefined, objects:[selected()]}));
   $('report').onclick = async () => {
@@ -526,6 +577,8 @@ async function start() {
     $('gesture').textContent = 'Plan view · WebGL unavailable · Showing object bounds';
     document.querySelector('.light').hidden = true;
   }
+  design = mountRoomDesign({root:$('room-design'),getState,openScene,commit,save,status,showObject});
+  finishes = mountFinishes({getState,design,commit,showObject});
   bindControls();
   example(['#desk', '#rgb', '#workshop'].includes(location.hash) ? location.hash.slice(1) : 'living');
   receiveScan();

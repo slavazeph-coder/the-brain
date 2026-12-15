@@ -204,7 +204,7 @@ def read_mesh(path):
     return decode_mesh(path.read_bytes())
 
 
-def decode_mesh(raw, *, max_faces=30_000, max_accessors=1_000_000, check_document=None):
+def decode_mesh(raw, *, max_faces=30_000, max_accessors=1_000_000, check_document=None, on_geometry=None):
     """Read triangles and node names from the exact supplied bytes."""
     import numpy as np
     import trimesh
@@ -238,6 +238,12 @@ def decode_mesh(raw, *, max_faces=30_000, max_accessors=1_000_000, check_documen
         t = p[np.asarray(geometry.faces)]
         if not np.isfinite(t).all():
             raise ValueError('Nonfinite model coordinates.')
+        if on_geometry is not None:
+            # GLB extras belong to the node instance. A mesh may be reused by
+            # several components. Preserve the loader's actual triangle order.
+            edges = model.graph.transforms
+            edge = edges.edge_data.get((edges.parents.get(node), node), {})
+            on_geometry(node, edge.get('metadata') or {}, geometry)
         triangles.append(t); names.extend([str(node)[:100]] * len(t))
     if not triangles:
         raise ValueError('Compiled model has no renderable triangles.')

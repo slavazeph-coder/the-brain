@@ -105,3 +105,60 @@ fieldset{border:1px solid var(--line);border-radius:10px}
 #amber{position:absolute;left:14px;bottom:56px;padding:6px 10px;color:#ffca80;background:#281b0ae8;border-radius:8px;font-size:12px;pointer-events:none}
 #sidecar{margin-top:10px}
 #envelope-panel .line{flex-wrap:wrap}
+
+/* The selected target and pattern controls stay close to the view on phones. */
+#room-design:empty{display:none}
+#room-design,.finishes{min-width:0;overflow-wrap:anywhere}
+.finishes .line{flex-wrap:wrap}
+#targets{gap:5px}
+#targets button,#strip-finish,.finishes select{font-size:12px;padding:5px 9px;min-height:34px}
+.finish-target{color:#cad4e2;font-size:13px;margin:9px 0 12px}
+.finish-target span{flex:1;min-width:110px}
+.finish-target select,#angle-wrap select,#repeat-wrap select{width:auto}
+#swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:7px}
+#swatches button{padding:4px 3px 5px;font-size:11px;background:#111a25;letter-spacing:0;border-color:transparent}
+#swatches button:hover{border-color:#586f7d}
+#swatches button[aria-pressed=true]{border-color:var(--accent);background:#233c49;color:var(--accent)}
+#swatches i{display:block;margin-bottom:5px;height:32px;background:var(--paint);border-radius:6px;box-shadow:inset 0 0 0 1px #fff1}
+#swatches .wood{background:repeating-linear-gradient(172deg,#ffffff0f 0 1px,transparent 1px 4px),repeating-linear-gradient(172deg,transparent 0 8px,#462c1c3b 8px 9px),var(--paint)}
+#swatches .stone,#swatches .tile{background:linear-gradient(90deg,transparent 49%,#726a614d 50%,transparent 52%),linear-gradient(0deg,transparent 49%,#726a614d 50%,transparent 53%),linear-gradient(35deg,transparent 15%,#fff4 36%,transparent 80%),var(--paint)}
+#swatches .carpet{background:repeating-linear-gradient(45deg,#0002 0 1px,transparent 1px 3px),var(--paint)}
+#swatches .epoxy,#swatches .concrete{background:linear-gradient(115deg,transparent 24%,#ffffff3d 43%,transparent 55%),var(--paint)}
+.finish-tools{margin-top:11px}
+#selected-finish{margin-right:auto;font-size:12px;color:var(--accent)}
+#design-status{font-size:12px}
+#swap select{margin:0;flex:4;min-width:0}
+#swap button{flex:1}
+#finish-target,#selected-finish{overflow-wrap:anywhere}
+#compare[aria-pressed=true]{color:var(--accent)}
+#compare[aria-pressed=true]~button{display:none}
+.workspace:has(#compare[aria-pressed=true]) .panel{opacity:.55}
+@media(max-width:790px){
+ .left{display:contents}
+ .workspace>aside,.left>.stage,.left>.light,.left>#finishes,.left>#room-design{order:-1}
+ .left>.panel,.left>.stage{width:100%}
+ #swatches{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #swatches button{font-size:11px}
+ #swatches i{height:23px}
+}
+@media(max-width:420px){
+ .stage .camera{gap:3px}
+ .stage .camera button{padding-inline:6px}
+ .badge{font-size:9px}
+ .finish-tools{gap:6px}
+}
+@media(max-width:355px){
+ .stage .badge{top:58px}
+ .stage .camera{left:8px;right:auto}
+}
+#room-design .actions{margin-top:10px;gap:8px}
+#room-design h2{margin-right:auto}
+#room-design a{font-size:13px}
+#room-design summary{font-weight:580}
+#room-design button{white-space:normal}
+#rd-export,#rd-estimate{margin-top:10px}
+#rd-map{width:100%;max-width:600px;background:#080f18;border-radius:10px;margin:12px auto 0}
+#rd-map:not([hidden]){display:block}
+#rd-total,#rd-changes{color:var(--accent)}
+
+#retain-wrap{margin-top:10px}

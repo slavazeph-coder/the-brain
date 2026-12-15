@@ -4,9 +4,54 @@
 <script type="module" src="/world/space-bar.mjs" data-space="own"></script><script type="module" src="./multiview-lab.mjs"></script></head>
 <body><main><nav><a href="/world/">World Builder</a> / Multi-camera evidence</nav>
 <header><div class="eyebrow">LOCAL • CALIBRATED • REVIEW ONLY</div><h1>One timeline. Multiple views.</h1><p>Review synchronized recordings and explicit metric correspondences for authorized equipment and calibration studies. No face recognition, identity tracking, camera-network access or uploads.</p></header>
-<section><h2>1. Reconstruct and verify</h2><p>The authored example has four virtual cameras and a moving calibration target; it is not recorded footage.</p>
 <label class="check"><input type="checkbox" id="authorized"> I am authorized to use these recordings and any participants have consented.</label>
-<div class="actions"><button id="example">Run four-camera authored example</button><label>Local calibrated evidence JSON<input id="input" type="file" accept=".json,application/json" disabled></label><button id="export" disabled>Download source and report</button></div>
+<section id="recovery" aria-labelledby="recovery-title">
+<div class="eyebrow">MULTI-VIEW FUSION</div>
+<h2 id="recovery-title">Recover camera alignment</h2>
+<p>Use fixed cameras to detect and correct drift in another view. Try the example to see a virtual camera shift, disappear and return.</p>
+<div class="actions">
+  <button id="recovery-demo">Run camera shift example</button>
+  <button id="recovery-calibrate">Try an unknown camera pose</button>
+  <label>Local evidence or frame stream<input id="recovery-input" type="file" accept=".json,.ndjson,.jsonl,application/json" disabled></label>
+</div>
+<details><summary>Input and calibration requirements</summary>
+  <p>Supply a BrainSNN multi-view evidence JSON file with at least three cameras, or an NDJSON stream with a rig header followed by one frame per line. Each frame needs synchronized observations of the same landmarks. Raw video requires separate processing.</p>
+  <p>A monitored camera can start without a known pose. Set both <code>centreM</code> and <code>cameraToWorldRotation</code> to null and provide calibrated lens parameters.</p>
+  <p>Use at least two trusted fixed cameras. Keep an additional fit camera for monitoring. Cameras with held-out observations must stay separate for independent checks. Correcting a pose needs at least six fit points and three reserved checks. Insufficient evidence can exclude a view.</p>
+</details>
+<fieldset id="recovery-settings" hidden>
+  <legend>Fixed references</legend>
+  <div id="recovery-refs"></div>
+  <div class="actions"><button id="recovery-run">Run recovery</button><button id="recovery-stop" hidden>Stop input</button>
+  <button id="recovery-save" disabled>Download source and recovery report</button></div>
+</fieldset>
+<p role="status" id="recovery-status">Choose an example or authorize a local file above.</p>
+<div id="recovery-results" hidden>
+  <div class="metrics" id="recovery-metrics"></div>
+  <div class="recovery-grid">
+    <div class="recovery-map">
+      <canvas id="recovery-plot" aria-label="Top view of camera positions and reconstructed points at the selected sample"></canvas>
+      <div class="actions">
+        <button id="recovery-play" disabled>Play frames</button>
+        <label for="recovery-scrub">Sample <output id="recovery-time"></output></label>
+      </div>
+      <input id="recovery-scrub" type="range" min="0" max="0" value="0" step="1" disabled>
+      <label id="recovery-events" hidden>Camera events<select id="recovery-jump"></select></label>
+      <p class="note" id="recovery-coverage"></p>
+    </div>
+    <div>
+      <h3>Camera checks</h3>
+      <p class="note">Compare the median pixel error on reserved landmarks. Distance and angle show drift from the initial pose.</p>
+      <div id="recovery-views"></div>
+    </div>
+  </div>
+  <p class="note" id="recovery-note"></p>
+</div>
+</section>
+
+<section><h2>1. Reconstruct and verify</h2><p>The authored example uses four virtual cameras and a moving calibration target.</p>
+
+<div class="actions"><button id="example">Run four-camera authored example</button><label>Local calibrated evidence JSON<input id="input" type="file" accept=".json,application/json" disabled></label><button id="export" disabled>Download source and report</button><button id="recover-current" disabled>Check camera drift</button></div>
 <p id="status" role="status">No reconstruction yet.</p><div id="metrics" class="metrics"></div>
 <canvas id="plot" aria-label="Top view of calibrated camera centres and explicitly reconstructed points"></canvas>
 <label for="scrub">Master time <output id="time">0.00 s</output></label><input id="scrub" type="range" min="0" max="1" step=".01" value="0" disabled>
