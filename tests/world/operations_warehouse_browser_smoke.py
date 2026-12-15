@@ -97,7 +97,8 @@ def run(browser, origin, temp, bundle):
     if bundle:
         erp = browser.new_page()
         erp.on('pageerror', lambda err: errors.append(str(err)))
-        # Drive the refresh callback manually without 20 s sleeps.
+        # Drive refresh manually. Each check waits for the resulting UI state.
+        # Returning the timer promise through CDP can race browser garbage collection.
         erp.add_init_script("window.setInterval=(f,ms)=>{if(ms===20000)window.poll=f;};")
         erp.route('**/brainsnn/warehouse', lambda r: r.fulfill(
             path=bundle/'brainsnn_warehouse/viewer.html', content_type='text/html'))
@@ -119,25 +120,26 @@ def run(browser, origin, temp, bundle):
         erp.fill('#wh-scan', 'A-03')
         erp.press('#wh-scan', 'Enter')
         payload['equipment'][0]['status'] = 'idle'
-        erp.evaluate('window.pending=window.poll()')
+        erp.evaluate('void window.poll()')
         expect(erp.locator('#wh-units')).to_have_text('0 busy')
         expect(erp.locator('#wh-prompt')).to_contain_text('PT-1202')
         payload['bins'][2]['qty'] += 1
-        erp.evaluate('window.pending=window.poll()')
+        erp.evaluate('void window.poll()')
         expect(erp.locator('#wh-prompt')).to_contain_text('location')
         expect(erp.locator('#wh-error')).to_contain_text('Inventory changed')
         responses[0] = 403
-        erp.evaluate('window.pending=window.poll()')
+        erp.evaluate('void window.poll()')
         expect(erp.locator('#wh-body')).to_be_hidden()
         responses[0] = 200
-        erp.evaluate('window.pending=window.poll()')
+        erp.evaluate('void window.poll()')
         expect(erp.locator('#wh-body')).to_be_visible()
         erp.goto('about:blank')
         erp.goto(link)
         expect(erp.locator('#wh-error')).to_contain_text('Linked route unavailable')
         expect(erp.locator('#wh-body')).to_be_hidden()
         payload['bins'][2]['qty'] -= 1
-        erp.evaluate('window.pending=window.poll()')
+        erp.evaluate('void window.poll()')
+        expect(erp.locator('#wh-error')).to_be_hidden()
         expect(erp.locator('#wh-order')).to_be_disabled()
         expect(erp.locator('#wh-dist')).to_have_text('115 m')
         expect(erp.locator('#wh-stage')).to_be_hidden()
