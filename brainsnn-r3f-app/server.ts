@@ -19,6 +19,7 @@ import { computeFirewall } from "./src/lib/firewallLayer.js";
 import { computeAffect } from "./src/lib/affectLayer.js";
 import { applyRouteMeta } from "./src/lib/routeMeta.js";
 import { buildSitemap } from "./src/lib/sitemap.js";
+import { pageStatus } from "./src/lib/pageStatus.js";
 import { encodePng, fitInto } from "./src/lib/png.js";
 import { PowderEngine } from "./src/features/powder/powderEngine.ts";
 import { applyDecodedGrid, decodeGrid } from "./src/features/powder/share.ts";
@@ -1341,7 +1342,11 @@ export async function startServer() {
     app.get("*", (req, res) => {
       const [pathname, search = ""] = req.originalUrl.split("?");
       const origin = APP_URL.replace(/\/$/, "");
-      res.type("html").send(applyRouteMeta(indexHtml, pathname, search, origin));
+      // An address the app has no page for is a 404, not the homepage with a 200
+      // (src/lib/pageStatus.js). The body is still the app, which shows its own
+      // "not found" view with the way back.
+      const status = pageStatus(pathname, search);
+      res.status(status).type("html").send(applyRouteMeta(indexHtml, pathname, search, origin, { notFound: status === 404 }));
     });
     console.log(`Serving static distribution assets from ${distPath}`);
   }

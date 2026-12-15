@@ -108,6 +108,23 @@ const HOME = {
   ],
 };
 
+// What the server sends, with a 404 status, for an address the app has no page
+// for (src/lib/pageStatus.js). It keeps the homepage's links so a lost visitor
+// has somewhere to go, and tells crawlers not to index it.
+const NOT_FOUND = {
+  positioning: HOME.positioning,
+  title: 'Page not found | BrainSNN',
+  description: 'There is no BrainSNN page at this address. Start from the robot game, the Workspace or the page for companies.',
+  heading: 'There is no page here.',
+  body: ['The link may be old or mistyped. These pages are good places to start.'],
+  primaryLinks: HOME.primaryLinks,
+};
+
+/** Meta for a 404 response: never indexed, no canonical address of its own. */
+export function notFoundMeta(pathname = '/') {
+  return { ...NOT_FOUND, path: pathname, canonicalPath: null, image: '/og-image.png', noindex: true };
+}
+
 /** Longest matching prefix wins, so dedicated routes stay distinct from `/`. */
 const ROUTES = [
   { path: '/coherence', title: 'Video research preview | BrainSNN', heading: 'Inspect the correction pass.', description: 'Inspect a synthetic video correction fixture, published baselines and failed native-resolution quality gates.', body: ['Fixed post-process engine v0.4, with no trained weights. The low-resolution synthetic example does not establish HD or general video quality.', 'Native motion gates failed. Multi-minute coherence remains unestablished.'] },
@@ -374,11 +391,11 @@ export function renderContentBlock(meta, currentPath = '/') {
     + '</main>';
 }
 
-export function applyRouteMeta(html, pathname, search = '', origin = '') {
-  const meta = resolveRouteMeta(pathname, search);
+export function applyRouteMeta(html, pathname, search = '', origin = '', options = {}) {
+  const meta = options.notFound ? notFoundMeta(pathname) : resolveRouteMeta(pathname, search);
   const title = escapeAttribute(meta.title);
   const description = escapeAttribute(meta.description);
-  const url = origin ? escapeAttribute(`${origin.replace(/\/$/, '')}${meta.canonicalPath}`) : null;
+  const url = origin && meta.canonicalPath ? escapeAttribute(`${origin.replace(/\/$/, '')}${meta.canonicalPath}`) : null;
 
   let out = html
     .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
@@ -398,6 +415,12 @@ export function applyRouteMeta(html, pathname, search = '', origin = '') {
       .replace(/(<link\s+rel="canonical"\s+href=")[\s\S]*?(")/, (_match, open, close) => `${open}${url}${close}`);
   }
 
+  if (meta.noindex) {
+    out = out
+      .replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/, '')
+      .replace(/<\/head>/, '    <meta name="robots" content="noindex" />\n  </head>');
+  }
+
   if (meta.image && origin) {
     const image = escapeAttribute(`${origin.replace(/\/$/, '')}${meta.image}`);
     out = out
@@ -411,7 +434,7 @@ export function applyRouteMeta(html, pathname, search = '', origin = '') {
     name: SITE_NAME,
     applicationCategory: 'BusinessApplication',
     description: meta.description,
-    url: origin ? `${origin.replace(/\/$/, '')}${meta.canonicalPath}` : undefined,
+    url: origin && meta.canonicalPath ? `${origin.replace(/\/$/, '')}${meta.canonicalPath}` : undefined,
     operatingSystem: 'Web',
     isAccessibleForFree: true,
   }).replace(/</g, '\\u003c');

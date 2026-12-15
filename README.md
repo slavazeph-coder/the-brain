@@ -1,35 +1,56 @@
 <div align="center">
 
-# The Brain — BrainSNN
+# BrainSNN
 
-**A browser + Express "cognitive brain" that scores any text for attention, trust, manipulation and affect — through a 103-layer deterministic engine (no backprop, no ML runtime), with a live WebGL 3D brain that reacts to every scan.**
+**Film a space. Get its digital twin and plans.** A phone walkthrough becomes a measured 3D site that robots,
+plans and renovations can use: scaled from one tape measurement, checked against held-back measurements, and
+exported to the formats robot and building teams already run.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](#license)
 [![React 19](https://img.shields.io/badge/react-19-149eca.svg)](https://react.dev)
-[![Vite](https://img.shields.io/badge/vite-6-646cff.svg)](https://vitejs.dev)
 [![Express](https://img.shields.io/badge/express-4-000000.svg)](https://expressjs.com)
 
-<br/>
-
-<img src="docs/screenshots/soliton-field-panel.png" alt="Layer 103 — the 39 Hz soliton field panel in the results view" width="720" />
-
-<br/>
-
-**[Score some text](https://www.brainsnn.com/app?utm_source=github&utm_medium=readme&utm_campaign=the-brain)** ·
-**[Build a circuit out of falling sand](https://www.brainsnn.com/lab?utm_source=github&utm_medium=readme&utm_campaign=the-brain)** ·
-**[What it scores on text it has never seen](https://www.brainsnn.com/evidence?utm_source=github&utm_medium=readme&utm_campaign=the-brain)**
+**[Open the Workspace](https://www.brainsnn.com/world/?utm_source=github&utm_medium=readme&utm_campaign=the-brain)** ·
+**[Can the robot get through?](https://www.brainsnn.com/world/game.html?utm_source=github&utm_medium=readme&utm_campaign=the-brain)** ·
+**[For companies](https://www.brainsnn.com/companies/?utm_source=github&utm_medium=readme&utm_campaign=the-brain)**
 
 </div>
 
 ---
 
+## One platform, four products
+
+| Product | What it does | Where |
+| --- | --- | --- |
+| **Walk** | A phone web app. Walk a space, tap features as you pass them, export GeoPackage, GeoJSON, GPX or CSV. Nothing leaves the phone until you export. | [/walk](https://www.brainsnn.com/walk/) |
+| **World Builder** | Turns a walk video, photos or a scan into an editable 3D site. Scale comes from one measured length and is checked against separate tape readings. Exports GLB, OpenUSD, IFC4, DXF and 3DM. | [/world](https://www.brainsnn.com/world/) |
+| **Robotics** | Checks a robot against the captured site: fit check, route report, a Nav2 package (occupancy map, route poses, Nav2 behaviour tree and a supervised runner, every file SHA-256 checked) and a Genesis World physics test. | [/world/?area=robotics](https://www.brainsnn.com/world/?area=robotics) |
+| **API** | The World Projects API: a browser sandbox, an explorer, client review, keys and usage. Live keys go to approved beta workspaces. | [/platform](https://www.brainsnn.com/platform/) · [guide](https://www.brainsnn.com/world/api.html) |
+
+Renovation and Robotics are the two application areas of one Workspace; see
+[docs/product-structure.md](docs/product-structure.md). Robot makers and integrators can request a fixed-fee
+**site-to-sim pilot** for one site on the [API page](https://www.brainsnn.com/world/api.html#site-pilot).
+
+### What it does not claim
+
+- Robot routes, fit checks and games are planning previews, not physical robot execution or safety certification.
+- The Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics
+  (`tests/world/nav2_loopback_run.sh`). It has not yet run on a robot. The runner sends nothing without `--execute`, and
+  a person must supervise any run.
+- Scale is unverified until it is checked against a known length. Single-photo depth and generated previews do not
+  establish metric scale or hidden geometry.
+
+Every public page states its own limits. A plain-text summary for people and assistants is at
+[/llms.txt](https://www.brainsnn.com/llms.txt); the trust page is [/trust](https://www.brainsnn.com/trust/).
+
 ## Robot Lab
 
 [Try the robotics API and Python SDK](docs/robot-intelligence.md) to compare tabletop plans, replay grip failures and check mobile routes on a saved site. The lab runs separately from the text analyzer. It supports simulation and review only. With the SDK and lab dependencies installed, run `python -m robotics.intelligence trial` to generate five fresh runs and a portable viewer.
 
-## What this is
+## Labs: the text analyzer
 
-**BrainSNN** is a content-response analyzer dressed as a brain. Paste a headline, ad, email
+This repository began as a content-response analyzer dressed as a brain, and it still runs at
+[/app](https://www.brainsnn.com/app), outside the commercial products above, as a research tool. Paste a headline, ad, email
 or script and it estimates hook strength, trust, urgency, emotional charge, manipulation risk
 and brand safety — then enriches that base scan through a stack of **103 deterministic
 "cognitive" layers**: a Cognitive Firewall, an Affective Decoder, a TRIBE-style 7-region

@@ -65,6 +65,9 @@ details { margin: 12px 0; }
 .waitlist-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 22px; border: 1px solid var(--g-line); border-radius: 14px; background: var(--g-surface); }
 .waitlist-form label { display: grid; gap: 6px; font-size: .85rem; color: var(--g-text); }
 .waitlist-form .wide { grid-column: 1 / -1; }
+.waitlist-form .pilot-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.waitlist-form .pilot-fields[hidden] { display: none; }
+.waitlist-form .pilot-fields p { margin: 0; }
 .waitlist-form .hint { font-size: .8rem; color: var(--g-faint); }
 .waitlist-form input, .waitlist-form select, .waitlist-form textarea { min-height: 44px; padding: 8px 12px; font: inherit; font-size: .95rem; color: var(--g-text); background: var(--g-bg); border: 1px solid var(--g-line-strong); border-radius: 10px; }
 .waitlist-form textarea { min-height: 88px; resize: vertical; }
