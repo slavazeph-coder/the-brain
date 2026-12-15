@@ -54,3 +54,7 @@ PYTHONPATH=. WORLD_SITE_CAMERA_MODEL=/absolute/path/to/waldo41-s.onnx \
 ```
 
 The check starts an isolated production web server and private worker, uploads a software fixture through an owner session, and verifies the source and displayed-frame hashes after actual CPU inference. Set `WORLD_SITE_CAMERA_TEST_PHOTO` to use a local JPEG instead. The test clock and camera IDs remain supplied metadata.
+
+## Track motion inside the dock
+
+For a time series of forklift and pallet positions, open [Loading dock replay](world-dock-replay.md) from the delivery review. It requires a separately calibrated metric view. A normalized occupancy polygon alone cannot determine a 3D pose. The replay does not submit a sighting or change the schedule.

@@ -1,0 +1,112 @@
+name: Grace Paid Autonomy
+
+on:
+  pull_request:
+    paths:
+      - "brainsnn-r3f-app/src/server/graceProviders.js"
+      - "brainsnn-r3f-app/src/server/worldGrace*"
+      - "brainsnn-r3f-app/src/server/worldProject*"
+      - "brainsnn-r3f-app/public/world/grace-project-ui.mjs"
+      - "brainsnn-r3f-app/public/world/projects-client.mjs"
+      - "brainsnn-r3f-app/public/world/projects-ui.mjs"
+      - "brainsnn-r3f-app/public/world/projects.html"
+      - "tests/world/grace-browser-smoke.mjs"
+      - "brainsnn-r3f-app/scripts/world-grace-admin.mjs"
+      - "brainsnn-r3f-app/server.ts"
+      - "brainsnn-r3f-app/package*.json"
+      - "brainsnn-r3f-app/.env.example"
+      - "tests/world/grace-*.mjs"
+      - "tests/world/helpers/project-test-pool.mjs"
+      - "robotics/cloud_policy/**"
+      - "robotics/physical_intelligence/contracts.py"
+      - "tests/cloud_policy/**"
+      - "docs/world-grace-autonomy.md"
+      - "docs/world-cloud-policy.md"
+      - ".github/workflows/grace-autonomy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "brainsnn-r3f-app/src/server/graceProviders.js"
+      - "brainsnn-r3f-app/src/server/worldGrace*"
+      - "brainsnn-r3f-app/src/server/worldProject*"
+      - "brainsnn-r3f-app/public/world/grace-project-ui.mjs"
+      - "brainsnn-r3f-app/public/world/projects-client.mjs"
+      - "brainsnn-r3f-app/public/world/projects-ui.mjs"
+      - "brainsnn-r3f-app/public/world/projects.html"
+      - "tests/world/grace-browser-smoke.mjs"
+      - "brainsnn-r3f-app/scripts/world-grace-admin.mjs"
+      - "brainsnn-r3f-app/server.ts"
+      - "brainsnn-r3f-app/package*.json"
+      - "brainsnn-r3f-app/.env.example"
+      - "tests/world/grace-*.mjs"
+      - "tests/world/helpers/project-test-pool.mjs"
+      - "robotics/cloud_policy/**"
+      - "robotics/physical_intelligence/contracts.py"
+      - "tests/cloud_policy/**"
+      - "docs/world-grace-autonomy.md"
+      - "docs/world-cloud-policy.md"
+      - ".github/workflows/grace-autonomy.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  grace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: grace_test
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: grace_autonomy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U grace_test -d grace_autonomy_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: brainsnn-r3f-app/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.13"
+      - name: Install the locked app dependencies
+        working-directory: brainsnn-r3f-app
+        run: npm ci --no-audit --no-fund
+      - name: Provider protocols, bounded billing and SDK/UI contracts
+        run: node --test tests/world/grace-providers.test.mjs tests/world/grace-project-client.test.mjs tests/world/grace-evidence-context.test.mjs
+      - name: Paid delegation and recovery on PGlite
+        env:
+          WORLD_PROJECT_TEST_DATABASE_URL: ""
+        run: node --test tests/world/grace-project-service.test.mjs
+      - name: PostgreSQL reservation races, authority and reconciliation
+        env:
+          WORLD_PROJECT_TEST_DATABASE_URL: postgres://grace_test:disposable-ci-only@localhost:5432/grace_autonomy_test
+        run: node --test tests/world/grace-project-service.test.mjs
+      - name: Cloud policy guard, authored replay and fake provider transport
+        run: python -m unittest discover -s tests/cloud_policy -p 'test_*.py' -v
+      - name: Install the Chromium browser fixture
+        working-directory: brainsnn-r3f-app
+        run: npx playwright install --with-deps chromium --only-shell
+      - name: Paid Grace UI, Fable consent, receipt refresh and same-key recovery
+        env:
+          GRACE_UI_SCREENSHOT: ${{ runner.temp }}/grace-mobile.png
+        run: node tests/world/grace-browser-smoke.mjs
+      - name: Keep the browser result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: grace-mobile
+          path: ${{ runner.temp }}/grace-mobile.png
+          if-no-files-found: ignore
+          retention-days: 7

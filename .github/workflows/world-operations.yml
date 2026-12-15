@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'brainsnn-r3f-app/public/world/operations*'
+      - 'brainsnn-r3f-app/public/world/warehouse*'
+      - 'brainsnn-r3f-app/src/world/warehouse-renderer.js'
+      - 'brainsnn-r3f-app/scripts/package-warehouse.mjs'
+      - 'brainsnn-r3f-app/scripts/build-twin-renderer.mjs'
+      - 'integrations/odoo/brainsnn_warehouse/**'
       - 'brainsnn-r3f-app/public/world/industrial-planning*'
       - 'brainsnn-r3f-app/public/world/playground-catalog.mjs'
       - 'brainsnn-r3f-app/public/world/studio*'
@@ -64,6 +69,11 @@ jobs:
           npm run build
       - name: Configure, compare, replay and reopen operations on desktop and phone
         run: python tests/world/operations_browser_smoke.py --out output/playwright/world/operations
+      - name: Exercise warehouse picking, portable handoff and the read-only inventory adapter
+        run: |
+          node brainsnn-r3f-app/scripts/package-warehouse.mjs /tmp/warehouse-package
+          python -B tests/world/operations_warehouse_odoo.py
+          WAREHOUSE_PACKAGE=/tmp/warehouse-package python -B tests/world/operations_warehouse_browser_smoke.py
       - name: Preserve the existing factory planning workflow
         run: python tests/world/industrial_planning_browser_smoke.py
       - name: Retain operations screenshots and run evidence

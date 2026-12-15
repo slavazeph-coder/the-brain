@@ -1,0 +1,33 @@
+.neural-recording-panel { min-width: 0; }
+.neural-recording-panel a { color: var(--bsn-cyan, #00f5ff); }
+.neural-recording-panel .bsn-section-head { flex-wrap: wrap; gap: 12px; }
+.neural-recording-panel .bsn-section-head > div { flex: 1 1 260px; min-width: 0; }
+.neural-recording-badge { padding: 6px 10px; border: 1px solid rgba(0,245,255,.24); border-radius: 8px; color: var(--bsn-cyan, #00f5ff); font-size: 12px; }
+.neural-recording-actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 16px 0; }
+.neural-recording-actions label { display: grid; gap: 7px; flex: 1 1 180px; min-width: 0; font-size: 14px; }
+.neural-recording-actions input, .neural-recording-actions select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid rgba(241,241,246,.18); border-radius: 10px; background: #101016; color: var(--bsn-text, #f1f1f6); font: inherit; }
+.neural-recording-actions input::file-selector-button { margin-right: 10px; padding: 5px 9px; border: 1px solid rgba(241,241,246,.22); border-radius: 5px; background: #202029; color: inherit; font: inherit; }
+.neural-recording-panel input:focus-visible, .neural-recording-panel select:focus-visible, .neural-recording-panel summary:focus-visible, .neural-recording-table:focus-visible { outline: 2px solid var(--bsn-cyan, #00f5ff); outline-offset: 3px; }
+.neural-recording-error { padding: 12px 14px; border-left: 3px solid #fca5a5; border-radius: 6px; background: rgba(239,68,68,.08); color: #fecaca; overflow-wrap: anywhere; }
+.neural-recording-result { display: grid; gap: 18px; margin-top: 20px; }
+.neural-recording-status { padding: 14px 16px; border: 1px solid rgba(234,179,8,.35); border-radius: 12px; background: rgba(234,179,8,.045); }
+.neural-recording-status strong { color: #fde68a; }
+.neural-recording-status p { margin: 7px 0 0; color: var(--bsn-text-secondary, #c4c4d0); font-size: 14px; line-height: 1.65; }
+.neural-recording-details { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 14px; margin: 0; }
+.neural-recording-details > div { min-width: 0; padding: 12px 14px; border: 1px solid rgba(241,241,246,.09); border-radius: 10px; }
+.neural-recording-details dt { color: var(--bsn-text-muted, #a4a4b0); font-size: 12px; }
+.neural-recording-details dd { margin: 7px 0 0; overflow-wrap: anywhere; font-size: 15px; }
+.neural-recording-details code { font-size: 12px; }
+.neural-recording-provenance summary { padding: 12px 0; cursor: pointer; }
+.neural-recording-table { max-height: 340px; overflow: auto; border: 1px solid rgba(241,241,246,.12); border-radius: 10px; }
+.neural-recording-table table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+.neural-recording-table caption { padding: 12px; text-align: left; color: var(--bsn-text-secondary, #c4c4d0); }
+.neural-recording-table th, .neural-recording-table td { padding: 10px 12px; border-top: 1px solid rgba(241,241,246,.09); white-space: nowrap; }
+.neural-recording-table thead { color: var(--bsn-text-muted, #a4a4b0); }
+.neural-recording-comparison h3, .neural-recording-limits h3 { margin: 0 0 8px; }
+.neural-recording-limits ul { padding-left: 20px; color: var(--bsn-text-secondary, #c4c4d0); font-size: 14px; line-height: 1.7; }
+.neural-recording-result > .neural-recording-actions { margin-bottom: 0; align-items: center; }
+@media (max-width: 520px) {
+  .neural-recording-panel .neural-recording-actions > button { width: 100%; }
+  .neural-recording-panel .neural-recording-actions label { flex-basis: 100%; }
+}

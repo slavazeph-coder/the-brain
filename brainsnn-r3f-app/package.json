@@ -29,7 +29,8 @@
     "world:projects:storage": "node scripts/world-project-storage.mjs",
     "world:projects:usage": "node scripts/world-project-usage.mjs",
     "spatial:build": "node scripts/build-spatial-kernel.mjs",
-    "test:play": "cd world-play && node --test check*.mjs runner/node-sdk/test.mjs && cd runner && python3 -B -m unittest -q"
+    "test:play": "cd world-play && node --test check*.mjs runner/node-sdk/test.mjs && cd runner && python3 -B -m unittest -q",
+    "world:grace:admin": "node scripts/world-grace-admin.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1172.0",

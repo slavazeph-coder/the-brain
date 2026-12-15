@@ -85,6 +85,7 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
     catch { objectStore = null; objectConfigurationInvalid = true; console.warn('World project large-source storage configuration is invalid.'); }
   }
   let ready = null;
+  const graceSubscribers = new Set();
   let activeRequests = 0, activeAuthentications = 0;
   // WORLD_PROJECT_BOOTSTRAP_JSON: {tenant_id, tenant_name, actor_name, role, key_sha256, expires_at}. A bad value is
   // reported by a bounded warning and never stops the API for other workspaces.
@@ -332,7 +333,8 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
         await requireSources(client,principal,projectId,trial.source_ids);
         for(const id of trial.measurement_evidence_ids){const e=await store.record(client,principal,projectId,id,'evidence');if(e.kind!=='measured'||e.status!=='confirmed'||e.revision_id!==trial.revision_id)throw new ProjectError(409,'measurement-review-required','Physical verification needs confirmed measured evidence on the same proposed revision.');}
       } else if(body.trial_id!==undefined&&body.trial_id!==null)bad('A trial reference is accepted only for verification.');
-      const entry={id:newId('decision'),decision,reason:text(body.reason,'decision reason',2000),trial_id:trialId,actor_id:principal.actor_id,actor_name:principal.actor_name,role:principal.role,at:store.time(),project_version:project.version+1,attestation:'credential-holder-recorded',physical_validated:false};
+      const entry={id:newId('decision'),decision,reason:text(body.reason,'decision reason',2000),trial_id:trialId,actor_id:principal.actor_id,actor_name:principal.actor_name,role:principal.role,at:store.time(),project_version:project.version+1,attestation:principal.actor_kind==='ai'?'delegated-ai-review':'credential-holder-recorded',physical_validated:false,
+        ...(principal.actor_kind==='ai'?{actor_kind:'ai',delegation:principal.delegation}:{})};
       resource.decisions.push(entry);resource.status={approve:'approved',reject:'rejected',implemented:'implemented',verified:'verified'}[decision];
       await store.updateRecord(client,principal,projectId,resource);eventType=`change.${resource.status}`;
     } else if(action==='trials') {
@@ -356,7 +358,8 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
       eventType='trial.recorded';
     } else throw new ProjectError(404,'not-found','This project action was not found.');
     await bump(client,principal,projectId);
-    await store.addEvent(client,principal,projectId,eventType,resource.id,{project_version:project.version+1});
+    await store.addEvent(client,principal,projectId,eventType,resource.id,{project_version:project.version+1,
+      ...(principal.actor_kind==='ai'?{actor_kind:'ai',delegation:principal.delegation}:{})});
     const receipt={...resource,...(resource.reviews?{reviews:resource.reviews.slice(-1)}:{}),...(resource.decisions?{decisions:resource.decisions.slice(-1)}:{})};
     return {status:resourceId?200:201,body:{project:await aggregate(client,principal,projectId),resource:receipt}};
   }
@@ -438,6 +441,35 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
   const governance=createWorldProjectGovernance({store,objectStore,scope,runIdempotent,shape,text,identifier});
   const media=createWorldProjectMedia({store,objectStore,now,authenticate,runIdempotent,aggregate,checkCapacity,bump,
     publicSource,expected,shape,text,identifier,scope});
+  async function readForGrace(principal, projectId) {
+    await initialize(); scope(principal,'project:read'); identifier(projectId,'project');
+    return store.transaction(client=>aggregate(client,principal,projectId));
+  }
+  // Called only by the paid Grace transaction after rechecking its current delegation.
+  // This deliberately has no public route and cannot record implementation or a physical trial.
+  async function applyGraceReviews(client, requester, projectId, spec) {
+    scope(requester,'project:read'); scope(requester,'project:write');
+    if (spec.actor_id!==`grace_${digest(canonical(requester.tenant_id)).slice(0,24)}`
+      || !ID.test(spec.run_id) || !Number.isSafeInteger(spec.policy_version)
+      || !Array.isArray(spec.decisions) || !spec.decisions.length || spec.decisions.length>8
+      || new Set(spec.decisions.map(item=>item.change_id)).size!==spec.decisions.length) bad('Invalid delegated Grace review.');
+    const principal={...requester,actor_id:spec.actor_id,actor_name:'Grace',actor_kind:'ai',role:'reviewer',
+      scopes:['project:read','review:decide'],identity:'delegated-ai-review',
+      delegation:{run_id:spec.run_id,policy_version:spec.policy_version,provider:text(spec.provider,'provider',40),model:text(spec.model,'model',160)}};
+    let version=spec.expected_version; const applied=[];
+    for (const item of spec.decisions) {
+      if (!['approve','reject'].includes(item.decision)) bad('Grace may only approve or reject a proposed change.');
+      const change=await store.record(client,principal,projectId,identifier(item.change_id,'change'),'change');
+      if (change.status!=='pending') throw new ProjectError(409,'stale-change','The pending change was already reviewed.');
+      if (!Array.isArray(item.evidence_ids)||new Set(item.evidence_ids).size!==item.evidence_ids.length
+        ||item.evidence_ids.some(id=>!change.evidence_ids.includes(id))
+        ||item.decision==='approve'&&item.evidence_ids.length!==change.evidence_ids.length) bad('Grace must cite the evidence attached to this change.');
+      const result=await mutateProject(client,principal,projectId,'changes',change.id,
+        {expected_version:version,decision:item.decision,reason:item.reason});
+      version=result.body.project.version; applied.push({change_id:change.id,decision:item.decision,project_version:version});
+    }
+    return {project_version:version,reviews:applied,actor_kind:'ai',physical_validated:false};
+  }
   async function handle(req,res,next=()=>{}) {
     let path;
     try{const url=new URL(req.url,'http://project.local');path=url.pathname;if(path.startsWith('/api/world/v1'))path=path.slice('/api/world/v1'.length)||'/';if(url.search)throw new ProjectError(400,'unsupported-query','This API does not accept query parameters.');}
@@ -456,6 +488,10 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
       const result=await media.route(req,res,path,principal,body)||await dispatch(req,path,principal,body);
       if(result.streamed)return;
       if(result.replay)res.setHeader('Idempotency-Replayed','true');
+      if(req.method==='POST'&&!result.replay&&result.body?.project)for(const notify of graceSubscribers){
+        // The committed user operation succeeds independently of optional paid review.
+        try { Promise.resolve(notify(principal,result.body.project)).catch(()=>{}); } catch { /* isolated subscriber */ }
+      }
       return send(res,result.status,result.body);
     }catch(error){return sendError(res,error,requestId);}finally{activeRequests--;}
   }
@@ -472,7 +508,8 @@ export function createWorldProjectService({ pool: suppliedPool, objectStore: sup
     if(error?.code==='transfer-busy')res.setHeader('Retry-After','2');
     send(res,status,{error:{code:known?error.code:'storage-unavailable',message:known?error.message:'Project storage is unavailable. The outcome may be unknown; reload the project or retry with the same Idempotency-Key.',request_id:requestId}});
   }
-  return {handle,initialize,authenticate,runIdempotent,
+  return {handle,initialize,authenticate,runIdempotent,readForGrace,applyGraceReviews,
+    subscribeGrace:notify=>{graceSubscribers.add(notify);return()=>graceSubscribers.delete(notify);},
     provisionTenant:async input=>{await initialize();return store.provisionTenant(input);},
     provisionKey:async input=>{await initialize();return store.provisionKey(input);},
     cleanupSourceUploads:async options=>{await initialize();return media.cleanup(options);},

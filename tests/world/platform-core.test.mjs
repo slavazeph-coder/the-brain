@@ -78,6 +78,8 @@ test('snippets are copy-ready and never contain the key', () => {
   assert.ok(!status.curl.includes('Authorization') && status.javascript.includes('client.status()'));
   const jobs = snippets({ method: 'GET', path: '/processing/jobs', op: { id: 'listProcessingJobs' } });
   assert.match(jobs.javascript, /processingRequest\("\/jobs", \{ method: "GET" \}\)/);
+  const grace=snippets({method:'POST',path:'/grace/projects/proj_1/runs',body:{expected_version:1,goal:'Review'},op:byId.runGrace});
+  assert.match(grace.javascript,/client\.runGrace\("proj_1", \{/);assert.match(grace.python,/timeout=110/);
 });
 
 test('the planner toy keeps the world-update outcomes: a box reroutes a robot, a wall of boxes blocks a big one', () => {

@@ -154,6 +154,8 @@ const MUTATIONS = Object.freeze({
   createChange: { ids: 1, path: p => `/projects/${p}/changes` },
   decideChange: { ids: 2, path: (p, c) => `/projects/${p}/changes/${c}/decisions` },
   createTrial: { ids: 1, path: p => `/projects/${p}/trials` },
+  setGracePolicy: { ids: 1, path: p => `/grace/projects/${p}/policy` },
+  runGrace: { ids: 1, path: p => `/grace/projects/${p}/runs`, timeoutMs: 110000 },
   createKey: { ids: 0, path: () => '/keys' },
   revokeKey: { ids: 1, path: key => `/keys/${key}/revoke` },
   // Needs project:delete and the project's exact title: { confirm_title }. The deletion stays in the audit log.
@@ -266,6 +268,7 @@ export function createProjectsClient({ apiKey = '', baseUrl = '/api/world/v1', f
     me: options => request('/me', options),
     listProjects: options => request('/projects', options),
     getProject: (projectId, options) => request(`/projects/${identifier(projectId)}`, options),
+    getGrace: (projectId, options) => request(`/grace/projects/${identifier(projectId)}`, options),
     exportProject: (projectId, options) => request(`/projects/${identifier(projectId)}/export`, options),
     getSource: (projectId, sourceId, options) => request(`/projects/${identifier(projectId)}/sources/${identifier(sourceId)}`, options),
     listSourceUploads: (projectId, options) => request(`/projects/${identifier(projectId)}/source-uploads`, options),

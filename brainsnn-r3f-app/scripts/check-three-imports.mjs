@@ -37,6 +37,7 @@ const THREE_IMPORTERS = new Set([
   'src/arena/deformable-renderer.js',
   // Separate public bundle, imported only when the operational-twin inspector opens.
   'src/world/twin-renderer.js',
+  'src/world/warehouse-renderer.js', // Warehouse tab only, independent dynamic import.
   // Standalone Touch Lab replay bundle, imported only after a trial is opened.
   'src/world/embodied-view.js',
   // The Workspace room in 3D: its own IIFE bundle (scripts/build-room-renderer.mjs), loaded by public/world/index.html.

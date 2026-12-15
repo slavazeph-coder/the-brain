@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wire a robot brain | BrainSNN</title>
+  <meta name="description" content="A free game. Draw wires between a robot's eyes, wall senses and wheels. The wires are its brain. Then download that brain as Python, Arduino or ROS 2 code for a real robot.">
+  <meta name="theme-color" content="#06060a">
+  <link rel="canonical" href="https://www.brainsnn.com/world/wire.html">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./wire.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="./wire.mjs"></script>
+</head>
+<body class="wire-game">
+  <a class="wire-skip" href="#wire-main">Skip to the game</a>
+  <header class="wire-bar">
+    <a class="wire-brand" href="/" aria-label="BrainSNN home"><span class="brand-mark wire-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <span class="wire-total" id="total" aria-live="polite">0 of 18 stars</span>
+    <a class="wire-pill" href="/world/game.html">Move-the-box game</a>
+  </header>
+  <main id="wire-main" class="wire-main" data-build-marker="wire-brain-v1">
+    <section class="wire-card" aria-labelledby="level-title">
+      <nav aria-label="Levels"><ol class="wire-levels" id="levels"></ol></nav>
+      <p class="wire-count" id="level-count">Level 1 of 6</p>
+      <h1 id="level-title">Wire a robot brain</h1>
+      <p class="wire-say" id="level-say">Loading the robot…</p>
+      <p class="wire-goal" id="level-goal"></p>
+      <div class="wire-stars" id="stars" role="img" aria-label="No stars yet"><span>★</span><span>★</span><span>★</span></div>
+      <ul class="wire-key" aria-label="How to win stars">
+        <li>Reach the charger</li>
+        <li>No bumps</li>
+        <li><span id="par">2</span> wires or fewer</li>
+      </ul>
+      <div class="wire-actions">
+        <button type="button" class="wire-go" id="go">Go</button>
+        <button type="button" class="wire-plain" id="reset">Back to start</button>
+        <button type="button" class="wire-next" id="next" hidden>Next level</button>
+      </div>
+      <div class="wire-result" id="result" role="status" aria-live="polite"></div>
+      <button type="button" class="wire-link-button" id="hint" aria-expanded="false" aria-controls="hint-text">Need a hint?</button>
+      <p class="wire-hint" id="hint-text" hidden></p>
+    </section>
+
+    <section class="wire-brain" aria-labelledby="brain-title">
+      <div class="wire-brain-head">
+        <h2 id="brain-title">The brain</h2>
+        <span class="wire-wires" id="wire-count">0 wires</span>
+      </div>
+      <p class="wire-help" id="brain-help" aria-live="polite">Tap a sense, then tap a wheel.</p>
+      <svg id="brain" class="wire-svg" viewBox="0 0 400 420" role="group" aria-labelledby="brain-title brain-help"></svg>
+      <div class="wire-editor" id="editor" hidden>
+        <p class="wire-editor-title" id="editor-title"></p>
+        <div class="wire-seg" role="group" aria-label="What the wire does">
+          <button type="button" id="ed-push" aria-pressed="true">Push <span aria-hidden="true">+</span></button>
+          <button type="button" id="ed-hold" aria-pressed="false">Hold back <span aria-hidden="true">−</span></button>
+        </div>
+        <div class="wire-seg" role="group" aria-label="Strength">
+          <button type="button" data-strength="1" aria-pressed="false">1</button>
+          <button type="button" data-strength="2" aria-pressed="true">2</button>
+          <button type="button" data-strength="3" aria-pressed="false">3</button>
+        </div>
+        <button type="button" class="wire-plain wire-remove" id="ed-remove">Remove wire</button>
+      </div>
+      <ul class="wire-list" id="wire-list" aria-label="Wires"></ul>
+      <details class="wire-how">
+        <summary>How a wire works</summary>
+        <p>Every circle is a neuron. It fires little spikes. A <strong class="push">push</strong> wire makes the next neuron fire faster. A <strong class="hold">hold back</strong> wire makes it fire slower. The faster a wheel neuron fires, the faster that wheel turns.</p>
+        <p>A wheel that turns faster than the other one turns the robot away from its side. Left wheel fast: the robot turns right.</p>
+      </details>
+    </section>
+
+    <section class="wire-stage" aria-labelledby="stage-title">
+      <div class="wire-stage-head">
+        <h2 id="stage-title">The room</h2>
+        <button type="button" class="wire-link-button" id="back-to-level" hidden>Back to the level</button>
+      </div>
+      <canvas id="room" class="wire-room" role="img" aria-label="Top view of the room, the robot and the charger."></canvas>
+      <div class="wire-hud">
+        <span id="clock">0.0 s</span>
+        <span id="bumps">0 bumps</span>
+        <span class="wire-meter" aria-hidden="true"><i id="meter-l"></i><i id="meter-r"></i></span>
+        <div class="wire-seg wire-speed" role="group" aria-label="Playback speed">
+          <button type="button" data-speed="1" aria-pressed="false">1×</button>
+          <button type="button" data-speed="2" aria-pressed="true">2×</button>
+          <button type="button" data-speed="4" aria-pressed="false">4×</button>
+        </div>
+      </div>
+      <p class="wire-stage-say" id="stage-say" aria-live="polite"></p>
+    </section>
+
+    <section class="wire-more wire-exam" aria-labelledby="exam-title">
+      <h2 id="exam-title">Is it robot-ready?</h2>
+      <p>Ten rooms it has never seen. Its senses jitter and one wheel is weaker than the other, like a real kit. Ready means 8 chargers reached with 3 bumps or fewer.</p>
+      <button type="button" class="wire-plain" id="exam-run">Test in 10 new rooms</button>
+      <p class="wire-exam-say" id="exam-say" role="status" aria-live="polite"></p>
+      <ol class="wire-rooms" id="exam-rooms" aria-label="Test rooms"></ol>
+      <details class="wire-how" id="champion-box">
+        <summary>Show a robot-ready brain</summary>
+        <p>Seven wires: Always on pushes both wheels a little, crossed eyes steer to the light, each wall sense holds back the far wheel, and the front sense pushes the left wheel so it always picks a side.</p>
+        <button type="button" class="wire-plain" id="champion">Load it</button>
+      </details>
+    </section>
+
+    <section class="wire-more wire-export" aria-labelledby="export-title">
+      <h2 id="export-title">Put this brain in a real robot</h2>
+      <p>The wires you drew are the whole controller. Download them as code for a two-wheel robot. Each file checks itself against this game when you run it.</p>
+      <div class="wire-downloads">
+        <button type="button" class="wire-plain" data-file="wired_brain.py">Python <small>Raspberry Pi or any computer</small></button>
+        <button type="button" class="wire-plain" data-file="wired_brain.ino">Arduino <small>distance and light sensors</small></button>
+        <button type="button" class="wire-plain" data-file="wired_brain_ros2.py">ROS 2 node <small>needs the Python file too</small></button>
+        <button type="button" class="wire-plain" data-file="brain.json">Brain file <small>JSON, for any language</small></button>
+      </div>
+      <button type="button" class="wire-link-button" id="share">Copy a link to this brain</button>
+      <p class="wire-small" id="export-say" role="status" aria-live="polite"></p>
+      <p class="wire-small">Tested in this game only. First time on a real robot: wheels off the ground, a stop switch in reach, a low top speed.</p>
+    </section>
+  </main>
+  <footer class="wire-foot">
+    <span>Every wire is a real spiking neuron link, run in your browser. The robot and rooms are a simple top view, not a test of your robot.</span>
+    <a href="/world/play/index.html">Robot missions</a>
+  </footer>
+</body>
+</html>

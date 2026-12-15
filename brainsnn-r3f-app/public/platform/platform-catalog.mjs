@@ -7,6 +7,7 @@ export const GROUPS = [
   { id: 'projects', label: 'Projects', match: path => /^\/projects(\/\{project_id\}(\/export)?)?$/.test(path) },
   { id: 'records', label: 'Site records', match: path => /^\/projects\/\{project_id\}\/(sources(\/\{source_id\})?|revisions|evidence|changes|trials)$/.test(path) },
   { id: 'review', label: 'Review', match: path => /\/(review|decisions)$/.test(path) },
+  { id: 'grace', label: 'Paid Grace review', match: path => path.startsWith('/grace/') },
   { id: 'workspace', label: 'Keys and usage', match: path => /^\/(keys|usage)/.test(path) },
   { id: 'governance', label: 'Audit and deletion', match: path => path.startsWith('/audit') || path.endsWith('/delete') },
   { id: 'processing', label: 'Processing', match: path => path.startsWith('/processing') },
@@ -104,6 +105,11 @@ function example(openapi, schema, context, name, op, depth = 0) {
 }
 
 function contextValue(name, context, op) {
+  if(op.id==='setGracePolicy'){
+    const defaults={expected_policy_version:context.grace_policy_version||0,enabled:false,model_ids:['gemini-4-neon','gpt-6.3-astra'],max_attempts:2,max_changes:4,max_run_microusd:500000,expires_at:new Date(Date.now()+7*86400000).toISOString(),accept_anthropic_retention:false};
+    if(Object.hasOwn(defaults,name))return defaults[name];
+  }
+  if(op.id==='runGrace'&&name==='goal')return 'Review pending changes against the current retained evidence.';
   if (name === 'source_ids' || name === 'source_id' || name === 'source_ids_item') return context.source_id ? (name.endsWith('s') ? [context.source_id] : context.source_id) : undefined;
   if (name === 'source') return context.source_id;
   if (name === 'revision_id') return op.id === 'createTrial' ? (context.proposed_revision_id || context.as_is_revision_id) : context.as_is_revision_id;
@@ -129,7 +135,7 @@ export function pathDefaults(context = {}) {
 }
 
 // IDs that belong to one project. Switching project drops them, so the next request never points at the last site.
-const PROJECT_SCOPED = ['source_id', 'as_is_revision_id', 'proposed_revision_id', 'evidence_id', 'change_id', 'upload_id', 'job_id'];
+const PROJECT_SCOPED = ['source_id', 'as_is_revision_id', 'proposed_revision_id', 'evidence_id', 'change_id', 'upload_id', 'job_id', 'grace_policy_version'];
 
 /** What a response teaches the session: IDs and the project version, for prefilling the next request. */
 export function learn(context, op, body) {
@@ -151,5 +157,7 @@ export function learn(context, op, body) {
     else delete next.as_is_revision_id;  // no baseline yet: the next revision is the as-is one
   }
   if (body.key?.id && op.id === 'createKey') next.key_id = body.key.id;
+  if(body.policy?.version&&['getGrace','setGracePolicy'].includes(op.id))next.grace_policy_version=body.policy.version;
+  if(body.run?.project_id&&body.run.receipt?.applied?.project_version){switchTo(body.run.project_id);next.version=body.run.receipt.applied.project_version;}
   return next;
 }
