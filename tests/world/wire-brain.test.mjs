@@ -174,7 +174,7 @@ int main() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the ROS 2 node stops on missing, late, invalid or uncovered scans (stand-in rclpy)', { skip: !has('python3') && 'python3 not installed' }, () => {
+test('the ROS 2 node stops on stale acquisition, replay, clock faults and invalid coverage (stand-in rclpy)', { skip: !has('python3') && 'python3 not installed' }, () => {
   const dir = scratch();
   try {
     const files = exportBundle(decodeWires(CHAMPION));
@@ -187,7 +187,7 @@ test('the ROS 2 node stops on missing, late, invalid or uncovered scans (stand-i
 class _T:
     def __init__(self, ns): self.nanoseconds = ns
 class _C:
-    ns = 0
+    ns = 1_800_000_000_000_000_000  # Authored ROS clock; preserve nanosecond precision at epoch scale.
     def now(self): return _T(self.ns)
 class _Pub:
     def __init__(self): self.sent = []
@@ -203,7 +203,15 @@ class Node:
     def destroy_node(self): pass
 `);
     writeFileSync(join(stub, 'geometry_msgs', 'msg.py'), 'class V:\n    x = y = z = 0.0\nclass Twist:\n    def __init__(self): self.linear, self.angular = V(), V()\n');
-    writeFileSync(join(stub, 'sensor_msgs', 'msg.py'), 'class LaserScan:\n    angle_min = angle_increment = range_min = range_max = 0.0\n    ranges = []\n');
+    writeFileSync(join(stub, 'sensor_msgs', 'msg.py'), `class Stamp:
+    def __init__(self): self.sec, self.nanosec = 0, 0
+class Header:
+    def __init__(self): self.stamp = Stamp()
+class LaserScan:
+    angle_min = angle_increment = range_min = range_max = 0.0
+    ranges = []
+    def __init__(self): self.header = Header()
+`);
     writeFileSync(join(stub, 'std_msgs', 'msg.py'), 'class Float32MultiArray:\n    def __init__(self, data=()): self.data = list(data)\n');
     writeFileSync(join(dir, 'drive.py'), `import math, sys
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
@@ -212,9 +220,12 @@ import wired_brain_ros2 as m
 node = m.WiredBrainNode(); pub = node.pubs['cmd_vel']; tick = node.timers[0]
 tick(); assert pub.sent[-1].linear.x == 0 and pub.sent[-1].angular.z == 0, 'no scan yet: stop'
 scan = LaserScan(); scan.angle_min = -math.pi; scan.angle_increment = math.radians(1); scan.range_min = 0.05; scan.range_max = 10
+def stamp(acquired_ns=None):
+    acquired_ns = node.clock.ns if acquired_ns is None else acquired_ns
+    scan.header.stamp.sec, scan.header.stamp.nanosec = divmod(acquired_ns, 1_000_000_000)
 scan.ranges = [0.3 if abs(math.degrees(scan.angle_min + i * scan.angle_increment) - 40) < 8 else 10.0 for i in range(360)]
 for _ in range(100):
-    node.clock.ns += 20_000_000; node.subs['scan'](scan); tick()
+    node.clock.ns += 20_000_000; stamp(); node.subs['scan'](scan); tick()
 assert pub.sent[-1].linear.x > 0 and pub.sent[-1].angular.z < 0, 'wall on the left (ROS +40 deg): drive on and turn right'
 node.clock.ns += 500_000_000; tick()
 assert pub.sent[-1].linear.x == 0 and pub.sent[-1].angular.z == 0, 'late scan: stop'
@@ -222,9 +233,77 @@ assert pub.sent[-1].linear.x == 0 and pub.sent[-1].angular.z == 0, 'late scan: s
 def assert_stopped(label):
     assert pub.sent[-1].linear.x == 0 and pub.sent[-1].angular.z == 0, label
 
+def drive_fresh():
+    scan.ranges = [10.0] * 360
+    for _ in range(100):
+        node.clock.ns += 20_000_000; stamp(); node.subs['scan'](scan); tick()
+    assert pub.sent[-1].linear.x > 0, 'current increasing acquisition stamps permit the authored controller'
+
+# A stream arriving on time must not turn old measurements into current observations.
+drive_fresh()
+for _ in range(100):
+    node.clock.ns += 20_000_000; stamp(node.clock.ns - 500_000_000); node.subs['scan'](scan); tick()
+    assert_stopped('fresh delivery of a scan acquired 500 ms ago must stop motion')
+
+# One nanosecond matters for ordering/future checks even at an epoch-sized ROS clock.
+drive_fresh()
+for _ in range(100):
+    node.clock.ns += 20_000_000; stamp(node.clock.ns + 1); node.subs['scan'](scan); tick()
+    assert_stopped('a future acquisition stamp must not be accepted at arrival')
+node.clock.ns += 100_000_000; tick()
+assert_stopped('a rejected future scan cannot become usable as the clock catches up')
+
+for offset, label in [(0, 'replayed'), (-1, 'out-of-order')]:
+    drive_fresh()
+    previous_acquisition = node.clock.ns
+    node.clock.ns += 20_000_000; stamp(previous_acquisition + offset); node.subs['scan'](scan); tick()
+    assert_stopped(label + ' acquisition must stop even while both observations are young')
+    for _ in range(20):
+        node.clock.ns += 20_000_000; node.subs['scan'](scan); tick()
+        assert_stopped(label + ' acquisition cannot refresh the arrival watchdog')
+
+drive_fresh()
+node.clock.ns += 300_000_000
+stamp(node.clock.ns - 250_000_000); node.subs['scan'](scan)
+for _ in range(20): tick()
+assert pub.sent[-1].linear.x > 0, 'the exact acquisition-age limit remains usable'
+node.clock.ns += 1; tick()
+assert_stopped('acquisition ages past the deadline independently of its recent delivery')
+
+for seconds, nanos, label in [(0, 0, 'missing acquisition'), (-1, 0, 'negative acquisition'),
+                              (True, 0, 'boolean seconds'), (1.0, 0, 'fractional-type seconds'),
+                              (2_147_483_648, 0, 'overflow seconds'),
+                              (1, -1, 'negative nanoseconds'), (1, 1_000_000_000, 'overflow nanoseconds'),
+                              (1, True, 'boolean nanoseconds'), (1, 0.5, 'fractional nanoseconds')]:
+    drive_fresh()
+    node.clock.ns += 20_000_000
+    scan.header.stamp.sec, scan.header.stamp.nanosec = seconds, nanos
+    node.subs['scan'](scan); tick(); assert_stopped(label + ': invalid acquisition stamp stops')
+drive_fresh()
+header = scan.header; del scan.header
+node.clock.ns += 20_000_000; node.subs['scan'](scan); tick()
+assert_stopped('a missing header must fail closed without throwing')
+scan.header = header
+for timeout in [float('nan'), float('inf'), 1e308, 0, -1]:
+    node.params['scan_timeout'] = timeout
+    node.clock.ns += 20_000_000; stamp(); node.subs['scan'](scan); tick()
+    assert_stopped('invalid timeout configuration stops without overflowing timestamp conversion')
+node.params['scan_timeout'] = 0.25
+
+# A backward jump must stop even if a newly arriving stamp would otherwise look current.
+drive_fresh()
+node.clock.ns += 100_000_000; tick()
+before_jump = node.clock.ns
+node.clock.ns -= 20_000_000; stamp(); node.subs['scan'](scan); tick()
+assert_stopped('a fresh-looking scan cannot hide a backward ROS clock jump')
+node.clock.ns = before_jump + 20_000_000; tick()
+assert_stopped('clock recovery alone cannot resurrect a rejected scan')
+drive_fresh()
+
 def feed(values, label):
     scan.ranges = values
     node.clock.ns += 20_000_000
+    stamp()
     node.subs['scan'](scan)
     tick()
     assert_stopped(label)
@@ -240,7 +319,7 @@ for values, label in [([], 'empty'), ([float('nan')] * 360, 'NaN'), ([-float('in
 node.params['allow_infinite_ranges'] = True
 scan.ranges = [float('inf')] * 360
 for _ in range(100):
-    node.clock.ns += 20_000_000; node.subs['scan'](scan); tick()
+    node.clock.ns += 20_000_000; stamp(); node.subs['scan'](scan); tick()
 assert pub.sent[-1].linear.x > 0, 'explicit valid no-return policy can drive'
 feed([float('nan')] * 360, 'scanner policy does not admit invalid samples')
 scan.angle_min = -math.radians(10)
@@ -255,7 +334,7 @@ scan.range_max = 10
 node.params['allow_infinite_ranges'] = False
 scan.ranges = [10.0] * 360
 for _ in range(100):
-    node.clock.ns += 20_000_000; node.subs['scan'](scan); tick()
+    node.clock.ns += 20_000_000; stamp(); node.subs['scan'](scan); tick()
 assert pub.sent[-1].linear.x > 0, 'valid finite observations resume after a stop'
 node.clock.ns -= 1_000_000_000
 tick()

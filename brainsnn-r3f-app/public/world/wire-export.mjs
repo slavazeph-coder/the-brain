@@ -424,6 +424,8 @@ Brain code: ${encodeWires(clean) || '(no wires)'}
 
 ${SIM_ONLY} This node has been checked against a stand-in for rclpy, not on a ROS graph or a robot.
 Keep a hardware stop within reach. Missing, late, invalid or uncovered range sectors stop the robot.
+Scan header stamps must use the node's ROS clock and identify acquisition of the first ray.
+Zero, future, stale, repeated or out-of-order stamps stop motion; delivery alone never refreshes acquisition.
 By default each sector needs a finite in-range reading. Only set allow_infinite_ranges:=true if your scanner
 documents positive infinity as clear to range_max. Empty sectors, NaN and negative infinity never count as clear.
 
@@ -460,12 +462,15 @@ class WiredBrainNode(Node):
         self.declare_parameter("max_speed", 0.1)        # m/s per wheel at full command; the game used 0.35
         self.declare_parameter("wheel_base", 0.18)      # m between the wheels
         self.declare_parameter("robot_radius", 0.11)    # m from the scanner to the robot's edge
-        self.declare_parameter("scan_timeout", 0.25)    # s; older scans stop the robot
+        self.declare_parameter("scan_timeout", 0.25)    # s; bound acquisition age and time since arrival separately
         self.declare_parameter("beam_half_width_deg", 5.0)
         self.declare_parameter("allow_infinite_ranges", False)  # opt in only for a documented scanner no-return policy
         self.brain = WiredBrain()
         self.scan = None
-        self.scan_time = None
+        self.scan_received_ns = None
+        self.scan_acquired_ns = None
+        self.last_scan_stamp_ns = None
+        self.clock_high_water_ns = None
         self.light = (0.0, 0.0)
         self.pub = self.create_publisher(Twist, "cmd_vel", 10)
         self.create_subscription(LaserScan, "scan", self.on_scan, 10)
@@ -475,15 +480,37 @@ class WiredBrainNode(Node):
     def param(self, name):
         return float(self.get_parameter(name).value)
 
-    def now(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+    def now_ns(self):
+        current = self.get_clock().now().nanoseconds
+        if type(current) is not int or not 0 < current <= 9_223_372_036_854_775_807:
+            return None
+        if self.clock_high_water_ns is not None and current < self.clock_high_water_ns:
+            return None
+        self.clock_high_water_ns = current
+        return current
 
     def on_scan(self, msg):
+        received_ns = self.now_ns()
+        stamp = getattr(getattr(msg, "header", None), "stamp", None)
+        seconds, nanos = getattr(stamp, "sec", None), getattr(stamp, "nanosec", None)
+        valid_stamp = type(seconds) is int and 0 <= seconds <= 2_147_483_647
+        valid_stamp = valid_stamp and type(nanos) is int and 0 <= nanos < 1_000_000_000
+        acquired_ns = seconds * 1_000_000_000 + nanos if valid_stamp else None
+        timeout = self.param("scan_timeout")
+        valid_time = received_ns is not None and acquired_ns is not None and acquired_ns > 0
+        valid_time = valid_time and math.isfinite(timeout) and timeout > 0 and math.isfinite(timeout * 1_000_000_000)
+        valid_time = valid_time and 0 <= received_ns - acquired_ns <= int(timeout * 1_000_000_000)
+        valid_time = valid_time and (self.last_scan_stamp_ns is None or acquired_ns > self.last_scan_stamp_ns)
         values = (msg.angle_min, msg.angle_increment, msg.range_min, msg.range_max)
         valid = bool(msg.ranges) and all(math.isfinite(value) for value in values)
         valid = valid and msg.angle_increment != 0 and 0 <= msg.range_min < msg.range_max
-        self.scan = msg if valid else None
-        self.scan_time = self.now() if valid else None
+        if not valid_time or not valid:
+            self.stop()
+            return
+        self.scan = msg
+        self.scan_received_ns = received_ns
+        self.scan_acquired_ns = acquired_ns
+        self.last_scan_stamp_ns = acquired_ns
 
     def on_light(self, msg):
         if len(msg.data) >= 2:
@@ -509,6 +536,11 @@ class WiredBrainNode(Node):
         return self.scan.range_max if clear_return else None
 
     def stop(self):
+        self.scan = None
+        self.scan_received_ns = None
+        self.scan_acquired_ns = None
+        # Keep the accepted stamp and clock watermarks across stops. Neither a
+        # duplicate packet nor clock recovery alone may resurrect an old scan.
         self.brain.reset()
         self.pub.publish(Twist())
 
@@ -517,8 +549,14 @@ class WiredBrainNode(Node):
         valid_config = all(math.isfinite(value) for value in values.values())
         valid_config = valid_config and values["max_speed"] >= 0 and values["wheel_base"] > 0 and values["robot_radius"] >= 0
         valid_config = valid_config and values["scan_timeout"] > 0 and 0 <= values["beam_half_width_deg"] <= 180
-        age = self.now() - self.scan_time if self.scan_time is not None else math.inf
-        if not valid_config or self.scan is None or not math.isfinite(age) or not 0 <= age <= values["scan_timeout"]:
+        valid_config = valid_config and math.isfinite(values["scan_timeout"] * 1_000_000_000)
+        current_ns = self.now_ns()
+        age_limit_ns = int(values["scan_timeout"] * 1_000_000_000) if valid_config else 0
+        arrival_age = current_ns - self.scan_received_ns if current_ns is not None and self.scan_received_ns is not None else None
+        acquisition_age = current_ns - self.scan_acquired_ns if current_ns is not None and self.scan_acquired_ns is not None else None
+        fresh_arrival = arrival_age is not None and 0 <= arrival_age <= age_limit_ns
+        fresh_acquisition = acquisition_age is not None and 0 <= acquisition_age <= age_limit_ns
+        if not valid_config or self.scan is None or not fresh_arrival or not fresh_acquisition:
             self.stop()
             return
         senses = {"go": 1.0, "lightL": self.light[0], "lightR": self.light[1]}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_warehouse_review" model="ir.actions.act_url">
+        <field name="name">BrainSNN Warehouse</field>
+        <field name="url">/brainsnn/warehouse</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_warehouse_review" parent="stock.menu_stock_root"
+              name="BrainSNN Warehouse" action="action_warehouse_review"
+              groups="stock.group_stock_user" sequence="95"/>
+</odoo>

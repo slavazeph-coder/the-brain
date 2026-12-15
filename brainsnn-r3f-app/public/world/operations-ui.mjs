@@ -64,10 +64,11 @@ function ask(text){if(!valid||spaceStale)return;try{const base=pairedBaseline(),
 function rank(){try{const base=pairedBaseline(),candidates=[];const vehicles=[scenario.equipment.shuttles,Math.min(16,scenario.equipment.shuttles+1)],lifts=[scenario.equipment.lifts,Math.min(4,scenario.equipment.lifts+1)];for(const v of [...new Set(vehicles)])for(const l of [...new Set(lifts)]){const next=clone(scenario);if(next.equipment.shuttles!==v)delete next.parameterSources['equipment.shuttles'];if(next.equipment.lifts!==l)delete next.parameterSources['equipment.lifts'];next.equipment.shuttles=v;next.equipment.lifts=l;next.id=`option-${v}-vehicles-${l}-lifts`;next.name=`${v} vehicles · ${l} lifts`;candidates.push(normalizeScenario(next));}request({type:'rank',baseline:base,candidates,options:{seeds,minimumThroughput:$('ops-target').valueAsNumber}});}catch(error){status(error.message,true);}}
 function syncSpace(){const current=readSpace();$('ops-bind').disabled=!current;if(initialized&&scenario.spaceBinding){try{const next=bindSpace(scenario,current?.world,{offsetX:scenario.spaceBinding.offsetX,offsetZ:scenario.spaceBinding.offsetZ});if(next.spaceBinding.sourceSha256===scenario.spaceBinding.sourceSha256)return;}catch{/* A changed or unreviewed map invalidates the attached source. */}spaceStale=true;invalidate('The active space changed. Reattach the reviewed space before running another comparison.');busy(false);}}
 async function initialize(){if(initialized)return;initialized=true;scenario=exampleScenario();baseline=clone(scenario);view=createOperationsView($('ops-stage'),{labels:$('ops-labels'),onSelect:selectResource,onRenderer:kind=>{$('ops-view-note').textContent=kind==='webgl'?'3D view · drag to orbit · scroll to zoom':'3D software view · drag to orbit · scroll to zoom';},onFrame:state=>{lastPlaybackState=state;if(run)$('ops-live-count').textContent=`${state.completed} completed · ${state.unfinished} arrived and unfinished`;}});populate();syncSpace();if(await drawConfiguration())status('Authored warehouse ready. Change equipment or run the baseline comparison.');}
-const modes = ['factory', 'operations', 'dock'];
-const tabs = ['factory-tab', 'ops-tab', 'dock-tab'];
-let dockPanel, loadingDock;
+const modes = ['factory', 'operations', 'dock', 'warehouse'];
+const tabs = ['factory-tab', 'ops-tab', 'dock-tab', 'warehouse-tab'];
+let dockPanel, loadingDock, picking;
 function setMode(mode, {focus=false}={}) {
+  if (!modes.includes(mode)) mode='factory';
   const active = modes.indexOf(mode);
   tabs.forEach((id, i) => {
     const tab = $(id);
@@ -87,11 +88,25 @@ function setMode(mode, {focus=false}={}) {
     $('dock-panel').textContent = 'Opening dock replay…';
     loadingDock = import('./dock-ui.mjs').then(({mountDock}) => {
       dockPanel = mountDock($('dock-panel'), download);
+      if ($('dock-panel').hidden) dockPanel.pause();
     }).catch(error => {
       loadingDock = null;
       $('dock-panel').textContent = 'Cannot open dock replay. '+error.message;
     });
   }
+  document.body.classList.toggle('warehouse-active', mode === 'warehouse');
+  const warehouseHost = $('warehouse-panel');
+  if (mode === 'warehouse' && !picking) {
+    warehouseHost.textContent = 'Opening warehouse…';
+    picking = import('./warehouse-ui.mjs').then(module => module.mountWarehouse(warehouseHost)).then(app => {
+      if (warehouseHost.hidden) app?.pause();
+      return app;
+    }).catch(error => {
+      warehouseHost.textContent = 'Warehouse unavailable. '+error.message;
+      picking = null;
+    });
+  }
+  if (mode !== 'warehouse') picking?.then(app => app?.pause());
 }
 tabs.forEach((id, i) => {
   $(id).onclick = () => setMode(modes[i]);
