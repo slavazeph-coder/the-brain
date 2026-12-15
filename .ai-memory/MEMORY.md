@@ -26,6 +26,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [Lost Signal](lost-signal.md) — simulated level selection, timed crossings and offline scan and object review.
 
+→ [Wire a robot brain](wire-brain-2026-12-15.md) — Dec 15: /world/wire.html; the player wires a 10-neuron spiking controller and downloads it as Python, Arduino or ROS 2 code that self-tests against the browser.
+
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
 
 → [Room proposals](../docs/world-room-design.md) use Object Studio, the scene compiler and photo-bake ownership. Keep proposals and unknown areas separate from observed evidence. The [multi-camera lab](../docs/world-multiview-evidence.md) recovers monitored poses from fixed references and can replay explicitly mapped CSV observations.
