@@ -24,11 +24,17 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Paid Grace autonomy](grace-autonomy-2026-12-15.md) — delegated AI review first, latest reviewed Gemini/Fable/OpenAI adapters, tenant prepaid allowance, bounded recovery and human exceptions. Cloud policy candidates retain independent local control requirements.
+
 → [Lost Signal](lost-signal.md) — simulated level selection, timed crossings and offline scan and object review.
+
+→ [Wire a robot brain](wire-brain-2026-12-15.md) — Dec 15: /world/wire.html; the player wires a 10-neuron spiking controller and downloads it as Python, Arduino or ROS 2 code that self-tests against the browser.
 
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
 
 → [Room proposals](../docs/world-room-design.md) use Object Studio, the scene compiler and photo-bake ownership. Keep proposals and unknown areas separate from observed evidence. The [multi-camera lab](../docs/world-multiview-evidence.md) recovers monitored poses from fixed references and can replay explicitly mapped CSV observations.
+
+→ [Neural recording embeddings](neural-recording-embeddings-2026-12-11.md) — optional local Universal Brain Model adapter and source-bound latent review in Research; noncommercial weights, pretrained execution and downstream task qualification remain separate.
 
 → [SLAMer v2](../docs/world-slamer-v2.md) runs first-party RGB tracking, stereo densification and withheld-view scoring in the existing comparison and doorway workflows. Native scale remains relative. The six-frame Freiburg3 replay shows how strongly depth depends on lens calibration.
 

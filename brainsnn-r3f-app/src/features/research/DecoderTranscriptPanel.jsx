@@ -110,7 +110,7 @@ export function DecoderTranscriptPanel() {
         <span className="bsn-mono" style={{ color: 'var(--bsn-green)' }}>text only · no recording retained</span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1fr) minmax(180px,1fr)', gap: 14, marginTop: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 14, marginTop: 18 }}>
         <label>
           <span className="bsn-mono">Decoder name</span>
           <input value={decoder} onChange={(event) => setDecoder(event.target.value)} style={{ ...inputStyle, marginTop: 7 }} />

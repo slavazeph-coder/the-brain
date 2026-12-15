@@ -1,0 +1,135 @@
+/* Wire a robot brain (wire.mjs). Same dark register and 44 px targets as the robot game. Wide: card, brain and room
+   side by side. Medium: card and brain on the left, room on the right. Phone: card, room, brain, then the rest. */
+:root {
+  --w-bg: #06060a; --w-card: #111821; --w-sunk: #0b1118; --w-line: #2c3a4a; --w-text: #e9eef5; --w-muted: #a9b4c2;
+  --w-cyan: #68eaff; --w-star: #f4c76a; --w-hold: #ff7a8a; --w-go: #7dffb0; --w-violet: #947cff;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* the editor and buttons set display; hidden must still win */
+html, body { margin: 0; background: var(--w-bg); color: var(--w-text); font: 16px/1.5 var(--b-sans, Inter, system-ui, sans-serif); }
+a { color: var(--w-cyan); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--w-cyan); outline-offset: 3px; }
+.wire-skip { position: absolute; left: -999px; }
+.wire-skip:focus { left: 12px; top: 12px; z-index: 10; background: var(--w-card); padding: 8px 12px; border-radius: 8px; }
+
+.wire-bar { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--w-line); }
+.wire-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--w-text); text-decoration: none; }
+.wire-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-weight: 800; }
+.wire-total { margin-left: auto; color: var(--w-star); font-weight: 700; }
+.wire-pill { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid var(--w-line); border-radius: 999px; color: var(--w-text); text-decoration: none; }
+.wire-pill:hover { border-color: var(--w-cyan); }
+
+.wire-main {
+  display: grid; gap: 18px; padding: 18px; max-width: 1560px; margin: 0 auto;
+  grid-template-columns: minmax(280px, 340px) minmax(340px, 420px) minmax(0, 1fr);
+  grid-template-areas: "card brain stage" "card brain exam" "card brain export";
+  align-items: start;
+}
+.wire-card { grid-area: card; }
+.wire-brain { grid-area: brain; }
+.wire-stage { grid-area: stage; }
+.wire-exam { grid-area: exam; }
+.wire-export { grid-area: export; }
+.wire-card, .wire-brain, .wire-stage, .wire-more { background: var(--w-card); border: 1px solid var(--w-line); border-radius: 18px; padding: 18px; min-width: 0; }
+@media (max-width: 1180px) {
+  .wire-main { grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); grid-template-areas: "card stage" "brain stage" "brain exam" "brain export"; }
+}
+@media (max-width: 760px) {
+  .wire-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card" "stage" "brain" "exam" "export"; padding: 12px; gap: 12px; }
+  .wire-bar { padding: 10px 12px; gap: 10px; }
+  .wire-pill { display: none; }
+}
+
+.wire-levels { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.wire-levels button { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--w-line); background: #17202b; font-weight: 700; cursor: pointer; }
+.wire-levels button[aria-current="step"] { border-color: var(--w-cyan); box-shadow: 0 0 0 2px var(--w-cyan) inset; }
+.wire-levels button.is-done { background: rgba(104, 234, 255, .14); }
+.wire-levels button small { display: block; color: var(--w-star); font-size: .7rem; line-height: 1; }
+.wire-count { margin: 0; color: var(--w-cyan); font: 700 .8rem/1.2 var(--b-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; }
+.wire-card h1 { margin: 6px 0 8px; font: 400 2rem/1.15 var(--b-serif, Georgia, serif); }
+.wire-say { margin: 0 0 8px; font-size: 1.05rem; color: #d7e0ea; }
+.wire-goal { margin: 0 0 10px; color: var(--w-muted); }
+.wire-stars { display: flex; gap: 8px; margin: 4px 0 4px; font-size: 2.1rem; line-height: 1; }
+.wire-stars span { color: #3a4656; transition: transform .3s, color .3s; }
+.wire-stars span.on { color: var(--w-star); }
+@media (prefers-reduced-motion: no-preference) { .wire-stars span.pop { transform: scale(1.35); } }
+.wire-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--w-muted); font-size: .85rem; }
+.wire-key li::before { content: "★ "; color: var(--w-star); }
+
+.wire-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wire-go, .wire-next { min-height: 56px; min-width: 120px; padding: 0 28px; border-radius: 999px; border: 0; background: var(--w-cyan); color: #04141a; font-size: 1.25rem; font-weight: 800; cursor: pointer; }
+.wire-go.is-running { background: var(--w-hold); }
+.wire-next { background: var(--w-star); }
+.wire-plain { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--w-line); background: #17202b; cursor: pointer; }
+.wire-plain:hover, .wire-levels button:hover { border-color: var(--w-cyan); }
+.wire-link-button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--w-cyan); text-decoration: underline; cursor: pointer; }
+.wire-result { min-height: 1.5em; margin: 14px 0 6px; font-size: 1.05rem; }
+.wire-result p { margin: 0 0 6px; }
+.wire-result .tip { color: var(--w-muted); font-size: .95rem; }
+.wire-hint { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(244, 199, 106, .1); border: 1px solid rgba(244, 199, 106, .45); }
+
+.wire-brain-head, .wire-stage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.wire-brain h2, .wire-stage h2, .wire-more h2 { margin: 0; font: 600 1.15rem/1.3 var(--b-sans, Inter, system-ui, sans-serif); }
+.wire-wires { color: var(--w-muted); font: 600 .85rem/1 var(--b-mono, ui-monospace, monospace); }
+.wire-help { margin: 6px 0 4px; min-height: 3em; color: #d7e0ea; }
+.wire-svg { display: block; width: 100%; height: auto; max-height: 62vh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.wire-svg .body { fill: #0d151f; stroke: #2c3a4a; stroke-width: 2; }
+.wire-svg .tyre { fill: #1d2733; stroke: #3a4a5c; stroke-width: 2; }
+.wire-svg .front { fill: var(--w-muted); font: 700 11px var(--b-mono, ui-monospace, monospace); letter-spacing: .14em; }
+.wire-svg .neuron { cursor: pointer; }
+.wire-svg .neuron circle.core { fill: #17202b; stroke-width: 3; transition: fill .08s; }
+.wire-svg .neuron .glow { fill: var(--glow, var(--w-cyan)); opacity: 0; }
+.wire-svg .neuron .icon { fill: none; stroke: var(--w-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.wire-svg .neuron text { fill: var(--w-text); font: 600 12px var(--b-sans, Inter, system-ui, sans-serif); text-anchor: middle; pointer-events: none; }
+.wire-svg .neuron.is-picked circle.core { fill: #22303f; stroke: #fff !important; }
+.wire-svg .neuron.can-take circle.core { stroke-dasharray: 5 4; }
+@media (prefers-reduced-motion: no-preference) { .wire-svg .neuron.can-take circle.core { animation: take 1s linear infinite; } }
+@keyframes take { to { stroke-dashoffset: -18; } }
+.wire-svg .neuron.is-locked { cursor: not-allowed; opacity: .28; }
+.wire-svg .neuron:focus-visible { outline: none; }
+.wire-svg .neuron:focus-visible circle.core { stroke: #fff !important; stroke-width: 5; }
+.wire-svg .wire { fill: none; stroke-linecap: round; pointer-events: none; }
+.wire-svg .wire.push { stroke: var(--w-cyan); }
+.wire-svg .wire.hold { stroke: var(--w-hold); }
+.wire-svg .end.push { fill: var(--w-cyan); }
+.wire-svg .end.hold { stroke: var(--w-hold); stroke-width: 5; stroke-linecap: round; }
+.wire-svg .hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; pointer-events: stroke; }
+.wire-svg .halo { fill: none; stroke: #fff; stroke-opacity: .28; stroke-linecap: round; pointer-events: none; }
+
+.wire-editor { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border-radius: 14px; background: var(--w-sunk); border: 1px solid var(--w-line); }
+.wire-editor-title { margin: 0; font-weight: 700; }
+.wire-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.wire-seg button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--w-line); background: #17202b; cursor: pointer; font-weight: 650; }
+.wire-seg button[aria-pressed="true"] { border-color: var(--w-cyan); box-shadow: inset 0 0 0 1px var(--w-cyan); color: var(--w-cyan); }
+#ed-hold[aria-pressed="true"] { border-color: var(--w-hold); box-shadow: inset 0 0 0 1px var(--w-hold); color: var(--w-hold); }
+.wire-remove { justify-self: start; }
+.wire-list { display: grid; gap: 4px; margin: 6px 0; padding: 0; list-style: none; }
+.wire-list button { width: 100%; min-height: 40px; display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid transparent; background: none; text-align: left; cursor: pointer; }
+.wire-list button:hover, .wire-list button[aria-current="true"] { border-color: var(--w-line); background: var(--w-sunk); }
+.wire-list .push { color: var(--w-cyan); } .wire-list .hold { color: var(--w-hold); }
+.wire-how { margin-top: 8px; color: #d7e0ea; }
+.wire-how summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--w-cyan); }
+.wire-how p { margin: 0 0 8px; }
+.wire-how .push { color: var(--w-cyan); } .wire-how .hold { color: var(--w-hold); }
+
+.wire-room { display: block; width: 100%; margin-top: 10px; border-radius: 12px; background: var(--w-sunk); }
+.wire-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; font: 600 .9rem/1 var(--b-mono, ui-monospace, monospace); color: var(--w-muted); }
+.wire-meter { display: inline-flex; align-items: flex-end; gap: 4px; height: 26px; }
+.wire-meter i { display: block; width: 10px; height: 2px; border-radius: 3px; background: var(--w-cyan); transition: height .1s; }
+.wire-speed { margin-left: auto; }
+.wire-stage-say { min-height: 1.5em; margin: 8px 0 0; }
+
+.wire-more p { color: #d7e0ea; }
+.wire-exam-say { font-weight: 650; }
+.wire-exam-say .ready { color: var(--w-go); }
+.wire-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.wire-rooms button { width: 100%; padding: 6px; border-radius: 12px; border: 1px solid var(--w-line); background: var(--w-sunk); cursor: pointer; text-align: left; font-size: .85rem; }
+.wire-rooms button:hover { border-color: var(--w-cyan); }
+.wire-rooms canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+.wire-rooms .ok { color: var(--w-go); } .wire-rooms .no { color: var(--w-hold); }
+.wire-downloads { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin: 10px 0; }
+.wire-downloads button { min-height: 58px; border-radius: 14px; display: grid; justify-items: start; padding: 8px 14px; text-align: left; font-weight: 700; }
+.wire-downloads small { font-weight: 400; color: var(--w-muted); }
+.wire-small { color: var(--w-muted) !important; font-size: .9rem; }
+.wire-foot { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; padding: 16px 20px 28px; color: var(--w-muted); font-size: .9rem; max-width: 1560px; margin: 0 auto; }

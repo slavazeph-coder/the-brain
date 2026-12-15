@@ -2,7 +2,7 @@
 // The key is never written into a snippet: snippets read it from BRAINSNN_API_KEY.
 
 const SDK_METHODS = new Set(['status', 'me', 'listProjects', 'createProject', 'getProject', 'exportProject', 'addSource', 'getSource',
-  'createRevision', 'addEvidence', 'reviewEvidence', 'createChange', 'decideChange', 'createTrial', 'usage', 'listKeys', 'createKey', 'revokeKey']);
+  'createRevision', 'addEvidence', 'reviewEvidence', 'createChange', 'decideChange', 'createTrial', 'usage', 'listKeys', 'createKey', 'revokeKey','getGrace','setGracePolicy','runGrace']);
 // OpenAPI operation IDs that differ from the SDK's method names.
 const ALIASES = { getStatus: 'status', getMe: 'me', getUsage: 'usage' };
 
@@ -36,7 +36,7 @@ export function snippets({ method, path, body = null, op = { id: '' }, origin = 
   if (json) curl.push('  -H "Content-Type: application/json"', `  --data ${shellQuote(JSON.stringify(body))}`);
 
   const name = ALIASES[op.id] || op.id;
-  const ids = (path.match(/^\/(?:projects|keys)\/([^/]+)(?:\/[a-z-]+\/([^/]+))?/) || []).slice(1).filter(Boolean).map(decodeURIComponent);
+  const ids = (path.match(/^\/(?:grace\/projects|projects|keys)\/([^/]+)(?:\/[a-z-]+\/([^/]+))?/) || []).slice(1).filter(Boolean).map(decodeURIComponent);
   let call;
   if (SDK_METHODS.has(name)) {
     const args = [...ids.map(id => JSON.stringify(id))];
@@ -67,7 +67,7 @@ export function snippets({ method, path, body = null, op = { id: '' }, origin = 
     `response = requests.request(${pyString(method)}, ${pyString(base + path)},`,
     `    headers={${headers.join(', ')}},`,
     json ? `    json=${pythonLiteral(body, 4)},` : null,
-    '    timeout=60)',
+    `    timeout=${op.id==='runGrace'?110:60})`,
     'response.raise_for_status()',
     'print(response.json())',
   ].filter(line => line !== null).join('\n');

@@ -1,0 +1,61 @@
+#dock-panel {--dc-line:#263544;--dc-muted:#a5b6c6;--dc-accent:#82e6db;font-size:.94rem;min-width:0}
+#dock-panel :is(button,summary,select) {font-size:.87rem;font-weight:550}
+#dock-panel :is(button,select) {min-height:40px;padding:.5rem .85rem}
+#dock-panel :is(button,select):enabled:hover {border-color:#8fd5e2}
+#dock-panel button:focus-visible,#dock-panel summary:focus-visible {outline:2px solid #68eaff;outline-offset:3px}
+#dock-panel :is(p,figure,h2,h3) {margin:0}
+#dock-panel h2 {font:400 clamp(2.2rem,4vw,3.65rem)/1.03 var(--b-serif);letter-spacing:-.035em}
+#dock-panel :is(.dc-head,.dc-top,.dc-row,.dc-info,.dc-transport,.dc-evidence) {display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+#dock-panel .dc-head {margin:1.75rem 0 1rem}
+#dock-panel :is(.dc-row,.dc-evidence) {justify-content:start}
+#dock-panel .dc-top {font-size:.86rem;font-weight:550;padding:.7rem 1rem;min-height:50px;gap:.3rem}
+#dock-panel .dc-top span:last-child {font-size:.8rem;color:var(--dc-muted)}
+#dock-panel .dc-subtle {background:#111923;color:#e0ecf6;border-color:#303e4d}
+#dock-panel .dc-source {color:#abdacf;display:flex;align-items:center;gap:.5rem;font-size:.83rem}
+#dock-panel .dc-source::before {content:'';width:7px;height:7px;border-radius:50%;background:var(--dc-accent)}
+#dock-panel .dc-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+#dock-panel .dc-card {background:#0e151e;border-radius:12px;border:1px solid var(--dc-line);overflow:hidden}
+#dock-panel .dc-card canvas {display:block;width:100%;height:auto}
+#dock-panel .dc-transport {padding:.75rem 0;gap:.6rem}
+#dock-panel .dc-transport input {min-width:110px;flex:1;accent-color:var(--dc-accent);padding:0;cursor:pointer}
+#dock-panel .dc-transport output {font:500 .8rem var(--b-mono);color:#c5d7e6}
+#dock-panel #dc-play {min-width:80px;background:var(--dc-accent);color:#071721;border:0}
+#dock-panel .dc-info {gap:1rem;margin:.5rem 0 .9rem}
+#dock-panel .dc-info label {flex-direction:row;align-items:center;gap:.7rem}
+#dock-panel :is(.dc-value,.dc-top,.dc-metric strong) {font-variant-numeric:tabular-nums}
+#dock-panel .dc-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:.85rem 0 1.2rem;gap:.8rem}
+#dock-panel .dc-metric {padding:.85rem 1rem;background:#101821;border:1px solid var(--dc-line);border-radius:10px}
+#dock-panel .dc-metric span {font-size:.8rem;color:var(--dc-muted)}
+#dock-panel .dc-metric strong {display:block;font-size:1.45rem;font-weight:550;letter-spacing:-.03em;margin-top:.2rem}
+#dock-panel .dc-chart {padding:0 1rem .65rem}
+#dock-panel .dc-chart canvas {cursor:crosshair}
+#dock-panel .dc-value {font:500 .8rem var(--b-mono);color:var(--dc-accent);overflow-wrap:anywhere}
+#dock-panel .dc-note {color:var(--dc-muted);font-size:.86rem;max-width:90ch}
+#dock-panel .dc-expand {margin:.8rem 0;padding:.9rem 1.1rem;background:#101720;border:1px solid var(--dc-line);border-radius:10px}
+#dock-panel summary {cursor:pointer;color:#e0eaf5}
+#dock-panel .dc-expand[open]>summary {margin-bottom:.9rem}
+#dock-panel .dc-evidence {margin:.8rem 0}
+#dock-panel .dc-evidence label {font-size:.85rem;color:#c6d9e8}
+#dock-panel .dc-review {display:flex;flex-direction:row;align-items:center;font-size:.85rem}
+#dock-panel :is(#dc-state,#dc-work) {font-size:.88rem;overflow-wrap:anywhere;color:#b6c7d7}
+#dock-panel #dc-state[data-error=true] {color:#ffb99d}
+#dock-panel #dc-work {position:sticky;bottom:.5rem;z-index:2;background:#102933;padding:.6rem 1rem;border-radius:8px}
+#dock-panel #dc-state:not(:empty) {margin:.5rem 0}
+#dock-panel .dc-empty {font-size:1rem;padding:1rem 0}
+#dock-panel #dc-bays {display:flex;flex-wrap:wrap;align-items:center;gap:.85rem;color:#c2d0dc;font-size:.85rem}
+#dock-panel #dc-bays span {border-left:2px solid var(--dc-accent);padding-left:.6rem}
+#dock-panel .dc-chart canvas,#dock-panel #dc-camera {touch-action:pan-y}
+@media(max-width:740px){
+  #dock-panel .dc-pair {grid-template-columns:1fr}
+  #dock-panel .dc-metrics {grid-template-columns:1fr 1fr;gap:.5rem}
+  #dock-panel .dc-metric {padding:.6rem .8rem}
+  #dock-panel .dc-metric strong {font-size:1.25rem}
+  #dock-panel .dc-info {gap:.6rem}
+  #dock-panel .dc-transport {gap:.5rem}
+  #dock-panel .dc-transport input {min-width:calc(100% - 100px);margin:0}
+  #dock-panel .dc-head {margin:1rem 0}
+  #dock-panel .dc-top {padding:.5rem .75rem;min-height:40px}
+  #dock-panel .dc-expand {padding:.7rem}
+  .ops-mode-tabs button {min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:400px){.ops-mode-tabs button {padding:.5rem .18rem}}

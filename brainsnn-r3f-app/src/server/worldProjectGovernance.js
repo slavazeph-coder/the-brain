@@ -88,6 +88,11 @@ export function createWorldProjectGovernance({ store, objectStore, scope, runIde
       if (confirmation !== project.title) throw new ProjectError(422, 'confirmation-mismatch', 'Type the project title exactly to delete it.');
       const open = await client.query('SELECT count(*) AS n FROM brainsnn_world_source_uploads WHERE tenant_id=$1 AND project_id=$2 AND status = ANY($3::text[])', [principal.tenant_id, projectId, ACTIVE_UPLOADS]);
       if (Number(open.rows[0].n)) throw new ProjectError(409, 'uploads-active', 'Finish or abort this project\'s open uploads before deleting it.');
+      const grace = await client.query("SELECT to_regclass('brainsnn_grace_runs') AS name");
+      if (grace.rows[0]?.name) {
+        const unsettled = await client.query("SELECT id FROM brainsnn_grace_runs WHERE tenant_id=$1 AND project_id=$2 AND (status='running' OR uncertain_microusd>0) LIMIT 1", [principal.tenant_id, projectId]);
+        if (unsettled.rows.length) throw new ProjectError(409, 'grace-accounting-active', 'Finish or reconcile this project’s pending Grace usage before deleting it.');
+      }
       const keys = await objectKeys(client, principal, projectId);
       const count = async table => (await client.query(`DELETE FROM ${table} WHERE tenant_id=$1 AND project_id=$2 RETURNING 1`, [principal.tenant_id, projectId])).rows.length;
       await count('brainsnn_world_source_parts');

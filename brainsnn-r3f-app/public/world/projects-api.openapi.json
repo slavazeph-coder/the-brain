@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BrainSNN World Projects API",
-    "version": "1.3.1",
-    "description": "Private operator-provisioned API for durable tenant projects, source evidence, revisions, review decisions, trial outcomes, and an optional owner-scoped processing bridge. PostgreSQL and explicit worker configuration are required. This contract does not assert field validation or provide public signup/billing. Processing success payloads preserve native extensible worker objects; discover engines through capabilities. Optional private S3-compatible chunk storage retains large original sources through resumable uploads. Project export schema v2 includes inline bytes and authenticated external-source references; it is not a self-contained media archive."
+    "version": "1.4.0",
+    "description": "Private operator-provisioned API for durable tenant projects, source evidence, revisions, review decisions, trial outcomes, and an optional owner-scoped processing bridge. PostgreSQL and explicit worker configuration are required. This contract does not assert field validation or provide public signup/billing. Processing success payloads preserve native extensible worker objects; discover engines through capabilities. Optional private S3-compatible chunk storage retains large original sources through resumable uploads. Project export schema v2 includes inline bytes and authenticated external-source references; it is not a self-contained media archive. Paid Grace delegates bounded AI proposal review under an administrator policy, recorded settlement allowance and provider restrictions. AI reviews retain their identity and never create physical verification or hardware commands. Operator payment administration is separate from this HTTP API."
   },
   "servers": [
     {
@@ -6500,6 +6500,443 @@
           }
         }
       }
+    },
+    "/grace/projects/{project_id}": {
+      "get": {
+        "operationId": "getGrace",
+        "summary": "Read paid Grace access, project delegation and receipts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation or replay. A run may require human exception handling; read its receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Paid allowance, project version, delegation, capacity or service exception. No browser billing bypass is supported."
+          }
+        },
+        "x-required-scopes": [
+          "project:read"
+        ]
+      }
+    },
+    "/grace/projects/{project_id}/policy": {
+      "post": {
+        "operationId": "setGracePolicy",
+        "summary": "Delegate bounded AI review; administrator and keys:manage required",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project_id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation or replay. A run may require human exception handling; read its receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "policy"
+                  ],
+                  "properties": {
+                    "policy": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Paid allowance, project version, delegation, capacity or service exception. No browser billing bypass is supported."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GracePolicyRequest"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "project:read",
+          "project:write",
+          "keys:manage"
+        ]
+      }
+    },
+    "/grace/projects/{project_id}/runs": {
+      "post": {
+        "operationId": "runGrace",
+        "summary": "Run or replay a paid Grace review with a stable request key",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project_id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation or replay. A run may require human exception handling; read its receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "run",
+                    "replayed"
+                  ],
+                  "properties": {
+                    "run": {
+                      "$ref": "#/components/schemas/GraceRun"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or missing/invalid idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, or revoked key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or independent-review requirement not met",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found in this tenant/project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale version, idempotency conflict, or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request or decoded source exceeds a bound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content type or encoding unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Input or referenced evidence invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Workspace, key, rate, or ledger limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage/processing unavailable; no memory fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Paid allowance, project version, delegation, capacity or service exception. No browser billing bypass is supported."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraceRunRequest"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "project:read",
+          "project:write"
+        ]
+      }
     }
   },
   "components": {
@@ -9466,6 +9903,184 @@
                 "format": "date-time"
               }
             }
+          }
+        }
+      },
+      "GracePolicyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_policy_version",
+          "enabled",
+          "model_ids",
+          "max_attempts",
+          "max_changes",
+          "max_run_microusd",
+          "expires_at",
+          "accept_anthropic_retention"
+        ],
+        "properties": {
+          "expected_policy_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "model_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "max_attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "max_changes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "max_run_microusd": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 10000000,
+            "description": "Maximum reserved USD millionths across all allowed model attempts in a run."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Future expiry at most90days from now."
+          },
+          "accept_anthropic_retention": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GraceRunRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_version",
+          "goal"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          }
+        }
+      },
+      "GraceRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "status",
+          "actor_kind",
+          "receipt",
+          "charged_microusd",
+          "uncertain_microusd"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "complete",
+              "escalated"
+            ]
+          },
+          "actor_kind": {
+            "const": "ai"
+          },
+          "actor_name": {
+            "const": "Grace"
+          },
+          "project_version": {
+            "type": "integer"
+          },
+          "policy_version": {
+            "type": "integer"
+          },
+          "reservation_microusd": {
+            "type": "integer"
+          },
+          "charged_microusd": {
+            "type": "integer"
+          },
+          "uncertain_microusd": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receipt": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Retained bounded task, model attempts, decisions, source digest, accounting, applied versions and exception reason. human_approval, hardware_commands and physical_validated are always false on completed receipts."
+          }
+        }
+      },
+      "GraceState": {
+        "type": "object",
+        "required": [
+          "account",
+          "policy",
+          "runs",
+          "models",
+          "mode"
+        ],
+        "properties": {
+          "account": {
+            "type": "object",
+            "description": "Server-derived paid allowance and model grants; never supplied by the browser. Amounts are USD millionths.",
+            "additionalProperties": true
+          },
+          "policy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "runs": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/GraceRun"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "Reviewed catalog with configuration status. availability:unverified is not a live provider qualification."
+          },
+          "mode": {
+            "type": "string"
           }
         }
       }

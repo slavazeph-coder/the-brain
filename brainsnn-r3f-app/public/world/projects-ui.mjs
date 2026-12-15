@@ -1,11 +1,13 @@
 import {createProjectsClient, createIdempotencyKey} from './projects-client.mjs';
+import {graceControls, gracePolicyBody, renderGraceProject} from './grace-project-ui.mjs';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const MAX_SOURCE_BYTES = 512 * 1024;
 const MAX_BUFFERED_DOWNLOAD_BYTES = 16 * 1024 * 1024;
-const sections = ['overview','sources','revisions','evidence','changes','trials','activity'];
-const state = {client:null,me:null,service:null,projects:[],project:null,section:'overview',busy:false,generation:0,requests:new Set(),retry:null,handoff:null,uploads:[],uploadsStatus:'idle',uploadsError:'',transfer:null,download:null};
+const sections = ['grace','overview','sources','revisions','evidence','changes','trials','activity'];
+const newGraceState = () => ({view:null,status:'idle',error:'',retry:null,lastResult:null});
+const state = {client:null,me:null,service:null,projects:[],project:null,section:'grace',busy:false,generation:0,requests:new Set(),retry:null,handoff:null,uploads:[],uploadsStatus:'idle',uploadsError:'',transfer:null,download:null,grace:newGraceState()};
 let transferFrame=null;
 const actor = () => state.me?.actor || {};
 const hasScope = scope => Array.isArray(state.me?.scopes) && state.me.scopes.includes(scope);
@@ -53,6 +55,10 @@ function setBusy(value) {
   document.querySelectorAll('[data-project-id],[data-download-source]').forEach(node => {node.disabled=value;});
   document.querySelectorAll('[data-upload-action]').forEach(node => {node.disabled=value || !canWrite();});
   document.querySelectorAll('[data-refresh-uploads]').forEach(node => {node.disabled=value;});
+  const grace=graceControls({...state.grace,me:state.me});
+  document.querySelectorAll('[data-grace-policy-fields]').forEach(node=>{node.disabled=value || !grace.manage;});
+  document.querySelectorAll('[data-grace-run-fields]').forEach(node=>{node.disabled=value || !grace.run;});
+  document.querySelectorAll('[data-grace-refresh],[data-grace-retry],[data-grace-discard]').forEach(node=>{node.disabled=value;});
   $('retry-request').disabled=value;
 }
 function startRequest() {
@@ -111,7 +117,7 @@ function renderList() {
 }
 function acceptProject(project) {
   if(!project?.id) throw Error('The service returned an incomplete project record. Reload before continuing.');
-  if(state.project?.id!==project.id){state.uploads=[];state.uploadsStatus='idle';state.uploadsError='';state.transfer=null;renderTransfer();}
+  if(state.project?.id!==project.id){state.uploads=[];state.uploadsStatus='idle';state.uploadsError='';state.transfer=null;state.grace=newGraceState();renderTransfer();}
   state.project=project;
   const index=state.projects.findIndex(item => item.id === project.id);
   if(index>=0) state.projects[index]=project; else state.projects.unshift(project);
@@ -233,9 +239,76 @@ function renderActivity() {
     (list(state.project.events).length ? `<div class="projects-records">${[...state.project.events].reverse().map(event=>`<article class="projects-record"><div class="projects-record-header"><h4>${esc(label(event.type || event.action))}</h4><span class="projects-muted">${esc(date(event.created_at || event.at))}</span></div><p>${esc(event.actor_name || event.actor_id || event.actor?.name || '')}</p>${rawDetails('Event details',event)}</article>`).join('')}</div>` : empty('No activity yet','Changes to this project will appear here.'));
 }
 function renderPanel() {
-  const renderers={overview:renderOverview,sources:renderSources,revisions:renderRevisions,evidence:renderEvidence,changes:renderChanges,trials:renderTrials,activity:renderActivity};
+  const renderers={grace:()=>renderGraceProject({...state.grace,me:state.me,busy:state.busy}),overview:renderOverview,sources:renderSources,revisions:renderRevisions,evidence:renderEvidence,changes:renderChanges,trials:renderTrials,activity:renderActivity};
   $('project-panel').innerHTML=renderers[state.section]();
   setBusy(state.busy);
+}
+
+function renderGracePanel() {if(state.project&&state.section==='grace')renderPanel();}
+async function loadGrace(context,projectId) {
+  if(!isCurrent(context)||state.project?.id!==projectId)return;
+  state.grace.status='loading';state.grace.error='';renderGracePanel();
+  try {
+    const view=await context.client.getGrace(projectId,{signal:context.controller.signal});
+    if(!isCurrent(context)||state.project?.id!==projectId)return;
+    if(!view?.account||!Array.isArray(view.models)||!Array.isArray(view.runs))throw Error('Grace returned an incomplete status. Refresh before continuing.');
+    state.grace.view=view;state.grace.status='ready';
+  } catch(error) {
+    if(!isCurrent(context)||state.project?.id!==projectId)return;
+    state.grace.status='error';state.grace.error=error?.message || 'Grace status is unavailable. Your other project tabs remain available.';
+  }
+  renderGracePanel();
+}
+async function refreshGrace() {
+  if(state.busy||!state.client||!state.project)return;
+  const context=startRequest(),projectId=state.project.id;setBusy(true);
+  try {
+    const result=await context.client.getProject(projectId,{signal:context.controller.signal});
+    if(!isCurrent(context))return;
+    acceptProject(result.project);state.grace.lastResult=null;await loadGrace(context,projectId);
+    if(isCurrent(context))notify(state.grace.status==='ready'?'Grace status and the latest project record are loaded.':'Grace status could not be refreshed. Review the message in the Grace tab.',state.grace.status==='ready'?'':'warning');
+  } catch(error){if(isCurrent(context))showError(error);}
+  finally{endRequest(context);if(isCurrent(context))setBusy(false);}
+}
+async function performGraceMutation(descriptor) {
+  if(state.busy||!state.client||descriptor.generation!==state.generation||descriptor.projectId!==state.project?.id)return;
+  const context=startRequest();let completed=false;
+  setBusy(true);state.grace.error='';
+  notify(descriptor.action==='runGrace'?'Grace is reviewing the project within the paid delegation. This can take up to 110 seconds.':'Saving Grace delegation…');
+  try {
+    const result=await descriptor.prepared.run({signal:context.controller.signal});
+    if(!isCurrent(context)||state.project?.id!==descriptor.projectId)return;
+    completed=true;state.grace.retry=null;state.grace.lastResult=result.state?result:null;
+    if(result.policy&&state.grace.view)state.grace.view.policy=result.policy;
+    if(result.run&&state.grace.view)state.grace.view.runs=[result.run,...list(state.grace.view.runs).filter(run=>run.id!==result.run.id)];
+    renderGracePanel();
+    if(descriptor.action==='runGrace'){
+      const project=await context.client.getProject(descriptor.projectId,{signal:context.controller.signal});
+      if(!isCurrent(context))return;acceptProject(project.project);
+    }
+    await loadGrace(context,descriptor.projectId);
+    if(isCurrent(context))notify(descriptor.action==='setGracePolicy'?'Grace delegation saved. Paid access and the server’s limits govern automatic review.':result.run?.receipt?.summary || result.summary || 'Grace returned a review record. Check its AI receipt and any human exception.');
+  } catch(error) {
+    if(!isCurrent(context))return;
+    state.grace.status='error';
+    if(completed)state.grace.error='Grace returned a result, but the latest project could not be reloaded. Refresh status before another request.';
+    else {
+      state.grace.error=(error?.message || 'Grace could not complete the request.')+(error?.status===409?' Refresh Grace status and review the current delegation and project before a new request.':'');
+      state.grace.retry=(!error?.status||error.status>=500)?descriptor:null;
+    }
+    showError(error);renderGracePanel();
+  } finally{endRequest(context);if(isCurrent(context))setBusy(false);}
+}
+async function submitGrace(form) {
+  if(state.busy||!state.client||!state.project)return;
+  try {
+    const controls=graceControls({...state.grace,me:state.me}),data=new FormData(form),policy=form.id==='grace-policy-form';
+    if(policy?!controls.manage:!controls.run)throw Error('Refresh Grace status and check your credential, paid access and active delegation before continuing.');
+    const body=policy?gracePolicyBody(data,state.grace.view):{expected_version:state.project.version,goal:String(data.get('goal') || '').trim()};
+    if(!policy&&(!body.goal||body.goal.length>1200))throw Error('Enter a review goal of at most 1,200 characters.');
+    const action=policy?'setGracePolicy':'runGrace';
+    await performGraceMutation({action,projectId:state.project.id,generation:state.generation,prepared:state.client.prepareMutation(action,[state.project.id,body])});
+  } catch(error){showError(error);}
 }
 
 async function loadSourceUploads(context,projectId) {
@@ -358,7 +431,7 @@ async function connect(event) {
     if(!isCurrent(context))return;
     state.me=me;state.projects=list(response.projects);renderConnection();renderList();
     const id=requestedProject();
-    if(id){const result=await context.client.getProject(id,{signal:context.controller.signal});if(!isCurrent(context))return;acceptProject(result.project);await loadSourceUploads(context,id);if(!isCurrent(context))return;}
+    if(id){const result=await context.client.getProject(id,{signal:context.controller.signal});if(!isCurrent(context))return;acceptProject(result.project);await loadSourceUploads(context,id);await loadGrace(context,id);if(!isCurrent(context))return;}
     notify(`Connected as ${actor().name || actor().role}. ${state.projects.length} saved project${state.projects.length===1?'':'s'} available.`);
   } catch(error) {
     if(!isCurrent(context))return;
@@ -370,6 +443,7 @@ function disconnect(announce=true) {
   state.generation++;for(const controller of state.requests)controller.abort();state.requests.clear();
   state.client?.clearApiKey();state.client=null;state.me=null;state.projects=[];state.project=null;state.busy=false;clearRetry();$('project-api-key').value='';
   state.uploads=[];state.uploadsStatus='idle';state.uploadsError='';state.transfer=null;state.download=null;
+  state.grace=newGraceState();
   renderConnection();renderList();renderProject();renderTransfer();
   if(announce)notify('Disconnected. The API key and loaded project data have been cleared from this page. Saved records remain in your workspace.');
 }
@@ -382,7 +456,7 @@ async function refreshProjects() {
 async function openProject(id) {
   if(!state.client||state.busy)return;
   const context=startRequest();setBusy(true);notify('Loading saved project…');
-  try{const result=await context.client.getProject(id,{signal:context.controller.signal});if(isCurrent(context)){acceptProject(result.project);clearRetry();await loadSourceUploads(context,id);if(isCurrent(context))notify('Latest project record loaded.');}}
+  try{const result=await context.client.getProject(id,{signal:context.controller.signal});if(isCurrent(context)){acceptProject(result.project);clearRetry();await loadSourceUploads(context,id);await loadGrace(context,id);if(isCurrent(context))notify('Latest project record loaded.');}}
   catch(error){if(isCurrent(context))showError(error);}finally{endRequest(context);if(isCurrent(context))setBusy(false);}
 }
 
@@ -397,7 +471,7 @@ async function performMutation(descriptor) {
   try {
     const response=await context.client[descriptor.action](...descriptor.args,{idempotencyKey:descriptor.idempotencyKey,signal:context.controller.signal});
     if(!isCurrent(context))return;
-    acceptProject(response.project);clearRetry();descriptor.afterSuccess?.();notify(descriptor.success);
+    acceptProject(response.project);clearRetry();descriptor.afterSuccess?.();await loadGrace(context,response.project.id);if(isCurrent(context))notify(descriptor.success);
   } catch(error) {
     if(!isCurrent(context))return;showError(error);
     if(!error?.status || error.status>=500){state.retry=descriptor;$('request-retry').hidden=false;notify('The save outcome could not be confirmed. Retry the same request to avoid creating a duplicate. '+(error?.message||''),'warning');}
@@ -412,6 +486,7 @@ function toBase64(bytes) {let binary='';for(let offset=0;offset<bytes.length;off
 async function handleSubmit(event) {
   const form=event.target;
   if(form.id==='connect-form')return;
+  if(['grace-policy-form','grace-run-form'].includes(form.id)){event.preventDefault();await submitGrace(form);return;}
   const handled=['create-project-form','source-form','revision-form','evidence-form','change-form','trial-form'].includes(form.id)||form.dataset.evidenceReview||form.dataset.changeDecision||form.dataset.resumeUpload;
   if(!handled)return;event.preventDefault();if(state.busy)return;
   const submitGeneration=state.generation;
@@ -538,7 +613,10 @@ $('dismiss-handoff').addEventListener('click',()=>{state.handoff=null;renderHand
 document.addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button)return;
   if(button.dataset.projectId)void openProject(button.dataset.projectId);
-  if(button.dataset.section&&state.project){state.section=button.dataset.section;renderProject();$('project-tabs').querySelector(`[data-section="${state.section}"]`)?.focus({preventScroll:true});}
+  if(button.dataset.section&&state.project&&sections.includes(button.dataset.section)){state.section=button.dataset.section;renderProject();$('project-tabs').querySelector(`[data-section="${state.section}"]`)?.focus({preventScroll:true});if(state.section==='grace'&&state.grace.status==='idle')void refreshGrace();}
+  if(button.hasAttribute('data-grace-refresh'))void refreshGrace();
+  if(button.hasAttribute('data-grace-retry')&&state.grace.retry)void performGraceMutation(state.grace.retry);
+  if(button.hasAttribute('data-grace-discard')&&!state.busy){state.grace.retry=null;state.grace.status='error';state.grace.error='Retry dismissed. Refresh Grace status before preparing a new request.';renderGracePanel();}
   if(button.dataset.downloadSource)void downloadSource(button.dataset.downloadSource);
   if(button.hasAttribute('data-refresh-uploads'))void refreshUploads();
   if(button.dataset.cancelUpload)void cancelSourceUpload(button.dataset.cancelUpload);

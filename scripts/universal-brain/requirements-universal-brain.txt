@@ -1,0 +1,4 @@
+# Optional operator environment only; never install in the public web runtime.
+# Source is MIT. Model weights have their own CC-BY-NC-4.0 terms and are absent.
+# Upstream pins neuraltrain/pretrain, neuralset, neuralfetch and neuralbench 0.5.0.
+universal-brain @ git+https://github.com/facebookresearch/universal-brain.git@8bb91c7dfe6336eb3839436aee4568d4b9bad0ed

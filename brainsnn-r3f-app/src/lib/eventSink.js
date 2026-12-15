@@ -81,6 +81,12 @@ export const ALLOWED_EVENTS = new Set([
   'robot_game_challenge_opened',
   'robot_game_for_work_opened',
   'robot_game_link_opened',
+  // Wire a robot brain (public/world/wire.mjs): does anyone take a wired brain to a real robot?
+  'wire_brain_viewed',
+  'wire_brain_run',
+  'wire_brain_level_completed',
+  'wire_brain_tested',
+  'wire_brain_exported',
   'companies_viewed',
   'companies_link_opened',
   'world_engine_home_viewed',

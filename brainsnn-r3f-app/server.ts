@@ -45,6 +45,7 @@ import { createProjectReviewService } from "./src/server/projectReview.js";
 import { createTradeReviewService } from "./src/server/tradeReview.js";
 import { createApiWaitlist } from "./src/server/apiWaitlist.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
+import { createWorldGraceService } from "./src/server/worldGraceService.js";
 import { createProjectProcessingBridge } from "./src/server/projectProcessingBridge.js";
 import { createRobotTaskDraftService } from "./src/server/robotTaskDraft.js";
 import { createPaidAnalysisRouter } from "./arena-analysis/server.cjs";
@@ -90,7 +91,9 @@ const worldProcessing = createWorldWorkerProxy(process.env);
 // boundary from the existing anonymous/owner browser processing sessions.
 // Both authenticate before reading bodies; uploads retain their 4 MiB cap.
 const worldProjects = createWorldProjectService({ env: process.env });
+const worldGrace = createWorldGraceService({ env: process.env, projects: worldProjects });
 const projectProcessing = createProjectProcessingBridge({ env: process.env, projects: worldProjects });
+app.use('/api/world/v1/grace', worldGrace.handle);
 app.use('/api/world/v1/processing', projectProcessing.handle);
 app.use('/api/world/v1', worldProjects.handle);
 // Authenticate and bound review bodies before the general parser. The service
@@ -857,7 +860,7 @@ if (EVENTS_CONFIGURED) {
     process.once(signal, () => {
       // Railway restarts containers routinely. Without this the last few
       // seconds of events are lost on every deploy.
-      void eventStore.flush({ force: true }).finally(() => process.exit(0));
+      void Promise.allSettled([eventStore.flush({ force: true }), worldGrace.close()]).finally(() => process.exit(0));
     });
   }
 }
