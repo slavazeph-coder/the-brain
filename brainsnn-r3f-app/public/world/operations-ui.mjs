@@ -64,8 +64,43 @@ function ask(text){if(!valid||spaceStale)return;try{const base=pairedBaseline(),
 function rank(){try{const base=pairedBaseline(),candidates=[];const vehicles=[scenario.equipment.shuttles,Math.min(16,scenario.equipment.shuttles+1)],lifts=[scenario.equipment.lifts,Math.min(4,scenario.equipment.lifts+1)];for(const v of [...new Set(vehicles)])for(const l of [...new Set(lifts)]){const next=clone(scenario);if(next.equipment.shuttles!==v)delete next.parameterSources['equipment.shuttles'];if(next.equipment.lifts!==l)delete next.parameterSources['equipment.lifts'];next.equipment.shuttles=v;next.equipment.lifts=l;next.id=`option-${v}-vehicles-${l}-lifts`;next.name=`${v} vehicles · ${l} lifts`;candidates.push(normalizeScenario(next));}request({type:'rank',baseline:base,candidates,options:{seeds,minimumThroughput:$('ops-target').valueAsNumber}});}catch(error){status(error.message,true);}}
 function syncSpace(){const current=readSpace();$('ops-bind').disabled=!current;if(initialized&&scenario.spaceBinding){try{const next=bindSpace(scenario,current?.world,{offsetX:scenario.spaceBinding.offsetX,offsetZ:scenario.spaceBinding.offsetZ});if(next.spaceBinding.sourceSha256===scenario.spaceBinding.sourceSha256)return;}catch{/* A changed or unreviewed map invalidates the attached source. */}spaceStale=true;invalidate('The active space changed. Reattach the reviewed space before running another comparison.');busy(false);}}
 async function initialize(){if(initialized)return;initialized=true;scenario=exampleScenario();baseline=clone(scenario);view=createOperationsView($('ops-stage'),{labels:$('ops-labels'),onSelect:selectResource,onRenderer:kind=>{$('ops-view-note').textContent=kind==='webgl'?'3D view · drag to orbit · scroll to zoom':'3D software view · drag to orbit · scroll to zoom';},onFrame:state=>{lastPlaybackState=state;if(run)$('ops-live-count').textContent=`${state.completed} completed · ${state.unfinished} arrived and unfinished`;}});populate();syncSpace();if(await drawConfiguration())status('Authored warehouse ready. Change equipment or run the baseline comparison.');}
-function setMode(mode,{focus=false}={}){const active=mode==='operations';$('ops-panel').hidden=!active;$('factory-panel').hidden=active;for(const [id,value] of [['ops-tab',active],['factory-tab',!active]]){$(id).setAttribute('aria-selected',String(value));$(id).tabIndex=value?0:-1;}if(focus)$(active?'ops-tab':'factory-tab').focus();const url=new URL(location.href);if(active)url.searchParams.set('mode','operations');else url.searchParams.delete('mode');history.replaceState(null,'',url);if(active)initialize().catch(error=>status(error.message,true));else stopPlayback();}
-$('ops-tab').onclick=()=>setMode('operations');$('factory-tab').onclick=()=>setMode('factory');for(const id of ['ops-tab','factory-tab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setMode(e.key==='Home'?'factory':e.key==='End'?'operations':$('ops-panel').hidden?'operations':'factory',{focus:true});}});
+const planningTabs = new Map([['factory','factory'],['operations','ops'],['warehouse','warehouse']]);
+let picking;
+function setMode(mode,{focus=false}={}) {
+  if (!planningTabs.has(mode)) mode='factory';
+  for (const [name,id] of planningTabs) {
+    const active=mode===name, tab=$(id+'-tab');
+    $(id+'-panel').hidden=!active;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+    if(active&&focus) tab.focus();
+  }
+  const url=new URL(location.href);
+  if(mode==='factory') url.searchParams.delete('mode');
+  else url.searchParams.set('mode',mode);
+  history.replaceState(null,'',url);
+  if(mode==='operations') initialize().catch(error=>status(error.message,true));
+  else stopPlayback();
+  document.body.classList.toggle('warehouse-active',mode==='warehouse');
+  const host=$('warehouse-panel');
+  if(mode==='warehouse' && !picking) {
+    host.textContent='Opening warehouse…';
+    picking=import('./warehouse-ui.mjs').then(m=>m.mountWarehouse(host)).catch(error=>{
+      host.textContent='Warehouse unavailable. '+error.message;
+      picking=null;
+    });
+  }
+  if(mode!=='warehouse') picking?.then(app=>app?.pause());
+}
+for (const [name,id] of planningTabs) {
+  const tab=$(id+'-tab');
+  tab.onclick=()=>setMode(name);
+  tab.addEventListener('keydown',e=>{
+    const names=[...planningTabs.keys()], i=names.indexOf(name);
+    const target={Home:0,End:names.length-1,ArrowLeft:(i+names.length-1)%names.length,ArrowRight:(i+1)%names.length}[e.key];
+    if(Number.isInteger(target)){e.preventDefault();setMode(names[target],{focus:true});}
+  });
+}
 for(const id of [...Object.keys(fields),'ops-storage','ops-horizon'])$(id).addEventListener('input',fieldChanged);
 $('ops-run').onclick=compare;$('ops-cancel').onclick=()=>{cancelWorker();clearResults();drawConfiguration();status('Cancelled. No result from the cancelled run is retained.');};$('ops-save-baseline').onclick=()=>{if(!valid)return;invalidate('Current configuration saved as the baseline.');baseline=clone(scenario);populate();drawConfiguration();};
 $('ops-reset').onclick=()=>{invalidate('Authored example restored.');scenario=exampleScenario($('ops-preset').value);baseline=clone(scenario);spaceStale=false;valid=true;populate();drawConfiguration();};$('ops-preset').onchange=()=>{$('ops-reset').click();};
@@ -84,4 +119,4 @@ for(const id of ['ops-observation-reference','ops-observation-role'])$(id).addEv
 $('ops-observation-export').onclick=()=>{if(observations)download('brainsnn-observation-comparison.json',observations);};$('ops-timing-export').onclick=()=>{if(timingEvidence)download('brainsnn-measured-service-times.json',timingEvidence);};
 window.addEventListener('pagehide',()=>{cancelWorker();stopPlayback();view?.dispose();});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlayback();});
 window.BrainSNNOperations={getState:()=>clone({scenario,baseline,compiled,bundle,run,time,playing,generation,renderer:view?.getState().renderer,view:view?.getState(),ranking,observations,timingEvidence,valid,spaceStale})};
-setMode(new URLSearchParams(location.search).get('mode')==='operations'?'operations':'factory');
+setMode(new URLSearchParams(location.search).get('mode'));

@@ -37,3 +37,14 @@ same engine. `scripts/world-operations.mjs` provides offline JSON CLI access.
 These tools do not connect a remote voice provider or dispatch physical robots.
 
 See `docs/world-operations.md` for implemented model assumptions and validation.
+
+## Warehouse picking
+
+`/world/?open=warehouse-picking` opens the third Industrial planning tab.
+The browser, portable exercise and optional Odoo 20 inventory viewer share
+the same graph planner, route review and barcode checks. The six-line example
+goes from 200 m in listed order to 115 m, including packing. Closing North A–B
+makes it 120 m. These are authored graph results. The Odoo add-on requires a
+site mapping and real-instance checks. Scans remain local, with no stock writes,
+native Barcode modification or physical dispatch. See
+[warehouse setup and limits](../docs/world-warehouse.md).

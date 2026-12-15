@@ -31,6 +31,7 @@ export const siteTools = [
   tool('touch-lab', 'robot', 'Touch Lab', 'Run a sensory-controlled grasp, compare feedback and spiking controllers, and review calibrated tactile evidence.', '/world/touch-lab.html', 'Native physics · local'),
   tool('shelf-inventory', 'robot', 'Find a product on a shelf', 'Review a frame from a store walk, locate its SKU and plan a simulated aisle visit.', '/world/shelf-inventory.html', 'Has an example'),
   tool('industrial-planning', 'robot', 'Plan a factory layout', 'Compare material flow, capacity, relocation and independently evaluated factory alternatives.', '/world/industrial-planning.html', 'Authored example'),
+  tool('warehouse-picking', 'robot', 'Pick an order in a 3D warehouse', 'Review bins, forklifts and stock movement. Plan an aisle route, scan the picks and compare slot changes.', '/world/industrial-planning.html?mode=warehouse', 'Has an example'),
   tool('operations-simulator', 'robot', 'Configure and simulate an operation', 'Change racks, shuttles and lifts, replay work and compare throughput, queues and equipment cost.', '/world/industrial-planning.html?mode=operations', 'Authored example'),
   tool('factory-line', 'robot', 'Rehearse a packaging line', 'Export your map to Open Industry Project or try a simulated packaging cell.', '/world/factory-line.html', 'Has an example'),
   tool('gym-floor', 'robot', 'Plan a gym floor', 'Bring a measured floor map and see route, robot time, human help and cost per run.', '/arena/gym-pilot.html', 'Has an example'),
