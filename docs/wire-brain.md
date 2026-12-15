@@ -26,7 +26,10 @@ as two forward wheel commands.
   the difference on boards with 64-bit doubles and skips the check on AVR (32-bit `double`).
 - The ROS 2 node is checked against a stand-in `rclpy` only: sign conventions (game left is negative, ROS left is
   positive), 50 Hz `cmd_vel`, and zero velocity on missing, late, invalid or uncovered scan sectors. A backward
-  clock also stops motion. The [LaserScan header](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/LaserScan.msg)
+  clock also stops motion. The scan subscription uses `rclpy.qos.qos_profile_sensor_data`, whose
+  [best-effort reliability](https://design.ros2.org/articles/qos) is compatible with sensor-data publishers;
+  a queue depth alone would request the default reliable subscription. The fixture checks the actual QoS
+  profile passed to `create_subscription`. The [LaserScan header](https://github.com/ros2/common_interfaces/blob/rolling/sensor_msgs/msg/LaserScan.msg)
   identifies acquisition of the first ray and must use the node's current ROS clock domain. Acquisition age and
   time since arrival are checked separately against `scan_timeout` (default 0.25 seconds). Zero, malformed,
   future, stale, replayed or out-of-order stamps stop the controller. Integer nanoseconds preserve ordering at

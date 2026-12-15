@@ -209,7 +209,9 @@ export function createWorldGraceStore({ projects, now = Date.now }) {
       if (row.status==='running' && (!payload.execution_deadline || Date.parse(payload.execution_deadline)>now())) fail(409,'grace-run-active','Wait for the run’s execution deadline before reconciling an interrupted worker.');
       // An interrupted process keeps its entire reservation until the provider's receipt is checked.
       const held = row.status === 'running' ? Number(row.reservation_microusd) : Number(row.uncertain_microusd);
-      if (!held || actualMicrousd > held) fail(422, 'grace-reconciliation-invalid', 'The charge must fit this run’s unsettled allowance.');
+      // Record-only preflight runs can be interrupted with no reservation. Once
+      // expired, settle those at zero; a finished zero-hold run has nothing to reconcile.
+      if (!integer(held) || actualMicrousd > held || held === 0 && row.status !== 'running') fail(422, 'grace-reconciliation-invalid', 'The charge must fit this run’s unsettled allowance.');
       await client.query('UPDATE brainsnn_grace_accounts SET reserved_microusd=reserved_microusd-$2,spent_microusd=spent_microusd+$3 WHERE tenant_id=$1', [tenantId, held, actualMicrousd]);
       payload.reconciliation = { reference, actual_microusd: actualMicrousd, at: time(), actor: 'operator-billing' };
       if (row.status==='running') Object.assign(payload,{human_required:true,escalation_code:'grace-interrupted-reconciled',decisions:[],summary:'The interrupted run was reconciled against provider billing. Its AI review was not applied.'});

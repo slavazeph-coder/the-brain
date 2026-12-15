@@ -436,12 +436,14 @@ Subscribes  scan               sensor_msgs/LaserScan       wall senses at 40 deg
             wired_brain/light  std_msgs/Float32MultiArray  optional [left, right] light eyes, 0..1
                                                            (or compute them from a goal with wired_brain.light_eye)
 Publishes   cmd_vel            geometry_msgs/Twist         every 20 ms
+The scan subscription uses ROS's sensor-data QoS profile for best-effort scanner compatibility.
 """
 import math
 import sys
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Float32MultiArray
@@ -473,7 +475,7 @@ class WiredBrainNode(Node):
         self.clock_high_water_ns = None
         self.light = (0.0, 0.0)
         self.pub = self.create_publisher(Twist, "cmd_vel", 10)
-        self.create_subscription(LaserScan, "scan", self.on_scan, 10)
+        self.create_subscription(LaserScan, "scan", self.on_scan, qos_profile_sensor_data)
         self.create_subscription(Float32MultiArray, "wired_brain/light", self.on_light, 10)
         self.timer = self.create_timer(CONTROL_PERIOD_S, self.tick)
 

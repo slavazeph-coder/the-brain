@@ -174,7 +174,7 @@ int main() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the ROS 2 node stops on stale acquisition, replay, clock faults and invalid coverage (stand-in rclpy)', { skip: !has('python3') && 'python3 not installed' }, () => {
+test('the ROS 2 node uses sensor QoS and stops on stale acquisition, replay, clock faults and invalid coverage (stand-in rclpy)', { skip: !has('python3') && 'python3 not installed' }, () => {
   const dir = scratch();
   try {
     const files = exportBundle(decodeWires(CHAMPION));
@@ -193,14 +193,18 @@ class _Pub:
     def __init__(self): self.sent = []
     def publish(self, m): self.sent.append(m)
 class Node:
-    def __init__(self, name): self.params, self.subs, self.pubs, self.timers, self.clock = {}, {}, {}, [], _C()
+    def __init__(self, name): self.params, self.subs, self.subscription_qos, self.pubs, self.timers, self.clock = {}, {}, {}, {}, [], _C()
     def declare_parameter(self, n, v): self.params[n] = v
     def get_parameter(self, n): return _P(self.params[n])
     def create_publisher(self, t, topic, q): self.pubs[topic] = _Pub(); return self.pubs[topic]
-    def create_subscription(self, t, topic, cb, q): self.subs[topic] = cb
+    def create_subscription(self, t, topic, cb, q): self.subs[topic] = cb; self.subscription_qos[topic] = q
     def create_timer(self, period, cb): self.timers.append(cb)
     def get_clock(self): return self.clock
     def destroy_node(self): pass
+`);
+    writeFileSync(join(stub, 'rclpy', 'qos.py'), `from types import SimpleNamespace
+# Authored stand-in for the standard ROS sensor profile; this does not implement DDS.
+qos_profile_sensor_data = SimpleNamespace(reliability='best_effort', durability='volatile', history='keep_last', depth=5)
 `);
     writeFileSync(join(stub, 'geometry_msgs', 'msg.py'), 'class V:\n    x = y = z = 0.0\nclass Twist:\n    def __init__(self): self.linear, self.angular = V(), V()\n');
     writeFileSync(join(stub, 'sensor_msgs', 'msg.py'), `class Stamp:
@@ -216,8 +220,12 @@ class LaserScan:
     writeFileSync(join(dir, 'drive.py'), `import math, sys
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
 from sensor_msgs.msg import LaserScan
+from rclpy.qos import qos_profile_sensor_data
 import wired_brain_ros2 as m
 node = m.WiredBrainNode(); pub = node.pubs['cmd_vel']; tick = node.timers[0]
+assert node.subscription_qos['scan'] is qos_profile_sensor_data, 'LaserScan must request the sensor profile compatible with best-effort publishers'
+assert node.subscription_qos['scan'].reliability == 'best_effort'
+assert node.subscription_qos['wired_brain/light'] == 10, 'the optional light subscription retains its existing QoS'
 tick(); assert pub.sent[-1].linear.x == 0 and pub.sent[-1].angular.z == 0, 'no scan yet: stop'
 scan = LaserScan(); scan.angle_min = -math.pi; scan.angle_increment = math.radians(1); scan.range_min = 0.05; scan.range_max = 10
 def stamp(acquired_ns=None):

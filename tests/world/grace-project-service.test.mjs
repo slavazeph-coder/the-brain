@@ -207,6 +207,37 @@ test('an interrupted run cannot be reconciled early and a fenced worker cannot s
   }finally{release.resolve();await f.close();}
 });
 
+test('interrupted zero-cost record checks recover without charging or leaving the project locked',async()=>{
+  for(const createChange of [false,true]){
+    const f=await fixture();try{
+      const {project}=await pending(f,{confirm:false,createChange});await f.credit();await f.policy(project);
+      const finish=f.grace.store.finish;
+      f.grace.store.finish=async()=>{throw new Error('Authored worker interruption before writing its record-check receipt.');};
+      const interrupted=await f.run(project);f.grace.store.finish=finish;
+      assert.equal(interrupted.status,503);assert.equal(f.calls.length,0);
+      const active=(await f.call(`/grace/projects/${project.id}`)).data.runs[0];
+      assert.equal(active.status,'running');assert.equal(active.reservation_microusd,0);
+      assert.equal((await f.run(project)).data.error.code,'grace-run-active');
+      assert.equal((await f.call(`/projects/${project.id}/delete`,{body:{confirm_title:project.title}})).data.error.code,'grace-accounting-active');
+      await assert.rejects(f.grace.store.reconcile(f.tenant.id,active.id,0,'verified-zero-cost-interruption'),{code:'grace-run-active'});
+      f.setTime(STAMP+180001);
+      await assert.rejects(f.grace.store.reconcile(f.tenant.id,active.id,1,'verified-zero-cost-interruption'),{code:'grace-reconciliation-invalid'});
+      const recovered=await f.grace.store.reconcile(f.tenant.id,active.id,0,'verified-zero-cost-interruption');
+      assert.equal(recovered.status,'escalated');assert.equal(recovered.charged_microusd,0);
+      assert.equal(recovered.receipt.escalation_code,'grace-interrupted-reconciled');
+      assert.equal((await f.grace.store.reconcile(f.tenant.id,active.id,0,'verified-zero-cost-interruption')).id,active.id);
+      const state=(await f.call(`/grace/projects/${project.id}`)).data;
+      assert.equal(state.account.spent_microusd,0);assert.equal(state.account.reserved_microusd,0);
+      assert.equal(state.account.remaining_microusd,2000000);
+      const retried=await f.run(project);assert.equal(retried.status,200);assert.notEqual(retried.data.run.status,'running');
+      assert.equal(f.calls.length,0);
+      await assert.rejects(f.grace.store.reconcile(f.tenant.id,retried.data.run.id,0,'already-settled-zero-cost'),{code:'grace-reconciliation-invalid'});
+      const deleted=await f.call(`/projects/${project.id}/delete`,{body:{confirm_title:project.title}});
+      assert.equal(deleted.status,200,JSON.stringify(deleted.data));
+    }finally{await f.close();}
+  }
+});
+
 test('an invalid billed error amount remains fully reserved',async()=>{
   const f=await fixture({generate:async()=>{throw Object.assign(new Error('Authored impossible usage'),{requestSent:true,costUncertain:false,costMicrousd:-1});}});try{
     const {project}=await pending(f);await f.credit();await f.policy(project,{max_attempts:1});
