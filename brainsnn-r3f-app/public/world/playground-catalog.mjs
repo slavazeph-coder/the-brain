@@ -26,6 +26,7 @@ export const siteTools = [
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
   // The game's rooms are BrainSNN World maps: "Open this room in the Workspace" makes one the space every tool uses.
   tool('robot-game', 'robot', 'Play: can the robot get through?', 'Move furniture, press Go and earn up to three stars, then open the room in the Workspace.', '/world/game.html', 'Free to play', { core: true }),
+  tool('wire-brain', 'robot', 'Play: wire a robot brain', 'Wire a small spiking neural network that drives a robot, then download it as Python, Arduino or a ROS 2 node.', '/world/wire.html', 'Free to play'),
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('cabinet-placement', 'robot', 'Compare cabinet placements', 'Move the service-bay cabinet and check the cart route through the aisle.', '/world/cabinet-placement.html', 'Has an example'),
   tool('touch-lab', 'robot', 'Touch Lab', 'Run a sensory-controlled grasp, compare feedback and spiking controllers, and review calibrated tactile evidence.', '/world/touch-lab.html', 'Native physics · local'),

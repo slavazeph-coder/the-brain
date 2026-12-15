@@ -1,6 +1,12 @@
 import { describe, expect, it } from '../test/tinyVitest.js';
 import { ROUTE_PATHS } from './routeMeta.js';
-import { buildSitemap } from './sitemap.js';
+import { buildSitemap, SITEMAP_PATHS, STATIC_PAGES } from './sitemap.js';
+import { pageStatus } from './pageStatus.js';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 
 const ORIGIN = 'https://www.brainsnn.com';
 
@@ -12,7 +18,24 @@ describe('buildSitemap', () => {
     for (const path of ROUTE_PATHS) {
       expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
     }
-    expect((xml.match(/<loc>/g) || []).length).toBe(new Set(ROUTE_PATHS).size);
+    expect((xml.match(/<loc>/g) || []).length).toBe(SITEMAP_PATHS.length);
+  });
+
+  it('lists the standalone pages that sell, and each one exists', () => {
+    const xml = buildSitemap(ORIGIN);
+    for (const page of STATIC_PAGES) {
+      expect(xml).toContain(`<loc>${ORIGIN}${page}</loc>`);
+      const file = page.endsWith('/') ? `${page}index.html` : page;
+      expect(existsSync(path.join(PUBLIC, file))).toBe(true);
+    }
+  });
+
+  it('starts with the homepage, the Workspace and the robot game', () => {
+    expect(SITEMAP_PATHS.slice(0, 3)).toEqual(['/', '/world', '/world/game.html']);
+  });
+
+  it('lists no React route the server would answer with a 404', () => {
+    for (const route of ROUTE_PATHS) expect(pageStatus(route)).toBe(200);
   });
 
   it('declares the namespace crawlers actually check', () => {

@@ -155,7 +155,8 @@ test('every standalone tool page in the Workspace shows the space bar; exactly t
   const modes = {};
   for (const path of pages.keys()) {
     const html = await readFile(new URL(path.slice(1), PUBLIC), 'utf8');
-    if (path === '/world/game.html') { assert.doesNotMatch(html, /space-bar\.mjs/u, 'the game makes rooms; it does not show the bar'); continue; }
+    // The two games bring their own rooms and arenas, so neither shows the bar.
+    if (path === '/world/game.html' || path === '/world/wire.html') { assert.doesNotMatch(html, /space-bar\.mjs/u, `${path}: a game makes its own rooms; it does not show the bar`); continue; }
     const tag = html.match(/<script type="module" src="\/world\/space-bar\.mjs" data-space="(uses|own)"><\/script>/u);
     assert.ok(tag, `${path} is missing the space bar`);
     modes[path] = tag[1];

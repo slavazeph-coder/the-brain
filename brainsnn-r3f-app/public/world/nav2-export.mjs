@@ -1,0 +1,611 @@
+/**
+ * "Download a Nav2 package": the reviewed room and the planned route as a site package a ROS 2 team can load into
+ * Nav2, the standard ROS 2 navigation stack (docs.nav2.org). The download is one Python file. Run with plain python3,
+ * it writes a folder with:
+ *   nav2-map.pgm / nav2-map.yaml        an occupancy map in Nav2's map_server format (trinary, 5 cm cells)
+ *   route-poses.json                    the route as poses in the map frame
+ *   bt/navigate-route.<distro>.xml      Nav2's stock navigate-through-poses tree with this route's goal radius
+ *   nav2-params-override.yaml           the robot footprint and inflation to merge into the team's own parameters
+ *   run_route.py                        sends the route to a running Nav2; a dry run unless --execute is given
+ *   README.txt, manifest.json           what it is, what it is not, and a SHA-256 for every file
+ * The same file checks a written folder later (--verify), so a changed map is caught before it reaches a robot.
+ *
+ * Nothing runs on BrainSNN's servers and BrainSNN sends no motor commands. The same gate as every other export
+ * applies: a generated or unreviewed map is refused (planningGate).
+ *
+ * Coordinates: BrainSNN plans in metres with y up and the floor in x and z. ROS (REP-103) is z up, so a floor point
+ * (x, z) is (x, -z) in the map frame, the same turn robotics/scene_compiler/nav2_export.py uses. The image's top row is
+ * the room's z = 0 wall, so row = floor(z / resolution) and column = floor(x / resolution), inside a one-cell border.
+ */
+import { blockers, normalizeWorld, planningGate, planWorld } from './core.mjs';
+
+export const NAV2_PACKAGE_SCHEMA = 'brainsnn.nav2-site-package.v1';
+export const NAV2_RESOLUTION = 0.05;
+export const PACKAGE_VERSION = '1.0.0';
+export const CELL = Object.freeze({ free: 254, occupied: 0, unknown: 205 });
+// Nav2's stock tree comes in two forms: BehaviorTree.CPP 3 (Humble) and 4 (Jazzy). Other distributions bring their own.
+export const BT_DISTROS = Object.freeze(['humble', 'jazzy']);
+
+const r3 = v => Math.round(v * 1000) / 1000;
+const r4 = v => Math.round(v * 10000) / 10000;
+
+export function nav2FileName(worldInput) {
+  return `brainsnn-${slug(worldInput)}-nav2.py`;
+}
+function slug(worldInput) {
+  return String(worldInput?.name || 'room').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'room';
+}
+
+/** The x ranges of a horizontal line z = zc inside the floor polygon (even-odd rule), sorted. */
+function floorSpans(polygon, zc) {
+  const xs = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const [x1, z1] = polygon[i], [x2, z2] = polygon[(i + 1) % polygon.length];
+    if ((z1 <= zc && z2 > zc) || (z2 <= zc && z1 > zc)) xs.push(x1 + (zc - z1) * (x2 - x1) / (z2 - z1));
+  }
+  xs.sort((a, b) => a - b);
+  const spans = [];
+  for (let i = 0; i + 1 < xs.length; i += 2) spans.push([xs[i], xs[i + 1]]);
+  return spans;
+}
+
+/**
+ * The occupancy grid. A cell is free only when its centre is on the reviewed floor and it touches no object. Every
+ * object is occupied whatever its kind: unknown areas and no-go zones too, because BrainSNN never plans through them and
+ * Nav2's planners treat unknown cells as passable by default. Nav2 inflates the obstacles itself (inflation_radius).
+ */
+export function occupancyGrid(world, resolution = NAV2_RESOLUTION) {
+  const nx = Math.ceil(world.width / resolution - 1e-9), nz = Math.ceil(world.depth / resolution - 1e-9);
+  const width = nx + 2, height = nz + 2, cells = new Uint8Array(width * height).fill(CELL.occupied);
+  const polygon = world.floor || [[0, 0], [world.width, 0], [world.width, world.depth], [0, world.depth]];
+  for (let r = 0; r < nz; r++) {
+    const zc = (r + 0.5) * resolution;
+    for (const [x0, x1] of floorSpans(polygon, zc)) {
+      const c0 = Math.max(0, Math.ceil(x0 / resolution - 0.5)), c1 = Math.min(nx - 1, Math.floor(x1 / resolution - 0.5));
+      for (let c = c0; c <= c1; c++) cells[(r + 1) * width + c + 1] = CELL.free;
+    }
+  }
+  const counts = { obstacle: 0, unknown: 0, 'no-go': 0 };
+  for (const o of world.objects) {
+    counts[o.kind] = (counts[o.kind] || 0) + 1;
+    const c0 = Math.max(0, Math.floor(o.x / resolution)), c1 = Math.min(nx - 1, Math.ceil((o.x + o.w) / resolution) - 1);
+    const z0 = Math.max(0, Math.floor(o.z / resolution)), z1 = Math.min(nz - 1, Math.ceil((o.z + o.d) / resolution) - 1);
+    for (let r = z0; r <= z1; r++) for (let c = c0; c <= c1; c++) cells[(r + 1) * width + c + 1] = CELL.occupied;
+  }
+  let free = 0; for (const v of cells) if (v === CELL.free) free++;
+  // The bottom-left pixel's corner in the map frame: one border cell left of x = 0 and below y = -(nz) cells.
+  return { width, height, resolution, cells, origin: [r4(-resolution), r4(-(nz + 1) * resolution), 0], free, occupied: cells.length - free, objects: counts };
+}
+/** A floor point (BrainSNN x, z) as its cell in the image: row from the top, column from the left. */
+export function cellOf(grid, p) {
+  return { row: Math.floor(p.z / grid.resolution) + 1, col: Math.floor(p.x / grid.resolution) + 1 };
+}
+
+/** Run-length text for the grid: f = free, o = occupied, u = unknown, each followed by a count. */
+function runLength(cells) {
+  const letter = { [CELL.free]: 'f', [CELL.occupied]: 'o', [CELL.unknown]: 'u' };
+  let out = '', prev = cells[0], n = 0;
+  for (const v of cells) { if (v === prev) n++; else { out += letter[prev] + n; prev = v; n = 1; } }
+  return out + letter[prev] + n;
+}
+function pgmBytes(grid) {
+  const header = new TextEncoder().encode(`P5\n${grid.width} ${grid.height}\n255\n`), out = new Uint8Array(header.length + grid.cells.length);
+  out.set(header); out.set(grid.cells, header.length); return out;
+}
+
+/** Poses closer than this to the one before are dropped: Nav2 plans its own path between poses, and a goal radius below
+ *  a quarter metre would make it turn back for a pose it passed a little wide. */
+export const MIN_POSE_SPACING = 0.5;
+
+/** The route as poses in the map frame: straight runs collapsed to their ends, poses under MIN_POSE_SPACING apart
+ *  thinned (the start and the goal always stay), each facing the way it was reached; the start faces the first leg. */
+export function routePoses(route) {
+  const pts = route.map(p => ({ x: p.x, y: -p.z })), turns = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (i === 0 || i === pts.length - 1) { turns.push(pts[i]); continue; }
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x), dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+    if (Math.abs(cross) > 1e-9 || dot < 0) turns.push(b);
+  }
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), keep = [turns[0]];
+  for (let i = 1; i < turns.length - 1; i++) if (gap(turns[i], keep.at(-1)) >= MIN_POSE_SPACING) keep.push(turns[i]);
+  const last = turns.at(-1);
+  if (keep.length > 1 && gap(last, keep.at(-1)) < MIN_POSE_SPACING) keep.pop();
+  if (turns.length > 1) keep.push(last);
+  return keep.map((p, i) => {
+    const from = i ? keep[i - 1] : p, to = i ? p : keep[1] || p;
+    return { x: r3(p.x), y: r3(p.y), yaw: r4(Math.atan2(to.y - from.y, to.x - from.x)) };
+  });
+}
+
+/**
+ * The tightest point of the route: at each route point and segment midpoint, the widest circle that touches no wall,
+ * unknown floor or object (the planner's own test, core.mjs blockers, which grows boxes square, so it errs tight),
+ * less the robot's corner circle. This is the
+ * clearance a team tunes Nav2's inflation and controller against; the planner keeps it at or above the margin.
+ */
+export function tightestPoint(world, route, radius) {
+  let best = null;
+  const probe = p => {
+    let lo = 0, hi = Math.max(world.width, world.depth);
+    if (blockers(world, p, 0).length) return { x: p.x, z: p.z, clear: 0 };
+    for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; if (blockers(world, p, mid).length) hi = mid; else lo = mid; }
+    return { x: p.x, z: p.z, clear: lo };
+  };
+  for (let i = 0; i < route.length; i++) {
+    const points = i ? [route[i], { x: (route[i].x + route[i - 1].x) / 2, z: (route[i].z + route[i - 1].z) / 2 }] : [route[i]];
+    for (const p of points) { const c = probe(p); if (!best || c.clear < best.clear) best = c; }
+  }
+  return best && { x: r3(best.x), y: r3(-best.z), clearance_m: r3(best.clear - radius), why: blockers(world, best, best.clear + 0.02).map(b => b.name || b.kind).slice(0, 3) };
+}
+
+function hex(buffer) { return [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function sha256(bytes) { return hex(await globalThis.crypto.subtle.digest('SHA-256', bytes)); }
+
+/** Text that is safe on one line of a comment, docstring or XML comment. */
+const lineText = value => String(value).replace(/[\\"'<>&\u0000-\u001f\u007f-\u009f\u2028\u2029-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+
+/**
+ * Every file of the package, with its bytes and hash, and the manifest. Async because hashing uses Web Crypto.
+ * `result` is the route on screen (a coverage run or a route to a chosen goal); without one, the coverage route is planned.
+ */
+export async function nav2Package(worldInput, robotInput, result = null, { now = new Date() } = {}) {
+  const world = normalizeWorld(worldInput), gate = planningGate(world);
+  if (gate) throw new Error(gate);
+  const planned = result?.route?.length > 1 ? result : planWorld(world, robotInput);
+  const robot = { name: String(robotInput?.name || 'Robot').slice(0, 80), width: planned.robot?.width ?? robotInput.width, depth: planned.robot?.depth ?? robotInput.depth, speed: planned.robot?.speed ?? robotInput.speed, margin: planned.robot?.margin ?? robotInput.margin ?? 0.1 };
+  const grid = occupancyGrid(world), poses = routePoses(planned.route);
+  const spacing = poses.slice(1).reduce((m, p, i) => Math.min(m, Math.hypot(p.x - poses[i].x, p.y - poses[i].y)), Infinity);
+  // RemovePassedGoals drops a goal once the robot is this close: half the closest spacing, between 0.25 m and Nav2's
+  // own 0.7 m, so a goal is neither skipped early nor chased after the robot passed it a little wide.
+  const goalRadius = r3(Math.min(0.7, Math.max(0.25, (Number.isFinite(spacing) ? spacing : 1.4) / 2)));
+  const radius = Math.hypot(robot.width, robot.depth) / 2, name = lineText(world.name) || 'Room';
+  const tight = tightestPoint(world, planned.route, radius);
+  const route = { frame_id: 'map', algorithm: planned.algorithm, distance_m: r3(planned.distance), seconds_at_planned_speed: Math.round(planned.travelSeconds * 10) / 10, goal: planned.goal ? { x: r3(planned.goal.x), y: r3(-planned.goal.z) } : null, start: poses[0], poses };
+  const text = {
+    'nav2-map.yaml': `image: nav2-map.pgm\nmode: trinary\nresolution: ${grid.resolution}\norigin: [${grid.origin[0]}, ${grid.origin[1]}, 0.0]\nnegate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n`,
+    'route-poses.json': JSON.stringify(route, null, 2) + '\n',
+    'bt/navigate-route.jazzy.xml': behaviourTree('jazzy', goalRadius, name),
+    'bt/navigate-route.humble.xml': behaviourTree('humble', goalRadius, name),
+    'nav2-params-override.yaml': paramsOverride(robot, radius, name),
+    'run_route.py': RUNNER,
+  };
+  text['README.txt'] = readmeText({ world, name, robot, radius, grid, route, goalRadius, now, tight });
+  const files = [{ path: 'nav2-map.pgm', bytes: pgmBytes(grid), encoding: 'pgm-rle' }];
+  for (const [path, value] of Object.entries(text)) files.push({ path, bytes: new TextEncoder().encode(value), encoding: 'text', text: value });
+  for (const f of files) f.sha256 = await sha256(f.bytes);
+  const list = files.map(f => ({ path: f.path, bytes: f.bytes.length, sha256: f.sha256 }));
+  const build = (await sha256(new TextEncoder().encode(list.map(f => `${f.sha256}  ${f.path}\n`).join('')))).slice(0, 12);
+  const manifest = {
+    schema: NAV2_PACKAGE_SCHEMA, version: `${PACKAGE_VERSION}+${build}`, exportedAt: now.toISOString(), source: 'BrainSNN Workspace', folder: `brainsnn-${slug(world)}-nav2`,
+    site: { name: world.name, provenance: world.provenance, scaleReviewed: world.scaleReviewed, mapReviewed: world.mapReviewed, width_m: world.width, depth_m: world.depth, objects: grid.objects },
+    map: { frame_id: 'map', resolution_m: grid.resolution, pixels: [grid.width, grid.height], origin: grid.origin, convention: 'ROS x = BrainSNN x, ROS y = -BrainSNN z (REP-103, z up). A one-cell occupied border surrounds the room.', freeCells: grid.free, occupiedCells: grid.occupied, encoding: { floor: 'free', obstacle: 'occupied', unknown: 'occupied', 'no-go': 'occupied', outsideFloor: 'occupied' } },
+    robot: { ...robot, footprint_m: footprint(robot), inflation_radius_m: r3(radius + robot.margin) },
+    checks: { tightestPoint: tight, marginPlanned_m: robot.margin, note: 'Clearance beyond the circle through the robot corners, at the tightest route point or segment midpoint.' },
+    route: { kind: route.goal ? 'goal' : 'coverage', algorithm: route.algorithm, poses: poses.length, minSpacing_m: MIN_POSE_SPACING, distance_m: route.distance_m, goalRadius_m: goalRadius },
+    behaviourTrees: { source: "Nav2's navigate_through_poses_w_replanning_and_recovery.xml (Apache-2.0), RemovePassedGoals radius changed", distros: BT_DISTROS },
+    files: list,
+    claims: { nav2Executed: false, physicalRobotValidated: false, safetyCertified: false, motorCommandsFromBrainSNN: false },
+    limitations: limitations(route),
+  };
+  const manifestText = JSON.stringify(manifest, null, 2) + '\n';
+  return { manifest, manifestText, grid, route, files, fileName: nav2FileName(world) };
+}
+
+const LIMITATIONS = [
+  "Built from BrainSNN's reviewed planning map: boxes with the measured footprint, not scanned surfaces. Check the map against the building before a run.",
+  'Unknown areas, no-go zones and everything outside the reviewed floor are occupied cells, as in the BrainSNN planner.',
+  'BrainSNN has not run this package in Nav2 or on a robot. The files are checked for format and integrity only.',
+  'Nav2 plans its own path between the poses with your planner and controller; it can differ from the BrainSNN route.',
+  'The runner sends nothing unless --execute is given. A person must watch the robot with the emergency stop in reach.',
+  'Not a safety certification.',
+];
+
+const COVERAGE_NOTE = "This is BrainSNN's floor-coverage preview, thinned to poses at least 0.5 m apart. Nav2 drives from pose to pose; it is not a coverage controller.";
+const limitations = route => (route.goal ? LIMITATIONS : [COVERAGE_NOTE, ...LIMITATIONS]);
+
+function footprint(robot) {
+  const x = r3(robot.depth / 2), y = r3(robot.width / 2);
+  return [[x, y], [x, -y], [-x, -y], [-x, y]];
+}
+
+function paramsOverride(robot, radius, name) {
+  const fp = JSON.stringify(footprint(robot)).replace(/,/g, ', '), inflation = r3(radius + robot.margin);
+  const costmap = which => `${which}:\n  ${which}:\n    ros__parameters:\n      footprint: "${fp}"\n      footprint_padding: 0.0\n      inflation_layer:\n        inflation_radius: ${inflation}\n`;
+  return `# BrainSNN robot settings for ${name}. Merge these into your own Nav2 parameters file; this is not a full
+# Nav2 configuration. Footprint: ${robot.width} m wide by ${robot.depth} m long, base_link at its centre, x forward.
+# Inflation: the corners' circle (${r3(radius)} m) plus the ${robot.margin} m clearance margin BrainSNN planned with.
+# BrainSNN timed the route at ${robot.speed} m/s; set your controller's maximum speed to match before comparing times.
+${costmap('local_costmap')}${costmap('global_costmap')}`;
+}
+
+/** Nav2's stock navigate-through-poses tree for the distro, with this route's goal radius. Only that value changes. */
+function behaviourTree(distro, goalRadius, name) {
+  const head = `<!--\n  BrainSNN route for ${name}: Nav2's navigate_through_poses_w_replanning_and_recovery.xml (${distro},\n  Apache-2.0, github.com/ros-navigation/navigation2) with RemovePassedGoals radius set to ${goalRadius} m: half the\n  closest spacing between this route's poses, kept between 0.25 m and 0.7 m. Nothing else is changed.\n-->\n`;
+  if (distro === 'humble') return `${head}<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="0.333">
+          <RecoveryNode number_of_retries="1" name="ComputePathThroughPoses">
+            <ReactiveSequence>
+              <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="${goalRadius}"/>
+              <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="GridBased"/>
+            </ReactiveSequence>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Spin spin_dist="1.57"/>
+          <Wait wait_duration="5"/>
+          <BackUp backup_dist="0.30" backup_speed="0.05"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
+`;
+  return `${head}<root BTCPP_format="4" main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+        <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+        <RateController hz="0.333">
+          <RecoveryNode number_of_retries="1" name="ComputePathThroughPoses">
+            <ReactiveSequence>
+              <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="${goalRadius}"/>
+              <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+            </ReactiveSequence>
+            <Sequence>
+              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}"/>
+          <Sequence>
+            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </Sequence>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence>
+        <Fallback>
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+        </Fallback>
+        <ReactiveFallback name="RecoveryFallback">
+          <GoalUpdated/>
+          <RoundRobin name="RecoveryActions">
+            <Sequence name="ClearingActions">
+              <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+            <Spin spin_dist="1.57" error_code_id="{spin_error_code}"/>
+            <Wait wait_duration="5.0"/>
+            <BackUp backup_dist="0.30" backup_speed="0.15" error_code_id="{backup_error_code}"/>
+          </RoundRobin>
+        </ReactiveFallback>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
+`;
+}
+
+function readmeText({ world, name, robot, radius, grid, route, goalRadius, now, tight }) {
+  const kinds = world.objects.reduce((m, o) => (m[o.kind] = (m[o.kind] || 0) + 1, m), {});
+  return `BrainSNN Nav2 site package: ${name}
+Made by the BrainSNN Workspace on ${now.toISOString().slice(0, 10)} from ${/^[aeiou]/.test(world.provenance) ? 'an' : 'a'} ${world.provenance}, reviewed map.
+
+WHAT IS HERE
+  nav2-map.pgm, nav2-map.yaml   Occupancy map for Nav2's map_server: ${grid.width} x ${grid.height} cells of ${grid.resolution} m.
+                                The room is ${world.width} m x ${world.depth} m with ${world.objects.length} objects (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}).
+  route-poses.json              The BrainSNN route as ${route.poses.length} poses in the map frame (${route.distance_m} m, ${route.algorithm}).
+  bt/navigate-route.jazzy.xml   Nav2's stock navigate-through-poses behaviour tree for Jazzy (BehaviorTree.CPP 4),
+  bt/navigate-route.humble.xml  and for Humble (BehaviorTree.CPP 3), with the goal radius set to ${goalRadius} m.
+  nav2-params-override.yaml     The robot footprint (${robot.width} x ${robot.depth} m) and inflation (${r3(radius + robot.margin)} m) to merge
+                                into your own Nav2 parameters.
+  run_route.py                  Sends the route to a running Nav2. It is a dry run unless you add --execute.
+  manifest.json                 The SHA-256 of every file above. Check the folder at any time:
+                                  python3 <the .py file you downloaded> --verify <this folder>
+
+TIGHTEST POINT
+  ${tight ? `${tight.clearance_m} m of clearance beyond the robot's corners at x ${tight.x}, y ${tight.y}${tight.why.length ? ` (next to ${tight.why.map(lineText).join(', ')})` : ''}.
+  BrainSNN planned with a ${robot.margin} m margin. If your controller swings wider than this in turns, test this spot first.` : 'No route point to check.'}
+
+COORDINATES
+  The map frame's origin is the room's corner at BrainSNN X 0, Z 0. ROS x is BrainSNN X; ROS y is minus BrainSNN Z
+  (REP-103, z up). The robot starts at x ${route.start.x}, y ${route.start.y}, facing yaw ${route.start.yaw} rad.
+
+RUN IT (ROS 2 Humble or Jazzy, with Nav2 installed)
+  1. Merge nav2-params-override.yaml into your Nav2 parameters, then start Nav2 with this map:
+       ros2 launch nav2_bringup bringup_launch.py map:=$PWD/nav2-map.yaml params_file:=<your merged params>
+  2. Put the robot at the start pose above. Check the plan without moving anything:
+       python3 run_route.py
+  3. With a person watching the robot and the emergency stop in reach:
+       python3 run_route.py --execute
+     It sets the start pose, waits for Nav2, sends the poses with the tree for your ROS_DISTRO and writes
+     run-report.json. Use --mode waypoints to visit the poses one at a time instead.
+
+WHAT THIS IS NOT
+${limitations(route).map(l => `  - ${l}`).join('\n')}
+`;
+}
+
+// The runner the package writes. It imports ROS 2 only after --execute, so a dry run needs plain python3.
+const RUNNER = String.raw`#!/usr/bin/env python3
+"""Send the BrainSNN route in this folder to a running Nav2 (ROS 2 Humble or Jazzy).
+
+    python3 run_route.py                 # dry run: prints the poses, sends nothing
+    python3 run_route.py --execute       # sets the start pose, waits for Nav2, sends the route
+    python3 run_route.py --execute --mode waypoints     # visit the poses one at a time (FollowWaypoints)
+    python3 run_route.py --execute --bt my_tree.xml     # your own behaviour tree
+    python3 run_route.py --help
+
+Exit codes: 0 finished (or dry run), 2 bad arguments or files, 3 Nav2 did not finish the route.
+"""
+import argparse
+import json
+import math
+import os
+import pathlib
+import sys
+import time
+
+HERE = pathlib.Path(__file__).resolve().parent
+TREES = {'humble': 'humble', 'jazzy': 'jazzy'}
+
+
+def load_route():
+    return json.loads((HERE / 'route-poses.json').read_text(encoding='utf-8'))
+
+
+def tree_for(distro, override):
+    if override:
+        if not pathlib.Path(override).is_file():
+            raise ValueError(f'No behaviour tree file at {override!r}.')
+        return str(pathlib.Path(override).resolve())
+    family = TREES.get((distro or '').lower())
+    if not family:
+        raise ValueError(f'No packaged behaviour tree for ROS distro {distro!r}. This package has Humble and Jazzy trees; '
+                         'pass --distro humble or --distro jazzy, or --bt with a tree for your distro.')
+    return str(HERE / 'bt' / f'navigate-route.{family}.xml')
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Send the BrainSNN route to a running Nav2. A dry run unless --execute.')
+    ap.add_argument('--execute', action='store_true', help='send the route; a person must watch the robot')
+    ap.add_argument('--mode', choices=['through-poses', 'waypoints'], default='through-poses')
+    ap.add_argument('--distro', default=os.environ.get('ROS_DISTRO', 'jazzy'), help='humble or jazzy (default: $ROS_DISTRO)')
+    ap.add_argument('--bt', help='a behaviour tree file to use instead of the packaged one')
+    ap.add_argument('--localizer', default='amcl', help="the localizer Nav2 waits for (default amcl; 'robot_localization' or another name)")
+    ap.add_argument('--no-initial-pose', action='store_true', help='do not set the start pose (the robot is already localized)')
+    ap.add_argument('--timeout', type=float, default=1800.0, help='cancel after this many seconds (default 1800)')
+    args = ap.parse_args(argv)
+    route = load_route()
+    poses = route['poses']
+    if route.get('frame_id') != 'map' or len(poses) < 2:
+        print('route-poses.json needs at least two poses in the map frame.', file=sys.stderr)
+        return 2
+    try:
+        tree = tree_for(args.distro, args.bt) if args.mode == 'through-poses' else None
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(f"BrainSNN route: {len(poses)} poses, {route['distance_m']} m ({route['algorithm']}). Mode: {args.mode}.")
+    if tree:
+        print(f'Behaviour tree: {tree}')
+    if not args.execute:
+        for i, p in enumerate(poses[:12]):
+            print(f"  {i:4d}  x {p['x']:8.3f}  y {p['y']:8.3f}  yaw {p['yaw']:7.4f}")
+        if len(poses) > 12:
+            print(f'  ... and {len(poses) - 12} more')
+        print('Dry run: nothing was sent. Add --execute when a person is watching the robot and the emergency stop is in reach.')
+        return 0
+
+    import rclpy
+    from geometry_msgs.msg import PoseStamped
+    from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+
+    rclpy.init()
+    nav = BasicNavigator()
+
+    def stamped(p):
+        ps = PoseStamped()
+        ps.header.frame_id = 'map'
+        ps.header.stamp = nav.get_clock().now().to_msg()
+        ps.pose.position.x = float(p['x'])
+        ps.pose.position.y = float(p['y'])
+        ps.pose.orientation.z = math.sin(p['yaw'] / 2)
+        ps.pose.orientation.w = math.cos(p['yaw'] / 2)
+        return ps
+
+    started = time.time()
+    outcome = 'UNKNOWN'
+    try:
+        if not args.no_initial_pose:
+            nav.setInitialPose(stamped(route['start']))
+        nav.waitUntilNav2Active(localizer=args.localizer)
+        goals = [stamped(p) for p in poses[1:]]
+        if args.mode == 'waypoints':
+            nav.followWaypoints(goals)
+        else:
+            nav.goThroughPoses(goals, behavior_tree=tree)
+        while not nav.isTaskComplete():
+            if time.time() - started > args.timeout:
+                nav.cancelTask()
+                print('Timed out: the route was cancelled.', file=sys.stderr)
+                break
+            time.sleep(0.5)
+        result = nav.getResult()
+        outcome = result.name if hasattr(result, 'name') else str(result)
+        print(f'Nav2 result: {outcome} after {time.time() - started:.0f} s.')
+        return 0 if result == TaskResult.SUCCEEDED else 3
+    finally:
+        report = {'schema': 'brainsnn.nav2-run.v1', 'result': outcome, 'seconds': round(time.time() - started, 1), 'mode': args.mode,
+                  'distro': args.distro, 'behaviourTree': tree, 'poses': len(poses)}
+        try:
+            manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
+            report['package'] = manifest.get('version')
+        except (OSError, ValueError):
+            pass
+        (HERE / 'run-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+        nav.destroy_node() if hasattr(nav, 'destroy_node') else None
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+`;
+
+/** The downloadable Python file: writes the package folder, or checks one (--verify). Standard library only. */
+export async function nav2Script(worldInput, robotInput, result = null, options = {}) {
+  const pkg = await nav2Package(worldInput, robotInput, result, options);
+  const embedded = {
+    manifest: pkg.manifestText,
+    files: pkg.files.map(f => f.encoding === 'pgm-rle'
+      ? { path: f.path, encoding: 'pgm-rle', width: pkg.grid.width, height: pkg.grid.height, data: runLength(pkg.grid.cells) }
+      : { path: f.path, encoding: 'text', data: f.text }),
+  };
+  const json = JSON.stringify(embedded).replace(/'/g, '\\u0027');
+  const m = pkg.manifest;
+  const header = `"""BrainSNN Nav2 site package: ${lineText(m.site.name) || 'Room'} (version ${m.version})
+
+Made by the BrainSNN Workspace on ${m.exportedAt.slice(0, 10)} from ${/^[aeiou]/.test(m.site.provenance) ? 'an' : 'a'} ${m.site.provenance}, reviewed map, ${m.site.width_m} m x ${m.site.depth_m} m.
+Robot: ${lineText(m.robot.name)}, ${m.robot.width} x ${m.robot.depth} m. Route: ${m.route.poses} poses, ${m.route.distance_m} m.`;
+  return `#!/usr/bin/env python3\n${header}\n${PY_BODY.replaceAll('THIS_FILE.py', pkg.fileName).replace('__FOLDER__', m.folder).replace('__PACKAGE_JSON__', () => json)}`;
+}
+
+const PY_BODY = String.raw`
+What this does: it writes a folder a ROS 2 team can load into Nav2: the occupancy map, the route as poses, Nav2's
+behaviour tree for Humble and Jazzy, the robot footprint, a runner and a manifest with the SHA-256 of every file.
+It needs only python3. Nothing here moves a robot; run_route.py in the folder sends the route only with --execute.
+
+    python3 THIS_FILE.py                   # writes ./__FOLDER__ and checks every file against the manifest
+    python3 THIS_FILE.py --out DIR         # writes DIR instead
+    python3 THIS_FILE.py --verify DIR      # checks a written folder: exit 1 if any file is missing or changed
+    python3 THIS_FILE.py --check           # checks this file's contents without writing anything
+
+Then read README.txt in the folder.
+"""
+import argparse
+import hashlib
+import json
+import pathlib
+import re
+import sys
+
+PACKAGE = json.loads(r'''__PACKAGE_JSON__''')
+MANIFEST = json.loads(PACKAGE['manifest'])
+VALUES = {'f': 254, 'o': 0, 'u': 205}
+
+
+def file_bytes(spec):
+    if spec['encoding'] == 'text':
+        return spec['data'].encode('utf-8')
+    if spec['encoding'] == 'pgm-rle':
+        cells = bytearray()
+        for letter, count in re.findall(r'([fou])(\d+)', spec['data']):
+            cells += bytes([VALUES[letter]]) * int(count)
+        if len(cells) != spec['width'] * spec['height']:
+            raise ValueError(f"{spec['path']}: {len(cells)} cells, expected {spec['width'] * spec['height']}")
+        return f"P5\n{spec['width']} {spec['height']}\n255\n".encode('ascii') + bytes(cells)
+    raise ValueError(f"unknown encoding {spec['encoding']!r}")
+
+
+def build():
+    """Every file's bytes, checked against the manifest's SHA-256 before anything is written."""
+    out, expected = {}, {f['path']: f for f in MANIFEST['files']}
+    for spec in PACKAGE['files']:
+        data = file_bytes(spec)
+        want = expected.get(spec['path'])
+        if not want or hashlib.sha256(data).hexdigest() != want['sha256'] or len(data) != want['bytes']:
+            raise ValueError(f"{spec['path']} does not match the manifest")
+        out[spec['path']] = data
+    if set(out) != set(expected):
+        raise ValueError('the manifest and the files disagree')
+    out['manifest.json'] = PACKAGE['manifest'].encode('utf-8')
+    return out
+
+
+def safe_path(root, rel):
+    target = (root / rel).resolve()
+    if root.resolve() not in target.parents:
+        raise ValueError(f'unsafe path in package: {rel!r}')
+    return target
+
+
+def verify(folder):
+    root = pathlib.Path(folder)
+    try:
+        manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        print(f'{root}: no readable manifest.json ({error}).', file=sys.stderr)
+        return 1
+    problems = []
+    for entry in manifest.get('files', []):
+        path = safe_path(root, entry['path'])
+        if not path.is_file():
+            problems.append(f"missing  {entry['path']}")
+            continue
+        data = path.read_bytes()
+        if len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
+            problems.append(f"changed  {entry['path']}")
+    for line in problems:
+        print(line, file=sys.stderr)
+    if problems:
+        print(f"{root}: {len(problems)} of {len(manifest.get('files', []))} files fail the check. Do not run this package.", file=sys.stderr)
+        return 1
+    print(f"{root}: all {len(manifest['files'])} files match manifest {manifest.get('version')}.")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Write or check a BrainSNN Nav2 site package.')
+    ap.add_argument('--out', default=MANIFEST['folder'], help='folder to write (default: %(default)s)')
+    ap.add_argument('--verify', metavar='DIR', help='check a written folder against its manifest')
+    ap.add_argument('--check', action='store_true', help="check this file's contents without writing")
+    ap.add_argument('--force', action='store_true', help='overwrite files in an existing folder')
+    args = ap.parse_args(argv)
+    if args.verify:
+        return verify(args.verify)
+    try:
+        files = build()
+    except ValueError as error:
+        print(f'This file is damaged: {error}. Download it again.', file=sys.stderr)
+        return 1
+    if args.check:
+        print(f"OK: {len(files) - 1} files match manifest {MANIFEST['version']}.")
+        return 0
+    root = pathlib.Path(args.out)
+    if root.exists() and any(root.iterdir()) and not args.force:
+        print(f'{root} already has files. Use --out for a new folder or --force to overwrite.', file=sys.stderr)
+        return 2
+    for rel, data in files.items():
+        path = safe_path(root, rel)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    (root / 'run_route.py').chmod(0o755)
+    status = verify(root)
+    if status == 0:
+        print(f'Wrote {root}. Read {root / "README.txt"} next.')
+    return status
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+`;
