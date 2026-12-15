@@ -1,7 +1,7 @@
 // "Download a Nav2 package for ROS 2" (public/world/nav2-export.mjs). The downloaded Python file needs only python3, so
 // these tests run it for real: it writes the folder, checks it, refuses a changed file, and its runner does a dry run
 // and, against stand-in rclpy and nav2_simple_commander modules, sends the route the way Nav2's commander API expects.
-// BrainSNN has not run the package in a real Nav2 stack; nothing here claims it has.
+// tests/world/nav2_loopback_run.sh runs a package in real Nav2 (ROS 2 Jazzy, loopback simulator); it is not part of CI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -280,4 +280,22 @@ test('the package names the tightest point of the route, and it keeps at least t
   assert.ok(tight.x >= 4 - 0.7 && tight.x <= 6 + 0.7, `in or at the mouth of the corridor (${tight.x})`);
   assert.ok(Math.abs(tight.clearance_m - (0.7 - Math.hypot(0.35, 0.35) / 2)) <= 0.06, `corridor clearance ${tight.clearance_m}`);
   assert.deepEqual(tight.why.sort(), ['Bottom wall', 'Top wall'].filter(n => tight.why.includes(n)).sort());
+});
+
+test('without AMCL the runner sends the start pose more than once, because nothing confirms it', { skip: !python && 'python3 is not installed' }, async () => {
+  // Found in a real Nav2 run (tests/world/nav2_loopback_run.sh): BasicNavigator publishes the start pose once and only
+  // retries for AMCL, so a pose sent before the simulator subscribed was lost and Nav2 abandoned bringup after 60 s.
+  const pkg = await nav2Package(sampleWorld(), robot, goalRoute(), NOW), script = await nav2Script(sampleWorld(), robot, goalRoute(), NOW);
+  assert.equal(pkg.manifest.formatTested.result.startsWith('SUCCEEDED'), true);
+  assert.match(pkg.manifest.limitations.join(' '), /This package has not been run/);
+  withScript(script, (dir, file) => {
+    const out = join(dir, 'pkg');
+    assert.equal(run(['-I', file, '--out', out]).status, 0);
+    const stubs = join(dir, 'stubs');
+    for (const [path, body] of Object.entries(STUBS)) { mkdirSync(join(stubs, path, '..'), { recursive: true }); writeFileSync(join(stubs, path), body); }
+    const log = join(dir, 'nav.json');
+    const res = run([join(out, 'run_route.py'), '--execute', '--localizer', 'robot_localization'], { env: { PATH: process.env.PATH, PYTHONPATH: stubs, NAV2_STUB_LOG: log, ROS_DISTRO: 'jazzy' } });
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')).calls, ['setInitialPose', 'setInitialPose', 'setInitialPose', 'waitUntilNav2Active:robot_localization', 'goThroughPoses']);
+  });
 });

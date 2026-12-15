@@ -34,7 +34,8 @@ Renovation and Robotics are the two application areas of one Workspace; see
 ### What it does not claim
 
 - Robot routes, fit checks and games are planning previews, not physical robot execution or safety certification.
-- BrainSNN has not yet run its Nav2 package in Nav2 or on a robot. The runner sends nothing without `--execute`, and
+- The Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics
+  (`tests/world/nav2_loopback_run.sh`). It has not yet run on a robot. The runner sends nothing without `--execute`, and
   a person must supervise any run.
 - Scale is unverified until it is checked against a known length. Single-photo depth and generated previews do not
   establish metric scale or hidden geometry.

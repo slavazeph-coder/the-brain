@@ -32,6 +32,6 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 ## What BrainSNN does not claim
 
 - Robot routes, fit checks and games are planning previews. They are not physical robot execution or safety certification. On a real robot, Nav2 chooses its own path.
-- BrainSNN has not yet run its Nav2 package in Nav2 or on a robot. Its runner sends nothing without --execute, and a person must supervise any run.
+- BrainSNN's Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics, and the route succeeded. It has not yet run on a robot. Its runner sends nothing without --execute, and a person must supervise any run.
 - Scale is unverified until it is checked against a known length. Single-photo depth and generative previews do not establish metric scale or hidden geometry.
 - Hosted robot-policy testing is not yet available.

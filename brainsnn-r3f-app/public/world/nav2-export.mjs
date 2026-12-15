@@ -185,17 +185,22 @@ export async function nav2Package(worldInput, robotInput, result = null, { now =
     route: { kind: route.goal ? 'goal' : 'coverage', algorithm: route.algorithm, poses: poses.length, minSpacing_m: MIN_POSE_SPACING, distance_m: route.distance_m, goalRadius_m: goalRadius },
     behaviourTrees: { source: "Nav2's navigate_through_poses_w_replanning_and_recovery.xml (Apache-2.0), RemovePassedGoals radius changed", distros: BT_DISTROS },
     files: list,
+    // nav2Executed is about this package: BrainSNN never runs a customer's export. formatTested is what BrainSNN ran.
     claims: { nav2Executed: false, physicalRobotValidated: false, safetyCertified: false, motorCommandsFromBrainSNN: false },
+    formatTested: FORMAT_TESTED,
     limitations: limitations(route),
   };
   const manifestText = JSON.stringify(manifest, null, 2) + '\n';
   return { manifest, manifestText, grid, route, files, fileName: nav2FileName(world) };
 }
 
+// What BrainSNN has run, end to end: tests/world/nav2_loopback_run.sh. Update it when you run it again.
+export const FORMAT_TESTED = Object.freeze({ date: '2026-12-15', ros: 'Jazzy', nav2: 'nav2_bringup tb3_loopback_simulation (no physics)', room: 'BrainSNN sample room, route to a goal', result: 'SUCCEEDED in 91 s, no recoveries', notTested: ['Humble', 'a physical robot', 'a coverage route end to end'] });
+
 const LIMITATIONS = [
   "Built from BrainSNN's reviewed planning map: boxes with the measured footprint, not scanned surfaces. Check the map against the building before a run.",
   'Unknown areas, no-go zones and everything outside the reviewed floor are occupied cells, as in the BrainSNN planner.',
-  'BrainSNN has not run this package in Nav2 or on a robot. The files are checked for format and integrity only.',
+  'BrainSNN ran a package made this way in Nav2 (ROS 2 Jazzy, loopback simulator, no physics) and the route succeeded. This package has not been run, and none has been run on Humble or on a robot.',
   'Nav2 plans its own path between the poses with your planner and controller; it can differ from the BrainSNN route.',
   'The runner sends nothing unless --execute is given. A person must watch the robot with the emergency stop in reach.',
   'Not a safety certification.',
@@ -340,6 +345,13 @@ RUN IT (ROS 2 Humble or Jazzy, with Nav2 installed)
        python3 run_route.py --execute
      It sets the start pose, waits for Nav2, sends the poses with the tree for your ROS_DISTRO and writes
      run-report.json. Use --mode waypoints to visit the poses one at a time instead.
+     Nav2 stops starting up if it gets no start pose within about a minute, so start the runner first or within
+     that minute; it waits for Nav2. Without AMCL (another localizer, or a simulator), add --localizer robot_localization.
+
+TRY IT IN SIMULATION FIRST (ROS 2 Jazzy)
+  Nav2's loopback simulator runs the whole stack on this map with no robot and no physics:
+       ros2 launch nav2_bringup tb3_loopback_simulation.launch.py map:=$PWD/nav2-map.yaml params_file:=<your merged params> use_rviz:=False
+       python3 run_route.py --execute --localizer robot_localization
 
 WHAT THIS IS NOT
 ${limitations(route).map(l => `  - ${l}`).join('\n')}
@@ -386,13 +398,29 @@ def tree_for(distro, override):
     return str(HERE / 'bt' / f'navigate-route.{family}.xml')
 
 
+def send_start_pose(nav, pose, localizer, wait=120.0):
+    """Set the start pose so that it arrives.
+
+    BasicNavigator publishes it once, and a message sent before anything subscribes is lost. With AMCL it sends it
+    again until AMCL answers; with any other localizer it never does, and Nav2 gives up starting after about a minute
+    without a map frame. So wait for a subscriber (Nav2 may still be starting), then send it, three times when no AMCL
+    will confirm it."""
+    publisher = getattr(nav, 'initial_pose_pub', None)
+    deadline = time.time() + wait
+    while publisher is not None and publisher.get_subscription_count() == 0 and time.time() < deadline:
+        time.sleep(0.2)
+    for _ in range(1 if localizer == 'amcl' else 3):
+        nav.setInitialPose(pose)
+        time.sleep(0.3)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Send the BrainSNN route to a running Nav2. A dry run unless --execute.')
     ap.add_argument('--execute', action='store_true', help='send the route; a person must watch the robot')
     ap.add_argument('--mode', choices=['through-poses', 'waypoints'], default='through-poses')
     ap.add_argument('--distro', default=os.environ.get('ROS_DISTRO', 'jazzy'), help='humble or jazzy (default: $ROS_DISTRO)')
     ap.add_argument('--bt', help='a behaviour tree file to use instead of the packaged one')
-    ap.add_argument('--localizer', default='amcl', help="the localizer Nav2 waits for (default amcl; 'robot_localization' or another name)")
+    ap.add_argument('--localizer', default='amcl', help="the localizer Nav2 waits for (default amcl). Use robot_localization when nothing runs AMCL, as in Nav2's loopback simulator")
     ap.add_argument('--no-initial-pose', action='store_true', help='do not set the start pose (the robot is already localized)')
     ap.add_argument('--timeout', type=float, default=1800.0, help='cancel after this many seconds (default 1800)')
     args = ap.parse_args(argv)
@@ -438,7 +466,7 @@ def main(argv=None):
     outcome = 'UNKNOWN'
     try:
         if not args.no_initial_pose:
-            nav.setInitialPose(stamped(route['start']))
+            send_start_pose(nav, stamped(route['start']), args.localizer)
         nav.waitUntilNav2Active(localizer=args.localizer)
         goals = [stamped(p) for p in poses[1:]]
         if args.mode == 'waypoints':
