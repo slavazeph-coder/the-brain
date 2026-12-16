@@ -9,6 +9,7 @@ import { CommandPalette } from './CommandPalette.jsx';
 import { getNavItem, NAV_ITEMS, OVERFLOW_ITEMS, openSiteLink } from './navigation.js';
 import { routeSiteLinksIntoWorkspace } from './workspaceLinks.js';
 import { legacyRedirect } from './legacyRoutes.js';
+import { resolveRoute } from './shellRoutes.js';
 import { resolveRouteMeta } from '../lib/routeMeta.js';
 
 const CoherenceLanding = React.lazy(() => import('./CoherenceLanding.jsx').then(m => ({ default: m.CoherenceLanding })));
@@ -43,26 +44,7 @@ function NotFound() {
   </main><PublicFooter /></div>;
 }
 
-export function resolveRoute(pathname) {
-  const path = pathname.replace(/\/+$/, '') || '/';
-  if (path.startsWith('/toys/fool-the-detector')) return 'toy-fool';
-  if (path.startsWith('/toys/draft-duel')) return 'toy-duel';
-  if (path.startsWith('/toys/defend-the-brain')) return 'toy-defend';
-  if (path === '/office' || path.startsWith('/office/')) return 'review';
-  if (path === '/arena/tasks' || path.startsWith('/arena/tasks/')) return 'tasks';
-  if (path === '/lab/powder') return 'powder';
-  if (path === '/lab/survival') return 'survival';
-  if (path === '/lab') return 'lab';
-  if (path === '/arcade') return 'arcade';
-  if (path === '/evidence') return 'evidence';
-  if (path === '/play') return 'play';
-  if (path === '/coherence') return 'coherence';
-  if (path === '/scan') return 'scan';
-  if (path === '/app' || path.startsWith('/app/')) return 'app';
-  if (path === '/agent-lab') return 'agent-lab';
-  if (path === '/') return 'home';
-  return 'missing';
-}
+export { resolveRoute };
 
 function currentRoute() {
   const redirect = legacyRedirect(window.location.pathname, window.location.search);

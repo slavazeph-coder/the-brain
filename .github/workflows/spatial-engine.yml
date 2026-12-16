@@ -1,0 +1,93 @@
+name: BrainSNN Spatial Engine
+
+on:
+  pull_request:
+    paths:
+      - "brainsnn-r3f-app/**"
+      - "tests/world/spatial-engine*"
+      - "tests/world/operations-crew*"
+      - "tests/world/nav2*"
+      - "tests/world/test_spatial_engine_sdk.py"
+      - "sdk/python/brainsnn/**"
+      - "scripts/world-operations.mjs"
+      - ".github/workflows/spatial-engine.yml"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: engine_test
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: spatial_engine_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U engine_test -d spatial_engine_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: brainsnn-r3f-app/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.13"
+      - name: Install the locked dependencies
+        working-directory: brainsnn-r3f-app
+        run: npm ci --no-audit --no-fund
+      - name: Geometry, acquisition and exported package contracts
+        run: node --test tests/world/spatial-engine.test.mjs tests/world/operations-crew.test.mjs tests/world/operations-crew-cli.test.mjs tests/world/spatial-engine-package.test.mjs
+      - name: Engine HTTP and ledger on embedded PostgreSQL
+        env:
+          WORLD_PROJECT_TEST_DATABASE_URL: ""
+        run: node --test tests/world/spatial-engine-service.test.mjs
+      - name: Engine transactions and replay on PostgreSQL 17
+        env:
+          WORLD_PROJECT_TEST_DATABASE_URL: postgres://engine_test:disposable-ci-only@localhost:5432/spatial_engine_test
+        run: node --test tests/world/spatial-engine-service.test.mjs
+      - name: Python SDK real HTTP contracts
+        run: python -m unittest tests.world.test_spatial_engine_sdk -v
+      - name: Build the production application and downloadable SDKs
+        working-directory: brainsnn-r3f-app
+        run: npm run build
+      - name: Install the Chromium browser fixture
+        id: browser-install
+        working-directory: brainsnn-r3f-app
+        run: npx playwright install --with-deps chromium --only-shell
+      - name: Production Nav2 download, pilot form and route status on desktop and phone
+        timeout-minutes: 4
+        run: node tests/world/nav2-browser-smoke.mjs
+      - name: Local and hosted engine UI, phone layout and lost-response recovery
+        if: ${{ !cancelled() && steps.browser-install.outcome == 'success' }}
+        timeout-minutes: 4
+        env:
+          ENGINE_UI_SCREENSHOT: ${{ runner.temp }}/engine-phone.png
+        run: node tests/world/spatial-engine-browser-smoke.mjs
+      - name: Operations Crew decisions, artifacts and phone layout
+        if: ${{ !cancelled() && steps.browser-install.outcome == 'success' }}
+        timeout-minutes: 4
+        env:
+          OPERATIONS_CREW_SCREENSHOT: ${{ runner.temp }}/operations-crew-phone.png
+        run: node tests/world/operations-crew-browser-smoke.mjs
+      - name: Keep the browser result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: engine-phone
+          path: |
+            ${{ runner.temp }}/engine-phone.png
+            ${{ runner.temp }}/operations-crew-phone.png
+          if-no-files-found: ignore
+          retention-days: 7

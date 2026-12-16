@@ -206,3 +206,18 @@ test('one beta intake form serves the company page and the developer platform', 
   }
   assert.doesNotMatch(companies,/Within 48 hours/);
 });
+
+test('a site pilot request adds its answers to the details as labelled lines, and an API sign-up does not', async () => {
+  const { pilotDetails, PILOT_FIELDS } = await import('../../brainsnn-r3f-app/public/world/api-waitlist.mjs');
+  const answers = { pilot_robot: '  Acme Scrub 60\n(0.6 x 0.7 m) ', pilot_site: 'Hospital or care home', pilot_area: '', pilot_when: 'In 1 to 3 months', pilot_stack: 'ROS 2 / Nav2' };
+  const details = pilotDetails(name => answers[name], ' Night cleaning on two floors. ');
+  assert.equal(details, 'Robot: Acme Scrub 60 (0.6 x 0.7 m)\nSite: Hospital or care home\nNeeded: In 1 to 3 months\nNavigation: ROS 2 / Nav2\nNight cleaning on two floors.');
+  // The result is what the server already accepts in its details field: no new fields, newlines allowed, 1000 characters at most.
+  assert.equal(validateWaitlistEntry(entry({ source: 'site-pilot', details })).details, details);
+  assert.equal(pilotDetails(name => (name === 'pilot_robot' ? 'x'.repeat(120) : ''), 'y'.repeat(1000)).length, 1000);
+  assert.equal(pilotDetails(() => null, ''), '');
+  const { readFile } = await import('node:fs/promises');
+  const guide = await readFile(new URL('../../brainsnn-r3f-app/public/world/api.html', import.meta.url), 'utf8');
+  assert.match(guide, /<div class="wide pilot-fields" data-pilot-fields hidden>/, 'hidden until a pilot is chosen');
+  for (const [name] of PILOT_FIELDS) assert.match(guide, new RegExp(`name="${name}"`));
+});
