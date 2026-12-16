@@ -1,0 +1,38 @@
+# BrainSNN
+
+> BrainSNN turns a phone walkthrough of a real building into a checked 3D site that robots, plans and renovations can use. One platform, one private API beta, and a fixed-fee site pilot for robot makers, integrators and renovation teams.
+
+BrainSNN is one spatial platform with two applications, Robotics and Renovation, built on the same captured site. Everything below is live on www.brainsnn.com. Each page states what it does not do; the short version is at the end of this file.
+
+## Products
+
+- [Spatial Engine](https://www.brainsnn.com/world/engine.html): one reconstruction, map, route and export core in the browser, an offline Node SDK and a tenant-scoped HTTP API. Returns source hashes, actual artifacts and verifiable receipts. Local use needs no key; hosted runs need a provisioned project key. [OpenAPI contract](https://www.brainsnn.com/world/spatial-engine.openapi.json).
+- [Walk](https://www.brainsnn.com/walk/): a phone web app. Walk a space, tap features as you pass them, export GeoPackage, GeoJSON, GPX or CSV. Nothing leaves the phone until you export it.
+- [World Builder](https://www.brainsnn.com/world/): turns a walk video, photos or a scan into an editable 3D site. Exports GLB and OpenUSD scenes, and DXF, IFC4 and 3DM plans. Scale is set from one measured length and checked against separate tape-measure readings.
+- [Robotics](https://www.brainsnn.com/world/?area=robotics): checks a robot against the captured site. Fit check, route report, a Nav2 package (occupancy map, route poses, Nav2 behaviour tree and a supervised runner, every file SHA-256 checked) and a Genesis World physics test.
+- [API](https://www.brainsnn.com/platform/): the World Projects API, with a browser sandbox, an explorer, client review, keys and usage. Live keys go to approved beta workspaces. [API guide](https://www.brainsnn.com/world/api.html).
+
+## For companies
+
+- [For companies](https://www.brainsnn.com/companies/): one site, five outputs, a fixed-fee pilot. Send a phone walkthrough, one measured length and at least three check measurements.
+- [Security and trust](https://www.brainsnn.com/trust/): how captures and projects are stored, protected, audited, exported and deleted, and what is not claimed yet.
+- [Status](https://www.brainsnn.com/status/): live status of the website, project API, project database and file storage.
+
+## Try it without signing up
+
+- [Can the robot get through?](https://www.brainsnn.com/world/game.html): a free game. Move things in a room and send a robot through. Every star is a route the BrainSNN planner worked out.
+- [Wire a robot brain](https://www.brainsnn.com/world/wire.html): wire a small spiking neural network that drives a robot, then download it as Python, Arduino or a ROS 2 node that reproduces the browser bit for bit.
+- [Robot missions](https://www.brainsnn.com/world/play/index.html): play robot missions, test your floor and compare route changes.
+- [Robot arcade](https://www.brainsnn.com/arena/): pick a robot and a model, choose a challenge and replay the run. Local practice uses a scripted arm.
+
+## Evidence and research
+
+- [Evidence](https://www.brainsnn.com/evidence): held-out evaluation results, including known misses.
+- [Labs](https://www.brainsnn.com/lab): research and experiments, kept outside the products above.
+
+## What BrainSNN does not claim
+
+- Robot routes, fit checks and games are planning previews. They are not physical robot execution or safety certification. On a real robot, Nav2 chooses its own path.
+- BrainSNN's Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics, and the route succeeded. It has not yet run on a robot. Its runner sends nothing without --execute, and a person must supervise any run.
+- Scale is unverified until it is checked against a known length. Single-photo depth and generative previews do not establish metric scale or hidden geometry.
+- Hosted robot-policy testing is not yet available.

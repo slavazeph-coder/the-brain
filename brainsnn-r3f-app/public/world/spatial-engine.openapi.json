@@ -1,0 +1,2001 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BrainSNN Spatial Engine API",
+    "version": "1.0.0",
+    "description": "Private project-bound, bounded synchronous execution of the shared BrainSNN spatial engine. The only operation composes existing World/reconstruction-map, route planning and portable exports. Successful runs are durably retained through the existing tenant idempotency ledger and add processing_jobs_started once; replay does not count another engine run. This CPU operation makes no paid model calls and does not grant a prepaid allowance, collect payment, execute RAM 3 or issue hardware commands. Source retention and project/credential administration use the existing World Projects API."
+  },
+  "servers": [
+    {
+      "url": "/api/world/v1",
+      "description": "Same-origin World API base. SDKs use absolute HTTPS, or loopback HTTP for development."
+    }
+  ],
+  "externalDocs": {
+    "description": "Local SDK, canonical input hashes, native tools and activation limits.",
+    "url": "https://github.com/slavazeph-coder/the-brain/blob/main/docs/world-spatial-engine.md"
+  },
+  "security": [
+    {
+      "ProjectApiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Spatial engine",
+      "description": "One synchronous operation with durable receipts; no asynchronous job polling, status transition or cancellation endpoint."
+    }
+  ],
+  "x-http-limits": {
+    "request_utf8_bytes": 1048576,
+    "response_utf8_bytes": 5242880,
+    "body_timeout_ms": 15000,
+    "compute_timeout_ms": 8000
+  },
+  "paths": {
+    "/engine/capabilities": {
+      "get": {
+        "operationId": "engineCapabilities",
+        "tags": [
+          "Spatial engine"
+        ],
+        "summary": "Discover executable spatial contracts and native local tools",
+        "security": [],
+        "parameters": [],
+        "description": "Public configuration-only catalog. Sends no credential, reads no tenant/project, and does not initialize a paid model call. project_storage_configured indicates configuration presence; it does not prove database health, model access or physical accuracy. Query parameters are rejected.",
+        "responses": {
+          "200": {
+            "description": "Current capability catalog.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, unsupported query, invalid request field or missing/invalid Idempotency-Key.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Project storage, retained-source integrity or execution worker unavailable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/engine/runs": {
+      "post": {
+        "operationId": "runEngine",
+        "tags": [
+          "Spatial engine"
+        ],
+        "summary": "Execute and retain one source-bound spatial operation",
+        "security": [
+          {
+            "ProjectApiKey": []
+          }
+        ],
+        "x-required-scopes": [
+          "project:read",
+          "processing:write"
+        ],
+        "x-max-request-utf8-bytes": 1048576,
+        "description": "Execute synchronously in a bounded worker. Supply exactly project_id, expected_version, source_ids and request. The acquisition digest must match a retained source in the project. Inline source bytes are rechecked; external-capture derivation and physical accuracy remain unverified. The result and one processing_jobs_started usage event commit atomically. A same-key/body replay returns the original 201 result with replayed:true and no additional engine usage. No query parameters, compressed body, async job resource or paid-model entitlement.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Preserve this key and the identical body after an uncertain response.",
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9:_-]{16,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Uncompressed UTF-8 JSON; entire envelope at most 1 MiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Durable run, or replay of the identical saved run.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "true only when an existing committed result is replayed.",
+                "schema": {
+                  "type": "string",
+                  "const": "true"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, unsupported query, invalid request field or missing/invalid Idempotency-Key.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked project credential.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required project or processing authority is missing.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Endpoint, run, project or source not accessible in this tenant/project.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The request body exceeded its fifteen-second deadline.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale project version or idempotency key reused with a different request.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request, response or core computation data exceeds a byte/structure limit.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Send uncompressed application/json, optionally charset=utf-8.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid engine envelope, retained source mismatch or unsupported input.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service quota or concurrent-request limit reached.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Present for engine-busy; retry after this many seconds with the same request/key.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "Client cancellation before a durable run could complete.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Project storage, retained-source integrity or execution worker unavailable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "CPU execution exceeded its eight-second deadline.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/engine/runs/{run_id}": {
+      "get": {
+        "operationId": "getEngineRun",
+        "tags": [
+          "Spatial engine"
+        ],
+        "summary": "Read a retained completed engine run",
+        "security": [
+          {
+            "ProjectApiKey": []
+          }
+        ],
+        "x-required-scopes": [
+          "project:read",
+          "processing:read"
+        ],
+        "description": "Read the committed run in the current tenant after rechecking access to its project. This is result retrieval, not asynchronous status polling. A deleted project removes access to its historical outputs. Query parameters are rejected.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RunId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retained run without re-executing the engine.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, unsupported query, invalid request field or missing/invalid Idempotency-Key.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked project credential.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required project or processing authority is missing.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Endpoint, run, project or source not accessible in this tenant/project.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service quota or concurrent-request limit reached.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Retry-After": {
+                "description": "Present for engine-busy; retry after this many seconds with the same request/key.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Project storage, retained-source integrity or execution worker unavailable.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Server-assigned diagnostic identifier.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ProjectApiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "bsk_ project key",
+        "description": "Named provisioned project credential matching bsk_[A-Za-z0-9_-]{43}. Never place it in a URL or downloadable example."
+      }
+    },
+    "schemas": {
+      "ResourceId": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{7,63}$"
+      },
+      "RunId": {
+        "type": "string",
+        "pattern": "^engrun_[a-f0-9]{24}$"
+      },
+      "Sha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "EngineIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "brainsnn-spatial-engine"
+          },
+          "version": {
+            "type": "string",
+            "const": "1.0.0"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "Point3": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "Point2": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "MatrixRow": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "CameraToWorld": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/MatrixRow"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "description": "A proper rigid 4x4 camera-to-world matrix in the declared Y-up frame. Last row is [0,0,0,1]; rotation is orthonormal with determinant +1."
+      },
+      "WorldToCamera": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/MatrixRow"
+        },
+        "minItems": 3,
+        "maxItems": 4,
+        "description": "A proper rigid 3x4 or 4x4 COLMAP world-to-camera transform. A fourth row, if present, is [0,0,0,1]."
+      },
+      "Camera": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "camera_to_world_y_up": {
+            "$ref": "#/components/schemas/CameraToWorld"
+          },
+          "world_to_camera": {
+            "$ref": "#/components/schemas/WorldToCamera"
+          },
+          "camera_center": {
+            "$ref": "#/components/schemas/Point3"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "camera_to_world_y_up"
+            ],
+            "not": {
+              "required": [
+                "world_to_camera"
+              ]
+            }
+          },
+          {
+            "required": [
+              "world_to_camera",
+              "camera_center"
+            ],
+            "not": {
+              "required": [
+                "camera_to_world_y_up"
+              ]
+            }
+          }
+        ],
+        "description": "All cameras must use the acquisition's coordinate convention. Names are unique. COLMAP camera_center must match the inverse world_to_camera transform. Other reconstruction metadata is retained subject to the JSON bounds."
+      },
+      "Reconstruction": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.reconstruction.v1"
+          },
+          "cameras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Camera"
+            },
+            "minItems": 3,
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "schema",
+          "cameras"
+        ]
+      },
+      "WorldMap": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.world.v1"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "width": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "observed",
+              "generated"
+            ]
+          },
+          "scaleReviewed": {
+            "type": "boolean"
+          },
+          "mapReviewed": {
+            "type": "boolean"
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "World object with x,z,w,d; optional id,name,h,kind,note. w/d are at least 0.02 m and fit within the floor; x/z keep the object inside it. Height is 0\u201320 m. kind is obstacle, unknown or no-go."
+            },
+            "maxItems": 128
+          },
+          "floor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point2"
+            },
+            "minItems": 3,
+            "maxItems": 128,
+            "description": "Optional supported floor polygon; validate with the existing World geometry rules."
+          },
+          "start": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              },
+              "z": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              }
+            }
+          }
+        },
+        "required": [
+          "schema",
+          "width",
+          "depth",
+          "objects",
+          "provenance",
+          "scaleReviewed",
+          "mapReviewed"
+        ],
+        "description": "Existing World map contract. Bounds and supported geometry are also checked by normalizeWorld. Generated provenance cannot become a reviewed planning map. Review flags are caller declarations, not physical validation.",
+        "externalDocs": {
+          "url": "https://github.com/slavazeph-coder/the-brain/blob/main/brainsnn-r3f-app/public/world/core.mjs"
+        }
+      },
+      "WorldInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "world"
+          },
+          "world": {
+            "$ref": "#/components/schemas/WorldMap"
+          }
+        },
+        "required": [
+          "kind",
+          "world"
+        ]
+      },
+      "ReconstructionOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Nonempty text, without outer whitespace or ASCII control characters."
+          },
+          "cameraHeight": {
+            "type": "number",
+            "minimum": 0.3,
+            "maximum": 2.5
+          },
+          "robotHeight": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 3
+          },
+          "measurement": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "a": {
+                "$ref": "#/components/schemas/Point3"
+              },
+              "b": {
+                "$ref": "#/components/schemas/Point3"
+              },
+              "distance": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 200
+              }
+            },
+            "required": [
+              "a",
+              "b",
+              "distance"
+            ]
+          },
+          "useEstimate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReconstructionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "reconstruction"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point3"
+            },
+            "minItems": 30,
+            "maxItems": 10000
+          },
+          "reconstruction": {
+            "$ref": "#/components/schemas/Reconstruction"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ReconstructionOptions"
+          }
+        },
+        "required": [
+          "kind",
+          "points",
+          "reconstruction"
+        ]
+      },
+      "AcquisitionSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "Nonempty text, without outer whitespace or ASCII control characters."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "input-json",
+              "external-capture"
+            ]
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "sha256"
+        ],
+        "description": "input-json requires the hash of spatialEngineCanonical(request.input), without an added newline. external-capture records a supplied capture hash without proving derivation. Hosted execution also requires a matching retained project source."
+      },
+      "Calibration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "sensor-reported",
+              "operator-supplied",
+              "model-estimated",
+              "unknown"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Nonempty text, without outer whitespace or ASCII control characters."
+          }
+        },
+        "required": [
+          "basis",
+          "description"
+        ]
+      },
+      "Acquisition": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/AcquisitionSource"
+          },
+          "coordinateFrame": {
+            "type": "string",
+            "enum": [
+              "right-handed-y-up",
+              "colmap"
+            ]
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "m",
+              "arbitrary"
+            ]
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/Calibration"
+          }
+        },
+        "required": [
+          "source",
+          "coordinateFrame",
+          "units",
+          "calibration"
+        ],
+        "description": "World inputs require right-handed-y-up metres. Reconstruction inputs require arbitrary camera/cloud units and matching declared camera conventions. Calibration declarations do not establish independent sensor accuracy."
+      },
+      "Robot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Nonempty text, without outer whitespace or ASCII control characters."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 3
+          },
+          "margin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "width",
+          "depth",
+          "speed"
+        ],
+        "description": "Planar robot envelope. Width/depth/margin are metres; speed is metres per second. Omitted margin uses the existing planner default."
+      },
+      "Goal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "z": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          }
+        },
+        "required": [
+          "x",
+          "z"
+        ],
+        "description": "Must lie within this specific World's width and depth."
+      },
+      "EngineRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.spatial-engine.request.v1"
+          },
+          "operation": {
+            "type": "string",
+            "const": "reconstruct-plan-export"
+          },
+          "input": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorldInput"
+              },
+              {
+                "$ref": "#/components/schemas/ReconstructionInput"
+              }
+            ]
+          },
+          "acquisition": {
+            "$ref": "#/components/schemas/Acquisition"
+          },
+          "robot": {
+            "$ref": "#/components/schemas/Robot"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "exports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "world",
+                "route",
+                "usd",
+                "proof"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "schema",
+          "operation",
+          "input",
+          "acquisition",
+          "robot"
+        ],
+        "description": "Synchronous bounded spatial operation. Without a goal, use the existing coverage planner. Missing exports selects all four supported types. Inputs must be finite plain JSON. Raw media, arbitrary code and vendor-model commands are unsupported.",
+        "x-max-json-depth": 24,
+        "x-max-json-values": 200000
+      },
+      "RunRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceId"
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true
+          },
+          "request": {
+            "$ref": "#/components/schemas/EngineRequest"
+          }
+        },
+        "required": [
+          "project_id",
+          "expected_version",
+          "source_ids",
+          "request"
+        ],
+        "description": "Exactly four fields. All source IDs belong to this tenant/project; at least one retained source SHA-256 must match request.acquisition.source.sha256. The complete UTF-8 JSON envelope is at most 1 MiB. Current project version is required for a fresh run.",
+        "x-max-utf8-bytes": 1048576
+      },
+      "Qualification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputJsonVerified": {
+            "type": "boolean"
+          },
+          "externalSourceBytesVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "calibrationBasis": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "sensor-reported",
+              "operator-supplied",
+              "model-estimated",
+              "unknown"
+            ]
+          },
+          "reviewFlagsSupplied": {
+            "type": "boolean"
+          },
+          "physicalAccuracyVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "physicalValidated": {
+            "type": "boolean",
+            "const": false
+          },
+          "hardwareCommands": {
+            "type": "boolean",
+            "const": false
+          },
+          "learnedModelExecuted": {
+            "type": "boolean",
+            "const": false
+          },
+          "delegatedReviewApplied": {
+            "type": "boolean",
+            "const": false
+          },
+          "claim": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "inputJsonVerified",
+          "externalSourceBytesVerified",
+          "calibrationBasis",
+          "reviewFlagsSupplied",
+          "physicalAccuracyVerified",
+          "physicalValidated",
+          "hardwareCommands",
+          "learnedModelExecuted",
+          "delegatedReviewApplied",
+          "claim"
+        ]
+      },
+      "ArtifactIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "world.json",
+              "route.json",
+              "scene.usda",
+              "engine-proof.json"
+            ]
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/plain"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4194304
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "name",
+          "mediaType",
+          "bytes",
+          "sha256"
+        ]
+      },
+      "Artifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "world.json",
+              "route.json",
+              "scene.usda",
+              "engine-proof.json"
+            ]
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/plain"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4194304
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "mediaType",
+          "bytes",
+          "sha256",
+          "content"
+        ],
+        "description": "content is exact UTF-8 text; bytes and SHA-256 bind those bytes."
+      },
+      "Stage": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "status",
+          "inputSha256"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "acquisition",
+              "geometry",
+              "planning",
+              "exports"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "blocked",
+              "partial"
+            ]
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "outputSha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "algorithm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceBinding": {
+            "type": "string",
+            "enum": [
+              "verified-input-json",
+              "declared-external-capture"
+            ]
+          }
+        },
+        "description": "Stage-specific details include geometry/planning algorithm and export omission counts."
+      },
+      "Route": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "algorithm",
+          "route",
+          "distance",
+          "travelSeconds",
+          "robot",
+          "policyExecuted",
+          "safetyCertified",
+          "limitations"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "conservative-grid-dfs-v1",
+              "conservative-grid-bfs-route-v1"
+            ]
+          },
+          "route": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            },
+            "minItems": 1
+          },
+          "distance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "travelSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "robot": {
+            "$ref": "#/components/schemas/Robot"
+          },
+          "policyExecuted": {
+            "type": "boolean",
+            "const": false
+          },
+          "safetyCertified": {
+            "type": "boolean",
+            "const": false
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Existing planar conservative route result, without dynamics or physical certification."
+      },
+      "Manifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.spatial-engine.manifest.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/EngineIdentity"
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "requestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "resultSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Acquisition"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "review_required",
+              "route_blocked"
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactIdentity"
+            },
+            "maxItems": 4
+          },
+          "omittedExports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "route",
+                    "usd"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "review_required",
+                    "route_blocked",
+                    "unsupported_geometry"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "reason",
+                "code"
+              ]
+            },
+            "maxItems": 2
+          },
+          "qualification": {
+            "$ref": "#/components/schemas/Qualification"
+          },
+          "integrity": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "algorithm": {
+                "type": "string",
+                "const": "SHA-256"
+              },
+              "authenticatesAuthor": {
+                "type": "boolean",
+                "const": false
+              }
+            },
+            "required": [
+              "algorithm",
+              "authenticatesAuthor"
+            ]
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "inputSha256",
+          "requestSha256",
+          "resultSha256",
+          "source",
+          "status",
+          "artifacts",
+          "omittedExports",
+          "qualification",
+          "integrity"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.spatial-engine.receipt.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/EngineIdentity"
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "requestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "resultSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "review_required",
+              "route_blocked"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "world": {
+            "$ref": "#/components/schemas/WorldMap"
+          },
+          "route": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Route"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reconstruction": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Artifact"
+            },
+            "maxItems": 4
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/Manifest"
+          },
+          "manifestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "qualification": {
+            "$ref": "#/components/schemas/Qualification"
+          },
+          "receiptSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^spatial_[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "inputSha256",
+          "requestSha256",
+          "resultSha256",
+          "status",
+          "reason",
+          "world",
+          "route",
+          "reconstruction",
+          "stages",
+          "artifacts",
+          "manifest",
+          "manifestSha256",
+          "qualification",
+          "receiptSha256",
+          "receiptId"
+        ],
+        "description": "Content integrity receipt. ready indicates software readiness under declared inputs; it is not physical validation. Missing routes and unsupported USD geometry are recorded as omissions.",
+        "x-max-utf8-bytes": 4194304
+      },
+      "RetainedSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "inline",
+              "object"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sha256",
+          "bytes",
+          "storage"
+        ]
+      },
+      "Run": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RunId"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ResourceId"
+          },
+          "project_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceId"
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetainedSource"
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "source_binding": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Receipt"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_version",
+          "source_ids",
+          "sources",
+          "created_at",
+          "source_revision",
+          "source_binding",
+          "result"
+        ]
+      },
+      "RunResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "spatial-engine-run"
+          },
+          "run": {
+            "$ref": "#/components/schemas/Run"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "run"
+        ],
+        "x-max-utf8-bytes": 5242880
+      },
+      "Capabilities": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "schema",
+          "engine",
+          "operations",
+          "limits",
+          "nativeAdapters",
+          "qualification",
+          "source_revision",
+          "hosted"
+        ],
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.spatial-engine.capabilities.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/EngineIdentity"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "inputKinds",
+                "runtime",
+                "exports"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "const": "reconstruct-plan-export"
+                },
+                "inputKinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "world",
+                      "reconstruction"
+                    ]
+                  }
+                },
+                "runtime": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "node",
+                      "browser-worker"
+                    ]
+                  }
+                },
+                "exports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "world",
+                      "route",
+                      "usd",
+                      "proof"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Core request/response byte, geometry and JSON-structure bounds."
+          },
+          "nativeAdapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "id",
+                "execution",
+                "availability",
+                "entryPoint"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "execution": {
+                  "type": "string",
+                  "const": "local-python"
+                },
+                "availability": {
+                  "type": "string",
+                  "const": "requires-local-install"
+                },
+                "entryPoint": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Existing local native tools. Listed entry points are not executed by this JavaScript/HTTP operation."
+          },
+          "qualification": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "physicalValidated": {
+                "type": "boolean",
+                "const": false
+              },
+              "hardwareCommands": {
+                "type": "boolean",
+                "const": false
+              },
+              "learnedModelExecuted": {
+                "type": "boolean",
+                "const": false
+              },
+              "claim": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "physicalValidated",
+              "hardwareCommands",
+              "learnedModelExecuted",
+              "claim"
+            ]
+          },
+          "source_revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "hosted": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "execution": {
+                "type": "string",
+                "const": "bounded-synchronous"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "named-project-key"
+              },
+              "durable_receipts": {
+                "type": "boolean",
+                "const": true
+              },
+              "project_storage_configured": {
+                "type": "boolean"
+              },
+              "limits": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "requestBytes": {
+                    "type": "integer",
+                    "const": 1048576
+                  },
+                  "responseBytes": {
+                    "type": "integer",
+                    "const": 5242880
+                  },
+                  "computeMs": {
+                    "type": "integer",
+                    "const": 8000
+                  },
+                  "bodyMs": {
+                    "type": "integer",
+                    "const": 15000
+                  },
+                  "concurrent": {
+                    "type": "integer",
+                    "const": 4
+                  }
+                },
+                "required": [
+                  "requestBytes",
+                  "responseBytes",
+                  "computeMs",
+                  "bodyMs",
+                  "concurrent"
+                ]
+              },
+              "paid_model_calls": {
+                "type": "boolean",
+                "const": false
+              },
+              "hardware_commands": {
+                "type": "boolean",
+                "const": false
+              }
+            },
+            "required": [
+              "execution",
+              "credentials",
+              "durable_receipts",
+              "project_storage_configured",
+              "limits",
+              "paid_model_calls",
+              "hardware_commands"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "request_id"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

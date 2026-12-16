@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { runSpatialEngine, sampleSpatialEngineRequest } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
+
+const app = fileURLToPath(new URL('../../brainsnn-r3f-app/', import.meta.url));
+const require = createRequire(new URL('../../brainsnn-r3f-app/package.json', import.meta.url));
+const { unzipSync } = require('fflate');
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+
+test('the downloadable engine SDK runs the same code offline and verifies every packaged file', async () => {
+  const build = spawnSync(process.execPath, ['scripts/build-spatial-engine-sdk.mjs'], { cwd: app, encoding: 'utf8', timeout: 30000 });
+  assert.equal(build.status, 0, build.stderr);
+  const files = unzipSync(readFileSync(join(app, 'public/world/BrainSNN-Engine-SDK.zip')));
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  assert.equal(manifest.version, '1.0.0');
+  assert.deepEqual(Object.keys(files).sort(), [...manifest.files.map(file => file.name), 'manifest.json'].sort());
+  for (const file of manifest.files) { assert.equal(files[file.name].length, file.bytes); assert.equal(sha(files[file.name]), file.sha256); }
+  const directory = mkdtempSync(join(tmpdir(), 'brainsnn-engine-kit-'));
+  try {
+    for (const [name, bytes] of Object.entries(files)) { assert.match(name, /^[A-Za-z][A-Za-z.-]+$/); writeFileSync(join(directory, name), bytes); }
+    const kit = await import(pathToFileURL(join(directory, 'index.mjs')));
+    const request = sampleSpatialEngineRequest(), expected = runSpatialEngine(request), result = kit.runSpatialEngine(request);
+    assert.deepEqual(result, expected, 'packaged and browser/headless source produce identical receipts');
+    assert.equal(kit.verifySpatialEngineReceipt(result, { request }).valid, true);
+    assert.equal(typeof kit.createProjectsClient, 'function');
+    const call = (...args) => spawnSync(process.execPath, ['cli.mjs', ...args], { cwd: directory, encoding: 'utf8', timeout: 15000 });
+    assert.equal(call('sample', 'request.json').status, 0);
+    assert.equal(call('run', 'request.json', 'result.json').status, 0);
+    assert.equal(call('verify', 'result.json', 'request.json').status, 0);
+    assert.equal(call('export', 'result.json', 'artifacts').status, 0);
+    assert.equal(readFileSync(join(directory, 'artifacts/world.json'), 'utf8'), expected.artifacts.find(file => file.name === 'world.json').content);
+    assert.notEqual(call('run', 'request.json', 'result.json').status, 0, 'existing output is never overwritten');
+    assert.notEqual(call('export', 'result.json', 'artifacts').status, 0, 'an existing output directory is never reused');
+    const damaged = JSON.parse(readFileSync(join(directory, 'result.json'), 'utf8')); damaged.artifacts[0].content += 'tampered';
+    writeFileSync(join(directory, 'damaged.json'), JSON.stringify(damaged));
+    assert.notEqual(call('verify', 'damaged.json', 'request.json').status, 0);
+    assert.notEqual(call('export', 'damaged.json', 'refused-export').status, 0);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

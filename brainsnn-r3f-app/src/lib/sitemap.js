@@ -12,6 +12,33 @@
 
 import { ROUTE_PATHS } from './routeMeta.js';
 
+// Standalone pages the server sends as files rather than through the React
+// route table, in the order a buyer would want them found. They were missing
+// from the sitemap entirely, so the pages that sell (the robot game, Walk, the
+// page for companies, the API) were the ones a crawler could not find.
+// sitemap.test.js fails if one of these stops existing in public/.
+export const STATIC_PAGES = Object.freeze([
+  '/world/game.html',
+  '/world/wire.html',
+  '/world/play/index.html',
+  '/walk/',
+  '/companies/',
+  '/platform/',
+  '/world/api.html',
+  '/world/engine.html',
+  '/trust/',
+  '/status/',
+]);
+
+// The homepage and the Workspace first, then the standalone pages, then every
+// other React route.
+const LEAD = ['/', '/world'];
+export const SITEMAP_PATHS = Object.freeze([...new Set([
+  ...LEAD.filter((path) => ROUTE_PATHS.includes(path)),
+  ...STATIC_PAGES,
+  ...ROUTE_PATHS,
+])]);
+
 function escapeXml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -30,9 +57,9 @@ function escapeXml(value) {
  * be worth less than its absence.
  *
  * @param {string} origin e.g. 'https://www.brainsnn.com' (trailing slash fine)
- * @param {string[]} paths defaults to every route in routeMeta.js
+ * @param {string[]} paths defaults to the standalone pages plus every route in routeMeta.js
  */
-export function buildSitemap(origin, paths = ROUTE_PATHS) {
+export function buildSitemap(origin, paths = SITEMAP_PATHS) {
   const base = String(origin || '').replace(/\/$/, '');
   const urls = [...new Set(paths)]
     .map((path) => `${base}${path === '/' ? '/' : path}`)

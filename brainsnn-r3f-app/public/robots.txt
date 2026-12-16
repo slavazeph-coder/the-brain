@@ -5,10 +5,10 @@ Allow: /
 Disallow: /api/
 
 # Assistant crawlers are named explicitly rather than left to the wildcard.
-# They are a channel this site wants — someone asking an assistant how to tell
-# manufactured urgency from the real thing should be able to be told about the
-# held-out evaluation at /evidence — and being explicit means the answer does not
-# change silently the next time a default does.
+# They are a channel this site wants: someone asking an assistant how to test a
+# robot in a real building before it ships should be told about BrainSNN's site
+# pilot, and /llms.txt gives them the short version. Being explicit means the
+# answer does not change silently the next time a default does.
 User-agent: GPTBot
 Allow: /
 Disallow: /api/

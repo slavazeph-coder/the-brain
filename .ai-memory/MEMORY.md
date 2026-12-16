@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-09
+> Last updated: 2026-12-15
 
 ## Purpose
 
@@ -24,11 +24,15 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+→ [Spatial Engine 1.0](spatial-engine-2026-12-15.md) — the same bounded reconstruction, map, route and export core in the browser, downloadable Node SDK and tenant-scoped HTTP API; Python client, retained-source hashes and replayable receipts. Native sensor qualification and paid Grace remain separate capabilities.
+
 → [Paid Grace autonomy](grace-autonomy-2026-12-15.md) — delegated AI review first, latest reviewed Gemini/Fable/OpenAI adapters, tenant prepaid allowance, bounded recovery and human exceptions. Cloud policy candidates retain independent local control requirements.
 
 → [Lost Signal](lost-signal.md) — simulated level selection, timed crossings and offline scan and object review.
 
 → [Wire a robot brain](wire-brain-2026-12-15.md) — Dec 15: /world/wire.html; the player wires a 10-neuron spiking controller and downloads it as Python, Arduino or ROS 2 code that self-tests against the browser.
+
+→ [Nav2 package and site hygiene](nav2-package-and-site-hygiene-2026-12-15.md) — Dec 15: Workspace exports a SHA-checked Nav2 site package (map, poses, stock Humble/Jazzy trees, dry-run runner); real 404s, llms.txt, sitemap order, pilot questions.
 
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
 

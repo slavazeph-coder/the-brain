@@ -26,6 +26,7 @@ export const siteTools = [
   tool('photo-video-studio', 'capture', 'Photo and video studio', 'Preview a phone video or photos and prepare them for a 3D reconstruction.', '/scan', 'On this device'),
   // The game's rooms are BrainSNN World maps: "Open this room in the Workspace" makes one the space every tool uses.
   tool('robot-game', 'robot', 'Play: can the robot get through?', 'Move furniture, press Go and earn up to three stars, then open the room in the Workspace.', '/world/game.html', 'Free to play', { core: true }),
+  tool('wire-brain', 'robot', 'Play: wire a robot brain', 'Wire a small spiking neural network that drives a robot, then download it as Python, Arduino or a ROS 2 node.', '/world/wire.html', 'Free to play'),
   tool('site-pilot', 'robot', 'Request a site pilot', 'One site, a fixed fee: send a phone walkthrough and get a reviewed, simulation-ready world back for your robot.', '/world/api.html#site-pilot', 'Pilot offer'),
   tool('cabinet-placement', 'robot', 'Compare cabinet placements', 'Move the service-bay cabinet and check the cart route through the aisle.', '/world/cabinet-placement.html', 'Has an example'),
   tool('touch-lab', 'robot', 'Touch Lab', 'Run a sensory-controlled grasp, compare feedback and spiking controllers, and review calibrated tactile evidence.', '/world/touch-lab.html', 'Native physics · local'),
@@ -44,6 +45,7 @@ export const siteTools = [
   tool('team-and-audit', 'share', 'Team, access and audit log', 'See who can reach your workspace and what changed, download the log, or delete a project.', '/platform/#/team', 'No key needed'),
   tool('security-and-trust', 'share', 'Security and trust', 'How captures and projects are stored, protected, audited, exported and deleted, and what is not certified yet.', '/trust/', 'Public page'),
   tool('developer-platform', 'developers', 'Developer platform', 'A sandbox for the World Projects API: send real requests, copy the code, nothing saved.', '/platform/', 'No key needed', { core: true }),
+  tool('spatial-engine', 'developers', 'Spatial Engine', 'Turn a site or reconstruction into a checked map, robot route, USD scene and verifiable receipt. Run locally or through your project API.', '/world/engine.html', 'Local SDK · project API', { core: true }),
   tool('api-explorer', 'developers', 'API explorer', 'Every endpoint with its request, response and the same call in curl, JavaScript and Python.', '/platform/#/explorer', 'No key needed', { core: true }),
   tool('client-review', 'developers', 'Client review', 'See a site the way a client does: what is ready, what waits on them, and approve with a reason.', '/platform/#/projects', 'No key needed'),
   tool('evaluation-worker', 'developers', 'Run a ten-episode evaluation', 'Set up the worker kit that runs a saved policy pilot and writes a verified recording.', '/arena/evaluation-setup.html', 'Needs setup'),
