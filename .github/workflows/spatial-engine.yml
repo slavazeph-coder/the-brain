@@ -61,11 +61,15 @@ jobs:
         working-directory: brainsnn-r3f-app
         run: npm run build
       - name: Install the Chromium browser fixture
+        id: browser-install
         working-directory: brainsnn-r3f-app
         run: npx playwright install --with-deps chromium --only-shell
       - name: Production Nav2 download, pilot form and route status on desktop and phone
+        timeout-minutes: 4
         run: node tests/world/nav2-browser-smoke.mjs
       - name: Local and hosted engine UI, phone layout and lost-response recovery
+        if: ${{ !cancelled() && steps.browser-install.outcome == 'success' }}
+        timeout-minutes: 4
         env:
           ENGINE_UI_SCREENSHOT: ${{ runner.temp }}/engine-phone.png
         run: node tests/world/spatial-engine-browser-smoke.mjs

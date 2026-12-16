@@ -37,6 +37,25 @@ const python = (...args) => {
   assert.equal(result.status, 0, result.stderr + result.stdout);
   return result.stdout;
 };
+const assertNoPageOverflow = async (page, stage) => {
+  const layout = await page.evaluate(() => {
+    const viewport = innerWidth, width = document.documentElement.scrollWidth;
+    const candidates = width <= viewport + 1 ? [] : [...document.querySelectorAll('body *')].flatMap(element => {
+      const bounds = element.getBoundingClientRect();
+      if (!bounds.width || bounds.right <= viewport + 1) return [];
+      const style = getComputedStyle(element);
+      return [{
+        element: element.tagName.toLowerCase() + (element.id ? `#${element.id}` : '') +
+          (element.getAttribute('class') ? `.${element.getAttribute('class').trim().replace(/\s+/g, '.')}` : '') +
+          (element.getAttribute('name') ? `[name=${element.getAttribute('name')}]` : ''),
+        x: Math.round(bounds.x), width: Math.round(bounds.width), right: Math.round(bounds.right),
+        overflowX: style.overflowX, minWidth: style.minWidth, columns: style.gridTemplateColumns,
+      }];
+    }).slice(0, 24);
+    return { viewport, width, candidates };
+  });
+  assert.ok(layout.width <= layout.viewport + 1, `${stage} page overflow: ${JSON.stringify(layout)}`);
+};
 
 try {
   const deadline = Date.now() + 30000;
@@ -98,7 +117,7 @@ try {
     assert.equal(submitted.source, 'site-pilot');
     assert.match(submitted.details, /Robot: Authored AMR fixture/);
     assert.match(submitted.details, /Navigation: ROS 2 \/ Nav2/);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `pilot form overflow at ${viewport.width}`);
+    await assertNoPageOverflow(page, 'Submitted pilot intake');
 
     await page.goto(`${base}/world/index.html?view=map&nosw=1`, { waitUntil: 'networkidle' });
     await page.locator('#tab-test').click();
@@ -121,7 +140,7 @@ try {
     assert.equal(manifest.route.kind, 'goal');
     assert.equal(manifest.claims.physicalRobotValidated, false);
     assert.ok(manifest.files.some(file => file.path === 'LICENSE.nav2.txt'));
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `download overflow at ${viewport.width}`);
+    await assertNoPageOverflow(page, 'Nav2 download');
     const response = await page.goto(`${base}/this-page-does-not-exist`);
     assert.equal(response.status(), 404);
     assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex');
