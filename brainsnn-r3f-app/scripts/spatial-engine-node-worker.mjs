@@ -1,8 +1,11 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { runSpatialEngine } from '../public/world/spatial-engine.mjs';
+import { runOperationsCrew } from '../public/world/operations-crew.mjs';
 
 try {
-  parentPort.postMessage({ result: runSpatialEngine(workerData) });
+  const result = workerData?.schema === 'brainsnn.operations-crew.request.v1'
+    ? runOperationsCrew(workerData) : runSpatialEngine(workerData);
+  parentPort.postMessage({ result });
 } catch (error) {
   parentPort.postMessage({ error: { code: error.code || 'engine-invalid-input',
     status: error.status || 422, message: error.message || 'The engine could not process this input.' } });

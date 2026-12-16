@@ -1,3 +1,8 @@
+---
+type: project
+description: Shared spatial engine, tenant API, executable SDK and release boundaries
+---
+
 # Spatial Engine 1.0 — December 15, 2026
 
 ## Product and implementation

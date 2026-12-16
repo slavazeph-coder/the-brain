@@ -11,7 +11,7 @@ const result = await build({ entryPoints: [join(root, 'engine-sdk/index.mjs')], 
 const files = { 'index.mjs': result.outputFiles[0].contents };
 for (const name of ['cli.mjs', 'example.mjs', 'README.md', 'package.json']) files[name] = readFileSync(join(root, 'engine-sdk', name));
 files['openapi.json'] = readFileSync(join(root, 'public/world/spatial-engine.openapi.json'));
-const manifest = { schema: 'brainsnn.engine-sdk-package.v1', version: '1.0.0', files: Object.entries(files).map(([name, bytes]) => ({
+const manifest = { schema: 'brainsnn.engine-sdk-package.v1', version: JSON.parse(new TextDecoder().decode(files['package.json'])).version, files: Object.entries(files).map(([name, bytes]) => ({
   name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
 })) };
 files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 2) + '\n');

@@ -14,6 +14,8 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 
 ## For companies
 
+- [Operations Crew](https://www.brainsnn.com/world/operations-crew.html): thirty deterministic checks across planning, procurement, production, quality, maintenance and logistics. Compares frozen simulation inputs, selects within the entered policy and exports reproducible studies, CSV and a decision receipt. Missing observed evidence remains unavailable. The local checks make no model-provider calls or external operational changes; hosted runs use the same provisioned engine API.
+
 - [For companies](https://www.brainsnn.com/companies/): one site, five outputs, a fixed-fee pilot. Send a phone walkthrough, one measured length and at least three check measurements.
 - [Security and trust](https://www.brainsnn.com/trust/): how captures and projects are stored, protected, audited, exported and deleted, and what is not claimed yet.
 - [Status](https://www.brainsnn.com/status/): live status of the website, project API, project database and file storage.

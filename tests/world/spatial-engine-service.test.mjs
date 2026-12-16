@@ -9,6 +9,7 @@ import { createWorldProjectService } from '../../brainsnn-r3f-app/src/server/wor
 import { ProjectError } from '../../brainsnn-r3f-app/src/server/worldProjectStore.js';
 import { createWorldEngineService, executeSpatialEngine } from '../../brainsnn-r3f-app/src/server/worldEngineService.js';
 import { sampleSpatialEngineRequest, spatialEngineCanonical } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
+import { sampleOperationsCrewRequest, verifyOperationsCrewReceipt } from '../../brainsnn-r3f-app/public/world/operations-crew.mjs';
 import { createProjectsClient } from '../../brainsnn-r3f-app/public/world/projects-client.mjs';
 import { createProjectTestPool } from './helpers/project-test-pool.mjs';
 
@@ -32,9 +33,9 @@ async function fixture(options = {}) {
     body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, data: await res.json(), headers: res.headers };
   };
-  const input = async () => {
+  const input = async (request = sampleSpatialEngineRequest()) => {
     let result = await call('/projects', { body: { title: 'Engine source project', description: 'Authored geometry fixture.' } });
-    const project = result.data.project, request = sampleSpatialEngineRequest();
+    const project = result.data.project;
     result = await call(`/projects/${project.id}/sources`, { body: { expected_version: project.version,
       name: 'engine-input.json', media_type: 'application/json', content_text: spatialEngineCanonical(request.input) } });
     assert.equal(result.status, 201, JSON.stringify(result.data));
@@ -69,6 +70,26 @@ test('a real Node worker executes, persists and retrieves a source-bound engine 
     assert.deepEqual((await f.call('/engine/runs/' + run.id, { token: f.reader.token })).data.run, run);
     assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 1);
     assert.equal((await f.call('/projects/' + project.id)).data.project.version, project.version, 'computing does not assert a new project baseline');
+  } finally { await f.close(); }
+});
+
+test('the hosted engine runs the real operations crew and replays one source-bound decision', async () => {
+  const f = await fixture(); try {
+    const request = sampleOperationsCrewRequest(), { body } = await f.input(request);
+    const key = 'operations-crew-hosted-once';
+    const first = await f.call('/engine/runs', { body, key });
+    assert.equal(first.status, 201, JSON.stringify(first.data));
+    const result = first.data.run.result;
+    assert.equal(result.schema, 'brainsnn.operations-crew.receipt.v1');
+    assert.equal(result.execution, 'deterministic-tools');
+    assert.equal(result.tasks.length, 30);
+    assert.equal(verifyOperationsCrewReceipt(result, { request }).valid, true);
+    const replay = await f.call('/engine/runs', { body, key });
+    assert.equal(replay.data.replayed, true);
+    assert.deepEqual(replay.data.run, first.data.run);
+    assert.deepEqual((await f.call('/engine/runs/' + first.data.run.id)).data.run, first.data.run);
+    assert.equal(f.calls(), 1);
+    assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 1);
   } finally { await f.close(); }
 });
 

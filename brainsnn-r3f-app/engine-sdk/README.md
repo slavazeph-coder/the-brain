@@ -1,4 +1,4 @@
-# BrainSNN Spatial Engine 1.0
+# BrainSNN Engine SDK 1.1
 
 Prepare an editable World map, conservative robot route and traceable exports
 from one versioned request. This kit contains the same implementation as the
@@ -29,6 +29,29 @@ proposals retain their scale and map-review requirements. Unsupported or blocked
 exports are named in the manifest. Input is limited to 1 MiB, 10,000 points,
 64 cameras and 128 World objects; output is limited to 4 MiB. Run the synchronous
 function in a worker when using it inside a shared server or interactive app.
+
+## Operations Crew
+
+The kit also includes `runOperationsCrew`, `sampleOperationsCrewRequest`, and
+`verifyOperationsCrewReceipt`. Six departments share the actual paired simulation
+results and run thirty deterministic checks. The entered policy controls automatic
+selection; no model API, ERP/MES write or hardware command is performed. Missing
+held-out observations remain unavailable.
+
+```sh
+node cli.mjs sample-operations operations-request.json
+node cli.mjs run operations-request.json operations-result.json
+node cli.mjs verify operations-result.json operations-request.json
+node cli.mjs export operations-result.json operations-artifacts
+```
+
+`runEngine(request)` and `verifyEngineReceipt(receipt, {request})` dispatch the two
+documented schema families. The original spatial exports remain available. Crew
+requests allow at most three candidates, three seeds and 100 jobs per scenario.
+The receipt contains computed findings, the policy decision, actual study and CSV
+artifacts, and their hashes. Entered equipment costs are not supplier quotations.
+
+Workbench: https://www.brainsnn.com/world/operations-crew.html
 
 ## Hosted project API
 

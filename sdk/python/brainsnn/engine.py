@@ -1,4 +1,4 @@
-"""Dependency-free client for the BrainSNN spatial engine project API.
+"""Dependency-free client for the BrainSNN project engine API.
 
 This API uses provisioned ``bsk_`` project keys. The separate robot simulation
 ``Brain`` client and its ``bsnn_`` keys keep their existing interface.
@@ -22,6 +22,12 @@ _KEY = re.compile(r"bsk_[A-Za-z0-9_-]{43}\Z")
 _ID = re.compile(r"[a-z][a-z0-9_-]{7,63}\Z")
 _RUN_ID = re.compile(r"engrun_[a-f0-9]{24}\Z")
 _TOKEN = re.compile(r"[A-Za-z0-9:_-]{16,128}\Z")
+_ENGINE_CONTRACTS = {
+    "brainsnn.spatial-engine.request.v1": (
+        "brainsnn.spatial-engine.receipt.v1", "brainsnn-spatial-engine", "1.0.0"),
+    "brainsnn.operations-crew.request.v1": (
+        "brainsnn.operations-crew.receipt.v1", "brainsnn-operations-crew", "1.0.0"),
+}
 
 
 class EngineError(Exception):
@@ -91,10 +97,12 @@ class PreparedEngineRun:
     _client: "Engine" = field(repr=False)
     _body: bytes = field(repr=False)
     _project_id: str = field(repr=False)
+    _receipt_contract: tuple[str, str, str] = field(repr=False)
 
     def run(self):
         response = self._client._request("runs", data=self._body, token=self.idempotency_key)
-        self._client._check_run(response, project_id=self._project_id, token=self.idempotency_key)
+        self._client._check_run(response, project_id=self._project_id,
+                                receipt_contract=self._receipt_contract, token=self.idempotency_key)
         return response
 
 
@@ -182,14 +190,17 @@ class Engine:
         return result
 
     @staticmethod
-    def _check_run(response, *, project_id=None, run_id=None, token=None):
+    def _check_run(response, *, project_id=None, run_id=None, receipt_contract=None, token=None):
         row = response.get("run")
+        result = row.get("result") if isinstance(row, dict) else None
+        engine = result.get("engine") if isinstance(result, dict) else None
+        actual_contract = (result.get("schema"), engine.get("id"), engine.get("version")) if isinstance(engine, dict) else None
         if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
                 or not _RUN_ID.fullmatch(row["id"])
                 or (project_id is not None and row.get("project_id") != project_id)
                 or (run_id is not None and row["id"] != run_id)
-                or not isinstance(row.get("result"), dict)
-                or row["result"].get("schema") != "brainsnn.spatial-engine.receipt.v1"):
+                or actual_contract not in _ENGINE_CONTRACTS.values()
+                or (receipt_contract is not None and actual_contract != receipt_contract)):
             raise EngineError(0, "invalid_response", "Engine run identity or result did not match", idempotency_key=token)
 
     def capabilities(self):
@@ -211,13 +222,17 @@ class Engine:
         if len(set(source_ids)) != len(source_ids):
             raise ValueError("Source identifiers must be unique")
         if not isinstance(request, dict):
-            raise ValueError("Provide a spatial engine request object")
+            raise ValueError("Provide a supported engine request object")
+        schema = request.get("schema")
+        contract = _ENGINE_CONTRACTS.get(schema) if isinstance(schema, str) else None
+        if contract is None:
+            raise ValueError("Use a supported spatial-engine or operations-crew request schema")
         token = idempotency_key if idempotency_key is not None else "engine_" + secrets.token_hex(24)
         if not isinstance(token, str) or not _TOKEN.fullmatch(token):
             raise ValueError("Use a 16–128 character safe Idempotency-Key")
         body = _json_bytes({"project_id": project_id, "expected_version": expected_version,
                             "source_ids": source_ids, "request": request})
-        return PreparedEngineRun(token, self, body, project_id)
+        return PreparedEngineRun(token, self, body, project_id, contract)
 
     def run(self, project_id, *, expected_version, source_ids, request, idempotency_key=None):
         """Execute once. An uncertain response is never retried automatically."""
@@ -225,7 +240,7 @@ class Engine:
                                 request=request, idempotency_key=idempotency_key).run()
 
     def get_run(self, run_id):
-        """Read one durable run accessible to the current project key."""
+        """Read a durable run with a recognized receipt schema and engine identity."""
         run_id = _identifier(run_id, run=True)
         response = self._request("runs/" + run_id)
         self._check_run(response, run_id=run_id)

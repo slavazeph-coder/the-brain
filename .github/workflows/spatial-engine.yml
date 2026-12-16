@@ -5,9 +5,11 @@ on:
     paths:
       - "brainsnn-r3f-app/**"
       - "tests/world/spatial-engine*"
+      - "tests/world/operations-crew*"
       - "tests/world/nav2*"
       - "tests/world/test_spatial_engine_sdk.py"
       - "sdk/python/brainsnn/**"
+      - "scripts/world-operations.mjs"
       - ".github/workflows/spatial-engine.yml"
   workflow_call:
   workflow_dispatch:
@@ -46,7 +48,7 @@ jobs:
         working-directory: brainsnn-r3f-app
         run: npm ci --no-audit --no-fund
       - name: Geometry, acquisition and exported package contracts
-        run: node --test tests/world/spatial-engine.test.mjs tests/world/spatial-engine-package.test.mjs
+        run: node --test tests/world/spatial-engine.test.mjs tests/world/operations-crew.test.mjs tests/world/operations-crew-cli.test.mjs tests/world/spatial-engine-package.test.mjs
       - name: Engine HTTP and ledger on embedded PostgreSQL
         env:
           WORLD_PROJECT_TEST_DATABASE_URL: ""
@@ -73,11 +75,19 @@ jobs:
         env:
           ENGINE_UI_SCREENSHOT: ${{ runner.temp }}/engine-phone.png
         run: node tests/world/spatial-engine-browser-smoke.mjs
+      - name: Operations Crew decisions, artifacts and phone layout
+        if: ${{ !cancelled() && steps.browser-install.outcome == 'success' }}
+        timeout-minutes: 4
+        env:
+          OPERATIONS_CREW_SCREENSHOT: ${{ runner.temp }}/operations-crew-phone.png
+        run: node tests/world/operations-crew-browser-smoke.mjs
       - name: Keep the browser result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: engine-phone
-          path: ${{ runner.temp }}/engine-phone.png
+          path: |
+            ${{ runner.temp }}/engine-phone.png
+            ${{ runner.temp }}/operations-crew-phone.png
           if-no-files-found: ignore
           retention-days: 7

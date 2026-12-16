@@ -37,6 +37,7 @@ export const WORKSPACE_TOOL_LINKS = Object.freeze({
   '/arena/site-scan-worker.html': 'scan-worker',
   '/world/api.html': 'read-the-processing-api-guide',
   '/world/engine.html': 'spatial-engine',
+  '/world/operations-crew.html': 'operations-crew',
   '/world/api.html#site-pilot': 'site-pilot',
 });
 

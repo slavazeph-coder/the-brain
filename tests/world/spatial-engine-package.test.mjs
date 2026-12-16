@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { runSpatialEngine, sampleSpatialEngineRequest } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
+import { runOperationsCrew } from '../../brainsnn-r3f-app/public/world/operations-crew.mjs';
 
 const app = fileURLToPath(new URL('../../brainsnn-r3f-app/', import.meta.url));
 const require = createRequire(new URL('../../brainsnn-r3f-app/package.json', import.meta.url));
@@ -19,7 +20,7 @@ test('the downloadable engine SDK runs the same code offline and verifies every 
   assert.equal(build.status, 0, build.stderr);
   const files = unzipSync(readFileSync(join(app, 'public/world/BrainSNN-Engine-SDK.zip')));
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.version, '1.1.0');
   assert.deepEqual(Object.keys(files).sort(), [...manifest.files.map(file => file.name), 'manifest.json'].sort());
   for (const file of manifest.files) { assert.equal(files[file.name].length, file.bytes); assert.equal(sha(files[file.name]), file.sha256); }
   const directory = mkdtempSync(join(tmpdir(), 'brainsnn-engine-kit-'));
@@ -38,6 +39,18 @@ test('the downloadable engine SDK runs the same code offline and verifies every 
     assert.equal(readFileSync(join(directory, 'artifacts/world.json'), 'utf8'), expected.artifacts.find(file => file.name === 'world.json').content);
     assert.notEqual(call('run', 'request.json', 'result.json').status, 0, 'existing output is never overwritten');
     assert.notEqual(call('export', 'result.json', 'artifacts').status, 0, 'an existing output directory is never reused');
+    assert.equal(call('sample-operations', 'operations-request.json').status, 0);
+    const operationRequest = JSON.parse(readFileSync(join(directory, 'operations-request.json'), 'utf8'));
+    const operationResult = kit.runEngine(operationRequest);
+    assert.deepEqual(operationResult, runOperationsCrew(operationRequest), 'packaged and source crew produce identical results');
+    assert.equal(operationResult.schema, 'brainsnn.operations-crew.receipt.v1');
+    assert.equal(operationResult.tasks.length, 30);
+    assert.equal(kit.verifyEngineReceipt(operationResult, { request: operationRequest }).valid, true);
+    assert.equal(call('run', 'operations-request.json', 'operations-result.json').status, 0);
+    assert.deepEqual(JSON.parse(readFileSync(join(directory, 'operations-result.json'), 'utf8')), operationResult);
+    assert.equal(call('verify', 'operations-result.json', 'operations-request.json').status, 0);
+    assert.equal(call('export', 'operations-result.json', 'operations-artifacts').status, 0);
+    for (const file of operationResult.artifacts) assert.equal(readFileSync(join(directory, 'operations-artifacts', file.name), 'utf8'), file.content);
     const damaged = JSON.parse(readFileSync(join(directory, 'result.json'), 'utf8')); damaged.artifacts[0].content += 'tampered';
     writeFileSync(join(directory, 'damaged.json'), JSON.stringify(damaged));
     assert.notEqual(call('verify', 'damaged.json', 'request.json').status, 0);

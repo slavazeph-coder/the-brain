@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "BrainSNN Spatial Engine API",
+    "title": "BrainSNN Project Engine API",
     "version": "1.0.0",
-    "description": "Private project-bound, bounded synchronous execution of the shared BrainSNN spatial engine. The only operation composes existing World/reconstruction-map, route planning and portable exports. Successful runs are durably retained through the existing tenant idempotency ledger and add processing_jobs_started once; replay does not count another engine run. This CPU operation makes no paid model calls and does not grant a prepaid allowance, collect payment, execute RAM 3 or issue hardware commands. Source retention and project/credential administration use the existing World Projects API."
+    "description": "Private project-bound, bounded synchronous execution of the BrainSNN spatial engine or operations crew. Spatial requests compose World/reconstruction-map, route planning and portable exports; operations requests run thirty deterministic specialist checks over paired operational simulations and an entered selection policy. Request schemas select separate strict contracts. Successful runs are durably retained through the tenant idempotency ledger and add processing_jobs_started once; replay does not count another run. These CPU operations make no paid model calls and do not grant a prepaid allowance, collect payment, execute vendor models or issue external actions/hardware commands. Project/source administration and paid Grace delegation retain their existing APIs and entitlements."
   },
   "servers": [
     {
@@ -23,7 +23,7 @@
   "tags": [
     {
       "name": "Spatial engine",
-      "description": "One synchronous operation with durable receipts; no asynchronous job polling, status transition or cancellation endpoint."
+      "description": "Synchronous spatial and operations requests with durable receipts; no asynchronous job polling or cancellation endpoint."
     }
   ],
   "x-http-limits": {
@@ -39,7 +39,7 @@
         "tags": [
           "Spatial engine"
         ],
-        "summary": "Discover executable spatial contracts and native local tools",
+        "summary": "Discover spatial, operations crew and native local capabilities",
         "security": [],
         "parameters": [],
         "description": "Public configuration-only catalog. Sends no credential, reads no tenant/project, and does not initialize a paid model call. project_storage_configured indicates configuration presence; it does not prove database health, model access or physical accuracy. Query parameters are rejected.",
@@ -121,7 +121,7 @@
           "processing:write"
         ],
         "x-max-request-utf8-bytes": 1048576,
-        "description": "Execute synchronously in a bounded worker. Supply exactly project_id, expected_version, source_ids and request. The acquisition digest must match a retained source in the project. Inline source bytes are rechecked; external-capture derivation and physical accuracy remain unverified. The result and one processing_jobs_started usage event commit atomically. A same-key/body replay returns the original 201 result with replayed:true and no additional engine usage. No query parameters, compressed body, async job resource or paid-model entitlement.",
+        "description": "Execute synchronously in a bounded worker. Supply exactly project_id, expected_version, source_ids and request. The acquisition digest must match a retained source in the project. Inline source bytes are rechecked; external-capture derivation and physical accuracy remain unverified. The result and one processing_jobs_started usage event commit atomically. A same-key/body replay returns the original 201 result with replayed:true and no additional engine usage. No query parameters, compressed body, async job resource or paid-model entitlement. request.schema selects reconstruct-plan-export or compare-and-review. The result schema and engine identity match the submitted request family; both use kind:spatial-engine-run.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -799,7 +799,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "World object with x,z,w,d; optional id,name,h,kind,note. w/d are at least 0.02 m and fit within the floor; x/z keep the object inside it. Height is 0\u201320 m. kind is obstacle, unknown or no-go."
+              "description": "World object with x,z,w,d; optional id,name,h,kind,note. w/d are at least 0.02 m and fit within the floor; x/z keep the object inside it. Height is 0–20 m. kind is obstacle, unknown or no-go."
             },
             "maxItems": 128
           },
@@ -1162,7 +1162,21 @@
             "uniqueItems": true
           },
           "request": {
-            "$ref": "#/components/schemas/EngineRequest"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EngineRequest"
+              },
+              {
+                "$ref": "#/components/schemas/OperationsCrewRequest"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "schema",
+              "mapping": {
+                "brainsnn.spatial-engine.request.v1": "#/components/schemas/EngineRequest",
+                "brainsnn.operations-crew.request.v1": "#/components/schemas/OperationsCrewRequest"
+              }
+            }
           }
         },
         "required": [
@@ -1716,7 +1730,21 @@
             "type": "string"
           },
           "result": {
-            "$ref": "#/components/schemas/Receipt"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Receipt"
+              },
+              {
+                "$ref": "#/components/schemas/OperationsCrewReceipt"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "schema",
+              "mapping": {
+                "brainsnn.spatial-engine.receipt.v1": "#/components/schemas/Receipt",
+                "brainsnn.operations-crew.receipt.v1": "#/components/schemas/OperationsCrewReceipt"
+              }
+            }
           }
         },
         "required": [
@@ -1763,7 +1791,8 @@
           "nativeAdapters",
           "qualification",
           "source_revision",
-          "hosted"
+          "hosted",
+          "operations_crew"
         ],
         "properties": {
           "schema": {
@@ -1963,6 +1992,9 @@
               "paid_model_calls",
               "hardware_commands"
             ]
+          },
+          "operations_crew": {
+            "$ref": "#/components/schemas/OperationsCrewCapabilities"
           }
         }
       },
@@ -1994,6 +2026,5847 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "OperationsCrewEngineIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "brainsnn-operations-crew"
+          },
+          "version": {
+            "type": "string",
+            "const": "1.0.0"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "OpsRack": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lanes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "levels": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "laneSpacingM": {
+            "type": "number",
+            "minimum": 1.5,
+            "maximum": 10
+          },
+          "bayDepthM": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "levelHeightM": {
+            "type": "number",
+            "minimum": 1.5,
+            "maximum": 8
+          },
+          "shuttleType": {
+            "type": "string",
+            "enum": [
+              "two-way",
+              "four-way"
+            ]
+          }
+        },
+        "required": [
+          "lanes",
+          "levels",
+          "depth",
+          "laneSpacingM",
+          "bayDepthM",
+          "levelHeightM",
+          "shuttleType"
+        ],
+        "description": "Metres. lanes × levels × depth must not exceed 600 positions."
+      },
+      "OpsEquipment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "shuttles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "lifts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "shuttleSpeedMps": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 8
+          },
+          "liftSpeedMps": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 5
+          },
+          "loadSeconds": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3600
+          },
+          "transferSeconds": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3600
+          },
+          "exitSeconds": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3600
+          },
+          "bufferCapacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "transferCarSeconds": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "shuttles",
+          "lifts",
+          "shuttleSpeedMps",
+          "liftSpeedMps",
+          "loadSeconds",
+          "transferSeconds",
+          "exitSeconds",
+          "bufferCapacity",
+          "transferCarSeconds"
+        ],
+        "description": "Upper levels require at least one lift. Times are seconds; speeds are metres per second."
+      },
+      "OpsDemand": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "interarrivalSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "jitter": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.8
+          },
+          "storageFraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "initialInventory": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "jobs",
+          "interarrivalSeconds",
+          "jitter",
+          "storageFraction",
+          "initialInventory"
+        ],
+        "description": "Inventory cannot exceed the configured rack capacity. Service-delivery requires initialInventory 0 and storageFraction 1."
+      },
+      "OpsClosure": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "startSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "endSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 86400
+          }
+        },
+        "required": [
+          "resourceId",
+          "startSeconds",
+          "endSeconds"
+        ],
+        "description": "Resource must exist in the compiled scenario. 0≤startSeconds<endSeconds≤horizonSeconds. Closures are non-preemptive."
+      },
+      "OpsCosts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "shuttle": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000.0
+          },
+          "lift": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000.0
+          },
+          "station": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000.0
+          }
+        },
+        "required": [
+          "currency",
+          "shuttle",
+          "lift",
+          "station"
+        ]
+      },
+      "OpsParameterSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "assumed",
+              "manufacturer",
+              "measured"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000.0
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "canonicalSourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "kind",
+          "reference",
+          "unit"
+        ],
+        "description": "Non-assumed entries must include value equal to the numeric scenario parameter at the named path. Source labels remain declarations.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "manufacturer",
+                    "measured"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        ]
+      },
+      "OpsSpaceObstacle": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "z": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          },
+          "d": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "z",
+          "w",
+          "d",
+          "h"
+        ]
+      },
+      "OpsSpaceBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-space/v1"
+          },
+          "sourceText": {
+            "type": "string",
+            "maxLength": 2097152,
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "$ref": "#/components/schemas/WorldMap"
+            }
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "widthM": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "depthM": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 80
+          },
+          "offsetX": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "offsetZ": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "obstacles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsSpaceObstacle"
+            },
+            "minItems": 0,
+            "maxItems": 128
+          },
+          "qualification": {
+            "type": "string",
+            "const": "reviewed-reference"
+          }
+        },
+        "required": [
+          "schema",
+          "sourceText",
+          "sourceSha256",
+          "widthM",
+          "depthM",
+          "offsetX",
+          "offsetZ",
+          "obstacles",
+          "qualification"
+        ],
+        "description": "Exact normalized reviewed rectangular World JSON and its SHA-256. Dimensions/obstacles must match the source. The conservative compiled equipment footprint must fit inside it without overlap; no swept-volume or physical safety qualification.",
+        "x-max-source-utf8-bytes": 2097152
+      },
+      "OpsScenario": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-scenario/v1"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warehouse",
+              "service-delivery"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "operator-declared"
+            ]
+          },
+          "rack": {
+            "$ref": "#/components/schemas/OpsRack"
+          },
+          "equipment": {
+            "$ref": "#/components/schemas/OpsEquipment"
+          },
+          "demand": {
+            "$ref": "#/components/schemas/OpsDemand"
+          },
+          "horizonSeconds": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsClosure"
+            },
+            "minItems": 0,
+            "maxItems": 40
+          },
+          "costs": {
+            "$ref": "#/components/schemas/OpsCosts"
+          },
+          "parameterSources": {
+            "type": "object",
+            "additionalProperties": false,
+            "maxProperties": 50,
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$": {
+                "$ref": "#/components/schemas/OpsParameterSource"
+              }
+            }
+          },
+          "spaceBinding": {
+            "$ref": "#/components/schemas/OpsSpaceBinding"
+          }
+        },
+        "required": [
+          "schema",
+          "id",
+          "name",
+          "kind",
+          "origin",
+          "rack",
+          "equipment",
+          "demand",
+          "horizonSeconds",
+          "closures",
+          "costs"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "service-delivery"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "demand": {
+                  "properties": {
+                    "initialInventory": {
+                      "type": "integer",
+                      "const": 0
+                    },
+                    "storageFraction": {
+                      "type": "integer",
+                      "const": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "rack": {
+                  "properties": {
+                    "levels": {
+                      "minimum": 2
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "equipment": {
+                  "properties": {
+                    "lifts": {
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "OpsDecisionPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "select-within-limits",
+              "recommend-only"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "maxCapitalCost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000.0
+          },
+          "maxAdditionalCost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000.0
+          },
+          "maxChangedFields": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "maxLiftDelta": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "maxShuttleDelta": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "allowedChanges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rack.lanes",
+                "rack.levels",
+                "rack.depth",
+                "rack.laneSpacingM",
+                "rack.bayDepthM",
+                "rack.levelHeightM",
+                "rack.shuttleType",
+                "equipment.shuttles",
+                "equipment.lifts",
+                "equipment.shuttleSpeedMps",
+                "equipment.liftSpeedMps",
+                "equipment.loadSeconds",
+                "equipment.transferSeconds",
+                "equipment.exitSeconds",
+                "equipment.bufferCapacity",
+                "equipment.transferCarSeconds",
+                "costs.shuttle",
+                "costs.lift",
+                "costs.station",
+                "closures",
+                "spaceBinding.offsetX",
+                "spaceBinding.offsetZ"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 22,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "mode",
+          "currency",
+          "maxCapitalCost",
+          "maxAdditionalCost",
+          "maxChangedFields",
+          "maxLiftDelta",
+          "maxShuttleDelta",
+          "allowedChanges"
+        ],
+        "description": "Absolute lift/shuttle changes, changed paths, total entered capital and incremental cost are checked. A mismatched policy currency prevents selection; no exchange rate is applied."
+      },
+      "OpsOwner": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "OpsObservationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "csv": {
+            "type": "string",
+            "maxLength": 131072,
+            "minLength": 1,
+            "x-max-utf8-bytes": 131072
+          }
+        },
+        "required": [
+          "candidateId",
+          "seed",
+          "reference",
+          "csv"
+        ],
+        "description": "Named candidate and seed must occur in this input. CSV needs unique job_id, arrival_seconds and optional completed_seconds/status, at most 500 rows. Times must fit the reporting window. Calibration source/reference/record reuse is rejected for validation."
+      },
+      "OpsOutageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "resourceId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "startSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "endSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 86400
+          }
+        },
+        "required": [
+          "candidateId",
+          "resourceId",
+          "startSeconds",
+          "endSeconds"
+        ],
+        "description": "Candidate must occur in this input and resource must exist. 0≤start<end≤candidate horizon; candidate must have fewer than 40 existing closures."
+      },
+      "OperationsCrewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/OpsScenario"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsScenario"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "seeds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "minimumThroughputPerHour": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000.0
+              }
+            },
+            "required": [
+              "minimumThroughputPerHour"
+            ]
+          },
+          "policy": {
+            "$ref": "#/components/schemas/OpsDecisionPolicy"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OpsOwner"
+          },
+          "observations": {
+            "$ref": "#/components/schemas/OpsObservationInput"
+          },
+          "outage": {
+            "$ref": "#/components/schemas/OpsOutageInput"
+          }
+        },
+        "required": [
+          "baseline",
+          "candidates",
+          "seeds",
+          "target",
+          "policy",
+          "owner"
+        ],
+        "description": "Baseline and candidates have distinct IDs and identical kind, demand, initial inventory, horizon, currency and reviewed-space source hash. All arrays/JSON values are bounded and finite."
+      },
+      "OperationsCrewAcquisition": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "input-json"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1,
+                "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+              },
+              "sha256": {
+                "$ref": "#/components/schemas/Sha256"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "sha256"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "description": "Source digest must equal SHA-256 of spatialEngineCanonical(request.input). Hosted source binding uses those exact retained UTF-8 bytes."
+      },
+      "OperationsCrewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.request.v1"
+          },
+          "operation": {
+            "type": "string",
+            "const": "compare-and-review"
+          },
+          "input": {
+            "$ref": "#/components/schemas/OperationsCrewInput"
+          },
+          "acquisition": {
+            "$ref": "#/components/schemas/OperationsCrewAcquisition"
+          }
+        },
+        "required": [
+          "schema",
+          "operation",
+          "input",
+          "acquisition"
+        ],
+        "description": "Six departments × five deterministic checks over bounded paired operations simulations. No paid provider or external action.",
+        "x-max-utf8-bytes": 1048576,
+        "x-max-json-depth": 24,
+        "x-max-json-values": 200000
+      },
+      "OpsPolicyBlocker": {
+        "type": "string",
+        "enum": [
+          "currency-mismatch",
+          "capital-cost-limit",
+          "additional-cost-limit",
+          "changed-field-limit",
+          "change-not-allowed",
+          "lift-change-limit",
+          "shuttle-change-limit"
+        ]
+      },
+      "OpsParameterChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "enum": [
+                  "rack.lanes",
+                  "rack.levels",
+                  "rack.depth",
+                  "rack.laneSpacingM",
+                  "rack.bayDepthM",
+                  "rack.levelHeightM",
+                  "equipment.shuttles",
+                  "equipment.lifts",
+                  "equipment.shuttleSpeedMps",
+                  "equipment.liftSpeedMps",
+                  "equipment.loadSeconds",
+                  "equipment.transferSeconds",
+                  "equipment.exitSeconds",
+                  "equipment.bufferCapacity",
+                  "equipment.transferCarSeconds",
+                  "costs.shuttle",
+                  "costs.lift",
+                  "costs.station"
+                ]
+              },
+              "before": {
+                "type": "number",
+                "minimum": 0
+              },
+              "after": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "path",
+              "before",
+              "after"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "const": "rack.shuttleType"
+              },
+              "before": {
+                "type": "string",
+                "enum": [
+                  "two-way",
+                  "four-way"
+                ]
+              },
+              "after": {
+                "type": "string",
+                "enum": [
+                  "two-way",
+                  "four-way"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "before",
+              "after"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "const": "closures"
+              },
+              "before": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OpsClosure"
+                },
+                "minItems": 0,
+                "maxItems": 40
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OpsClosure"
+                },
+                "minItems": 0,
+                "maxItems": 40
+              }
+            },
+            "required": [
+              "path",
+              "before",
+              "after"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "enum": [
+                  "spaceBinding.offsetX",
+                  "spaceBinding.offsetZ"
+                ]
+              },
+              "before": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "after": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "before",
+              "after"
+            ]
+          }
+        ]
+      },
+      "OpsRankingRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "candidateId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "capitalCost": {
+            "type": "number",
+            "minimum": 0
+          },
+          "additionalCost": {
+            "type": "number"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsParameterChange"
+            },
+            "minItems": 0,
+            "maxItems": 22
+          },
+          "policyBlockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsPolicyBlocker"
+            },
+            "minItems": 0,
+            "maxItems": 7,
+            "uniqueItems": true
+          },
+          "withinPolicy": {
+            "type": "boolean"
+          },
+          "minimumThroughputPerHour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "meanThroughputPerHour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maximumThroughputPerHour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maximumUnfinished": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "meanUnfinished": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "meetsTarget": {
+            "type": "boolean"
+          },
+          "deadlockedSeeds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "selected": {
+            "type": "boolean"
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "reportSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "index",
+          "candidateId",
+          "name",
+          "currency",
+          "capitalCost",
+          "additionalCost",
+          "changes",
+          "policyBlockers",
+          "withinPolicy",
+          "minimumThroughputPerHour",
+          "meanThroughputPerHour",
+          "maximumThroughputPerHour",
+          "maximumUnfinished",
+          "meanUnfinished",
+          "meetsTarget",
+          "deadlockedSeeds",
+          "eligible",
+          "selected",
+          "sourceSha256",
+          "reportSha256"
+        ]
+      },
+      "OpsDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "hold",
+              "no_feasible_option"
+            ]
+          },
+          "candidateId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendedCandidateId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OpsOwner"
+          },
+          "automaticSelection": {
+            "type": "boolean"
+          },
+          "externalAction": {
+            "type": "boolean",
+            "const": false
+          },
+          "scope": {
+            "type": "string",
+            "const": "Local simulated configuration selection; no purchase, MES write, work order or physical dispatch."
+          }
+        },
+        "required": [
+          "state",
+          "candidateId",
+          "recommendedCandidateId",
+          "reason",
+          "owner",
+          "automaticSelection",
+          "externalAction",
+          "scope"
+        ],
+        "description": "selected requires target feasibility in every seed and all policy limits. recommend-only or policy blockers yield hold; no target-feasible candidate yields no_feasible_option. External action is always false.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "const": "selected"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "candidateId": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                },
+                "recommendedCandidateId": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                },
+                "automaticSelection": {
+                  "type": "boolean",
+                  "const": true
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "candidateId": {
+                  "type": "null"
+                },
+                "automaticSelection": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "OpsAggregateMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arrived": {
+            "type": "number",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unfinished": {
+            "type": "number",
+            "minimum": 0
+          },
+          "notArrived": {
+            "type": "number",
+            "minimum": 0
+          },
+          "throughputPerHour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "meanLeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medianLeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95LeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queueSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "loadedM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "emptyM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "equipmentCost": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "arrived",
+          "completed",
+          "unfinished",
+          "notArrived",
+          "throughputPerHour",
+          "meanLeadSeconds",
+          "medianLeadSeconds",
+          "p95LeadSeconds",
+          "queueSeconds",
+          "loadedM",
+          "emptyM",
+          "equipmentCost"
+        ]
+      },
+      "OpsDeltaMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arrived": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "unfinished": {
+            "type": "number"
+          },
+          "notArrived": {
+            "type": "number"
+          },
+          "throughputPerHour": {
+            "type": "number"
+          },
+          "meanLeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medianLeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95LeadSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queueSeconds": {
+            "type": "number"
+          },
+          "loadedM": {
+            "type": "number"
+          },
+          "emptyM": {
+            "type": "number"
+          },
+          "equipmentCost": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "arrived",
+          "completed",
+          "unfinished",
+          "notArrived",
+          "throughputPerHour",
+          "meanLeadSeconds",
+          "medianLeadSeconds",
+          "p95LeadSeconds",
+          "queueSeconds",
+          "loadedM",
+          "emptyM",
+          "equipmentCost"
+        ]
+      },
+      "OpsOutageReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "reportSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/OpsAggregateMetrics"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/OpsAggregateMetrics"
+          },
+          "delta": {
+            "$ref": "#/components/schemas/OpsDeltaMetrics"
+          },
+          "maximumUnfinished": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "deadlockedSeeds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "candidateId",
+          "sourceSha256",
+          "reportSha256",
+          "baseline",
+          "candidate",
+          "delta",
+          "maximumUnfinished",
+          "deadlockedSeeds"
+        ]
+      },
+      "OpsObservationMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observedCompleted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "simulatedCompleted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "pairedCompletions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "completionBiasSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completionMAESeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leadMAESeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "observedCompleted",
+          "simulatedCompleted",
+          "pairedCompletions",
+          "completionBiasSeconds",
+          "completionMAESeconds",
+          "leadMAESeconds"
+        ]
+      },
+      "OpsObservationRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+          },
+          "arrivalSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "completedSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "queued",
+              "active",
+              "unfinished",
+              "blocked"
+            ]
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "simulatedArrivalSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simulatedCompletedSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completionErrorSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leadErrorSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "arrivalSeconds",
+          "completedSeconds",
+          "status",
+          "matched",
+          "simulatedArrivalSeconds",
+          "simulatedCompletedSeconds",
+          "completionErrorSeconds",
+          "leadErrorSeconds"
+        ]
+      },
+      "OpsObservationReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-observations/v1"
+          },
+          "sourceText": {
+            "type": "string",
+            "maxLength": 131072,
+            "x-max-utf8-bytes": 131072
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "canonicalSourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "reportSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+          },
+          "role": {
+            "type": "string",
+            "const": "validation"
+          },
+          "side": {
+            "type": "string",
+            "const": "candidate"
+          },
+          "runSeed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "extra": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsObservationRow"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/OpsObservationMetrics"
+          },
+          "qualification": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1
+          },
+          "physicalValidated": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "schema",
+          "sourceText",
+          "sourceSha256",
+          "canonicalSourceSha256",
+          "reportSha256",
+          "reference",
+          "role",
+          "side",
+          "runSeed",
+          "matched",
+          "missing",
+          "extra",
+          "rows",
+          "metrics",
+          "qualification",
+          "physicalValidated"
+        ]
+      },
+      "OpsResourceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "station",
+              "buffer",
+              "pool",
+              "track",
+              "transfer",
+              "lift",
+              "shuttle"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "meanQueueSeconds": {
+            "type": "number"
+          },
+          "maximumQueue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "meanUtilization": {
+            "type": "number"
+          },
+          "maximumUtilization": {
+            "type": "number"
+          },
+          "meanProductiveUtilization": {
+            "type": "number"
+          },
+          "meanBlockedSeconds": {
+            "type": "number"
+          },
+          "maximumInUse": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "meanUnavailableSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "capacity",
+          "meanQueueSeconds",
+          "maximumQueue",
+          "meanUtilization",
+          "maximumUtilization",
+          "meanProductiveUtilization",
+          "meanBlockedSeconds",
+          "maximumInUse",
+          "meanUnavailableSeconds"
+        ]
+      },
+      "OpsFootprintResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "box": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              },
+              "z": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              },
+              "w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              },
+              "d": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 80
+              }
+            },
+            "required": [
+              "x",
+              "z",
+              "w",
+              "d"
+            ]
+          },
+          "origin": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "qualification": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "sourceSha256",
+          "box",
+          "origin",
+          "name",
+          "qualification"
+        ]
+      },
+      "OpsSpecialistCheck": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "planning.same-workload"
+              },
+              "department": {
+                "type": "string",
+                "const": "planning"
+              },
+              "title": {
+                "type": "string",
+                "const": "Freeze the compared workload"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "jobs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "horizonSeconds": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 86400
+                  },
+                  "seeds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  },
+                  "candidates": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "demandSha256": {
+                    "$ref": "#/components/schemas/Sha256"
+                  }
+                },
+                "required": [
+                  "jobs",
+                  "horizonSeconds",
+                  "seeds",
+                  "candidates",
+                  "demandSha256"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "planning.target"
+              },
+              "department": {
+                "type": "string",
+                "const": "planning"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check throughput in every repeat"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "targetPerHour": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000.0
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "minimumPerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "meetsTarget": {
+                          "type": "boolean"
+                        },
+                        "deadlockedSeeds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "minItems": 0,
+                          "maxItems": 3,
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "minimumPerHour",
+                        "meetsTarget",
+                        "deadlockedSeeds"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "targetPerHour",
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "planning.repeat-range"
+              },
+              "department": {
+                "type": "string",
+                "const": "planning"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure variation between repeats"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "minimumPerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "meanPerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "maximumPerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "spreadPerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "minimumPerHour",
+                        "meanPerHour",
+                        "maximumPerHour",
+                        "spreadPerHour"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "planning.backlog"
+              },
+              "department": {
+                "type": "string",
+                "const": "planning"
+              },
+              "title": {
+                "type": "string",
+                "const": "Keep unfinished work visible"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "maximumUnfinished": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "meanUnfinished": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "notArrived": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "maximumUnfinished",
+                        "meanUnfinished",
+                        "notArrived"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "planning.decision"
+              },
+              "department": {
+                "type": "string",
+                "const": "planning"
+              },
+              "title": {
+                "type": "string",
+                "const": "Apply the selection policy"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "selected",
+                      "hold",
+                      "no_feasible_option"
+                    ]
+                  },
+                  "selected": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recommended": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ownerId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "policyMode": {
+                    "type": "string",
+                    "enum": [
+                      "select-within-limits",
+                      "recommend-only"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "selected",
+                  "recommended",
+                  "ownerId",
+                  "policyMode"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "procurement.capital"
+              },
+              "department": {
+                "type": "string",
+                "const": "procurement"
+              },
+              "title": {
+                "type": "string",
+                "const": "Calculate entered equipment cost"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "maxLength": 3,
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "shuttleCost": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "liftCost": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "stationCost": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "total": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "currency",
+                        "shuttleCost",
+                        "liftCost",
+                        "stationCost",
+                        "total"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "procurement.increment"
+              },
+              "department": {
+                "type": "string",
+                "const": "procurement"
+              },
+              "title": {
+                "type": "string",
+                "const": "Calculate incremental capital"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "baselineCapitalCost": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "additionalCost": {
+                          "type": "number"
+                        },
+                        "additionalPercent": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "additionalCost",
+                        "additionalPercent"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "baselineCapitalCost",
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "procurement.currency"
+              },
+              "department": {
+                "type": "string",
+                "const": "procurement"
+              },
+              "title": {
+                "type": "string",
+                "const": "Match policy currency"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyCurrency": {
+                    "type": "string",
+                    "maxLength": 3,
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "scenarioCurrency": {
+                    "type": "string",
+                    "maxLength": 3,
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "matches": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "policyCurrency",
+                  "scenarioCurrency",
+                  "matches"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "procurement.budget"
+              },
+              "department": {
+                "type": "string",
+                "const": "procurement"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check capital and change limits"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "withinPolicy": {
+                          "type": "boolean"
+                        },
+                        "blockers": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/OpsPolicyBlocker"
+                          },
+                          "minItems": 0,
+                          "maxItems": 7,
+                          "uniqueItems": true
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/OpsParameterChange"
+                          },
+                          "minItems": 0,
+                          "maxItems": 22
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "withinPolicy",
+                        "blockers",
+                        "changes"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "procurement.tradeoffs"
+              },
+              "department": {
+                "type": "string",
+                "const": "procurement"
+              },
+              "title": {
+                "type": "string",
+                "const": "Expose cost and throughput tradeoffs"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "nondominatedCandidateIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  },
+                  "compared": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  }
+                },
+                "required": [
+                  "nondominatedCandidateIds",
+                  "compared"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "production.throughput-change"
+              },
+              "department": {
+                "type": "string",
+                "const": "production"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure paired throughput change"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "baselinePerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "candidatePerHour": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "changePerHour": {
+                          "type": "number"
+                        },
+                        "changePercent": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "baselinePerHour",
+                        "candidatePerHour",
+                        "changePerHour",
+                        "changePercent"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "production.queue"
+              },
+              "department": {
+                "type": "string",
+                "const": "production"
+              },
+              "title": {
+                "type": "string",
+                "const": "Find accumulated waiting pressure"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "resources": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsResourceSummary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "resources"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "production.occupancy"
+              },
+              "department": {
+                "type": "string",
+                "const": "production"
+              },
+              "title": {
+                "type": "string",
+                "const": "Separate productive and blocked occupancy"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "resources": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsResourceSummary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "resources"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "production.lead-time"
+              },
+              "department": {
+                "type": "string",
+                "const": "production"
+              },
+              "title": {
+                "type": "string",
+                "const": "Report completed-job lead times"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "repeats": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "seed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "meanSeconds": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "p95Seconds": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "seed",
+                        "completed",
+                        "unfinished",
+                        "meanSeconds",
+                        "p95Seconds"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "repeats"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "production.deadlock"
+              },
+              "department": {
+                "type": "string",
+                "const": "production"
+              },
+              "title": {
+                "type": "string",
+                "const": "Detect simulated nonprogress"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "deadlocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "seed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 2147483647
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "resource-deadlock",
+                                  "inventory-unavailable"
+                                ]
+                              },
+                              "time": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 86400
+                              },
+                              "jobs": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 100,
+                                  "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+                                },
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "uniqueItems": true
+                              }
+                            },
+                            "required": [
+                              "seed",
+                              "type",
+                              "time",
+                              "jobs"
+                            ]
+                          },
+                          "minItems": 0,
+                          "maxItems": 3
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "deadlocks"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "quality.provenance"
+              },
+              "department": {
+                "type": "string",
+                "const": "quality"
+              },
+              "title": {
+                "type": "string",
+                "const": "Audit declared parameter evidence"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "inputJsonVerified": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "scenarios": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "origin": {
+                          "type": "string",
+                          "enum": [
+                            "authored",
+                            "operator-declared"
+                          ]
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "parameter": {
+                                "type": "string",
+                                "maxLength": 80,
+                                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "assumed",
+                                  "manufacturer",
+                                  "measured"
+                                ]
+                              },
+                              "reference": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "pattern": "^(?!\\s)(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?![\\s\\S]*\\s$)[\\s\\S]+$"
+                              },
+                              "sourceSha256": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/Sha256"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "parameter",
+                              "kind",
+                              "reference",
+                              "sourceSha256"
+                            ]
+                          },
+                          "minItems": 0,
+                          "maxItems": 50
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "origin",
+                        "sources"
+                      ]
+                    },
+                    "minItems": 2,
+                    "maxItems": 4
+                  }
+                },
+                "required": [
+                  "inputJsonVerified",
+                  "scenarios"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "quality.coverage"
+              },
+              "department": {
+                "type": "string",
+                "const": "quality"
+              },
+              "title": {
+                "type": "string",
+                "const": "Match held-out observation records"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "candidateId": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                      },
+                      "seed": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "matched": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500
+                      },
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+                        },
+                        "minItems": 0,
+                        "maxItems": 100
+                      },
+                      "extra": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+                        },
+                        "minItems": 0,
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "candidateId",
+                      "seed",
+                      "matched",
+                      "missing",
+                      "extra"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "observations-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "quality.error"
+              },
+              "department": {
+                "type": "string",
+                "const": "quality"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure paired timing errors"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OpsObservationMetrics"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "observations-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "quality.holdout"
+              },
+              "department": {
+                "type": "string",
+                "const": "quality"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check for calibration-data reuse"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sourceSha256": {
+                        "$ref": "#/components/schemas/Sha256"
+                      },
+                      "canonicalSourceSha256": {
+                        "$ref": "#/components/schemas/Sha256"
+                      },
+                      "role": {
+                        "type": "string",
+                        "const": "validation"
+                      },
+                      "calibrationReuseDetected": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "independentCollectionVerified": {
+                        "type": "boolean",
+                        "const": false
+                      }
+                    },
+                    "required": [
+                      "sourceSha256",
+                      "canonicalSourceSha256",
+                      "role",
+                      "calibrationReuseDetected",
+                      "independentCollectionVerified"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "observations-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "quality.completion"
+              },
+              "department": {
+                "type": "string",
+                "const": "quality"
+              },
+              "title": {
+                "type": "string",
+                "const": "Compare observed completion and unfinished work"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "observedCompleted": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500
+                      },
+                      "observedUnfinished": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500
+                      },
+                      "simulatedCompleted": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "matched": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500
+                      },
+                      "unpairedRecords": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 500
+                      }
+                    },
+                    "required": [
+                      "observedCompleted",
+                      "observedUnfinished",
+                      "simulatedCompleted",
+                      "matched",
+                      "unpairedRecords"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "observations-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "maintenance.closures"
+              },
+              "department": {
+                "type": "string",
+                "const": "maintenance"
+              },
+              "title": {
+                "type": "string",
+                "const": "Inventory declared unavailability"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "closures": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsClosure"
+                    },
+                    "minItems": 0,
+                    "maxItems": 40
+                  },
+                  "resources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "meanUnavailableSeconds": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "meanUnavailableSeconds"
+                      ]
+                    },
+                    "minItems": 0,
+                    "maxItems": 200
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "closures",
+                  "resources"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "maintenance.experiment"
+              },
+              "department": {
+                "type": "string",
+                "const": "maintenance"
+              },
+              "title": {
+                "type": "string",
+                "const": "Bind a resource-outage experiment"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "candidateId": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                      },
+                      "resourceId": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                      },
+                      "startSeconds": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 86400
+                      },
+                      "endSeconds": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 86400
+                      },
+                      "seeds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": [
+                      "candidateId",
+                      "resourceId",
+                      "startSeconds",
+                      "endSeconds",
+                      "seeds"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "outage-experiment-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "maintenance.throughput"
+              },
+              "department": {
+                "type": "string",
+                "const": "maintenance"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure outage throughput impact"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "beforePerHour": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "afterPerHour": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "changePerHour": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "beforePerHour",
+                      "afterPerHour",
+                      "changePerHour"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "outage-experiment-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "maintenance.backlog"
+              },
+              "department": {
+                "type": "string",
+                "const": "maintenance"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure outage backlog impact"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "before": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "after": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "change": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "maximumAfter": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "before",
+                      "after",
+                      "change",
+                      "maximumAfter"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "outage-experiment-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "maintenance.nonprogress"
+              },
+              "department": {
+                "type": "string",
+                "const": "maintenance"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check outage nonprogress"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "deadlockedSeeds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "minItems": 0,
+                        "maxItems": 3,
+                        "uniqueItems": true
+                      },
+                      "seeds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true
+                      },
+                      "workOrderIssued": {
+                        "type": "boolean",
+                        "const": false
+                      }
+                    },
+                    "required": [
+                      "deadlockedSeeds",
+                      "seeds",
+                      "workOrderIssued"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "const": "outage-experiment-required"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "logistics.flow"
+              },
+              "department": {
+                "type": "string",
+                "const": "logistics"
+              },
+              "title": {
+                "type": "string",
+                "const": "Account for every simulated job"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "repeats": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "seed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "jobs": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "arrived": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "unfinished": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "notArrived": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "conserved": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "seed",
+                        "jobs",
+                        "arrived",
+                        "completed",
+                        "unfinished",
+                        "notArrived",
+                        "conserved"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 9
+                  }
+                },
+                "required": [
+                  "repeats"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "logistics.loaded-travel"
+              },
+              "department": {
+                "type": "string",
+                "const": "logistics"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure loaded travel"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "meanMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "baselineMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "changeMetres": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "meanMetres",
+                        "baselineMetres",
+                        "changeMetres"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "logistics.empty-travel"
+              },
+              "department": {
+                "type": "string",
+                "const": "logistics"
+              },
+              "title": {
+                "type": "string",
+                "const": "Measure empty repositioning"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "candidateId": {
+                          "type": "string",
+                          "maxLength": 80,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                        },
+                        "meanMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "baselineMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "emptyFraction": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "candidateId",
+                        "meanMetres",
+                        "baselineMetres",
+                        "emptyFraction"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "candidates"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "logistics.buffers"
+              },
+              "department": {
+                "type": "string",
+                "const": "logistics"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check finite-buffer pressure"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "buffers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsResourceSummary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 14
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "buffers"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "logistics.site-fit"
+              },
+              "department": {
+                "type": "string",
+                "const": "logistics"
+              },
+              "title": {
+                "type": "string",
+                "const": "Check reviewed-space footprint binding"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "computed",
+                  "blocked",
+                  "unavailable"
+                ]
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$"
+                  },
+                  "binding": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OpsFootprintResult"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateNodes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "templateSlots": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "binding",
+                  "templateNodes",
+                  "templateSlots"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "department",
+              "title",
+              "status",
+              "finding",
+              "metrics",
+              "evidenceRefs"
+            ]
+          }
+        ]
+      },
+      "OpsQualification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputJsonVerified": {
+            "type": "boolean",
+            "const": true
+          },
+          "execution": {
+            "type": "string",
+            "const": "deterministic-tools"
+          },
+          "specialistChecks": {
+            "type": "integer",
+            "const": 30
+          },
+          "modelCalls": {
+            "type": "integer",
+            "const": 0
+          },
+          "paidProviderCalled": {
+            "type": "boolean",
+            "const": false
+          },
+          "physicalValidated": {
+            "type": "boolean",
+            "const": false
+          },
+          "independentObservationCollectionVerified": {
+            "type": "boolean",
+            "const": false
+          },
+          "externalActions": {
+            "type": "boolean",
+            "const": false
+          },
+          "purchaseIssued": {
+            "type": "boolean",
+            "const": false
+          },
+          "workOrderIssued": {
+            "type": "boolean",
+            "const": false
+          },
+          "hardwareCommands": {
+            "type": "boolean",
+            "const": false
+          },
+          "delegatedReviewApplied": {
+            "type": "boolean",
+            "const": false
+          },
+          "selectionScope": {
+            "type": "string",
+            "const": "Entered simulation target, currency, capital and change policy; observed-data quality is reported separately."
+          },
+          "claim": {
+            "type": "string",
+            "const": "Thirty deterministic checks share actual bounded simulator results. Source labels, seeded repeats and local selection do not establish field accuracy, purchase authority or physical deployment approval."
+          }
+        },
+        "required": [
+          "inputJsonVerified",
+          "execution",
+          "specialistChecks",
+          "modelCalls",
+          "paidProviderCalled",
+          "physicalValidated",
+          "independentObservationCollectionVerified",
+          "externalActions",
+          "purchaseIssued",
+          "workOrderIssued",
+          "hardwareCommands",
+          "delegatedReviewApplied",
+          "selectionScope",
+          "claim"
+        ]
+      },
+      "OpsEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(input|report|observations):[a-f0-9]{64}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "input",
+              "simulation-report",
+              "operator-supplied-observations",
+              "outage-simulation-report"
+            ]
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "ref",
+          "kind",
+          "sha256"
+        ]
+      },
+      "OpsArtifactIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?:candidate-[1-3]|outage)\\.(?:study\\.json|metrics\\.csv|resources\\.csv|jobs\\.csv)$|^(?:decision|observations)\\.json$"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/csv;charset=utf-8"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4194304
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "name",
+          "mediaType",
+          "bytes",
+          "sha256"
+        ]
+      },
+      "OpsArtifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?:candidate-[1-3]|outage)\\.(?:study\\.json|metrics\\.csv|resources\\.csv|jobs\\.csv)$|^(?:decision|observations)\\.json$"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/csv;charset=utf-8"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4194304
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 4194304
+          }
+        },
+        "required": [
+          "name",
+          "mediaType",
+          "bytes",
+          "sha256",
+          "content"
+        ],
+        "description": "Exact UTF-8 content with its byte count and SHA-256. Each candidate supplies study/metrics/resources/jobs; an outage supplies four more, observations supply observations.json, and decision.json is always included."
+      },
+      "OperationsCrewManifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.manifest.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/OperationsCrewEngineIdentity"
+          },
+          "simulationEngine": {
+            "type": "string",
+            "const": "operations-des/1"
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "requestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "resultSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "hold",
+              "no_feasible_option"
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsArtifactIdentity"
+            },
+            "minItems": 5,
+            "maxItems": 18
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsEvidence"
+            },
+            "minItems": 2,
+            "maxItems": 6,
+            "uniqueItems": true
+          },
+          "qualification": {
+            "$ref": "#/components/schemas/OpsQualification"
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "simulationEngine",
+          "inputSha256",
+          "requestSha256",
+          "resultSha256",
+          "status",
+          "artifacts",
+          "evidence",
+          "qualification"
+        ]
+      },
+      "OperationsCrewReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.receipt.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/OperationsCrewEngineIdentity"
+          },
+          "simulationEngine": {
+            "type": "string",
+            "const": "operations-des/1"
+          },
+          "execution": {
+            "type": "string",
+            "const": "deterministic-tools"
+          },
+          "request": {
+            "$ref": "#/components/schemas/OperationsCrewRequest"
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "requestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "selected",
+              "hold",
+              "no_feasible_option"
+            ]
+          },
+          "decision": {
+            "$ref": "#/components/schemas/OpsDecision"
+          },
+          "ranking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsRankingRow"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsSpecialistCheck"
+            },
+            "minItems": 30,
+            "maxItems": 30,
+            "uniqueItems": true,
+            "allOf": [
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "planning.same-workload"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "planning.target"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "planning.repeat-range"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "planning.backlog"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "planning.decision"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "procurement.capital"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "procurement.increment"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "procurement.currency"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "procurement.budget"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "procurement.tradeoffs"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "production.throughput-change"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "production.queue"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "production.occupancy"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "production.lead-time"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "production.deadlock"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "quality.provenance"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "quality.coverage"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "quality.error"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "quality.holdout"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "quality.completion"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "maintenance.closures"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "maintenance.experiment"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "maintenance.throughput"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "maintenance.backlog"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "maintenance.nonprogress"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "logistics.flow"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "logistics.loaded-travel"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "logistics.empty-travel"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "logistics.buffers"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "const": "logistics.site-fit"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            ]
+          },
+          "observations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsObservationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsOutageReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsEvidence"
+            },
+            "minItems": 2,
+            "maxItems": 6,
+            "uniqueItems": true
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpsArtifact"
+            },
+            "minItems": 5,
+            "maxItems": 18
+          },
+          "qualification": {
+            "$ref": "#/components/schemas/OpsQualification"
+          },
+          "resultSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/OperationsCrewManifest"
+          },
+          "manifestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "receiptSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "receiptId": {
+            "type": "string",
+            "maxLength": 37,
+            "pattern": "^crew_[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "simulationEngine",
+          "execution",
+          "request",
+          "inputSha256",
+          "requestSha256",
+          "status",
+          "decision",
+          "ranking",
+          "tasks",
+          "observations",
+          "outage",
+          "evidence",
+          "artifacts",
+          "qualification",
+          "resultSha256",
+          "manifest",
+          "manifestSha256",
+          "receiptSha256",
+          "receiptId"
+        ],
+        "description": "Deterministic result, exact validated request, thirty typed checks, actual simulation artifacts and content/policy hashes. Quality and outage evidence remain separately available or unavailable. Internal verification neither authenticates authorship nor reruns the simulator.",
+        "x-max-utf8-bytes": 4194304
+      },
+      "OperationsCrewCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.capabilities.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/OperationsCrewEngineIdentity"
+          },
+          "simulationEngine": {
+            "type": "string",
+            "const": "operations-des/1"
+          },
+          "requestSchema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.request.v1"
+          },
+          "receiptSchema": {
+            "type": "string",
+            "const": "brainsnn.operations-crew.receipt.v1"
+          },
+          "operation": {
+            "type": "string",
+            "const": "compare-and-review"
+          },
+          "execution": {
+            "type": "string",
+            "const": "deterministic-tools"
+          },
+          "departments": {
+            "type": "array",
+            "const": [
+              "planning",
+              "procurement",
+              "production",
+              "quality",
+              "maintenance",
+              "logistics"
+            ]
+          },
+          "checksPerDepartment": {
+            "type": "integer",
+            "const": 5
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "requestBytes": {
+                "type": "integer",
+                "const": 1048576
+              },
+              "responseBytes": {
+                "type": "integer",
+                "const": 4194304
+              },
+              "candidates": {
+                "type": "integer",
+                "const": 3
+              },
+              "seeds": {
+                "type": "integer",
+                "const": 3
+              },
+              "jobsPerScenario": {
+                "type": "integer",
+                "const": 100
+              },
+              "observationBytes": {
+                "type": "integer",
+                "const": 131072
+              },
+              "observationRows": {
+                "type": "integer",
+                "const": 500
+              },
+              "specialistChecks": {
+                "type": "integer",
+                "const": 30
+              },
+              "simulationRuns": {
+                "type": "integer",
+                "const": 30
+              },
+              "recommendedWorkerDeadlineMs": {
+                "type": "integer",
+                "const": 8000
+              }
+            },
+            "required": [
+              "requestBytes",
+              "responseBytes",
+              "candidates",
+              "seeds",
+              "jobsPerScenario",
+              "observationBytes",
+              "observationRows",
+              "specialistChecks",
+              "simulationRuns",
+              "recommendedWorkerDeadlineMs"
+            ]
+          },
+          "allowedChanges": {
+            "type": "array",
+            "const": [
+              "rack.lanes",
+              "rack.levels",
+              "rack.depth",
+              "rack.laneSpacingM",
+              "rack.bayDepthM",
+              "rack.levelHeightM",
+              "rack.shuttleType",
+              "equipment.shuttles",
+              "equipment.lifts",
+              "equipment.shuttleSpeedMps",
+              "equipment.liftSpeedMps",
+              "equipment.loadSeconds",
+              "equipment.transferSeconds",
+              "equipment.exitSeconds",
+              "equipment.bufferCapacity",
+              "equipment.transferCarSeconds",
+              "costs.shuttle",
+              "costs.lift",
+              "costs.station",
+              "closures",
+              "spaceBinding.offsetX",
+              "spaceBinding.offsetZ"
+            ]
+          },
+          "templates": {
+            "type": "array",
+            "const": [
+              "warehouse",
+              "service-delivery"
+            ]
+          },
+          "modelCalls": {
+            "type": "integer",
+            "const": 0
+          },
+          "externalActions": {
+            "type": "boolean",
+            "const": false
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "simulationEngine",
+          "requestSchema",
+          "receiptSchema",
+          "operation",
+          "execution",
+          "departments",
+          "checksPerDepartment",
+          "limits",
+          "allowedChanges",
+          "templates",
+          "modelCalls",
+          "externalActions",
+          "qualifications"
         ]
       }
     }

@@ -10,7 +10,7 @@
   <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
 <body class="engine-page">
-  <a class="skip" href="#engine-main">Skip to the engine</a>
+  <a class="engine-skip" href="#engine-main">Skip to the engine</a>
   <header class="nav"><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Main"><a href="/world/">Workspace</a><a href="./engine.html" aria-current="page">Engine</a><a href="./projects.html">Projects &amp; Grace</a><a href="./api.html">API guide</a></nav></header>
   <main id="engine-main">
     <section class="engine-heading"><div><p class="eyebrow">BRAINSNN / SPATIAL ENGINE 1.0</p><h1>Your world.<br><em>Inside your application.</em></h1><p>Turn reconstructed geometry into an editable map, test a route and export the result through one repeatable operation. Run the same engine locally or through your saved project.</p><div class="engine-actions"><a class="primary" href="./BrainSNN-Engine-SDK.zip" download>Download the engine SDK</a><a href="#engine-contract">Read the contract</a></div></div><aside class="engine-summary"><strong>One request. Connected results.</strong><ol><li>Identify the source and calibration</li><li>Prepare the geometry</li><li>Check the route</li><li>Export files and an evidence receipt</li></ol><span id="engine-version">Loading engine…</span></aside></section>
@@ -34,6 +34,7 @@
       </section>
     </div>
 
+    <section class="engine-contract" aria-labelledby="operations-crew-title"><p class="eyebrow">OPERATIONS CREW</p><h2 id="operations-crew-title">Make one decision across six departments</h2><p>Compare configurations against the same work. Thirty deterministic checks cover capacity, entered cost, queues, observations, outages and logistics. The crew selects an option within your policy and keeps the actual study and tables behind its decision.</p><p><a href="./operations-crew.html">Open Operations Crew →</a></p></section>
     <section class="engine-contract" id="engine-contract"><p class="eyebrow">03 / BUILD WITH IT</p><h2>Use the same operation everywhere</h2><div class="engine-delivery"><article><h3>Local runtime</h3><p>Import the SDK in Node.js or run the CLI. Geometry processing needs no provider key or network connection.</p><pre tabindex="0"><code>node cli.mjs sample request.json
 node cli.mjs run request.json result.json
 node cli.mjs verify result.json request.json</code></pre></article><article><h3>Project API</h3><p>Discover capabilities, submit a source-bound run and retrieve its durable receipt with the existing project credential.</p><pre tabindex="0"><code>GET  /api/world/v1/engine/capabilities

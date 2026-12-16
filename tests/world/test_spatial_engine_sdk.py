@@ -16,11 +16,15 @@ from brainsnn import Brain, Engine, EngineError  # noqa: E402
 KEY = "bsk_" + "A" * 43
 RUN_ID = "engrun_" + "a" * 24
 REQUEST = {"schema": "brainsnn.spatial-engine.request.v1", "operation": "reconstruct-plan-export"}
+OPERATIONS_REQUEST = {"schema": "brainsnn.operations-crew.request.v1", "operation": "compare-and-review"}
+SPATIAL_CONTRACT = ("brainsnn.spatial-engine.receipt.v1", "brainsnn-spatial-engine", "1.0.0")
+OPERATIONS_CONTRACT = ("brainsnn.operations-crew.receipt.v1", "brainsnn-operations-crew", "1.0.0")
 
 
 @contextmanager
 def service():
-    state = {"requests": [], "mode": "normal", "redirect": None}
+    state = {"requests": [], "mode": "normal", "redirect": None, "response_contract": None,
+             "last_contract": SPATIAL_CONTRACT}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -49,10 +53,14 @@ def service():
                 payload = {"schema": "brainsnn.spatial-engine.capabilities.v1", "version": "1.0.0"}
             else:
                 body = json.loads(raw) if raw else {}
+                if raw:
+                    state["last_contract"] = (OPERATIONS_CONTRACT if body.get("request", {}).get("schema") == OPERATIONS_REQUEST["schema"]
+                                              else SPATIAL_CONTRACT)
+                schema, engine_id, version = state["response_contract"] or state["last_contract"]
                 payload = {"run": {"id": RUN_ID, "project_id": body.get("project_id", "project_a"),
                                    "project_version": body.get("expected_version", 2),
                                    "source_ids": body.get("source_ids", ["source_a"]),
-                                   "result": {"schema": "brainsnn.spatial-engine.receipt.v1"}}}
+                                   "result": {"schema": schema, "engine": {"id": engine_id, "version": version}}}}
                 if state["mode"] == "wrong_run":
                     payload["run"]["id"] = "engrun_" + "b" * 24
                 elif state["mode"] == "wrong_project":
@@ -122,6 +130,53 @@ class SpatialEngineClientTests(unittest.TestCase):
             self.assertEqual(first["headers"]["Idempotency-Key"], second["headers"]["Idempotency-Key"])
             self.assertEqual(json.loads(second["raw"])["request"]["notes"], "original")
 
+    def test_operations_roundtrip_uses_same_envelope_and_freezes_expected_engine(self):
+        with service() as (base, state), Engine(base_url=base, api_key=KEY) as engine:
+            request = {**OPERATIONS_REQUEST, "input": {"owner": {"id": "ops-owner", "name": "Operations owner"}}}
+            prepared = engine.prepare_run("project_a", expected_version=2, source_ids=["source_a"],
+                                          request=request, idempotency_key="operations_test_12345678")
+            request["schema"] = REQUEST["schema"]
+            result = prepared.run()
+            self.assertEqual(result["run"]["result"]["schema"], OPERATIONS_CONTRACT[0])
+            self.assertEqual(engine.get_run(RUN_ID), result)
+            submitted, fetched = state["requests"]
+            self.assertEqual(submitted["path"], "/api/world/v1/engine/runs")
+            self.assertEqual(submitted["headers"]["Authorization"], "Bearer " + KEY)
+            self.assertEqual(submitted["headers"]["Idempotency-Key"], "operations_test_12345678")
+            body = json.loads(submitted["raw"])
+            self.assertEqual(set(body), {"project_id", "expected_version", "source_ids", "request"})
+            self.assertEqual(body["request"]["schema"], OPERATIONS_REQUEST["schema"])
+            self.assertEqual(fetched["path"], "/api/world/v1/engine/runs/" + RUN_ID)
+            state["response_contract"] = SPATIAL_CONTRACT
+            with self.assertRaises(EngineError) as caught:
+                prepared.run()
+            self.assertEqual(caught.exception.code, "invalid_response")
+            self.assertEqual(caught.exception.idempotency_key, prepared.idempotency_key)
+            self.assertEqual(state["requests"][-1]["raw"], submitted["raw"])
+
+    def test_request_family_and_receipt_engine_must_match(self):
+        with service() as (base, state), Engine(base_url=base, api_key=KEY) as engine:
+            for request, opposite in [(REQUEST, OPERATIONS_CONTRACT), (OPERATIONS_REQUEST, SPATIAL_CONTRACT)]:
+                with self.subTest(schema=request["schema"]):
+                    state["response_contract"] = opposite
+                    with self.assertRaises(EngineError) as caught:
+                        engine.run("project_a", expected_version=2, source_ids=["source_a"], request=request)
+                    self.assertEqual(caught.exception.code, "invalid_response")
+            invalid_contracts = [
+                (OPERATIONS_CONTRACT[0], SPATIAL_CONTRACT[1], "1.0.0"),
+                (SPATIAL_CONTRACT[0], OPERATIONS_CONTRACT[1], "1.0.0"),
+                (OPERATIONS_CONTRACT[0], OPERATIONS_CONTRACT[1], "99.0.0"),
+                (SPATIAL_CONTRACT[0], SPATIAL_CONTRACT[1], None),
+                ("brainsnn.unknown.receipt.v1", OPERATIONS_CONTRACT[1], "1.0.0"),
+                (OPERATIONS_CONTRACT[0], {"id": OPERATIONS_CONTRACT[1]}, "1.0.0"),
+            ]
+            for contract in invalid_contracts:
+                with self.subTest(contract=contract):
+                    state["response_contract"] = contract
+                    with self.assertRaises(EngineError) as caught:
+                        engine.get_run(RUN_ID)
+                    self.assertEqual(caught.exception.code, "invalid_response")
+
     def test_redirect_never_receives_credentials_or_request_body(self):
         with service() as (base, state), service() as (other, destination):
             state.update(mode="redirect", redirect=other + "/engine/runs")
@@ -186,7 +241,8 @@ class SpatialEngineClientTests(unittest.TestCase):
             for replacement in [{"expected_version": True}, {"expected_version": 0}, {"source_ids": []},
                                 {"source_ids": ["source_a", "source_a"]}, {"source_ids": ["../other"]},
                                 {"source_ids": ["source_" + str(index) for index in range(13)]},
-                                {"request": {"value": float("nan")}}, {"request": {"padding": "x" * (1024 * 1024)}},
+                                {"request": {"schema": "brainsnn.unknown.request.v1"}}, {"request": {"schema": []}},
+                                {"request": {**REQUEST, "value": float("nan")}}, {"request": {**REQUEST, "padding": "x" * (1024 * 1024)}},
                                 {"idempotency_key": "too_short"}]:
                 with self.subTest(fields=list(replacement)), self.assertRaises(ValueError):
                     engine.run("project_a", **{**valid, **replacement})

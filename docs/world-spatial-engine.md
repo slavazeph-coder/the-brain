@@ -13,6 +13,13 @@ and a receipt binding the inputs and output bytes. Raw-video reconstruction,
 native RGB-D fusion and learned inference retain their existing worker-specific
 interfaces and qualification requirements.
 
+The project engine API also accepts the separate
+[`operations-crew.request.v1` family](world-operations-crew.md), which performs
+bounded operational comparisons and deterministic specialist checks. The
+spatial request described here keeps its existing schema, behavior and receipt.
+Both families use the same retained-source, project-version and idempotency
+envelope; the request schema determines the operation and result schema.
+
 ## Run locally
 
 From a repository checkout with Node 22.6 or newer:
@@ -86,6 +93,14 @@ World review flags remain declarations; they do not become a physical validation
 receipt. Existing planning restrictions determine whether a route is produced.
 
 ## Results and integrity
+
+For this spatial operation, the receipt identity is
+`{id: "brainsnn-spatial-engine", version: "1.0.0"}`. Operations crew runs instead
+return `brainsnn.operations-crew.receipt.v1` from `brainsnn-operations-crew`.
+The Python client binds each prepared request to its expected receipt schema,
+engine ID and version, and rejects a result from the other engine family.
+`get_run` accepts only the supported exact receipt/engine combinations. The
+hosted wrapper's `kind: "spatial-engine-run"` is retained for both families.
 
 The result uses `brainsnn.spatial-engine.receipt.v1` and includes:
 

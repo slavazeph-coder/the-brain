@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
-import { runSpatialEngine, sampleSpatialEngineRequest, verifySpatialEngineReceipt } from './index.mjs';
+import { runEngine, sampleSpatialEngineRequest, sampleOperationsCrewRequest, verifyEngineReceipt } from './index.mjs';
 
 async function readJSON(path, limit) {
   if (!path) throw Error('A file path is required.');
@@ -24,15 +24,18 @@ try {
   if (command === 'sample') {
     await save(input, sampleSpatialEngineRequest());
     console.log('Wrote an authored engine request.');
+  } else if (command === 'sample-operations') {
+    await save(input, sampleOperationsCrewRequest());
+    console.log('Wrote an authored Operations Crew request.');
   } else if (command === 'run') {
-    const request = await readJSON(input, 1024 * 1024), receipt = runSpatialEngine(request);
-    verifySpatialEngineReceipt(receipt, { request }); await save(output, receipt);
+    const request = await readJSON(input, 1024 * 1024), receipt = runEngine(request);
+    verifyEngineReceipt(receipt, { request }); await save(output, receipt);
     console.log(JSON.stringify({ receiptId: receipt.receiptId, status: receipt.status, artifacts: receipt.artifacts.length, physicalValidated: false }));
   } else if (command === 'verify') {
     const receipt = await readJSON(input, 5 * 1024 * 1024), request = output ? await readJSON(output, 1024 * 1024) : undefined;
-    console.log(JSON.stringify(verifySpatialEngineReceipt(receipt, request ? { request } : {})));
+    console.log(JSON.stringify(verifyEngineReceipt(receipt, request ? { request } : {})));
   } else if (command === 'export') {
-    const receipt = await readJSON(input, 5 * 1024 * 1024); verifySpatialEngineReceipt(receipt);
+    const receipt = await readJSON(input, 5 * 1024 * 1024); verifyEngineReceipt(receipt);
     if (!output) throw Error('An unused output directory is required.');
     for (const file of receipt.artifacts) if (file.name !== basename(file.name) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(file.name)) throw Error('Unsafe artifact filename.');
     const directory = resolve(output); await mkdir(directory, { recursive: false, mode: 0o700 });
@@ -40,6 +43,6 @@ try {
     await save(resolve(directory, 'engine-receipt.json'), receipt);
     console.log(`Exported ${receipt.artifacts.length} verified files.`);
   } else {
-    throw Error('Usage: node cli.mjs sample REQUEST.json | run REQUEST.json RESULT.json | verify RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
+    throw Error('Usage: node cli.mjs sample|sample-operations REQUEST.json | run REQUEST.json RESULT.json | verify RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }
