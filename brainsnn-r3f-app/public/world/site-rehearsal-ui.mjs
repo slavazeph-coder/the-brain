@@ -200,7 +200,11 @@ click('block',()=>{
   if(input.additions.some(o=>o.x===item.x&&o.z===item.z))throw Error('Move the pallet position before adding another.');
   run({...input,additions:[...input.additions,item]},'Temporary obstacle added. The source floor is unchanged.');
 });
-click('clear',()=>run({...input,additions:[]},'Temporary obstacles cleared.'));
+click('clear',()=>{
+  const temporary=new Set(input.additions.map(o=>o.id));
+  const attributes=Object.fromEntries(Object.entries(input.attributes??{}).filter(([id])=>!temporary.has(id)));
+  run({...input,additions:[],attributes},'Temporary obstacles cleared.');
+});
 click('target',()=>run({...input,goal:{x:$('gx').valueAsNumber,z:$('gz').valueAsNumber}},'Goal updated.'));
 click('reset',example);
 click('apply',()=>open(JSON.parse($('request').value)));

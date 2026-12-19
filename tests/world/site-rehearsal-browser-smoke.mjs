@@ -141,6 +141,18 @@ try {
       await page.locator('#clear').click();
       await reroute.waitFor({ state:'hidden' });
       const open = (name, buffer) => page.locator('#open').setInputFiles({name, buffer, mimeType:'application/json'});
+      // A client may provide a physical description of the temporary item.
+      // Clearing that item must also drop only its own material/physics record.
+      const described=structuredClone(input);
+      described.attributes[input.additions[0].id]={material:'steel',massKg:75};
+      await open('cart.json', Buffer.from(JSON.stringify(described)));
+      await reroute.waitFor();
+      await page.locator('#clear').click();
+      await reroute.waitFor({state:'hidden'});
+      const clean=JSON.parse((await download(page,'#save')).bytes.toString('utf8'));
+      assert.deepEqual(clean.input.attributes,input.attributes);
+      assert.deepEqual(clean.input.additions,[]);
+      assert.equal(clean.report.decision,'baseline');
       await open(saved.name, saved.bytes);
       await page.locator('#notice').filter({ hasText:'Verified' }).waitFor();
       await reroute.waitFor();
