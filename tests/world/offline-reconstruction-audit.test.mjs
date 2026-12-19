@@ -39,7 +39,7 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v118-operations-crew/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v119-site-rehearsal/,'Changes to precache need a new cache version');
   for (const asset of ['field-ar-camera.mjs', 'field-ar-marker.mjs', 'field-ar-model.mjs', 'field-ar-overlay.mjs', 'field-ar-pose.mjs', 'field-ar-review.mjs', 'field-ar-room.mjs', 'field-ar-tracker.mjs', 'field-ar-ui.mjs', 'field-ar.css', 'field-ar.html']) {
     assert.ok(sw.includes("'./"+asset+"'"), asset+' is available offline');
   }
@@ -148,6 +148,30 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   }
   for(const name of ['project-review.mjs','project-review-ui.mjs','project-review.css','review-page.mjs','review.html'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the project review shell`);
   for(const name of ['facility-review.mjs','facility-review-ui.mjs','facility-review.css','playground-help.mjs','playground-icons.mjs','playground-controls.mjs','robot-setup.mjs','world-layer-tools.mjs','world-layer-tools.css','layer-preview.mjs','layer-job-client.mjs','biomechanics-preview.mjs','biomechanics-tool.mjs', 'camera-calibration-tool.mjs', 'camera-calibration-data.mjs', 'examples/camera-calibration/camera-setup.toml', 'examples/camera-calibration/example-walk.trc','examples/biomechanics/authored-pendulum.osim','examples/biomechanics/authored-motion.mot','examples/biomechanics/kinematics-options.json'])assert.ok(sw.includes(`'./${name}'`),`${name} is part of the linked review shell`);
+});
+
+test('Site Rehearsal precaches its local module graph and generated renderer', () => {
+  const sw = readFileSync(new URL('sw.js', root), 'utf8');
+  const paths = runInNewContext(sw + '\nSHELL', { self: { addEventListener() {} } });
+  const url = path => new URL(path, root).href;
+  const shell = new Set(Array.from(paths, url));
+  const assets = new Set(['./site-rehearsal.html', './site-rehearsal.css', './site-rehearsal-ui.mjs',
+    './site-rehearsal.mjs', './site-assets.mjs', './process-network.mjs', './site-sensors.mjs'].map(url));
+  const renderer = url('./vendor/site-rehearsal-3d.js');
+  // Source tests run before the app build generates the 3D bundle.
+  const build = readFileSync(new URL('../../scripts/build-twin-renderer.mjs', root), 'utf8');
+  assert.ok(build.includes('public/world/vendor/site-rehearsal-3d.js'));
+  for (const href of assets) {
+    assert.ok(shell.has(href), 'Missing Site Rehearsal precache asset ' + href);
+    if (href === renderer) continue;
+    const source = readFileSync(new URL(href), 'utf8');
+    assert.ok(source.length > 0, href);
+    if (!href.endsWith('.mjs')) continue;
+    for (const match of source.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?)["'](\.{1,2}\/[^"']+)["']/g)) {
+      assets.add(new URL(match[1], href).href);
+    }
+  }
+  assert.ok(assets.has(renderer), 'Expected the 3D renderer in the local import graph');
 });
 
 test('the offline shell includes the handshake lab and directed tour modules', () => {

@@ -38,6 +38,7 @@ export const WORKSPACE_TOOL_LINKS = Object.freeze({
   '/world/api.html': 'read-the-processing-api-guide',
   '/world/engine.html': 'spatial-engine',
   '/world/operations-crew.html': 'operations-crew',
+  '/world/site-rehearsal.html': 'site-rehearsal',
   '/world/api.html#site-pilot': 'site-pilot',
 });
 

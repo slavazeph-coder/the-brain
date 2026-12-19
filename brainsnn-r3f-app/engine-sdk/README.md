@@ -1,4 +1,4 @@
-# BrainSNN Engine SDK 1.1
+# BrainSNN Engine SDK 1.2.0
 
 Prepare an editable World map, conservative robot route and traceable exports
 from one versioned request. This kit contains the same implementation as the
@@ -52,6 +52,49 @@ The receipt contains computed findings, the policy decision, actual study and CS
 artifacts, and their hashes. Entered equipment costs are not supplier quotations.
 
 Workbench: https://www.brainsnn.com/world/operations-crew.html
+
+## Rehearse a site change offline
+
+The site commands have a separate input and report format. Start with an
+authored pump hall, then edit the scenario or generate one with
+`rehearsalFromWorld(worldOrSpatialReceipt, goal)`.
+
+```sh
+node cli.mjs sample-site site.json
+node cli.mjs rehearse site.json bundle.json
+node cli.mjs verify-site bundle.json site.json
+```
+
+`rehearse` accepts a `brainsnn.site-rehearsal.v1` scenario up to 1 MiB in
+UTF-8 and creates a JSON bundle with `input` and `report`. The report records
+both routes, changes in distance, review requirements and any supplied process
+or sensor evidence. `verify-site` reruns the bundled input and checks the full
+report. Pass the original scenario as the second path to also check that the
+input matches your copy. Successful replay cannot authenticate the author,
+verify physical scale or approve a real action.
+
+```javascript
+import { sampleSiteRehearsal, runSiteRehearsal, verifySiteRehearsal } from './index.mjs';
+const input = sampleSiteRehearsal();
+input.additions.push({ id: 'temporary', kind: 'obstacle', x: 6, z: 7.5, w: 1, d: 2, h: 1 });
+const report = runSiteRehearsal(input);
+console.log(report.decision, report.deltaM, verifySiteRehearsal(report, input).valid);
+```
+
+You can add up to 16 temporary obstacles within the 128-object World limit.
+For a reviewed rectangular floor, `siteAssets(report.world, input.attributes)`
+returns an Object Studio scene and `exportSiteMJCF` produces static MuJoCo
+XML. `segmentSitePoints` bounds operator-labelled XYZ points and reopens map
+and scale review. `sweepSiteTilt` estimates rigid-box sliding and tipping
+thresholds without modeling liquid motion. `analyzeProcessNetwork` checks
+directed connectivity only. `analyzeSiteSensors` uses prerecorded samples.
+
+The repository's separate local stdio MCP server exposes
+`brain_site_rehearsal`. Call with `{}` for the sample or supply
+`{requestJson: JSON.stringify(input)}` to run your scenario. The first text
+result contains the same JSON bundle accepted by `verify-site`. The tool
+echoes the input to its caller. Consider which client receives the data before
+including private site details.
 
 ## Hosted project API
 

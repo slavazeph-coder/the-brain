@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-15
+> Last updated: 2026-12-19
 
 ## Purpose
 
@@ -24,6 +24,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+- [Site Rehearsal, SDK and simulated process connectivity](site-rehearsal-2026-12-19.md)
+
 → [Operations Crew](operations-crew-2026-12-15.md) — six departments and thirty deterministic, source-bound checks over shared simulated alternatives; policy selection, actual study/CSV artifacts, worker-bounded API, SDK and MCP. Paid Grace and external actions retain their separate authority controls.
 
 → [Spatial Engine 1.0](spatial-engine-2026-12-15.md) — the same bounded reconstruction, map, route and export core in the browser, downloadable Node SDK and tenant-scoped HTTP API; Python client, retained-source hashes and replayable receipts. Native sensor qualification and paid Grace remain separate capabilities.
@@ -35,6 +37,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 → [Wire a robot brain](wire-brain-2026-12-15.md) — Dec 15: /world/wire.html; the player wires a 10-neuron spiking controller and downloads it as Python, Arduino or ROS 2 code that self-tests against the browser.
 
 → [Nav2 package and site hygiene](nav2-package-and-site-hygiene-2026-12-15.md) — Dec 15: Workspace exports a SHA-checked Nav2 site package (map, poses, stock Humble/Jazzy trees, dry-run runner); real 404s, llms.txt, sitemap order, pilot questions.
+
+→ [XIO Connect MCP connector](xio-connect-mcp-2026-12-19.md) — Dec 19: read-only remote MCP at /mcp for Claude and ChatGPT; provenance-labeled place record (observed/estimated/unknown) and the Maple Court demo building.
 
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
 

@@ -45,3 +45,17 @@ test('the click router sends each tool URL to the tool the catalogue opens there
     assert.equal(normal(found.feature.target), normal(url), `${url} → ${slug} opens ${found.feature.target}`);
   }
 });
+
+test('Site Rehearsal opens from Robotics and the engine integration pages', () => {
+  const target = '/world/site-rehearsal.html';
+  assert.equal(WORKSPACE_TOOL_LINKS[target], 'site-rehearsal');
+  const tool = findToolBySlug(workspace, 'site-rehearsal');
+  assert.equal(tool.chapter.id, 'robot');
+  assert.equal(tool.feature.target, target);
+  for (const name of ['engine.html', 'api.html']) {
+    const html = readFileSync(join(app, 'public/world', name), 'utf8');
+    assert.ok(html.includes('href="./site-rehearsal.html"'), name);
+  }
+  const index = readFileSync(join(app, 'public/llms.txt'), 'utf8');
+  assert.ok(index.includes('https://www.brainsnn.com' + target));
+});

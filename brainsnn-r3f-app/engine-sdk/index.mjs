@@ -1,5 +1,9 @@
 export * from '../public/world/spatial-engine.mjs';
 export * from '../public/world/operations-crew.mjs';
+export * from '../public/world/site-rehearsal.mjs';
+export * from '../public/world/site-assets.mjs';
+export * from '../public/world/site-sensors.mjs';
+export * from '../public/world/process-network.mjs';
 export { createProjectsClient, createIdempotencyKey, ProjectsApiError } from '../public/world/projects-client.mjs';
 
 import { runSpatialEngine, verifySpatialEngineReceipt } from '../public/world/spatial-engine.mjs';

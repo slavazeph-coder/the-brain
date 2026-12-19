@@ -18,6 +18,8 @@ import { createScanDirector } from '../src/lib/neuralMirror/index.js';
 import { compareEngineInputs, ENGINE_COMPARE_MAX_CHARS } from '../src/lib/engineComparison.js';
 import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
+import { runSiteRehearsal, sampleSiteRehearsal } from '../public/world/site-rehearsal.mjs';
+import { SPATIAL_ENGINE_LIMITS } from '../public/world/spatial-engine.mjs';
 import { reviewRobotRecord } from './robot-review.mjs';
 import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
 
@@ -137,6 +139,28 @@ server.tool(
   },
   async (input) => json(evaluatePromotion(input)),
 );
+
+server.registerTool('brain_site_rehearsal', {
+  title: 'Rehearse a site change locally',
+  description: 'Simulate a BrainSNN site rehearsal v1 scenario. Omit requestJson for the fictional pump hall. Returns the input and report with baseline and proposed routes, network connectivity and sensor evidence when supplied. Runs offline with no hardware control, field approval or model calls.',
+  inputSchema: z.object({
+    requestJson: z.string().min(1).max(SPATIAL_ENGINE_LIMITS.requestBytes).optional()
+      .describe('A brainsnn.site-rehearsal.v1 JSON string up to 1 MiB in UTF-8.'),
+  }).strict(),
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+}, async ({ requestJson }) => {
+  let input;
+  if (requestJson === undefined) input = sampleSiteRehearsal();
+  else {
+    if (Buffer.byteLength(requestJson, 'utf8') > SPATIAL_ENGINE_LIMITS.requestBytes)
+      throw Error('Site rehearsal JSON exceeds 1 MiB.');
+    try { input = JSON.parse(requestJson); }
+    catch { throw Error('requestJson must contain valid site rehearsal JSON.'); }
+  }
+  // Keep the same compact, directly verifiable bundle as the offline CLI.
+  const text = JSON.stringify({ input, report: runSiteRehearsal(input) });
+  return { content: [{ type: 'text', text }] };
+});
 
 const operationsSeeds = z.array(z.number().int().min(0).max(2147483647)).min(1).max(5).optional();
 const operationsInput = text => {

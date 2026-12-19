@@ -37,6 +37,7 @@ const THREE_IMPORTERS = new Set([
   'src/arena/deformable-renderer.js',
   // Separate public bundle, imported only when the operational-twin inspector opens.
   'src/world/twin-renderer.js',
+  'src/world/site-rehearsal-renderer.js', // Dynamically loaded only on /world/site-rehearsal.html.
   'src/world/warehouse-renderer.js', // Warehouse tab only, independent dynamic import.
   // Standalone Touch Lab replay bundle, imported only after a trial is opened.
   'src/world/embodied-view.js',

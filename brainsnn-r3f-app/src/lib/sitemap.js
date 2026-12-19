@@ -27,6 +27,7 @@ export const STATIC_PAGES = Object.freeze([
   '/world/api.html',
   '/world/engine.html',
   '/world/operations-crew.html',
+  '/world/site-rehearsal.html',
   '/trust/',
   '/status/',
 ]);

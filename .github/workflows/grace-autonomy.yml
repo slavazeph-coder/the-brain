@@ -12,6 +12,7 @@ on:
       - "brainsnn-r3f-app/public/world/projects.html"
       - "tests/world/grace-browser-smoke.mjs"
       - "brainsnn-r3f-app/scripts/world-grace-admin.mjs"
+      - "brainsnn-r3f-app/scripts/grace-activation.mjs"
       - "brainsnn-r3f-app/server.ts"
       - "brainsnn-r3f-app/package*.json"
       - "brainsnn-r3f-app/.env.example"
@@ -35,6 +36,7 @@ on:
       - "brainsnn-r3f-app/public/world/projects.html"
       - "tests/world/grace-browser-smoke.mjs"
       - "brainsnn-r3f-app/scripts/world-grace-admin.mjs"
+      - "brainsnn-r3f-app/scripts/grace-activation.mjs"
       - "brainsnn-r3f-app/server.ts"
       - "brainsnn-r3f-app/package*.json"
       - "brainsnn-r3f-app/.env.example"
@@ -84,7 +86,7 @@ jobs:
         working-directory: brainsnn-r3f-app
         run: npm ci --no-audit --no-fund
       - name: Provider protocols, bounded billing and SDK/UI contracts
-        run: node --test tests/world/grace-providers.test.mjs tests/world/grace-project-client.test.mjs tests/world/grace-evidence-context.test.mjs
+        run: node --test tests/world/grace-activation.test.mjs tests/world/grace-providers.test.mjs tests/world/grace-project-client.test.mjs tests/world/grace-evidence-context.test.mjs
       - name: Paid delegation and recovery on PGlite
         env:
           WORLD_PROJECT_TEST_DATABASE_URL: ""

@@ -10,3 +10,10 @@ await build({
   entryPoints:['src/world/warehouse-renderer.js'], outfile:'public/world/vendor/warehouse-3d.js',
   bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
 });
+
+// Only the standalone site rehearsal loads its 3D renderer.
+await build({
+  absWorkingDir:resolve(dirname(fileURLToPath(import.meta.url)),'..'),
+  entryPoints:['src/world/site-rehearsal-renderer.js'], outfile:'public/world/vendor/site-rehearsal-3d.js',
+  bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
+});
