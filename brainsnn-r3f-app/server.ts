@@ -45,6 +45,8 @@ import { createWorldWorkerProxy } from "./src/server/worldWorkerProxy.js";
 import { createProjectReviewService } from "./src/server/projectReview.js";
 import { createTradeReviewService } from "./src/server/tradeReview.js";
 import { createApiWaitlist } from "./src/server/apiWaitlist.js";
+import { createPlaceMcpEndpoint } from "./src/server/placeMcp.js";
+import { DEMO_PLACE } from "./src/place/demoPlace.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createWorldGraceService } from "./src/server/worldGraceService.js";
 import { createProjectProcessingBridge } from "./src/server/projectProcessingBridge.js";
@@ -137,6 +139,8 @@ app.use("/api/engine/compare", (_req, res, next) => {
 app.use("/api/events", express.json({ limit: BODY_LIMITS.events }));
 // A waitlist sign-up is a handful of short fields.
 app.use("/api/world/waitlist", express.json({ limit: '8kb' }));
+// The MCP connector takes JSON-RPC calls with a few short arguments.
+app.use("/mcp", express.json({ limit: BODY_LIMITS.mcp }));
 app.use(express.json({ limit: BODY_LIMITS.general }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -298,6 +302,7 @@ const limiters = {
   general: new RateLimiter(LIMITS.general),
   events: new RateLimiter(LIMITS.events),
   waitlist: new RateLimiter(LIMITS.waitlist),
+  mcp: new RateLimiter(LIMITS.mcp),
 };
 
 /** Bounds what the process can spend on Gemini however many callers ask.
@@ -438,6 +443,15 @@ app.use("/api", (req, res, next) => {
 // with the existing World passcode session, never with a public route.
 const apiWaitlist = createApiWaitlist({ env: process.env });
 app.post("/api/world/waitlist", limit("waitlist"), apiWaitlist.submit);
+
+// The remote MCP connector people add to Claude or ChatGPT by URL
+// (docs/mcp-connector.md). Read-only, one place per connection, and for now
+// that place is the Maple Court demo building. Declared here, ahead of the
+// static files and the SPA catch-all, so GET /mcp is a 405 for MCP clients
+// rather than the app's HTML.
+const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, siteUrl: APP_URL });
+app.post(["/mcp", "/mcp/"], limit("mcp"), placeMcp.handle);
+app.all(["/mcp", "/mcp/"], placeMcp.methodNotAllowed);
 app.get("/api/world/waitlist/entries", apiWaitlist.exporter((req: express.Request) => worldProcessing.ownerSession(req)));
 
 app.get("/api/layers", (_req, res) => {

@@ -24,6 +24,10 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 - [Robot missions](https://www.brainsnn.com/world/play/index.html): play robot missions, test your floor and compare route changes.
 - [Robot arcade](https://www.brainsnn.com/arena/): pick a robot and a model, choose a challenge and replay the run. Local practice uses a scripted arm.
 
+## Connect an AI assistant
+
+- XIO Connect, a remote MCP server at `https://www.brainsnn.com/mcp`. Add it in Claude or ChatGPT as a custom connector, with no sign-in. Five read-only tools answer questions about one building from its walk record (shutoffs, equipment, service history), and every answer is labeled observed, estimated or unknown. Today it serves Maple Court, a made-up demo building.
+
 ## Evidence and research
 
 - [Evidence](https://www.brainsnn.com/evidence): held-out evaluation results, including known misses.
@@ -35,3 +39,4 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 - BrainSNN's Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics, and the route succeeded. It has not yet run on a robot. Its runner sends nothing without --execute, and a person must supervise any run.
 - Scale is unverified until it is checked against a known length. Single-photo depth and generative previews do not establish metric scale or hidden geometry.
 - Hosted robot-policy testing is not yet available.
+- The XIO Connect MCP server serves a made-up demo building today, not real properties. It reads; it cannot dispatch, unlock, buy or message anyone.
