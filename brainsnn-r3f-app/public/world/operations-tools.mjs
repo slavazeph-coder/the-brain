@@ -1,6 +1,7 @@
 /** Pure, offline tools shared by the local Grace panel, CLI and stdio MCP. */
 import {exampleScenario} from './operations-model.mjs';
 import {createBundle,proposeGraceComparison,explainComparison,rankCandidates} from './operations-review.mjs';
+import {sampleOperationsCrewRequest,runOperationsCrew,verifyOperationsCrewReceipt} from './operations-crew.mjs';
 
 export function compactOperationsBundle(bundle) {
   return {schema:'brainsnn.operations-agent-result/v1',sourceText:bundle.sourceText,sourceSha256:bundle.sourceSha256,
@@ -9,6 +10,9 @@ export function compactOperationsBundle(bundle) {
 }
 
 export function executeOperationsTool(name,args={}) {
+  if(name==='brain_operations_crew_example')return sampleOperationsCrewRequest();
+  if(name==='brain_operations_crew')return runOperationsCrew(args.request);
+  if(name==='brain_operations_crew_verify')return verifyOperationsCrewReceipt(args.receipt,args.request?{request:args.request}:{});
   if(name==='brain_operations_example')return exampleScenario(args.kind??'warehouse');
   if(name==='brain_operations_compare') {
     const bundle=createBundle(args.baseline,args.candidate,{seeds:args.seeds});

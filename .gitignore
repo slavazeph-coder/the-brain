@@ -34,3 +34,6 @@ brainsnn-r3f-app/public/lab/meshlets/runtime/
 
 # Private local trial recordings and usage summaries
 /output/robot-lab/
+
+# Generated from the exact spatial engine source during the app build.
+brainsnn-r3f-app/public/world/BrainSNN-Engine-SDK.zip

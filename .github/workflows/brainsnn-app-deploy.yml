@@ -32,6 +32,8 @@ on:
       - ".github/workflows/brainsnn-app-deploy.yml"
       - ".github/workflows/world-builder-checks.yml"
       - ".github/workflows/world-project-platform.yml"
+      - ".github/workflows/spatial-engine.yml"
+      - "sdk/python/brainsnn/**"
   workflow_dispatch:
 
 permissions:
@@ -42,6 +44,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  spatial-engine-checks:
+    uses: ./.github/workflows/spatial-engine.yml
+
   world-checks:
     uses: ./.github/workflows/world-builder-checks.yml
 

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <meta name="description" content="Compare an operations plan with 30 deterministic specialist checks. Inspect a shared simulation, ranked alternatives and downloadable evidence in BrainSNN.">
+  <title>Operations Crew | BrainSNN</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./operations-crew.css"><link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+</head>
+<body class="crew-page">
+  <a class="crew-skip" href="#crew-main">Skip to Operations Crew</a>
+  <header class="crew-nav">
+    <a class="crew-brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <nav aria-label="Main"><a href="/world/">Workspace</a><a href="./operations-crew.html" aria-current="page">Operations Crew</a><a href="./engine.html">Engine</a><a href="./projects.html">Projects &amp; Grace</a></nav>
+  </header>
+  <main id="crew-main">
+    <section class="crew-heading" aria-labelledby="crew-title">
+      <div><p class="crew-eyebrow">BRAINSNN / OPERATIONS CREW</p><h1>One experiment.<br><em>Every trade-off in view.</em></h1><p>Compare equipment plans with 30 specialist checks across six departments. Each check reads the same frozen simulation results, so you can trace the decision back to its evidence.</p></div>
+      <aside class="crew-scope"><strong>Deterministic tool checks</strong><p>Runs locally. No model calls or external actions. The authored example is a planning experiment; its results do not establish real site performance.</p><span id="crew-version">Loading the shared engine…</span></aside>
+    </section>
+
+    <div class="crew-workbench">
+      <aside class="crew-panel crew-input" aria-labelledby="crew-input-title">
+        <p class="crew-eyebrow">01 / PLAN</p><h2 id="crew-input-title">Choose an experiment</h2>
+        <p id="crew-input-summary">Loading the authored warehouse example.</p>
+        <div class="crew-actions"><button id="crew-example" type="button">Load warehouse example</button><label class="crew-upload">Open JSON<input id="crew-file" type="file" accept=".json,application/json" aria-label="Open request or receipt JSON"></label></div>
+        <p class="crew-note">Requests are limited to 1 MiB; saved receipts to 4 MiB. Files stay in this tab. Reopening checks the receipt’s hashes and source binding; it does not rerun the simulation or authenticate its author.</p>
+        <details class="crew-editor" id="crew-editor"><summary>Inspect or edit request JSON</summary><label for="crew-request">Versioned operations request</label><textarea id="crew-request" rows="15" spellcheck="false" aria-describedby="crew-request-help"></textarea><p id="crew-request-help" class="crew-note">Change the scenario, alternatives or constraints, then bind the edited input as a new local request. Imported file hashes are preserved until you choose this action. Changing an input clears its previous result.</p><div class="crew-actions"><button id="crew-bind" type="button">Bind edited input</button></div></details>
+        <div class="crew-actions"><button id="crew-run" type="button" class="crew-primary">Run 30 checks</button><button id="crew-cancel" type="button" hidden>Cancel run</button><button id="crew-save-request" type="button">Save request</button></div>
+        <p class="crew-note">A local worker has an eight-second limit. Cancel stops the worker and discards that run.</p>
+        <p id="crew-status" role="status" aria-live="polite" data-state="idle">Choose a plan, then run its checks.</p>
+      </aside>
+
+      <section class="crew-output" aria-labelledby="crew-output-title" aria-busy="false">
+        <div class="crew-panel crew-empty" id="crew-empty"><p class="crew-eyebrow">02 / DECISION</p><h2 id="crew-output-title">See the choice and its evidence.</h2><p>The crew compares your alternatives on shared workloads, checks the constraints and ranks the eligible plans. Open a department when you want to see the individual findings.</p><ol><li>Run the same demand through every alternative.</li><li>Inspect the recommendation and trade-offs.</li><li>Download the receipt, findings and selected study.</li></ol></div>
+
+        <div id="crew-result" hidden>
+          <section class="crew-panel crew-decision" aria-labelledby="crew-decision-title"><p class="crew-eyebrow">02 / DECISION</p><h2 id="crew-decision-title"></h2><p id="crew-decision-reason"></p><dl id="crew-kpis" class="crew-kpis"></dl><p id="crew-qualification" class="crew-note"></p></section>
+          <section class="crew-panel crew-ranking-panel" aria-labelledby="crew-ranking-title"><div class="crew-section-heading"><div><p class="crew-eyebrow">ALTERNATIVES</p><h2 id="crew-ranking-title">The computed ranking</h2></div><p id="crew-ranking-note" class="crew-note"></p></div><div class="crew-table-scroll" role="region" aria-label="Alternative ranking" tabindex="0"><table id="crew-ranking"><thead></thead><tbody></tbody></table></div></section>
+          <section class="crew-checks-section" aria-labelledby="crew-checks-title"><div class="crew-section-heading"><div><p class="crew-eyebrow">03 / SPECIALIST FINDINGS</p><h2 id="crew-checks-title">Six departments. Shared evidence.</h2></div><p id="crew-checks-count" class="crew-note"></p></div><div id="crew-departments" class="crew-departments"></div></section>
+          <section class="crew-panel" aria-labelledby="crew-download-title"><p class="crew-eyebrow">04 / KEEP THE EVIDENCE</p><h2 id="crew-download-title">Take the work with you</h2><div class="crew-actions"><button id="crew-receipt" type="button" disabled>Download receipt</button></div><div id="crew-artifacts" class="crew-artifacts"></div><p class="crew-note">To replay a study, download its study JSON, open the <a href="./industrial-planning.html?mode=operations">Operations simulator</a>, and choose “Open saved study” under “Save a study or compare observed performance.”</p><details class="crew-hashes"><summary>Source and result identity</summary><dl id="crew-hashes"></dl></details></section>
+        </div>
+      </section>
+    </div>
+
+    <section class="crew-panel crew-developer" aria-labelledby="crew-developer-title"><div><p class="crew-eyebrow">BUILD WITH BRAINSNN</p><h2 id="crew-developer-title">Use the same checks in your application.</h2><p>The browser worker uses the shared Operations Crew module. Keep the input, computed decision and artifact digests together when you integrate it.</p><pre tabindex="0"><code id="crew-developer-code">Loading the module contract…</code></pre></div><aside><h3>Review in context</h3><p>Use Projects &amp; Grace for saved evidence and your workspace’s configured paid model review. This local crew runs deterministic checks and does not submit work to Grace.</p><div class="crew-links"><a href="./projects.html">Open Projects &amp; Grace →</a><a href="./api.html">Read the API guide →</a><a href="./industrial-planning.html?mode=operations">Open Operations simulator →</a></div></aside></section>
+  </main>
+  <footer class="crew-footer">BrainSNN · Operations Crew <span>Authored or operator-declared inputs · reproducible simulation · explicit limits</span></footer>
+  <script type="module" src="./operations-crew-ui.mjs"></script>
+  <noscript><p class="crew-noscript">Operations Crew needs JavaScript to run the local worker. The API guide and Projects links remain available above.</p></noscript>
+</body>
+</html>
