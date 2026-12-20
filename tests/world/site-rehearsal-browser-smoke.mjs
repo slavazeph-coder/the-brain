@@ -6,6 +6,11 @@ import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifySiteRehearsal } from '../../brainsnn-r3f-app/public/world/site-rehearsal.mjs';
+import { createSiteCampaign, verifySiteCampaign } from '../../brainsnn-r3f-app/public/world/site-campaign.mjs';
+import { exportSiteCaptureScene, exportSiteCaptureOBJ, verifySiteCapture } from '../../brainsnn-r3f-app/public/world/site-capture.mjs';
+import { simulateSiteLoad } from '../../brainsnn-r3f-app/public/world/site-loads.mjs';
+import { verifySiteRobotPlan, sampleSiteRobotTelemetry, compareSiteRobotTelemetry }
+  from '../../brainsnn-r3f-app/public/world/site-robot-bridge.mjs';
 
 // Exercise the production bundle over HTTP, including actual WebGL and exports.
 const require = createRequire(new URL('../../brainsnn-r3f-app/package.json', import.meta.url));
@@ -29,6 +34,91 @@ const screenshot = process.env.SITE_SCREENSHOT;
 async function download(page, selector) {
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+async function exerciseLab(page) {
+  const select = async id => {
+    const button = page.locator('#experiments-switch [aria-controls="' + id + '"]');
+    await button.click();
+    await page.locator('#' + id).waitFor();
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  };
+  const json = async id => JSON.parse((await download(page, '#' + id)).bytes.toString('utf8'));
+
+  await select('dispatch');
+  await page.locator('#campaign-run').click();
+  await page.locator('#policies tr').first().waitFor();
+  const request = await json('campaign-request'), receipt = await json('campaign-report');
+  assert.ok(verifySiteCampaign(receipt, { request }).recomputed);
+  assert.equal(receipt.policyCount, 32);
+  assert.equal(await page.locator('#policies tr').count(), 32);
+  assert.match(await page.locator('#dispatch-stats').textContent(), /4,?096/);
+  assert.equal(receipt.trialCount, 4096);
+  assert.equal(receipt.shiftsPerPolicy, 128);
+  assert.ok(receipt.rows.some(row => row.strategy === 'wait'));
+  assert.ok(receipt.rows.some(row => row.strategy === 'detour'));
+  assert.equal((await download(page, '#campaign-csv')).bytes.toString('utf8'), receipt.artifacts[0].content);
+  await checkWidth(page, 'Ranked policies');
+
+  await select('reconstruct');
+  await page.locator('#capture-sample').click();
+  await page.locator('#tracks').filter({ hasText: /\S/ }).waitFor();
+  await page.locator('#capture-plan[aria-valuenow="1"]').waitFor();
+  await page.locator('#capture-plan').press('ArrowRight');
+  await page.locator('#capture-plan[aria-valuenow="2"]').waitFor();
+  const depth = await json('depth-report'), sequence = await json('depth-input');
+  assert.equal(depth.source, 'authored-example');
+  assert.ok(depth.objects.length >= 2 && depth.changes.moved.length > 0);
+  assert.equal(depth.world.mapReviewed, false);
+  assert.equal(depth.world.scaleReviewed, false);
+  assert.deepEqual(await json('depth-world'), depth.world);
+  assert.deepEqual(await json('depth-scene'), exportSiteCaptureScene(depth));
+  const obj = await download(page, '#depth-obj');
+  assert.match(obj.name, /\.obj$/i);
+  assert.equal(obj.bytes.toString('utf8'), exportSiteCaptureOBJ(depth));
+  await checkWidth(page, 'Depth tracks');
+
+  // Synthetic VP8 WebM. Three identical rectified pairs, 40×24 per eye.
+  // The right eye is shifted five pixels left. This tests real browser decoding.
+  await page.locator('#reconstruct summary').click();
+  await page.locator('#stereo-rig').fill(JSON.stringify({width:40,height:24,fx:40,fy:40,
+    cxLeft:19.5,cxRight:19.5,cy:11.5,baselineMeters:.15,cellM:.2,
+    cameraToWorld:[1,0,0,6,0,-1,0,1.2,0,0,-1,10,0,0,0,1]}));
+  await page.locator('#stereo-count').fill('3');
+  const clip=await readFile(new URL('./fixtures/stereo-shift.webm.b64',import.meta.url),'ascii');
+  await page.locator('#stereo-file').setInputFiles({name:'stereo.webm',mimeType:'video/webm',buffer:Buffer.from(clip,'base64')});
+  await page.locator('#reconstruct-note').filter({hasText:/^(?!Computing).+/}).waitFor();
+  assert.match(await page.locator('#reconstruct-note').textContent(),/3 frames/);
+  const stereo=await json('depth-report');
+  assert.equal(stereo.source,'stereo-estimate');
+  assert.ok(stereo.objects.length>0);
+  assert.equal(stereo.world.mapReviewed,false);
+
+  await select('payload');
+  await page.locator('#load-run').click();
+  await page.locator('#payload-result').waitFor();
+  const { load, result } = await json('load-save');
+  assert.equal(result.physicalValidated, false);
+  assert.equal(result.hardwareCommands, false);
+  await checkWidth(page, 'Load results');
+
+  await select('bridge');
+  await page.locator('#robot-brand').selectOption({ label: 'Keenon' });
+  await page.locator('#robot-plan').click();
+  await page.locator('#bridge-result').waitFor();
+  const plan = await json('robot-save');
+  assert.equal(plan.brand, 'Keenon');
+  assert.equal(plan.hardwareCommands, false);
+  assert.deepEqual(await json('robot-path'), plan.path);
+  const example = await json('robot-example');
+  assert.deepEqual(example, sampleSiteRobotTelemetry(plan));
+  await page.locator('#robot-loop').click();
+  await page.locator('#robot-compare').waitFor();
+  const comparison = await json('robot-compare');
+  assert.equal(comparison.status, 'matched');
+  assert.equal(comparison.source, 'simulation');
+  assert.deepEqual(comparison, compareSiteRobotTelemetry(plan, example));
+  await checkWidth(page, 'Recorded path comparison');
+  return { request, depth, sequence, load, result, plan };
 }
 async function checkWidth(page, stage) {
   const dimensions = await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth }));
@@ -78,10 +168,13 @@ try {
     args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport, acceptDownloads: true });
-    const page = await context.newPage(), errors = [], external = [], mutations = [];
+    const page = await context.newPage(), errors = [], external = [], mutations = [], apiCalls = [];
     const picture = viewport.width === 390 ? 'phone' : 'desktop';
     page.on('pageerror', error => errors.push(error.message));
-    context.on('request', req => { if (!['GET', 'HEAD'].includes(req.method())) mutations.push(req.url()); });
+    context.on('request', req => {
+      if (!['GET', 'HEAD'].includes(req.method())) mutations.push(req.url());
+      if (new URL(req.url()).pathname.startsWith('/api/')) apiCalls.push(req.url());
+    });
     await context.route('**/*', route => {
       const url = route.request().url();
       if (url.startsWith(base + '/') || /^(blob|data):/.test(url)) return route.continue();
@@ -129,6 +222,7 @@ try {
       const reroute = page.locator('#route-state').filter({ hasText: 'Reroute' });
       await reroute.waitFor();
       await checkWidth(page, 'Rerouted');
+      const lab = await exerciseLab(page);
       const saved = await download(page, '#save');
       const { input, report } = JSON.parse(saved.bytes.toString('utf8'));
       assert.equal(verifySiteRehearsal(report, input).valid, true);
@@ -138,8 +232,17 @@ try {
       assert.ok(report.current.distance > report.baseline.distance);
       assert.equal(report.hardwareCommands, false);
       assert.equal(report.paidModelCalls, 0);
+      assert.deepEqual(lab.request, createSiteCampaign(input));
+      assert.ok(verifySiteCapture(lab.depth, report.world, lab.sequence).recomputed);
+      assert.deepEqual(lab.result, simulateSiteLoad(report, lab.load));
+      assert.ok(verifySiteRobotPlan(lab.plan, report, input).recomputed);
       await page.locator('#clear').click();
       await reroute.waitFor({ state:'hidden' });
+      // Check each result's own hidden state, since inactive tabs are hidden too.
+      for (const id of ['dispatch-result', 'reconstruct-result', 'payload-result', 'bridge-result', 'robot-compare']) {
+        assert.ok(await page.locator('#' + id).evaluate(el => el.hidden), 'Stale #' + id);
+      }
+      assert.equal(await page.locator('#robot-status').textContent(), '');
       const open = (name, buffer) => page.locator('#open').setInputFiles({name, buffer, mimeType:'application/json'});
       // A client may provide a physical description of the temporary item.
       // Clearing that item must also drop only its own material/physics record.
@@ -184,7 +287,7 @@ try {
       assert.ok(bin && bin.x === 2 && bin.z === 3 && bin.w === 1 && bin.h === 1 && bin.d === 1);
       await open(candidate.name, candidate.bytes);
       await page.locator('#route-state').filter({ hasText: 'Review required' }).waitFor();
-      for (const id of ['xml', 'scene']) assert.ok(await page.locator('#' + id).isDisabled());
+      for (const id of ['xml', 'scene', 'robot-plan', 'load-run']) assert.ok(await page.locator('#' + id).isDisabled());
       for (const id of ['candidate', 'drawing', 'toggle-valve', 'tick']) assert.ok(await page.locator('#' + id).isHidden());
       for (const id of ['diagram', 'sheets', 'path', 'comparison', 'playhead', 'timeline', 'tilt']) {
         assert.equal(await page.locator('#' + id).innerHTML(), '', 'Stale #' + id);
@@ -203,7 +306,8 @@ try {
       assert.deepEqual(errors, []);
       assert.deepEqual(external, []);
       assert.deepEqual(mutations, []);
-      console.log('PASS ' + picture + ' WebGL orbit/walk/X-ray, process sheets and bypass, reroute replay, exports, tamper rejection and unreviewed rescan');
+      assert.deepEqual(apiCalls, []);
+      console.log('PASS ' + picture + ' WebGL orbit/walk/X-ray, process sheets and bypass, reroute replay, dispatch, depth capture, payload, robot logs, exports, tamper rejection and unreviewed rescan');
     } catch (error) {
       console.error(picture, { errors, external, mutations, notice: await page.locator('#notice').textContent({ timeout: 1000 }).catch(() => null) });
       throw error;

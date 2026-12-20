@@ -7,6 +7,7 @@ on:
       - "tests/world/spatial-engine*"
       - "tests/world/operations-crew*"
       - "tests/world/site-rehearsal*"
+      - "tests/world/site-*.test.mjs"
       - "tests/world/site-assets*"
       - "tests/world/site-sensors*"
       - "tests/world/process-network*"
@@ -57,6 +58,8 @@ jobs:
         run: >-
           node --test tests/world/site-rehearsal.test.mjs tests/world/site-assets.test.mjs
           tests/world/site-sensors.test.mjs tests/world/process-network.test.mjs
+          tests/world/site-campaign.test.mjs tests/world/site-loads.test.mjs
+          tests/world/site-capture.test.mjs tests/world/site-stereo.test.mjs tests/world/site-robot-bridge.test.mjs
       - name: Engine HTTP and ledger on embedded PostgreSQL
         env:
           WORLD_PROJECT_TEST_DATABASE_URL: ""

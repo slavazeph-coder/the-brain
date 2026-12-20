@@ -17,7 +17,7 @@ const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decod
 expected.push('brain_operations_crew_example','brain_operations_crew','brain_operations_crew_verify');
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 expected.push('brain_embodied_review', 'brain_robot_review');
-expected.push('brain_site_rehearsal');
+expected.push('brain_site_rehearsal','brain_site_campaign');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -71,6 +71,8 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
 
+const campaign=JSON.parse((await client.callTool({name:'brain_site_campaign',arguments:{}})).content[0].text);
+if(campaign.trialCount!==4096||campaign.hardwareCommands!==false||campaign.winner.strategy!=='detour')throw Error('Dispatch campaign failed');
 const rehearse = args => client.callTool({name:'brain_site_rehearsal', arguments:args});
 const siteTool = tools.find(t => t.name === 'brain_site_rehearsal');
 assert.equal(siteTool.annotations.readOnlyHint, true);

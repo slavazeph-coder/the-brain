@@ -30,7 +30,33 @@ node cli.mjs rehearse input.json result.json
 node cli.mjs verify-site result.json input.json
 ```
 
-The SDK exports the rehearsal, drawing, sensor, registration, map comparison and asset functions. The local stdio MCP server provides `brain_site_rehearsal`. Omit `requestJson` for the fictional example. Supplying JSON returns the input and report to the calling client, so check what that client shares before supplying real site data. The public read-only XIO Connect demo at `/mcp` is a separate service. The [hosted engine](world-spatial-engine.md) retains its existing operation contract. The new rehearsal schema runs locally. [Grace](grace-first-client-activation.md) remains bound to funded and delegated projects.
+The SDK exports the rehearsal, drawing, sensor, registration, map comparison and asset functions. The local stdio MCP server provides `brain_site_rehearsal`. Omit `requestJson` for the fictional example. Supplying JSON returns the input and report to the calling client, so check what that client shares before supplying real site data. The public read-only XIO Connect demo at `/mcp` is a separate service. The [hosted engine](world-spatial-engine.md) accepts the route-only campaign request. The full rehearsal runs locally. [Grace](grace-first-client-activation.md) remains bound to funded and delegated projects.
+
+## Simulation lab
+
+Select **Add delivery pallet** and then **Run campaign**. The pump hall example compares 32 alternatives under 128 matched sets of delays. That is 4,096 simulated shift trials. Select **Table** for CSV or save the SDK input and receipt separately for replay. Each candidate preserves at least the input clearance margin and never exceeds the requested speed. Waiting assumes independent confirmation that an obstacle has cleared. The input world, temporary items and route gates remain unchanged.
+
+The time target applies to the 95th percentile across simulated shifts. Each shift repeats one-way trips, with handling time covering reset. Delay and handling distributions are illustrative. The same seeded sequence applies to each policy. A blocked shift disqualifies the policy. Ties favour more on-time shifts, then a route independent of clearance, more margin and less speed. The engine returns `conditional` when the preferred policy requires waiting. It returns `no_fit` if none meets the target and `review_required` when the floor is ineligible for planning.
+
+### Capture and update a floor
+
+**Depth capture** accepts `brainsnn.site-capture-sequence.v1` with `units` set to `m`, `frame` set to `right-handed-y-up`, a declared `source`, optional `cellM` (0.03–0.5 m), and 1–64 frames. Each frame has an increasing integer `timeMs` and either unlabelled `points` such as `[[2,0.55,3,255,100,90]]` (optional RGB bytes) or a calibrated depth raster. Download **Sequence** after **Try example** for a complete raster fixture. The fixed left optical frame uses X right, Y down and Z forward. Supply row-major camera-to-world poses, optical-axis depths in metres with zero for missing data and optional co-registered colour. Pixel centres use integer coordinates.
+
+**Import calibrated stereo video** accepts a local, seekable MP4 or WebM with rectified left and right frames side by side. Replace the demonstration calibration with the actual per-eye intrinsics, baseline and fixed left camera pose. The browser samples 1–8 times near the centres of equal time intervals. Timestamps describe the requested seek positions. Patch matching estimates sparse depth. Featureless areas, occlusions and compression can lose matches. No camera pose or scale is recovered from an ordinary monocular clip. The video stays local.
+
+Select a track on the plan to inspect its latest mesh. Touching and stacked items can merge. Floor-supported columns infer sides and bases. Colour provides a tentative appearance only. **OBJ** and **Studio** contain editable last sightings. **Candidate map** retains previous obstacles and swept bounds, including any temporary obstacles in the displayed branch. Removed or missing detections never clear a guard. Review both map and scale before planning. The SDK can stream frames into bounded windows, archive each window and carry its candidate map into the next. A new ID may appear after rollover when a prior swept box has no unique match.
+
+### Load and recording checks
+
+**Payload** uses the current planned path. Set speed, braking and acceleration, then replace the sample container, liquid and support properties. It models a rectangular tank using one linear surface mode per axis, friction and tipping limits, a circular cantilever, Archard sliding wear and cycle-based cumulative fatigue. Values beyond the model's limits are extrapolations. Results are for screening only. There is no computational fluid dynamics solver, post-spill behaviour, structural certification or validated failure forecast.
+
+**Robot logs** generates an offline ROS 2 `nav_msgs/msg/Path` in the map frame with horizontal coordinates X and −Z, and timestamps relative to the start. Use **Example log** for the schema. Real recordings must be independently aligned and bound to the specific plan, robot, map and frame. The SDK can convert fields and units explicitly. The planner assumes constant translation and instantaneous turns in place. A synthetic match demonstrates the comparison software. Brand labels are operator declarations. No vendor API, live connection, command or qualification is implied.
+
+### Save a campaign for Grace
+
+1. Run a local campaign. Expand **Save a metered run for Grace** and use a project key with project read/write and processing permissions. This explicit action retains the complete route input and uses one engine job. Use **Retry same job** after a lost response. Larger inputs over 512 KiB need prior source upload of the canonical request input with a filename ending in `.site-campaign.json`.
+2. Open Projects and create a proposed revision. Select that campaign source plus separate field sources. Use the same model name, width and margin as the campaign input. Attach independently confirmed evidence to the proposed change. The campaign is planning context only. The operator must check that this is the relevant floor, task and goal.
+3. A funded, enabled [Grace delegation](world-grace-autonomy.md) can review the change automatically. The server checks the project, tenant, source digest, hosted result, processing read scope and robot description. A missing, conflicting or unresolved run stops before paid inference. The provider receives the usual project review text and a compact summary without the campaign geometry or recordings. Grace cannot turn a simulation into confirmation or issue robot commands. The AI receipt records the run ID and simulation summary.
 
 ## Reference coverage
 
@@ -38,12 +64,12 @@ These are independently implemented workflows. No model weights, third-party sof
 
 | Public references | Implementation and boundary |
 | --- | --- |
-| [Proxima-1](https://lnkd.in/p/g7eTGPE5), [scene](https://lnkd.in/p/gKEU_fwG), [assets](https://lnkd.in/p/g9GzuKVA), [relighting](https://lnkd.in/p/g6nAdFxT) | Separate editable proxies, material presets, lighting, GLB and XML. Input requires a map or labelled points. Automatic single-video object reconstruction is outside this release. |
+| [Proxima-1](https://lnkd.in/p/g7eTGPE5), [scene](https://lnkd.in/p/gKEU_fwG), [assets](https://lnkd.in/p/g9GzuKVA), [relighting](https://lnkd.in/p/g6nAdFxT) | Separate editable proxies, material presets, lighting, GLB and XML. Use a map, labelled or unlabelled points, registered RGB-D or a calibrated stereo clip. A single uncalibrated camera cannot supply metric depth here. |
 | [Plant diagrams](https://lnkd.in/p/g2-fNFzf) | Walk, X-ray, select equipment, change valves and trace connections between sheets. |
 | [Field rescans](https://lnkd.in/p/g24wGA3Q) and [metric maps](https://lnkd.in/p/gh38E2Xr) | Group supplied points, align control pairs, check residuals and flag changes for review. |
 | [HumanCOIN](https://lnkd.in/p/gSUudKpS) and [foot placement](https://lnkd.in/p/gyqy7kzK) | Align declared markers to events and report missing terrain cells. No intention inference or learned walking policy. |
 | [Ariadne](https://lnkd.in/p/dvpcnBen) | A reversible byte format for approximate scalar-field samples with measured reconstruction error. No learned geometry tokenizer. |
-| [Physical comparison](https://lnkd.in/p/gK-vfjEg) | Compare static rigid-box thresholds with supplied trial results. |
+| [Physical comparison](https://lnkd.in/p/gK-vfjEg) | Compare static rigid-box thresholds with supplied trials and simulate route-dependent tank and support loads. |
 | [Camera dropouts](https://lnkd.in/p/gATytPV3) and [pose replay](https://lnkd.in/p/gTKHDXti) | Inspect synchronized timestamps, gaps and paired trajectory error. No new SLAM or action model. |
 | [Route replanning](https://lnkd.in/p/gFrEW9qu) | Compare route availability, length and causes after temporary obstacles. |
 

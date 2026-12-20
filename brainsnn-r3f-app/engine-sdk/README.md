@@ -1,4 +1,4 @@
-# BrainSNN Engine SDK 1.2.0
+# BrainSNN Engine SDK 1.3.0
 
 Prepare an editable World map, conservative robot route and traceable exports
 from one versioned request. This kit contains the same implementation as the
@@ -96,6 +96,55 @@ result contains the same JSON bundle accepted by `verify-site`. The tool
 echoes the input to its caller. Consider which client receives the data before
 including private site details.
 
+## Simulation lab
+
+Run a reproducible campaign with a temporary obstruction. The same command
+line verifies the complete calculation and writes a ranked dispatch CSV.
+
+```sh
+node cli.mjs sample-campaign dispatch.json
+node cli.mjs run dispatch.json decision.json
+node cli.mjs verify decision.json dispatch.json
+node cli.mjs export decision.json comparison
+```
+
+```js
+import { sampleSiteRehearsal, runSiteRehearsal, createSiteCampaign, runEngine,
+  sampleSiteLoad, simulateSiteLoad, sampleSiteRobot, prepareSiteRobot,
+  sampleSiteRobotTelemetry, compareSiteRobotTelemetry, createSiteCaptureStream,
+  sampleSiteCapture, verifySiteCapture, exportSiteCaptureOBJ } from './index.mjs';
+const site = sampleSiteRehearsal();
+const report = runSiteRehearsal(site);
+const request = createSiteCampaign(site, { trips: 36, targetMinutes: 50 });
+console.log(runEngine(request).winner);
+const load = { ...sampleSiteLoad(), speedMps: site.robot.speed };
+console.log(simulateSiteLoad(report, load).flags);
+const profile = sampleSiteRobot(report, site);
+const plan = prepareSiteRobot(report, profile, site);
+console.log(compareSiteRobotTelemetry(plan, sampleSiteRobotTelemetry(plan)));
+const {frames, cellM, source} = sampleSiteCapture(report.world);
+const stream = createSiteCaptureStream(report.world, {cellM, source});
+for (const frame of frames) stream.push(frame);
+const part = stream.checkpoint();
+verifySiteCapture(part.report, part.world, part.sequence);
+console.log(exportSiteCaptureOBJ(part.report).length);
+```
+
+For a continuing feed, archive each checkpoint before starting a new window.
+On `capture_window_full`, save `stream.checkpoint()` and retry that frame.
+Invalid or stale frames are rejected without advancing the window. A checkpoint
+carries the unreviewed floor and guard areas forward. Retain an independent
+source copy if you need to establish what was originally observed.
+
+`await createSiteStereoSequence(rig, frames)` accepts 1–8 decoded side-by-side
+RGBA frames with integer `timeMs` and a `Uint8ClampedArray` or `Uint8Array`
+named `rgba`. Use per-eye width, height, fx, fy, cxLeft, cxRight, cy,
+baselineMeters and a fixed 16-number row-major cameraToWorld for the left
+optical frame. Feed the resulting estimated sequence into
+`reconstructSiteCapture(world, sequence)`. See the [operating guide](https://github.com/slavazeph-coder/the-brain/blob/main/docs/world-site-rehearsal.md)
+for capture limits, map review, engineering assumptions and recording formats.
+Load checks and recording adapters are simulations. They do not authorize motion.
+
 ## Hosted project API
 
 The bundle also exports `createProjectsClient`, `createIdempotencyKey` and
@@ -117,6 +166,13 @@ the current project version and retained source IDs whose digest matches the
 acquisition. Every run uses a stable idempotency key, rechecks authority, retains
 its receipt and counts one processing job. This is synchronous bounded CPU work;
 the existing processing API handles separately provisioned capture workers.
+
+For a funded project, `prepareSiteCampaignProject(client, projectId, request)`
+prepares a two-step upload and run. Call `await intent.run()` on the returned
+intent to retain the input and use one processing job. Retry that same intent
+after a dropped response to reuse both request keys. Link the retained
+`.site-campaign.json` source on a proposed revision to provide planning context
+to an existing paid Grace delegation. Field confirmation remains separate.
 
 Full request/response and source-retention examples:
 https://github.com/slavazeph-coder/the-brain/blob/main/docs/world-spatial-engine.md

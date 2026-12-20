@@ -17,8 +17,10 @@ KEY = "bsk_" + "A" * 43
 RUN_ID = "engrun_" + "a" * 24
 REQUEST = {"schema": "brainsnn.spatial-engine.request.v1", "operation": "reconstruct-plan-export"}
 OPERATIONS_REQUEST = {"schema": "brainsnn.operations-crew.request.v1", "operation": "compare-and-review"}
+CAMPAIGN_REQUEST = {"schema": "brainsnn.site-campaign.request.v1", "operation": "compare-dispatch"}
 SPATIAL_CONTRACT = ("brainsnn.spatial-engine.receipt.v1", "brainsnn-spatial-engine", "1.0.0")
 OPERATIONS_CONTRACT = ("brainsnn.operations-crew.receipt.v1", "brainsnn-operations-crew", "1.0.0")
+CAMPAIGN_CONTRACT = ("brainsnn.site-campaign.receipt.v1", "brainsnn-site-campaign", "1.0.0")
 
 
 @contextmanager
@@ -50,12 +52,24 @@ def service():
                 payload = {"error": {"code": "version-conflict", "message": "Echoed secret " + KEY,
                                      "request_id": "request_12345678"}}
             elif self.path.endswith("capabilities"):
-                payload = {"schema": "brainsnn.spatial-engine.capabilities.v1", "version": "1.0.0"}
+                payload = {
+                    "schema": "brainsnn.spatial-engine.capabilities.v1", "version": "1.0.0",
+                    "site_campaign": {
+                        "schema": "brainsnn.site-campaign.capabilities.v1",
+                        "engine": {"id": CAMPAIGN_CONTRACT[1], "version": CAMPAIGN_CONTRACT[2]},
+                        "request": CAMPAIGN_REQUEST["schema"], "receipt": CAMPAIGN_CONTRACT[0],
+                        "operation": CAMPAIGN_REQUEST["operation"], "maxShifts": 256, "maxTrials": 8192,
+                        "simulationOnly": True, "hardwareCommands": False, "paidModelCalls": 0,
+                    },
+                }
             else:
                 body = json.loads(raw) if raw else {}
                 if raw:
-                    state["last_contract"] = (OPERATIONS_CONTRACT if body.get("request", {}).get("schema") == OPERATIONS_REQUEST["schema"]
-                                              else SPATIAL_CONTRACT)
+                    state["last_contract"] = {
+                        REQUEST["schema"]: SPATIAL_CONTRACT,
+                        OPERATIONS_REQUEST["schema"]: OPERATIONS_CONTRACT,
+                        CAMPAIGN_REQUEST["schema"]: CAMPAIGN_CONTRACT,
+                    }[body["request"]["schema"]]
                 schema, engine_id, version = state["response_contract"] or state["last_contract"]
                 payload = {"run": {"id": RUN_ID, "project_id": body.get("project_id", "project_a"),
                                    "project_version": body.get("expected_version", 2),
@@ -154,15 +168,72 @@ class SpatialEngineClientTests(unittest.TestCase):
             self.assertEqual(caught.exception.idempotency_key, prepared.idempotency_key)
             self.assertEqual(state["requests"][-1]["raw"], submitted["raw"])
 
+    def test_openapi_discriminators_cover_all_supported_request_and_receipt_families(self):
+        path = Path(__file__).resolve().parents[2] / "brainsnn-r3f-app/public/world/spatial-engine.openapi.json"
+        schemas = json.loads(path.read_text(encoding="utf-8"))["components"]["schemas"]
+        for request, contract in [
+            (REQUEST, SPATIAL_CONTRACT), (OPERATIONS_REQUEST, OPERATIONS_CONTRACT),
+            (CAMPAIGN_REQUEST, CAMPAIGN_CONTRACT),
+        ]:
+            for parent, key, schema in [
+                ("RunRequest", "request", request["schema"]), ("Run", "result", contract[0]),
+            ]:
+                with self.subTest(schema=schema):
+                    union = schemas[parent]["properties"][key]
+                    self.assertEqual(union["discriminator"]["propertyName"], "schema")
+                    ref = union["discriminator"]["mapping"][schema]
+                    self.assertIn({"$ref": ref}, union["oneOf"])
+                    branch = schemas[ref.split("/")[-1]]["properties"]
+                    self.assertEqual(branch["schema"]["const"], schema)
+        self.assertIn("site_campaign", schemas["Capabilities"]["required"])
+        capability = schemas["Capabilities"]["properties"]["site_campaign"]
+        details = schemas[capability["$ref"].split("/")[-1]]["properties"]
+        self.assertEqual(details["request"]["const"], CAMPAIGN_REQUEST["schema"])
+        self.assertEqual(details["receipt"]["const"], CAMPAIGN_CONTRACT[0])
+        self.assertIs(details["simulationOnly"]["const"], True)
+        self.assertIs(details["hardwareCommands"]["const"], False)
+
+    def test_campaign_roundtrip_and_retry_preserve_dispatch_settings_and_contract(self):
+        with service() as (base, state), Engine(base_url=base, api_key=KEY) as engine:
+            campaign = engine.capabilities()["site_campaign"]
+            self.assertEqual(campaign["request"], CAMPAIGN_REQUEST["schema"])
+            self.assertIs(campaign["hardwareCommands"], False)
+            request = {**CAMPAIGN_REQUEST, "input": {"settings": {"shifts": 128}}}
+            prepared = engine.prepare_run("project_a", expected_version=2, source_ids=["source_a"], request=request)
+            request["schema"] = OPERATIONS_REQUEST["schema"]
+            request["input"]["settings"]["shifts"] = 256
+            result = prepared.run()
+            self.assertEqual(result["run"]["result"]["schema"], campaign["receipt"])
+            self.assertEqual(result["run"]["result"]["engine"], campaign["engine"])
+            self.assertEqual(engine.get_run(RUN_ID), result)
+            self.assertEqual(prepared.run(), result)
+            catalog, submitted, fetched, retry = state["requests"]
+            self.assertNotIn("Authorization", catalog["headers"])
+            self.assertEqual(fetched["path"], "/api/world/v1/engine/runs/" + RUN_ID)
+            self.assertEqual(submitted["path"], "/api/world/v1/engine/runs")
+            self.assertEqual(json.loads(submitted["raw"]), {
+                "project_id": "project_a", "expected_version": 2, "source_ids": ["source_a"],
+                "request": {**CAMPAIGN_REQUEST, "input": {"settings": {"shifts": 128}}},
+            })
+            self.assertEqual(submitted["raw"], retry["raw"])
+            for attempt in (submitted, retry):
+                self.assertEqual(attempt["headers"]["Idempotency-Key"], prepared.idempotency_key)
+
     def test_request_family_and_receipt_engine_must_match(self):
         with service() as (base, state), Engine(base_url=base, api_key=KEY) as engine:
-            for request, opposite in [(REQUEST, OPERATIONS_CONTRACT), (OPERATIONS_REQUEST, SPATIAL_CONTRACT)]:
-                with self.subTest(schema=request["schema"]):
+            for request, opposite in [
+                (REQUEST, OPERATIONS_CONTRACT), (OPERATIONS_REQUEST, SPATIAL_CONTRACT),
+                (REQUEST, CAMPAIGN_CONTRACT), (CAMPAIGN_REQUEST, SPATIAL_CONTRACT),
+                (OPERATIONS_REQUEST, CAMPAIGN_CONTRACT), (CAMPAIGN_REQUEST, OPERATIONS_CONTRACT),
+            ]:
+                with self.subTest(schema=request["schema"], receipt=opposite[0]):
                     state["response_contract"] = opposite
                     with self.assertRaises(EngineError) as caught:
                         engine.run("project_a", expected_version=2, source_ids=["source_a"], request=request)
                     self.assertEqual(caught.exception.code, "invalid_response")
             invalid_contracts = [
+                (CAMPAIGN_CONTRACT[0], OPERATIONS_CONTRACT[1], "1.0.0"),
+                (CAMPAIGN_CONTRACT[0], CAMPAIGN_CONTRACT[1], "99.0.0"),
                 (OPERATIONS_CONTRACT[0], SPATIAL_CONTRACT[1], "1.0.0"),
                 (SPATIAL_CONTRACT[0], OPERATIONS_CONTRACT[1], "1.0.0"),
                 (OPERATIONS_CONTRACT[0], OPERATIONS_CONTRACT[1], "99.0.0"),
