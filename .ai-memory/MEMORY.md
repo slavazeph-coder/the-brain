@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-19
+> Last updated: 2026-12-20
 
 ## Purpose
 
@@ -24,6 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+- [Phone to Room, calibrated views and Blender](phone-room-2026-12-20.md)
 - [Site Rehearsal, SDK and simulated process connectivity](site-rehearsal-2026-12-19.md)
 
 → [Operations Crew](operations-crew-2026-12-15.md) — six departments and thirty deterministic, source-bound checks over shared simulated alternatives; policy selection, actual study/CSV artifacts, worker-bounded API, SDK and MCP. Paid Grace and external actions retain their separate authority controls.

@@ -253,7 +253,20 @@ for(const id of ['dusk','xray','isolate'])click(id,()=>{
 function motion(){viewer?.pause(paused);put('pause',paused?'Play':'Pause');}
 click('pause',()=>{paused=!paused;motion();});
 const lab=attachSiteLab({save,read});
-example();
+if(location.hash==='#phone-room'){
+  try{
+    const key='brainsnn.phone-room.pending';
+    const saved=JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    if(!saved?.input||!saved.report)throw Error('Reopen the project in Phone to Room to send a new map.');
+    const {verifyPhoneRoom}=await import('./phone-room.mjs');
+    verifyPhoneRoom(saved.report,saved.input);
+    run(rehearsalFromWorld(saved.report.world),'Phone to Room · Recomputed the marks. Check dimensions, obstacles and goal before relying on the floor plan.',true);
+  }catch(error){
+    example();
+    notify('Showing the example. Phone room could not load. '+error.message,true);
+  }
+}else example();
 try{
   const {createSiteViewer}=await import('./vendor/site-rehearsal-3d.js');
   viewer=createSiteViewer($('viewer'),act(select));

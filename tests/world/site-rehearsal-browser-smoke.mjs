@@ -32,6 +32,9 @@ const base = 'http://127.0.0.1:' + server.address().port;
 const screenshot = process.env.SITE_SCREENSHOT;
 
 async function download(page, selector) {
+  // Chromium can throttle a burst of ten downloads per second. Space
+  // scripted clicks while still exercising each real download and its bytes.
+  await new Promise(resolve => setTimeout(resolve, 120));
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }

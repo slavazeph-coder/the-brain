@@ -17,3 +17,10 @@ await build({
   entryPoints:['src/world/site-rehearsal-renderer.js'], outfile:'public/world/vendor/site-rehearsal-3d.js',
   bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
 });
+
+// Independent lazy chunk. The measurement tools also work without WebGL.
+await build({
+  absWorkingDir:resolve(dirname(fileURLToPath(import.meta.url)),'..'),
+  entryPoints:['src/world/phone-room-renderer.js'], outfile:'public/world/vendor/phone-room-3d.js',
+  bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
+});

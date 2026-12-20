@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phone to Room | BrainSNN</title>
+  <meta name="description" content="Use a known floor tile to trace a phone walkthrough, review dimensions and export an editable room with its camera path.">
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="./phone-room.css"><link rel="stylesheet" href="/brand/brand.css">
+</head>
+<body>
+<header><a class="brand" href="/"><span class="brand-mark">B</span>BrainSNN</a>
+<nav><a href="/world/">Workspace</a><a href="./site-rehearsal.html">Site Rehearsal</a><a href="./engine.html">Engine</a></nav></header>
+<main>
+  <div class="row intro">
+    <div><small>Spatial engine &nbsp; / &nbsp; Local processing</small><h1>Phone to Room</h1></div>
+    <div class="tools"><button id="example">Load example</button><label class="file">Open project<input type="file" id="file" aria-label="Open marked project" accept=".json,application/json"></label>
+      <label class="file primary">Open video<input type="file" id="video" aria-label="Open phone video" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"></label></div>
+  </div>
+  <p>Start with a floor tile of known size. Trace the room, check the measurements and take the separate parts into Blender.</p>
+  <details class="help"><summary>How to film and mark a room</summary>
+    <ol>
+      <li>Walk slowly with one lens and no zoom. Keep a flat, rectangular floor reference and overlapping corners in view. Use a short, well-lit MP4, MOV or WebM up to 256 MiB and five minutes. Video stays in this browser.</li>
+      <li>Enter the tile width. Leave depth blank for a square. Use focal length in the displayed pixels when known. Otherwise use an oblique view with both sets of parallel lines converging. The camera model assumes square pixels, a centred lens and no distortion.</li>
+      <li>Click the four tile corners clockwise starting with the far left. Keep that same physical first corner across views. Then mark the room perimeter clockwise. Drag marks to refine them with the magnifier. Use the arrow keys for one pixel or Shift and an arrow for a quarter pixel. Add a ceiling point directly above a floor corner for height.</li>
+      <li>Use Track forward to suggest the next view, check the positions and solve again. For a partial view, mark only the floor labels you see. Exclude incomplete frames before solving. When the tile leaves view, mark four previously located floor points clockwise with Existing point. Choose Use four shared points. Check for drift with a separate measurement.</li>
+      <li>Supply a second distance to check scale. Save the project to keep the marks and report. Reopen the original video from the saved project to see its pixels again.</li>
+    </ol>
+  </details>
+  <div class="status row"><span id="note" role="status" aria-live="polite">Preparing the example…</span><button hidden id="cancel">Cancel</button></div>
+  <div class="pair">
+    <section>
+      <div class="row"><h2>01 &nbsp; Mark the footage</h2><span class="tag" id="source"></span></div>
+      <div class="stage" id="raster"><canvas id="marks" tabindex="0" aria-label="Source frame. Click to add marks, drag to refine or select a point to nudge with arrows."></canvas><canvas id="loupe" width="144" height="144" hidden aria-hidden="true"></canvas></div>
+      <div class="row frame"><button id="prev" aria-label="Previous frame">‹</button><input type="range" min="0" step="1" value="0" id="scrub" aria-label="Camera view"><button id="next" aria-label="Next frame">›</button><span id="stamp"></span></div>
+      <div id="film" aria-label="Frames"></div>
+      <div class="tools mode"><label>Mark<select id="tool"><option value="tile">Reference tile</option><option value="corner">Floor corner</option><option value="repeat">Existing point</option><option value="top">Top above point</option><option value="item">Object footprint</option><option value="door">Doorway</option><option value="window">Window</option><option value="floor">Floor colour</option><option value="wall">Wall colour</option></select></label>
+      <label id="mark-options">Point<select id="point"></select></label><label id="wall-options" hidden>Wall<select id="wall"></select></label>
+      <label class="check"><input id="snap" type="checkbox" checked> Snap</label></div>
+      <p class="helptext" id="guide"></p>
+      <div class="tools"><button id="tile">Find tile</button><button id="track">Track forward</button><button id="transfer" hidden>Use four shared points</button><button id="undo">Undo</button><button id="remove">Remove point</button><button id="exclude">Exclude view</button></div>
+    </section>
+    <section>
+      <div class="row"><h2>02 &nbsp; Inspect the model</h2><span class="tag" id="review">Review required</span></div>
+      <div class="stage" id="viewport"><div id="viewer"></div><div id="empty">Solve the room to inspect its geometry.</div></div>
+      <div class="tools mode"><button id="orbit" aria-pressed="true">Orbit</button><button id="match" aria-pressed="false">Match view</button><button id="wire" aria-pressed="false">Wireframe</button><button id="overlay" aria-pressed="true">Overlay</button></div>
+      <p class="helptext" id="camera-info"></p>
+      <dl id="summary"></dl>
+      <div class="fields"><label>Tile width (cm)<input id="size" type="number" min="4" max="2000" step="any"></label><label>Tile depth (cm)<input id="depth" type="number" step="any" placeholder="Square"></label>
+        <label>Focal length (px)<input id="focal" type="number" step="any" placeholder="Estimate"></label>
+        <label>Ceiling (m)<input type="number" id="ceiling" step="any" placeholder="From marks"></label></div>
+      <div class="tools"><button class="primary" id="solve">Solve room</button><button id="save">Save project ↓</button></div>
+    </section>
+  </div>
+  <section class="strip"><div class="row"><h2>03 &nbsp; Check an independent length</h2><span id="accuracy" class="tag"></span></div>
+    <p>Compare against a tape, plan, laser or scan. This length stays out of the camera fit.</p>
+    <div class="tools checks"><label>From<select id="from"></select></label><label>To<select id="to"></select></label>
+      <label>Known length (m)<input id="known" type="number" step="any"></label><label>Tolerance (cm)<input id="tolerance" type="number" step="any" value="3"></label>
+      <button id="check">Check distance</button><button id="clear-checks">Clear checks</button></div>
+    <ul id="result"></ul>
+    <div id="warnings"></div>
+    <details open><summary>Dimension record</summary>
+      <p>A reference sets scale. Estimated values come from the image marks. Entered values are manual overrides. Assumptions fill gaps. Spread shows repeated observations, never an accuracy guarantee.</p>
+      <div class="scroll"><table><thead><tr><th>Dimension</th><th>Metres</th><th>Basis</th><th>Views</th><th>Spread</th><th>Change</th></tr></thead><tbody id="dimensions"></tbody></table></div>
+      <div class="tools"><button id="pin">Compare against this version</button><button id="unpin" hidden>Stop comparing</button><button id="csv">Dimensions CSV ↓</button></div>
+    </details>
+    <details><summary>Camera path and mark agreement</summary><div class="scroll"><table><thead><tr><th>Time</th><th>Camera height</th><th>Lens</th><th>Fit RMS</th><th>Max point error</th><th>Brightness</th></tr></thead><tbody id="cameras"></tbody></table></div></details>
+  </section>
+  <section class="strip"><div class="row"><h2>04 &nbsp; Export editable geometry</h2><span class="tag">Simulation only</span></div>
+    <p>Run the Python file in Blender’s Scripting workspace to create a new scene with individually editable parts and a camera path. Save it as a .blend file. The video is excluded.</p>
+    <div class="tools"><button class="primary" id="blender">Blender script ↓</button><button id="glb">Model GLB ↓</button><button id="studio">Object Studio ↓</button><button id="world">World JSON ↓</button><button id="rehearse">Review in Site Rehearsal →</button><a href="./objects.html">Object Studio ↗</a></div>
+    <p class="helptext">Camera views cut away walls between the viewer and the room. Exports retain those walls. Scale and map review stay open. No machine commands or paid model requests.</p>
+    <details><summary>Advanced input and landmark edits</summary><p>Edit names, wall thickness, opening heights, colours and frame labels. The input uses metres. Coordinates are relative to the tile. Omit a height to use the corresponding vertical marks or the documented default.</p>
+    <textarea id="input" aria-label="Room input JSON" rows="13" spellcheck="false"></textarea>
+    <div class="tools"><button id="apply">Apply JSON</button><button id="download">SDK input ↓</button><a href="./BrainSNN-Engine-SDK.zip">Engine SDK ↓</a></div></details>
+    <p id="digest" class="helptext"></p>
+  </section>
+</main>
+<script type="module" src="./phone-room-ui.mjs"></script>
+</body></html>
