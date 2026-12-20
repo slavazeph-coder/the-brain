@@ -31,6 +31,8 @@
     "spatial:build": "node scripts/build-spatial-kernel.mjs",
     "test:play": "cd world-play && node --test check*.mjs runner/node-sdk/test.mjs && cd runner && python3 -B -m unittest -q",
     "world:grace:admin": "node scripts/world-grace-admin.mjs",
+    "xio:connect:admin": "node scripts/xio-connect-admin.mjs",
+    "build:connect": "node scripts/build-connect-pages.mjs",
     "engine:sdk": "node scripts/build-spatial-engine-sdk.mjs"
   },
   "dependencies": {

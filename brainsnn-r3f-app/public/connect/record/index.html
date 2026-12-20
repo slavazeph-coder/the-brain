@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Record a building · XIO Connect</title>
+<meta name="description" content="Walk a building with your phone and record its shutoffs, equipment and service history, each labeled observed, estimated or unknown. Export it, or serve it to Claude and ChatGPT through a private XIO Connect link.">
+<meta name="theme-color" content="#06060a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="./record.mjs"></script>
+</head>
+<body data-screen="list">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/connect/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> XIO <b>Connect</b></a>
+  <nav class="toplinks" aria-label="XIO Connect">
+    <a href="/connect/">How it works</a>
+    <a href="/connect/record/" aria-current="page">Record a building</a>
+    <a href="/connect/admin/">Owner console</a>
+  </nav>
+</header>
+<main id="main" class="page">
+
+<section id="screen-list" aria-labelledby="list-title">
+  <div class="hero">
+    <p class="eyebrow">Record a building</p>
+    <h1 id="list-title">Walk it once. Answer from it every time.</h1>
+    <p class="lede">Tag every shutoff, panel and piece of equipment as you walk, with a photo. Each one is labeled observed, estimated or unknown, and nothing is filled in for you. Records stay on this device until you download them or the site owner saves them to XIO Connect.</p>
+    <div class="row">
+      <button id="new-record" class="btn primary" type="button">Start a new building</button>
+      <label class="btn file-button">Open a record (.json)<input id="open-record" type="file" accept=".json,application/json"></label>
+    </div>
+  </div>
+  <p id="list-status" class="status" role="status" aria-live="polite"></p>
+  <h2>On this device</h2>
+  <ul id="record-list" class="saved-list"></ul>
+  <p id="list-empty" class="muted" hidden>No buildings yet. A small building takes about an hour to walk.</p>
+  <details class="facts">
+    <summary>How to walk a building</summary>
+    <dl>
+      <dt>Start at the mains</dt><dd>Water main, gas meter, electrical service. Then risers and stack valves, then each unit you can enter. Photograph every handle and label.</dd>
+      <dt>Record what you did not find</dt><dd>A valve you looked for and could not find is an unknown with a next step ("ask the plumber who replaced the riser in 2022"). The assistant says it is not recorded instead of guessing.</dd>
+      <dt>Steps only when verified</dt><dd>Steps such as "a quarter turn clockwise" are served only for a valve someone saw and checked, with who checked it and when.</dd>
+      <dt>Rating plates</dt><dd>A photo of the plate makes make, model and serial observed. An install year read from a serial date code is estimated, with that basis.</dd>
+      <dt>Privacy</dt><dd>Photos never leave this device unless you download them. A saved record names its photos (photo:walk-DATE/NNN) and holds no images.</dd>
+    </dl>
+  </details>
+</section>
+
+<section id="screen-editor" aria-labelledby="editor-title" hidden>
+  <div class="row" style="justify-content: space-between; margin: 12px 0 4px;">
+    <h1 id="editor-title" tabindex="-1" style="font-size: 1.9rem; margin: 0;">New building</h1>
+    <button id="back" class="btn small" type="button">All buildings</button>
+  </div>
+  <p id="record-status" class="status" role="status" aria-live="polite"></p>
+  <div class="tabs" role="tablist" aria-label="Record sections">
+    <button type="button" role="tab" data-tab="building" aria-controls="panel-building">Building</button>
+    <button type="button" role="tab" data-tab="shutoffs" aria-controls="panel-shutoffs">Shutoffs<span class="count"></span></button>
+    <button type="button" role="tab" data-tab="equipment" aria-controls="panel-equipment">Equipment<span class="count"></span></button>
+    <button type="button" role="tab" data-tab="history" aria-controls="panel-history">History<span class="count"></span></button>
+    <button type="button" role="tab" data-tab="check" aria-controls="panel-check">Check and save<span class="count"></span></button>
+  </div>
+  <div id="panel-building" role="tabpanel"></div>
+  <div id="panel-shutoffs" role="tabpanel" hidden></div>
+  <div id="panel-equipment" role="tabpanel" hidden></div>
+  <div id="panel-history" role="tabpanel" hidden></div>
+  <div id="panel-check" role="tabpanel" hidden></div>
+</section>
+
+<footer class="footer">XIO Connect by BrainSNN. Records follow the open <a href="/schemas/xio.place.v1.json">xio.place.v1</a> schema. <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a></footer>
+</main>
+</body>
+</html>

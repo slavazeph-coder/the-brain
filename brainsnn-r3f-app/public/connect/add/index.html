@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add a building to Claude or ChatGPT · XIO Connect</title>
+<meta name="description" content="Add a building's XIO Connect address to Claude or ChatGPT as a custom connector, then ask where the shutoffs are, what equipment it has and when it was last serviced.">
+<meta name="theme-color" content="#06060a">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="./add.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/connect/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> XIO <b>Connect</b></a>
+  <nav class="toplinks" aria-label="XIO Connect"><a href="/connect/">How it works</a></nav>
+</header>
+<main id="main" class="page narrow">
+  <div class="hero">
+    <p class="eyebrow" id="eyebrow">Private building link</p>
+    <h1 id="title">Add this building to your assistant</h1>
+    <p class="lede" id="lede">Paste the address below into Claude or ChatGPT once. Then ask it about the building in plain words: where to shut off the water to 4B, when the boiler was last serviced, who to call at night.</p>
+  </div>
+
+  <div class="card">
+    <label for="url">Connector address</label>
+    <div class="copybox">
+      <input id="url" type="text" readonly value="">
+      <button id="copy" class="btn primary" type="button">Copy</button>
+    </div>
+    <p id="link-status" class="status" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 style="margin-top:0">Claude</h2>
+      <ol class="steps-list">
+        <li>Open <a href="https://claude.ai/customize/connectors" rel="noopener" target="_blank">Customize, then Connectors</a> in Claude.</li>
+        <li>Choose <strong>Add</strong>, then <strong>Add custom connector</strong>.</li>
+        <li>Paste the address, choose <strong>Continue</strong>, keep <strong>No sign-in</strong>, then <strong>Add</strong>.</li>
+        <li>In a chat, turn it on from the <strong>+</strong> button under Connectors, and ask.</li>
+      </ol>
+      <p class="muted small">The Free plan allows one custom connector. On Team and Enterprise plans an Owner adds it under Organization settings, then everyone connects.</p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">ChatGPT</h2>
+      <ol class="steps-list">
+        <li>Turn on <strong>Developer mode</strong> in Settings, under Security and login.</li>
+        <li>In a chat, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>. Some accounts call it a connector or a plugin.</li>
+        <li>Paste the address, name it after the building, choose no authentication, and create it.</li>
+        <li>Start a new chat, pick it from the <strong>+</strong> menu, and ask.</li>
+      </ol>
+      <p class="muted small">Developer mode is not offered on every plan. A workspace admin may need to allow it.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Then ask</h2>
+    <div class="answer"><div class="who">You</div>There's water coming through the ceiling of 4B. Where do I shut it off?</div>
+    <div class="answer"><div class="who">Also good</div>When was the boiler last serviced, and is that on paper? · Who do I call about the gas smell in the hallway? · Where is the breaker panel for 3B?</div>
+    <p class="muted small">Every location comes with its label: <span class="label observed">observed</span> seen and photographed on a walk, <span class="label estimated">estimated</span> inferred with the reason given, or <span class="label unknown">unknown</span> not recorded, with what to do instead. The assistant cannot dispatch, unlock or message anyone.</p>
+  </div>
+
+  <p class="notice" id="privacy"><strong>Keep this address to yourself.</strong> Anyone who has it can ask about this building. If it stops working, the building manager has replaced it: ask for the new one.</p>
+
+  <footer class="footer">XIO Connect by BrainSNN · <a href="/connect/">What it is</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a></footer>
+</main>
+</body>
+</html>

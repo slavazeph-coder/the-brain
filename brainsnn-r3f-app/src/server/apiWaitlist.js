@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
+import { CONNECT_SOURCES, CONNECT_USE_CASE } from '../place/connectPages.js';
 
 /**
  * API access waitlist.
@@ -14,10 +15,11 @@ import { randomUUID } from 'node:crypto';
  */
 
 export const WAITLIST_USE_CASES = Object.freeze([
-  'scan-to-sim', 'saved-projects', 'processing-api', 'bim-export', 'robot-testing', 'other',
+  'scan-to-sim', 'saved-projects', 'processing-api', 'bim-export', 'robot-testing', 'other', CONNECT_USE_CASE,
 ]);
 export const WAITLIST_VOLUMES = Object.freeze(['', 'under-10', '10-100', '100-1000', 'over-1000']);
-export const WAITLIST_SOURCES = Object.freeze(['', 'api', 'projects', 'world', 'home', 'site-pilot']);
+// XIO Connect pages each send their own source (src/place/connectPages.js), so demand is counted per page.
+export const WAITLIST_SOURCES = Object.freeze(['', 'api', 'projects', 'world', 'home', 'site-pilot', ...CONNECT_SOURCES]);
 export const WAITLIST_LIMITS = Object.freeze({ name: 120, company: 160, details: 1000, email: 254 });
 
 const FIELDS = new Set(['email', 'name', 'company', 'use_case', 'monthly_volume', 'details', 'source', 'consent', 'website']);
@@ -79,6 +81,7 @@ const WAITLIST_LOCK = 7316402;
 
 export const WAITLIST_MESSAGE = 'Thanks. You are on the API access waitlist. We will email you when access opens; nothing else is sent to this address.';
 const PILOT_MESSAGE = 'Thanks. We received your site pilot request. We will review it and email you about next steps.';
+const CONNECT_MESSAGE = 'Thanks. We will email you about XIO Connect for your buildings. Nothing else is sent to this address.';
 
 /**
  * @param {{pool?: any, env?: Record<string,string|undefined>, now?: () => number, maxEntries?: number, hourlyCeiling?: number}} options
@@ -103,7 +106,7 @@ export function createApiWaitlist({ pool: suppliedPool, env = process.env, now =
 
   async function join(body) {
     const entry = validateWaitlistEntry(body);
-    const reply = { ok: true, message: body.source === 'site-pilot' ? PILOT_MESSAGE : WAITLIST_MESSAGE };
+    const reply = { ok: true, message: body.source === 'site-pilot' ? PILOT_MESSAGE : CONNECT_SOURCES.includes(body.source) ? CONNECT_MESSAGE : WAITLIST_MESSAGE };
     if (!entry) return reply;
     await initialize();
     const at = now();

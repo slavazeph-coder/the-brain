@@ -45,7 +45,11 @@ import { createWorldWorkerProxy } from "./src/server/worldWorkerProxy.js";
 import { createProjectReviewService } from "./src/server/projectReview.js";
 import { createTradeReviewService } from "./src/server/tradeReview.js";
 import { createApiWaitlist } from "./src/server/apiWaitlist.js";
-import { createPlaceMcpEndpoint } from "./src/server/placeMcp.js";
+import { createPlaceMcpEndpoint, createPrivatePlaceMcpEndpoint } from "./src/server/placeMcp.js";
+import { createPlaceConnectorStore } from "./src/server/placeConnectorStore.js";
+import { createPlaceConnectorAdmin } from "./src/server/placeConnectorAdmin.js";
+import { createAppsChallenge } from "./src/server/appsChallenge.js";
+import { connectPageRoutes } from "./src/server/connectStatic.js";
 import { DEMO_PLACE } from "./src/place/demoPlace.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createWorldGraceService } from "./src/server/worldGraceService.js";
@@ -63,6 +67,8 @@ export const app = express();
 // HSTS, same-origin framing, nosniff, referrer and permissions policies on every response (docs/enterprise-readiness.md).
 app.use(securityHeaders());
 app.get('/.well-known/security.txt', (_req, res) => { res.type('text/plain').setHeader('Cache-Control', 'public, max-age=86400'); res.send(securityTxt()); });
+// ChatGPT app submission checks domain ownership here (src/server/appsChallenge.js); a 404 unless the token is set.
+app.get('/.well-known/openai-apps-challenge', createAppsChallenge({ env: process.env }));
 // Compressed text and long-lived hashed assets: see src/server/staticDelivery.js.
 app.use(createCompression());
 // The arena is a standalone application with relative assets. Keep both its
@@ -144,8 +150,20 @@ app.use("/api/events", express.json({ limit: BODY_LIMITS.events }));
 app.use("/api/world/waitlist", express.json({ limit: '8kb' }));
 // Validate a browser's Origin before parsing any MCP request body.
 const APP_URL = process.env.APP_URL || process.env.PUBLIC_APP_URL || "https://www.brainsnn.com";
-const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, siteUrl: APP_URL });
+// Origins beyond the assistants and this site, comma-separated, for a staging
+// host or a property-management portal that calls the connector from a page.
+const XIO_CONNECT_ORIGINS = process.env.XIO_CONNECT_ALLOWED_ORIGINS || "";
+const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS });
+// Real buildings, each behind its own secret link (docs/xio-connect-private.md).
+// Off unless a database is configured; XIO_CONNECT_PRIVATE_ENABLED=0 turns it off.
+const placeConnectorStore = createPlaceConnectorStore({ env: process.env });
+const privateMcp = placeConnectorStore.enabled
+  ? createPrivatePlaceMcpEndpoint({ store: placeConnectorStore, siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS })
+  : null;
+// One Origin check covers /mcp and every /mcp/p/<link> under it.
 app.use("/mcp", placeMcp.validateOrigin, express.json({ limit: BODY_LIMITS.mcp }));
+// A building record can run to 256 KiB of JSON; the store enforces that exact limit.
+app.use("/api/xio-connect", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: BODY_LIMITS.general }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -455,6 +473,21 @@ app.post("/api/world/waitlist", limit("waitlist"), apiWaitlist.submit);
 // rather than the app's HTML.
 app.post(["/mcp", "/mcp/"], limit("mcp"), placeMcp.handle);
 app.all(["/mcp", "/mcp/"], placeMcp.methodNotAllowed);
+// One real building per secret link. Without a database there are no links,
+// so every address answers as an inactive link would.
+app.post(["/mcp/p/:token", "/mcp/p/:token/"], limit("mcp"), privateMcp ? privateMcp.handle : (_req: express.Request, res: express.Response) => {
+  res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "This XIO Connect link is not active. Ask the building manager for a current link." }, id: null });
+});
+app.all(["/mcp/p/:token", "/mcp/p/:token/"], placeMcp.methodNotAllowed);
+// Owner-only management of those buildings and links, with the World passcode
+// session; scripts/xio-connect-admin.mjs does the same from a shell.
+app.use("/api/xio-connect", createPlaceConnectorAdmin({
+  store: placeConnectorStore,
+  authorize: (req: express.Request) => worldProcessing.ownerSession(req),
+  siteUrl: APP_URL,
+  onRevoke: () => privateMcp?.forget(),
+  waitlist: apiWaitlist,
+}));
 app.get("/api/world/waitlist/entries", apiWaitlist.exporter((req: express.Request) => worldProcessing.ownerSession(req)));
 
 app.get("/api/layers", (_req, res) => {
@@ -1344,6 +1377,8 @@ export async function startServer() {
       const search = req.originalUrl.split('?')[1];
       res.redirect(302, `/world/game.html${search ? `?${search}` : ''}`);
     });
+    // XIO Connect pages are folders too: every one under public/connect/ (src/server/connectStatic.js).
+    app.use(connectPageRoutes(distPath));
     app.use(express.static(distPath, { index: false, setHeaders: setStaticCacheHeaders }));
 
     // Every route used to be served the identical index.html, so a shared

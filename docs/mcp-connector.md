@@ -4,10 +4,13 @@ A remote MCP server that lets Claude or ChatGPT answer questions about one build
 
 - Address: `https://www.brainsnn.com/mcp`
 - Transport: Streamable HTTP, stateless, JSON responses. `GET` and `DELETE` answer 405.
-- Sign-in: none. It serves one public demo building, Maple Court, which is made up.
+- Sign-in: none. It serves one public demo building, Maple Court, which is made up. Real buildings are served only at private links, `/mcp/p/xcl_…`: see `docs/xio-connect-private.md`.
+- Version: 0.2.0.
 - Access: read-only. No tool dispatches, unlocks, buys or messages anyone.
 
-Every successful tool response carries the same `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records. The server validates a supplied HTTP Origin against its configured site origin before parsing the request. Server clients may omit the header.
+Every successful tool response carries the same `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records.
+
+Before parsing a request, the server checks any HTTP Origin it carries against an allowlist. The list holds the site's own Origin, its www or apex twin, Claude's and ChatGPT's web Origins (`claude.ai`, `claude.com`, `www.claude.com`, `chatgpt.com`, `chat.openai.com`), and any in `XIO_CONNECT_ALLOWED_ORIGINS`. Server clients may omit the header. A refused Origin gets a 403 and one log line, `{"evt":"mcp_origin_refused","origin","agent"}`, so a platform that changes its Origin shows up in the logs the same day.
 
 ## The labels
 
@@ -35,19 +38,21 @@ The demo is uneven on purpose. The basement and unit 3B were walked; 4B was not 
 
 ## Connect it
 
+The same steps, for people rather than developers, are on `https://www.brainsnn.com/connect/add/`.
+
 ### Claude (web, desktop and mobile)
 
-1. Settings, then Connectors, then **Add custom connector**.
-2. Name: `XIO Connect`. URL: `https://www.brainsnn.com/mcp`. Leave the OAuth fields empty.
-3. In a chat, turn the connector on from the tools menu and ask about Maple Court.
+1. Open [Customize, then Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**.
+2. Paste `https://www.brainsnn.com/mcp`, choose **Continue**, keep **No sign-in**, then **Add**.
+3. In a chat, turn the connector on from the **+** button under Connectors and ask about Maple Court.
 
 The free plan allows one custom connector. On Team and Enterprise plans an Owner adds it for the organization first. Anthropic's guide: [custom connectors with remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
 
 ### ChatGPT
 
-1. Settings, then Apps, then Advanced settings, and turn on **Developer mode**.
-2. Create an app. MCP server URL: `https://www.brainsnn.com/mcp`. Authentication: **No authentication**.
-3. In a chat, pick the app from the tools menu.
+1. Turn on **Developer mode** in Settings, under Security and login. Older accounts show it under Apps, then Advanced settings.
+2. In a chat, choose **+**, then **Add custom MCP server**. Some accounts call it a connector, an app or a plugin.
+3. URL: `https://www.brainsnn.com/mcp`. Authentication: none. Create it, start a new chat and pick it from the **+** menu.
 
 Which plans can use developer mode, and whether they get full or read-only access, has changed several times; on Business, Enterprise and Edu a workspace admin has to allow it. OpenAI's guides: [developer mode](https://developers.openai.com/api/docs/guides/developer-mode) and [developer mode and MCP connectors](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors).
 
@@ -75,25 +80,7 @@ Choose Streamable HTTP, paste the address, connect, then list and call the tools
 
 ## App directory listings
 
-Both directories list connectors that pass review. Neither is needed to use the connector by URL.
-
-Anthropic ([submission guide](https://claude.com/docs/connectors/building/submission)):
-
-- [x] Served over HTTPS
-- [x] Every tool has a title and a read-only or destructive hint
-- [x] Tested over HTTP with the MCP SDK's own client, in CI (`src/server/placeMcp.test.js`)
-- [ ] Tested as a custom connector in Claude and with MCP Inspector against the live address, after deploy
-- [ ] OAuth, once a connector serves anything private
-- [ ] Privacy policy and support contact for the listing
-
-OpenAI ([submission guide](https://developers.openai.com/apps-sdk/deploy/submission)):
-
-- [x] Public server, no tunnel
-- [x] A reviewer account that needs no setup: Maple Court
-- [ ] Domain token at `/.well-known/openai-apps-challenge` (issued at submission)
-- [ ] Verified organization or identity
-- [ ] Five prompts that should use it and three that should not, plus a demo video
-- [ ] Checked on web and mobile
+Neither directory is needed to use the connector by URL. The submission pack, with listing copy, each directory's review items, the domain check route and eight test prompts, is `docs/xio-connect-directory.md`.
 
 ## Operations
 
@@ -101,16 +88,19 @@ OpenAI ([submission guide](https://developers.openai.com/apps-sdk/deploy/submiss
 - Rate limit: 600 requests a minute per source address. Claude and ChatGPT call from their own servers, so one address is a whole platform.
 - Body cap: 32 KB.
 - Stateless: any instance answers any request; nothing to keep in sync.
+- Refused Origins: `mcp_origin_refused` lines, described above.
+- Private links add the link id to each line, and count calls per day in the database: `docs/xio-connect-private.md`.
 
 ## Not yet
 
-- Real buildings. The place record and its validator are in; storing records per property and writing them from a tagged walk are next.
-- Sign-in. Private places need OAuth 2.1 scoped to one place, from a provider that supports dynamic client registration and refresh tokens. The demo stays open.
-- Actions. Requests, approvals and dispatch arrive as separate write tools behind a person's approval, through XIO Connect, not here.
+- Sign-in. Private buildings use secret links for now (`docs/xio-connect-private.md`). Per-person OAuth 2.1, scoped to one building, comes after the pilot gate, from a hosted identity provider that supports dynamic client registration and refresh tokens.
+- Property-management software. XIO Connect does not read AppFolio, Yardi, Buildium, Rent Manager or any other system. The pages at `/connect/<system>/<assistant>/` count who asks for that.
+- Actions. Requests, approvals and dispatch would arrive as separate write tools behind a person's approval, not here.
 
 ## Code
 
-- `brainsnn-r3f-app/src/place/placeRecord.js`: labels, validator, queries
+- `brainsnn-r3f-app/public/connect/place-record.mjs`: labels, validator, queries. The same file runs in the browser, on the record page. `src/place/placeRecord.js` re-exports it
+- `brainsnn-r3f-app/public/schemas/xio.place.v1.json`: the record format as JSON Schema, checked against the validator by `tests/world/xio-place-schema.test.mjs`
 - `brainsnn-r3f-app/src/place/demoPlace.js`: Maple Court
 - `brainsnn-r3f-app/src/server/placeMcp.js`: tools, server instructions, the HTTP handler
 - `brainsnn-r3f-app/server.ts`: `/mcp` body cap, rate limit tier and route

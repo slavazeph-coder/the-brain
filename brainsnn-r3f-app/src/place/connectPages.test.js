@@ -1,0 +1,123 @@
+import { describe, expect, it } from '../test/tinyVitest.js';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, QUESTIONS, SYSTEMS, demandByPage } from './connectPages.js';
+import { CONNECTOR_RETENTION } from './connectRetention.js';
+import { CONNECTOR_LIMITS } from '../server/placeConnectorStore.js';
+import { renderConnectPages, sampleAnswer, esc } from './renderConnectPages.js';
+import { createApiWaitlist, validateWaitlistEntry, WAITLIST_SOURCES, WAITLIST_USE_CASES } from '../server/apiWaitlist.js';
+import { STATIC_PAGES } from '../lib/sitemap.js';
+import { joinBody, joinDetails } from '../../public/connect/connect-page.mjs';
+
+const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
+const pages = renderConnectPages();
+
+describe('XIO Connect pages', () => {
+  it('are built from the current source (run npm run build:connect after editing connectPages.js)', () => {
+    expect(pages.map((page) => page.path)).toEqual([...CONNECT_PATHS]);
+    for (const page of pages) {
+      const file = path.join(PUBLIC, page.file);
+      expect(existsSync(file)).toBe(true);
+      if (readFileSync(file, 'utf8') !== page.html) throw new Error(`public/${page.file} is out of date: run npm run build:connect`);
+    }
+  });
+
+  it('are listed in the sitemap', () => {
+    for (const pagePath of CONNECT_PATHS) expect(STATIC_PAGES.includes(pagePath)).toBe(true);
+  });
+
+  it('each send their own source, and the waitlist accepts every one', () => {
+    expect(new Set(CONNECT_SOURCES).size).toBe(CONNECT_PAGES.length);
+    expect(WAITLIST_USE_CASES.includes(CONNECT_USE_CASE)).toBe(true);
+    for (const meta of CONNECT_PAGES) {
+      const page = pages.find((item) => item.path === meta.path);
+      const source = page?.html.match(/name="source" value="([^"]+)"/)?.[1];
+      expect(source).toBe(meta.source);
+      expect(WAITLIST_SOURCES.includes(String(source))).toBe(true);
+      expect(page?.html).toContain(`name="use_case" value="${CONNECT_USE_CASE}"`);
+    }
+  });
+
+  it('send a sign-up the waitlist validates, with the answers as labelled lines', () => {
+    const values = { email: 'Manager@Example.com ', name: 'Pat', company: 'Elm Street Homes', use_case: CONNECT_USE_CASE, source: 'connect-appfolio-claude', consent: 'yes', buildings: '2 to 10', software: 'AppFolio', assistant: 'Claude', details: 'Where is the riser?', website: '' };
+    const entry = validateWaitlistEntry(joinBody((name) => values[name]));
+    expect(entry?.email).toBe('manager@example.com');
+    expect(entry?.source).toBe('connect-appfolio-claude');
+    expect(entry?.details).toBe('Buildings: 2 to 10\nProperty software: AppFolio\nAssistant: Claude\nWhere is the riser?');
+    expect(joinDetails(() => '', 'x'.repeat(1200)).length).toBe(1000);
+  });
+
+  it('get their own thank-you, not the API waitlist one', async () => {
+    const waitlist = createApiWaitlist({ env: {} });
+    // A filled honeypot is accepted and discarded before storage, so this needs no database.
+    const reply = await waitlist.join({ email: 'a@example.com', use_case: CONNECT_USE_CASE, source: 'connect-move-out', consent: true, website: 'bot' });
+    expect(reply.message).toContain('XIO Connect');
+  });
+
+  it('say plainly that no property-software link exists', () => {
+    for (const system of SYSTEMS) {
+      for (const page of pages.filter((item) => item.path.startsWith(`/connect/${system.slug}/`))) {
+        expect(page.html).toContain(`XIO Connect does not connect to ${esc(system.name)}.`);
+        expect(page.html).toContain('is not affiliated with, endorsed by or sponsored by');
+      }
+    }
+  });
+
+  it('mark the unbuilt feature as unbuilt and offer no demo for it', () => {
+    for (const question of QUESTIONS) {
+      const page = pages.find((item) => item.path === `/connect/q/${question.slug}/`);
+      if (question.status === 'planned') {
+        expect(page?.html).toContain('This is not built.');
+        expect(page?.html.includes('data-origin-path')).toBe(false);
+      } else {
+        expect(page?.html).toContain('From the <a href="#try">Maple Court</a> record');
+        expect(page?.html).toContain('data-origin-path="/mcp"');
+      }
+    }
+  });
+
+  it('show real answers from the demo record, with their labels', () => {
+    const shutoffs = sampleAnswer({ tool: 'find_shutoff', args: { utility: 'water', unit: '4B' } });
+    expect(shutoffs).toContain('behind the boiler: the right vertical pipe marked B, red handle');
+    expect(shutoffs).toContain('Start here');
+    expect(shutoffs).toContain('<span class="label unknown">unknown</span>');
+    const warranty = sampleAnswer({ tool: 'find_asset', args: { query: 'water heater' } });
+    expect(warranty).toContain('Ended May 2025');
+    expect(warranty).toContain('<span class="label estimated">estimated</span>');
+    const history = sampleAnswer({ tool: 'get_history', args: { asset_id: 'as-boiler' } });
+    expect(history).toContain('invoice H-4471 (photo)');
+    expect(history).toContain('No invoice on file.');
+  });
+
+  it('link only to pages that exist', () => {
+    for (const page of pages) {
+      for (const [, href] of page.html.matchAll(/href="(\/[^"#?]*)/g)) {
+        if (href === '/') continue;
+        const file = href.endsWith('/') ? `${href}index.html` : href;
+        if (!existsSync(path.join(PUBLIC, file))) throw new Error(`${page.path} links to ${href}, which is not in public/`);
+      }
+    }
+  });
+
+  it('promise only the retention the store keeps', () => {
+    expect(CONNECTOR_LIMITS.usageKeepDays).toBe(CONNECTOR_RETENTION.usageDays);
+    const privacy = pages.find((item) => item.path === CONNECT_PRIVACY_PATH)?.html || '';
+    expect(privacy).toContain(`Daily usage counts: ${CONNECTOR_RETENTION.usageDays} days, then deleted.`);
+    expect(privacy).toContain('We use them to answer and do not store or log them.');
+    expect(privacy.includes('data-connect-join')).toBe(false);
+    for (const page of pages) expect(page.html).toContain('<a href="/connect/privacy/">Privacy</a>');
+  });
+
+  it('count sign-ups per page without names or addresses', () => {
+    const demand = demandByPage([
+      { source: 'connect-move-out', email: 'a@example.com', updated_at: '2026-12-19T10:00:00.000Z' },
+      { source: 'connect-move-out', email: 'b@example.com', updated_at: '2026-12-20T10:00:00.000Z' },
+      { source: 'connect', email: 'c@example.com' },
+      { source: 'api', email: 'd@example.com' },
+    ]);
+    expect(demand.total).toBe(3);
+    expect(demand.pages[0]).toEqual({ path: '/connect/q/move-out/', source: 'connect-move-out', title: QUESTIONS[4].question, signups: 2, latest: '2026-12-20T10:00:00.000Z' });
+    expect(JSON.stringify(demand).includes('@')).toBe(false);
+  });
+});
