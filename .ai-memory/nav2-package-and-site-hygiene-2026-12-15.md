@@ -16,3 +16,13 @@ description: Nav2 site package export in the Workspace, real 404s, llms.txt, sit
 - Sitemap leads with `/`, `/world`, `/world/game.html`, then static pages (`STATIC_PAGES`), then React routes.
 - Pilot form: `/world/api.html` shows five pilot questions when "A site pilot" is chosen; `pilotDetails()` folds them into the existing `details` field. No server or schema change.
 - Shell cache is `world-shell-front-door-workbenches-v116-nav2-package`.
+
+## Pre-merge qualification and fixes
+
+- A cached planning result now has to match a fresh plan for the current reviewed map and validated robot. A stale route cannot bypass current footprint validation or be bundled with a different site.
+- `--verify` compares the entire folder manifest with the original downloaded manifest, then checks its files. Previously an empty or rewritten manifest could declare a changed folder valid.
+- `run_route.py` embeds the original navigation-input hashes and checks them before importing ROS. Rewriting a route and its folder-manifest hash cannot bypass that binding. The export contains the complete Apache-2.0 license and upstream/change attribution in `LICENSE.nav2.txt` (9 payload files total).
+- `--timeout` is finite and positive and bounds a supervised ROS child process from startup through execution. A timeout requests cancellation and stops that runner after bounded cleanup; it does not prove that an external Nav2 server or physical robot stopped. The report says `TIMED_OUT`, even if startup never became active.
+- The loopback recipe cleans up only its own process groups; no broad `pkill` or fallback PID 0. Existing native Jazzy results at commit `accfaa2dfcc638518c660bf14c6cd366bc4c67a8` predate the new guard. `FORMAT_TESTED` records that boundary explicitly; do not describe stand-in tests as a new native Nav2 run.
+- Five new failure cases were reproduced against the original code before fixing them. The revised Nav2 suite passed 20/20; application tests 1,185/1,185 plus 73 analysis tests, lint and production build passed. Production HTTP checks passed for real pages, llms.txt and 404/noindex responses.
+- `tests/world/nav2-browser-smoke.mjs` exercises production HTTP, desktop/phone pilot fields, actual download, Python verification and dry run. This environment has a Chromium launcher without its binary and the official Playwright browser download returns 403. Run the smoke in CI with its real Chromium fixture before merging; no browser pass is claimed locally.

@@ -100,6 +100,9 @@ export function createWorldProjectGovernance({ store, objectStore, scope, runIde
       const sources = await count('brainsnn_world_sources');
       const records = await count('brainsnn_world_records');
       const events = await count('brainsnn_world_events');
+      // Engine receipts retain derived geometry in the shared request ledger.
+      // Erase them with the project, including same-key replay access.
+      await client.query("DELETE FROM brainsnn_world_idempotency WHERE tenant_id=$1 AND response->>'kind'='spatial-engine-run' AND response->'run'->>'project_id'=$2", [principal.tenant_id, projectId]);
       await client.query('DELETE FROM brainsnn_world_projects WHERE tenant_id=$1 AND id=$2', [principal.tenant_id, projectId]);
       const deleted = { project_id: projectId, title: project.title, sources, records, events, stored_objects: keys.length, deleted_at: store.time() };
       await store.securityEvent(client, principal.tenant_id, principal.actor_id, 'project.deleted', deleted);

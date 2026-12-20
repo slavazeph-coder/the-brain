@@ -13,9 +13,26 @@ set -euo pipefail
 ROS_ENV=${ROS_ENV:?set ROS_ENV to a ROS 2 Jazzy environment with Nav2}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=$(mktemp -d)
-NAV2='loopback_simulator|component_container_isolated|nav2_map_server|robot_state_publisher|tb3_loopback_simulation'
-# Stop Nav2 politely, then by force: the loopback simulator and the container can outlive an interrupted launch.
-trap 'kill -INT ${LAUNCH:-0} 2>/dev/null || true; sleep 5; pkill -f "$NAV2" 2>/dev/null || true; sleep 3; pkill -9 -f "$NAV2" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+# Scope cleanup to process groups this test starts. A name-based pkill can stop another user's ROS job, and PID 0
+# signals our own process group when setup fails before LAUNCH exists.
+cleanup() {
+  local code=$?
+  trap - EXIT INT TERM
+  for sig in INT TERM KILL; do
+    for pid in "${RUNNER:-}" "${LAUNCH:-}"; do
+      if [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then kill -"$sig" -- "-$pid" 2>/dev/null || true; fi
+    done
+    if [[ -n "${RUNNER:-}" || -n "${LAUNCH:-}" ]]; then
+      if [[ "$sig" == INT ]]; then sleep 5; elif [[ "$sig" == TERM ]]; then sleep 3; fi
+    fi
+  done
+  rm -rf "$WORK"
+  exit "$code"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+command -v setsid >/dev/null || { echo 'This loopback test requires setsid (util-linux).' >&2; exit 2; }
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42} ROS_LOCALHOST_ONLY=1 RCUTILS_COLORIZED_OUTPUT=0
 cat > "$WORK/make.mjs" <<JS
 import { sampleWorld, ROBOTS, routeWorld } from '$ROOT/brainsnn-r3f-app/public/world/core.mjs';
@@ -39,10 +56,10 @@ PY
 export PATH="$ROS_ENV/bin:$PATH"
 set +u; source "$ROS_ENV/setup.bash"; set -u
 cd "$WORK/pkg"
-python run_route.py --execute --localizer robot_localization --distro jazzy --timeout 600 &
+setsid python run_route.py --execute --localizer robot_localization --distro jazzy --timeout 600 &
 RUNNER=$!
 sleep 5
-ros2 launch nav2_bringup tb3_loopback_simulation.launch.py map:="$WORK/pkg/nav2-map.yaml" params_file:="$WORK/params.yaml" use_rviz:=False > "$WORK/launch.log" 2>&1 &
+setsid ros2 launch nav2_bringup tb3_loopback_simulation.launch.py map:="$WORK/pkg/nav2-map.yaml" params_file:="$WORK/params.yaml" use_rviz:=False > "$WORK/launch.log" 2>&1 &
 LAUNCH=$!
 set +e; wait $RUNNER; CODE=$?; set -e
 cat "$WORK/pkg/run-report.json" 2>/dev/null || true

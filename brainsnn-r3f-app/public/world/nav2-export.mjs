@@ -7,7 +7,8 @@
  *   bt/navigate-route.<distro>.xml      Nav2's stock navigate-through-poses tree with this route's goal radius
  *   nav2-params-override.yaml           the robot footprint and inflation to merge into the team's own parameters
  *   run_route.py                        sends the route to a running Nav2; a dry run unless --execute is given
- *   README.txt, manifest.json           what it is, what it is not, and a SHA-256 for every file
+ *   README.txt, LICENSE.nav2.txt,       scope, Nav2 license and a SHA-256 for every file
+ *   manifest.json
  * The same file checks a written folder later (--verify), so a changed map is caught before it reaches a robot.
  *
  * Nothing runs on BrainSNN's servers and BrainSNN sends no motor commands. The same gate as every other export
@@ -17,7 +18,7 @@
  * (x, z) is (x, -z) in the map frame, the same turn robotics/scene_compiler/nav2_export.py uses. The image's top row is
  * the room's z = 0 wall, so row = floor(z / resolution) and column = floor(x / resolution), inside a one-cell border.
  */
-import { blockers, normalizeWorld, planningGate, planWorld } from './core.mjs';
+import { blockers, normalizeWorld, planningGate, planWorld, routeWorld } from './core.mjs';
 
 export const NAV2_PACKAGE_SCHEMA = 'brainsnn.nav2-site-package.v1';
 export const NAV2_RESOLUTION = 0.05;
@@ -28,6 +29,10 @@ export const BT_DISTROS = Object.freeze(['humble', 'jazzy']);
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const r4 = v => Math.round(v * 10000) / 10000;
+
+// Complete Apache-2.0 text from SPDX license-list-data/text/Apache-2.0.txt; Nav2 declares this license in
+// nav2_bt_navigator/package.xml. Keep the notice with the copied behavior trees in every downloadable package.
+const NAV2_LICENSE_TEXT = "Nav2 behavior trees distributed in this BrainSNN site package\n\nUpstream: https://github.com/ros-navigation/navigation2\nFiles: nav2_bt_navigator/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml\nBranches: Humble and Jazzy. BrainSNN changes the RemovePassedGoals radius and header comment.\nLicense: Apache-2.0, declared by nav2_bt_navigator/package.xml.\nThe license below applies to the distributed Nav2 trees; it does not license customer source data.\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\n     (a) You must give any other recipients of the Work or Derivative Works a copy of this License; and\n\n     (b) You must cause any modified files to carry prominent notices stating that You changed the files; and\n\n     (c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\n\n     (d) If the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.\n\n     You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\nAPPENDIX: How to apply the Apache License to your work.\n\nTo apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets \"[]\" replaced with your own identifying information. (Don't include the brackets!)  The text should be enclosed in the appropriate comment syntax for the file format. We also recommend that a file or class name and description of purpose be included on the same \"printed page\" as the copyright notice for easier identification within third-party archives.\n\nCopyright [yyyy] [name of copyright owner]\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\nhttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n";
 
 export function nav2FileName(worldInput) {
   return `brainsnn-${slug(worldInput)}-nav2.py`;
@@ -152,8 +157,17 @@ const lineText = value => String(value).replace(/[\\"'<>&\u0000-\u001f\u007f-\u0
 export async function nav2Package(worldInput, robotInput, result = null, { now = new Date() } = {}) {
   const world = normalizeWorld(worldInput), gate = planningGate(world);
   if (gate) throw new Error(gate);
-  const planned = result?.route?.length > 1 ? result : planWorld(world, robotInput);
-  const robot = { name: String(robotInput?.name || 'Robot').slice(0, 80), width: planned.robot?.width ?? robotInput.width, depth: planned.robot?.depth ?? robotInput.depth, speed: planned.robot?.speed ?? robotInput.speed, margin: planned.robot?.margin ?? robotInput.margin ?? 0.1 };
+  // Recompute with the current reviewed map and numeric robot settings. A caller-supplied result is a cache, not
+  // authority to export a stale path, bypass footprint validation or inject strings into generated Python/YAML.
+  const planned = result?.goal ? routeWorld(world, robotInput, result.goal) : planWorld(world, robotInput);
+  if (result !== null && (!Array.isArray(result?.route) || result.route.length !== planned.route.length
+      || result.route.some((p, i) => p?.x !== planned.route[i].x || p?.z !== planned.route[i].z)
+      || result.algorithm !== planned.algorithm
+      || ['width', 'depth', 'speed', 'margin'].some(k => result.robot?.[k] !== planned.robot[k]))) {
+    throw new Error('This route does not match the current map and robot. Run the planning preview again.');
+  }
+  if (planned.route.length < 2) throw new Error('A Nav2 package needs a route with at least two distinct points.');
+  const robot = { name: String(robotInput?.name || 'Robot').slice(0, 80), ...planned.robot };
   const grid = occupancyGrid(world), poses = routePoses(planned.route);
   const spacing = poses.slice(1).reduce((m, p, i) => Math.min(m, Math.hypot(p.x - poses[i].x, p.y - poses[i].y)), Infinity);
   // RemovePassedGoals drops a goal once the robot is this close: half the closest spacing, between 0.25 m and Nav2's
@@ -168,12 +182,22 @@ export async function nav2Package(worldInput, robotInput, result = null, { now =
     'bt/navigate-route.jazzy.xml': behaviourTree('jazzy', goalRadius, name),
     'bt/navigate-route.humble.xml': behaviourTree('humble', goalRadius, name),
     'nav2-params-override.yaml': paramsOverride(robot, radius, name),
-    'run_route.py': RUNNER,
+    'LICENSE.nav2.txt': NAV2_LICENSE_TEXT,
   };
-  text['README.txt'] = readmeText({ world, name, robot, radius, grid, route, goalRadius, now, tight });
   const files = [{ path: 'nav2-map.pgm', bytes: pgmBytes(grid), encoding: 'pgm-rle' }];
   for (const [path, value] of Object.entries(text)) files.push({ path, bytes: new TextEncoder().encode(value), encoding: 'text', text: value });
   for (const f of files) f.sha256 = await sha256(f.bytes);
+  // The runner carries the original executable-input checksums. Rehashing an edited folder manifest cannot make
+  // a different route/map pass this check. The original download also anchors the complete manifest for --verify.
+  const inputs = files.map(f => ({ path: f.path, bytes: f.bytes.length, sha256: f.sha256 }));
+  const extra = {
+    'run_route.py': RUNNER.replace('__EXPECTED_INPUTS__', () => JSON.stringify(inputs)),
+    'README.txt': readmeText({ world, name, robot, radius, grid, route, goalRadius, now, tight }),
+  };
+  for (const [path, value] of Object.entries(extra)) {
+    const bytes = new TextEncoder().encode(value);
+    files.push({ path, bytes, encoding: 'text', text: value, sha256: await sha256(bytes) });
+  }
   const list = files.map(f => ({ path: f.path, bytes: f.bytes.length, sha256: f.sha256 }));
   const build = (await sha256(new TextEncoder().encode(list.map(f => `${f.sha256}  ${f.path}\n`).join('')))).slice(0, 12);
   const manifest = {
@@ -183,7 +207,7 @@ export async function nav2Package(worldInput, robotInput, result = null, { now =
     robot: { ...robot, footprint_m: footprint(robot), inflation_radius_m: r3(radius + robot.margin) },
     checks: { tightestPoint: tight, marginPlanned_m: robot.margin, note: 'Clearance beyond the circle through the robot corners, at the tightest route point or segment midpoint.' },
     route: { kind: route.goal ? 'goal' : 'coverage', algorithm: route.algorithm, poses: poses.length, minSpacing_m: MIN_POSE_SPACING, distance_m: route.distance_m, goalRadius_m: goalRadius },
-    behaviourTrees: { source: "Nav2's navigate_through_poses_w_replanning_and_recovery.xml (Apache-2.0), RemovePassedGoals radius changed", distros: BT_DISTROS },
+    behaviourTrees: { source: "Nav2's navigate_through_poses_w_replanning_and_recovery.xml (Apache-2.0), RemovePassedGoals radius changed", distros: BT_DISTROS, licenseFile: 'LICENSE.nav2.txt' },
     files: list,
     // nav2Executed is about this package: BrainSNN never runs a customer's export. formatTested is what BrainSNN ran.
     claims: { nav2Executed: false, physicalRobotValidated: false, safetyCertified: false, motorCommandsFromBrainSNN: false },
@@ -195,7 +219,7 @@ export async function nav2Package(worldInput, robotInput, result = null, { now =
 }
 
 // What BrainSNN has run, end to end: tests/world/nav2_loopback_run.sh. Update it when you run it again.
-export const FORMAT_TESTED = Object.freeze({ date: '2026-12-15', ros: 'Jazzy', nav2: 'nav2_bringup tb3_loopback_simulation (no physics)', room: 'BrainSNN sample room, route to a goal', result: 'SUCCEEDED in 91 s, no recoveries', notTested: ['Humble', 'a physical robot', 'a coverage route end to end'] });
+export const FORMAT_TESTED = Object.freeze({ date: '2026-12-15', sourceCommit: 'accfaa2dfcc638518c660bf14c6cd366bc4c67a8', ros: 'Jazzy', nav2: 'nav2_bringup tb3_loopback_simulation (no physics)', room: 'BrainSNN sample room, route to a goal', result: 'SUCCEEDED in 91 s, no recoveries', runnerUpdate: 'Original recorded loopback run predates the input-integrity and execution-deadline guards; those guards have executable stand-in regressions.', notTested: ['Humble', 'a physical robot', 'a coverage route end to end', 'the updated guarded runner in native Nav2'] });
 
 const LIMITATIONS = [
   "Built from BrainSNN's reviewed planning map: boxes with the measured footprint, not scanned surfaces. Check the map against the building before a run.",
@@ -324,7 +348,9 @@ WHAT IS HERE
   bt/navigate-route.humble.xml  and for Humble (BehaviorTree.CPP 3), with the goal radius set to ${goalRadius} m.
   nav2-params-override.yaml     The robot footprint (${robot.width} x ${robot.depth} m) and inflation (${r3(radius + robot.margin)} m) to merge
                                 into your own Nav2 parameters.
-  run_route.py                  Sends the route to a running Nav2. It is a dry run unless you add --execute.
+  LICENSE.nav2.txt              Nav2 attribution, changes and the complete Apache-2.0 license for its behavior trees.
+  run_route.py                  Checks its original route/map inputs, then sends the route to a running Nav2.
+                                It is a dry run unless you add --execute; --timeout bounds startup and execution.
   manifest.json                 The SHA-256 of every file above. Check the folder at any time:
                                   python3 <the .py file you downloaded> --verify <this folder>
 
@@ -344,7 +370,9 @@ RUN IT (ROS 2 Humble or Jazzy, with Nav2 installed)
   3. With a person watching the robot and the emergency stop in reach:
        python3 run_route.py --execute
      It sets the start pose, waits for Nav2, sends the poses with the tree for your ROS_DISTRO and writes
-     run-report.json. Use --mode waypoints to visit the poses one at a time instead.
+     run-report.json. Use --mode waypoints to visit the poses one at a time instead. --timeout defaults to 1800 s;
+     a timeout requests cancellation, then stops the runner after at most 4 s of cleanup. External Nav2 keeps
+     running, so a timed-out report is not proof that a physical robot stopped; retain its local watchdog and stop.
      Nav2 stops starting up if it gets no start pose within about a minute, so start the runner first or within
      that minute; it waits for Nav2. Without AMCL (another localizer, or a simulator), add --localizer robot_localization.
 
@@ -371,19 +399,104 @@ const RUNNER = String.raw`#!/usr/bin/env python3
 Exit codes: 0 finished (or dry run), 2 bad arguments or files, 3 Nav2 did not finish the route.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
 import pathlib
+import signal
+import subprocess
 import sys
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 TREES = {'humble': 'humble', 'jazzy': 'jazzy'}
+EXPECTED_INPUTS = json.loads(r'''__EXPECTED_INPUTS__''')
+
+
+def verify_inputs():
+    """Bind navigation inputs to the original export before importing ROS or sending anything."""
+    try:
+        manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
+        files = manifest['files']
+        expected_paths = [item['path'] for item in EXPECTED_INPUTS] + ['run_route.py', 'README.txt']
+        if manifest.get('schema') != 'brainsnn.nav2-site-package.v1' or [item['path'] for item in files] != expected_paths:
+            raise ValueError('the manifest file list does not match the original export')
+        for expected, declared in zip(EXPECTED_INPUTS, files):
+            if declared != expected:
+                raise ValueError(f"{expected['path']}: manifest differs from the original export")
+        for item in files:
+            file = (HERE / item['path']).resolve()
+            if HERE not in file.parents or not file.is_file() or file.stat().st_size != item['bytes']:
+                raise ValueError(f"{item['path']}: missing, unsafe or changed size")
+            if not isinstance(item['bytes'], int) or not 0 <= item['bytes'] <= 16 * 1024 * 1024:
+                raise ValueError('invalid file size')
+            if hashlib.sha256(file.read_bytes()).hexdigest() != item['sha256']:
+                raise ValueError(f"{item['path']}: checksum changed")
+        build = hashlib.sha256(''.join(f"{item['sha256']}  {item['path']}\n" for item in files).encode()).hexdigest()[:12]
+        if manifest.get('version') != '1.0.0+' + build:
+            raise ValueError('the manifest version does not match its files')
+        return manifest
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f'Package integrity check failed: {error}. Export the package again.') from error
 
 
 def load_route():
     return json.loads((HERE / 'route-poses.json').read_text(encoding='utf-8'))
+
+
+def run_report(args, route, manifest, outcome, started, tree):
+    report = {'schema': 'brainsnn.nav2-run.v1', 'result': outcome, 'seconds': round(time.monotonic() - started, 1),
+              'mode': args.mode, 'distro': args.distro, 'behaviourTree': tree, 'poses': len(route['poses']),
+              'package': manifest['version']}
+    (HERE / 'run-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+
+
+def stop_child(child):
+    """Give cancellation a bounded chance, then stop only this runner's child process group."""
+    if child.poll() is not None:
+        return
+    for sig, wait in ((signal.SIGINT, 2.0), (signal.SIGTERM, 1.0), (getattr(signal, 'SIGKILL', signal.SIGTERM), 1.0)):
+        try:
+            if os.name == 'posix':
+                os.killpg(child.pid, sig)
+            elif sig == signal.SIGINT:
+                child.terminate()
+            else:
+                child.kill()
+            child.wait(timeout=wait)
+            return
+        except ProcessLookupError:
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def supervise(argv, args, route, manifest, tree):
+    # BasicNavigator's startup/server waits are blocking. Bound the entire ROS process, including startup,
+    # cancellation and cleanup, instead of promising a timeout that only starts after an action is accepted.
+    started = time.monotonic()
+    env = dict(os.environ, BRAINSNN_NAV2_WORKER='1')
+    run_report(args, route, manifest, 'STARTING', started, tree)
+    child = subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), *argv, '--_worker'],
+                             env=env, start_new_session=(os.name == 'posix'))
+    try:
+        code = child.wait(timeout=args.timeout)
+        if code not in (0, 2, 3):
+            run_report(args, route, manifest, 'ERROR', started, tree)
+            return 3
+        if code == 2:
+            run_report(args, route, manifest, 'INPUT_REJECTED', started, tree)
+        return code
+    except subprocess.TimeoutExpired:
+        outcome = 'TIMED_OUT'
+        print('Timed out: requesting cancellation and stopping the route runner.', file=sys.stderr)
+    except KeyboardInterrupt:
+        outcome = 'CANCELED'
+        print('Interrupted: requesting cancellation and stopping the route runner.', file=sys.stderr)
+    stop_child(child)
+    run_report(args, route, manifest, outcome, started, tree)
+    return 3
 
 
 def tree_for(distro, override):
@@ -415,6 +528,7 @@ def send_start_pose(nav, pose, localizer, wait=120.0):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(description='Send the BrainSNN route to a running Nav2. A dry run unless --execute.')
     ap.add_argument('--execute', action='store_true', help='send the route; a person must watch the robot')
     ap.add_argument('--mode', choices=['through-poses', 'waypoints'], default='through-poses')
@@ -422,9 +536,19 @@ def main(argv=None):
     ap.add_argument('--bt', help='a behaviour tree file to use instead of the packaged one')
     ap.add_argument('--localizer', default='amcl', help="the localizer Nav2 waits for (default amcl). Use robot_localization when nothing runs AMCL, as in Nav2's loopback simulator")
     ap.add_argument('--no-initial-pose', action='store_true', help='do not set the start pose (the robot is already localized)')
-    ap.add_argument('--timeout', type=float, default=1800.0, help='cancel after this many seconds (default 1800)')
+    ap.add_argument('--timeout', type=float, default=1800.0, help='deadline for startup and route execution, 0 < seconds <= 86400 (default 1800)')
+    ap.add_argument('--_worker', action='store_true', help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
-    route = load_route()
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 86400:
+        ap.error('--timeout must be finite, greater than zero and at most 86400 seconds')
+    if args._worker and (not args.execute or os.environ.get('BRAINSNN_NAV2_WORKER') != '1'):
+        ap.error('the internal worker must be started by the bounded runner')
+    try:
+        manifest = verify_inputs()
+        route = load_route()
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 2
     poses = route['poses']
     if route.get('frame_id') != 'map' or len(poses) < 2:
         print('route-poses.json needs at least two poses in the map frame.', file=sys.stderr)
@@ -434,6 +558,8 @@ def main(argv=None):
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
+    if args.execute and not args._worker:
+        return supervise(argv, args, route, manifest, tree)
     print(f"BrainSNN route: {len(poses)} poses, {route['distance_m']} m ({route['algorithm']}). Mode: {args.mode}.")
     if tree:
         print(f'Behaviour tree: {tree}')
@@ -462,7 +588,7 @@ def main(argv=None):
         ps.pose.orientation.w = math.cos(p['yaw'] / 2)
         return ps
 
-    started = time.time()
+    started = time.monotonic()
     outcome = 'UNKNOWN'
     try:
         if not args.no_initial_pose:
@@ -474,24 +600,23 @@ def main(argv=None):
         else:
             nav.goThroughPoses(goals, behavior_tree=tree)
         while not nav.isTaskComplete():
-            if time.time() - started > args.timeout:
+            if time.monotonic() - started > args.timeout:
                 nav.cancelTask()
+                outcome = 'TIMED_OUT'
                 print('Timed out: the route was cancelled.', file=sys.stderr)
                 break
             time.sleep(0.5)
         result = nav.getResult()
-        outcome = result.name if hasattr(result, 'name') else str(result)
-        print(f'Nav2 result: {outcome} after {time.time() - started:.0f} s.')
-        return 0 if result == TaskResult.SUCCEEDED else 3
+        if outcome != 'TIMED_OUT':
+            outcome = result.name if hasattr(result, 'name') else str(result)
+        print(f'Nav2 result: {outcome} after {time.monotonic() - started:.0f} s.')
+        return 0 if result == TaskResult.SUCCEEDED and outcome != 'TIMED_OUT' else 3
+    except KeyboardInterrupt:
+        outcome = 'CANCELED'
+        nav.cancelTask()
+        return 3
     finally:
-        report = {'schema': 'brainsnn.nav2-run.v1', 'result': outcome, 'seconds': round(time.time() - started, 1), 'mode': args.mode,
-                  'distro': args.distro, 'behaviourTree': tree, 'poses': len(poses)}
-        try:
-            manifest = json.loads((HERE / 'manifest.json').read_text(encoding='utf-8'))
-            report['package'] = manifest.get('version')
-        except (OSError, ValueError):
-            pass
-        (HERE / 'run-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+        run_report(args, route, manifest, outcome, started, tree)
         nav.destroy_node() if hasattr(nav, 'destroy_node') else None
         rclpy.shutdown()
 
@@ -583,6 +708,9 @@ def verify(folder):
         manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         print(f'{root}: no readable manifest.json ({error}).', file=sys.stderr)
+        return 1
+    if manifest != MANIFEST:
+        print(f'{root}: manifest.json differs from the original download. Do not run this package.', file=sys.stderr)
         return 1
     problems = []
     for entry in manifest.get('files', []):

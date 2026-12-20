@@ -34,7 +34,7 @@ test('every file is hashed in the manifest and the version is built from those h
   const pkg = await nav2Package(sampleWorld(), robot, goalRoute(), NOW);
   const m = pkg.manifest;
   assert.equal(m.schema, NAV2_PACKAGE_SCHEMA);
-  assert.deepEqual(m.files.map(f => f.path), ['nav2-map.pgm', 'nav2-map.yaml', 'route-poses.json', 'bt/navigate-route.jazzy.xml', 'bt/navigate-route.humble.xml', 'nav2-params-override.yaml', 'run_route.py', 'README.txt']);
+  assert.deepEqual(m.files.map(f => f.path), ['nav2-map.pgm', 'nav2-map.yaml', 'route-poses.json', 'bt/navigate-route.jazzy.xml', 'bt/navigate-route.humble.xml', 'nav2-params-override.yaml', 'LICENSE.nav2.txt', 'run_route.py', 'README.txt']);
   for (const f of pkg.files) {
     const entry = m.files.find(e => e.path === f.path);
     assert.equal(entry.sha256, createHash('sha256').update(f.bytes).digest('hex'), f.path);
@@ -44,6 +44,11 @@ test('every file is hashed in the manifest and the version is built from those h
   assert.equal(m.version, `1.0.0+${build}`);
   assert.deepEqual(m.claims, { nav2Executed: false, physicalRobotValidated: false, safetyCertified: false, motorCommandsFromBrainSNN: false });
   assert.equal(m.route.kind, 'goal');
+  assert.equal(m.behaviourTrees.licenseFile, 'LICENSE.nav2.txt');
+  const license = pkg.files.find(f => f.path === 'LICENSE.nav2.txt').text;
+  assert.match(license, /Apache-2\.0/);
+  assert.match(license, /END OF TERMS AND CONDITIONS/);
+  assert.match(license, /RemovePassedGoals/);
   // The same inputs give the same package: a site can be re-exported and compared by version alone.
   assert.equal((await nav2Package(sampleWorld(), robot, goalRoute(), NOW)).manifest.version, m.version);
 });
@@ -128,10 +133,10 @@ test('python3 writes the folder, checks it, and refuses a changed or missing fil
   withScript(script, (dir, file) => {
     const check = run(['-I', file, '--check']);
     assert.equal(check.status, 0, check.stderr);
-    assert.match(check.stdout, /OK: 8 files match manifest 1\.0\.0\+[0-9a-f]{12}/);
+    assert.match(check.stdout, /OK: 9 files match manifest 1\.0\.0\+[0-9a-f]{12}/);
     const out = join(dir, 'pkg'), write = run(['-I', file, '--out', out]);
     assert.equal(write.status, 0, write.stderr);
-    assert.match(write.stdout, /all 8 files match/);
+    assert.match(write.stdout, /all 9 files match/);
     const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
     for (const f of manifest.files) assert.equal(createHash('sha256').update(readFileSync(join(out, f.path))).digest('hex'), f.sha256, f.path);
     assert.equal(run(['-I', file, '--out', out]).status, 2, 'will not overwrite without --force');
@@ -297,5 +302,84 @@ test('without AMCL the runner sends the start pose more than once, because nothi
     const res = run([join(out, 'run_route.py'), '--execute', '--localizer', 'robot_localization'], { env: { PATH: process.env.PATH, PYTHONPATH: stubs, NAV2_STUB_LOG: log, ROS_DISTRO: 'jazzy' } });
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')).calls, ['setInitialPose', 'setInitialPose', 'setInitialPose', 'waitUntilNav2Active:robot_localization', 'goThroughPoses']);
+  });
+});
+
+test('verification stays bound to the original download when the folder manifest is changed', { skip: !python && 'python3 is not installed' }, async () => {
+  const script = await nav2Script(sampleWorld(), robot, goalRoute(), NOW);
+  withScript(script, (dir, file) => {
+    const out = join(dir, 'pkg');
+    assert.equal(run(['-I', file, '--out', out]).status, 0);
+    const manifestPath = join(out, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    manifest.files = [];
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const checked = run(['-I', file, '--verify', out]);
+    assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+    assert.match(checked.stderr, /manifest.*original|original.*manifest/i);
+  });
+});
+
+test('the runner refuses changed inputs even if the folder manifest was rehashed', { skip: !python && 'python3 is not installed' }, async () => {
+  const script = await nav2Script(sampleWorld(), robot, goalRoute(), NOW);
+  withScript(script, (dir, file) => {
+    const out = join(dir, 'pkg');
+    assert.equal(run(['-I', file, '--out', out]).status, 0);
+    const path = join(out, 'route-poses.json');
+    const route = JSON.parse(readFileSync(path, 'utf8'));
+    route.poses.at(-1).x -= 0.1;
+    writeFileSync(path, JSON.stringify(route));
+    const manifestPath = join(out, 'manifest.json'), manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const entry = manifest.files.find(f => f.path === 'route-poses.json'), bytes = readFileSync(path);
+    entry.bytes = bytes.length; entry.sha256 = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const checked = run(['-I', join(out, 'run_route.py'), '--execute']);
+    assert.equal(checked.status, 2, checked.stdout + checked.stderr);
+    assert.match(checked.stderr, /integrity/i);
+    assert.doesNotMatch(checked.stderr, /ModuleNotFoundError|rclpy/);
+  });
+});
+
+test('a supplied route must still match the current map and validated robot', async () => {
+  const stale = goalRoute();
+  stale.route[1] = { x: 4, z: 2.4 };
+  await assert.rejects(nav2Package(sampleWorld(), robot, stale, NOW), /route.*current|current.*route/i);
+  await assert.rejects(nav2Package(sampleWorld(), { ...robot, width: 0.01 }, goalRoute(), NOW), /Robot width/);
+  await assert.rejects(nav2Package({ ...sampleWorld(), start: { x: 1.3, z: 1 } }, robot, goalRoute(), NOW), /route.*current|current.*route/i);
+});
+
+test('invalid execution timeouts are rejected before any ROS import', { skip: !python && 'python3 is not installed' }, async () => {
+  const script = await nav2Script(sampleWorld(), robot, goalRoute(), NOW);
+  withScript(script, (dir, file) => {
+    const out = join(dir, 'pkg');
+    assert.equal(run(['-I', file, '--out', out]).status, 0);
+    for (const timeout of ['nan', 'inf', '0', '-1']) {
+      const result = run(['-I', join(out, 'run_route.py'), '--timeout', timeout]);
+      assert.equal(result.status, 2, timeout + result.stdout + result.stderr);
+      assert.match(result.stderr, /timeout/i);
+    }
+  });
+});
+
+test('the execution deadline also bounds Nav2 startup and reports a timeout', { skip: !python && 'python3 is not installed' }, async () => {
+  const script = await nav2Script(sampleWorld(), robot, goalRoute(), NOW);
+  withScript(script, (dir, file) => {
+    const out = join(dir, 'pkg');
+    assert.equal(run(['-I', file, '--out', out]).status, 0);
+    const stubs = join(dir, 'stubs');
+    for (const [path, body] of Object.entries(STUBS)) {
+      mkdirSync(join(stubs, path, '..'), { recursive: true });
+      const patched = path.endsWith('robot_navigator.py')
+        ? body.replace("self.log['calls'].append('waitUntilNav2Active:' + localizer)", "self.log['calls'].append('waitUntilNav2Active:' + localizer); __import__('time').sleep(60)")
+        : body;
+      writeFileSync(join(stubs, path), patched);
+    }
+    const log = join(dir, 'nav.json');
+    const result = run([join(out, 'run_route.py'), '--execute', '--no-initial-pose', '--timeout', '0.2'], {
+      env: { PATH: process.env.PATH, PYTHONPATH: stubs, NAV2_STUB_LOG: log, ROS_DISTRO: 'jazzy' }, timeout: 4000,
+    });
+    assert.equal(result.status, 3, result.stdout + result.stderr + result.error);
+    assert.equal(JSON.parse(readFileSync(join(out, 'run-report.json'), 'utf8')).result, 'TIMED_OUT');
+    assert.doesNotMatch(result.stdout, /Nav2 result: SUCCEEDED/);
   });
 });

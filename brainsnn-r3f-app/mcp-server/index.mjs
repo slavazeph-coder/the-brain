@@ -143,6 +143,20 @@ const operationsInput = text => {
   if (Buffer.byteLength(text,'utf8') > 2 * 1024 * 1024) throw Error('Operations JSON exceeds 2 MiB.');
   return JSON.parse(text);
 };
+server.tool('brain_operations_crew_example',
+  'Return an authored Operations Crew request with frozen demand, three lift configurations, a named decision owner and explicit simulation selection limits. No model call or plant action.',
+  {}, async () => json(executeOperationsTool('brain_operations_crew_example')));
+server.tool('brain_operations_crew',
+  'Execute six departments and thirty deterministic checks against paired simulations. Select a configuration only within supplied policy; return source-bound findings, real study/CSV artifacts and a verifiable receipt. Missing field observations stay unavailable. No ERP/MES writes, payment or hardware commands.',
+  {requestJson:z.string().max(1024*1024)},
+  async ({requestJson}) => json(executeOperationsTool('brain_operations_crew',{request:operationsInput(requestJson)})));
+server.tool('brain_operations_crew_verify',
+  'Verify an Operations Crew receipt and every exported artifact, optionally bound to its original request. Checks integrity, not authenticated authorship or physical qualification.',
+  {receiptJson:z.string().max(4*1024*1024),requestJson:z.string().max(1024*1024).optional()},
+  async ({receiptJson,requestJson}) => {
+    if (Buffer.byteLength(receiptJson,'utf8')>4*1024*1024) throw Error('Crew receipt exceeds 4 MiB.');
+    return json(executeOperationsTool('brain_operations_crew_verify',{receipt:JSON.parse(receiptJson),...(requestJson?{request:operationsInput(requestJson)}:{})}));
+  });
 server.tool('brain_operations_example',
   'Return an authored warehouse or service-delivery operations scenario. Geometry, equipment and timings are editable assumptions.',
   {kind:z.enum(['warehouse','service-delivery']).optional()},
@@ -176,4 +190,4 @@ server.registerTool('brain_robot_review', {
 }, async args => json(await reviewRobotRecord(args)));
 
 await server.connect(transport);
-console.error('BrainSNN MCP server ready on stdio (16 tools).');
+console.error('BrainSNN MCP server ready on stdio.');

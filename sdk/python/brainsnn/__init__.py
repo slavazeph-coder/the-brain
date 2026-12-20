@@ -12,6 +12,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from .engine import Engine, EngineError, PreparedEngineRun
+
 
 class BrainError(Exception):
     def __init__(self, status, code, idempotency_key=None):

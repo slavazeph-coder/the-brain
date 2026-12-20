@@ -1,0 +1,11 @@
+{
+  "name": "@brainsnn/spatial-engine",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BrainSNN source-bound spatial engine and deterministic operations crew",
+  "exports": "./index.mjs",
+  "bin": { "brainsnn-engine": "./cli.mjs" },
+  "engines": { "node": ">=22.6.0" },
+  "license": "UNLICENSED"
+}

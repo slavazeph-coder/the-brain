@@ -9,6 +9,9 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 PUBLIC = Path(__file__).resolve().parents[2] / 'brainsnn-r3f-app/public'
+# expect() has its own 5s default; page.set_default_timeout does not change it.
+# Match object-studio.js's 45s worker deadline plus 5s for UI result delivery.
+TRIAL_RESULT_TIMEOUT_MS = 50000
 
 
 def download(page, button):
@@ -28,7 +31,7 @@ def verify(browser, origin):
     expect(page.locator('#count')).to_have_text('74 objects')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.locator('#run').click()
-    expect(page.locator('#result')).to_contain_text('1 tilted')
+    expect(page.locator('#result')).to_contain_text('1 tilted', timeout=TRIAL_RESULT_TIMEOUT_MS)
     trial = download(page, 'report')
     record = json.loads(trial)
     assert record['simulationOnly'] and len(record['frames']) == 91
@@ -40,7 +43,7 @@ def verify(browser, origin):
     page.locator('#keep').click()
     page.select_option('#scene', 'workshop')
     page.locator('#run').click()
-    expect(page.locator('#result')).to_contain_text('Pad contact')
+    expect(page.locator('#result')).to_contain_text('Pad contact', timeout=TRIAL_RESULT_TIMEOUT_MS)
     page.locator('#restore').click()
     page.locator('#place').click()
     expect(page.locator('#count')).to_have_text('81 objects')
@@ -63,12 +66,12 @@ def verify(browser, origin):
     page.locator('#snap').click()
     page.locator('#movable').check()
     page.locator('#run').click()
-    expect(page.locator('#playback')).to_be_visible()
+    expect(page.locator('#playback')).to_be_visible(timeout=TRIAL_RESULT_TIMEOUT_MS)
     assert download(page, 'glb')[:4] == b'glTF'
     page.locator('#import').click()
     page.locator('#file').set_input_files({'name': 'trial.json', 'mimeType': 'application/json', 'buffer': trial})
     page.locator('#load').click()
-    expect(page.locator('#status')).to_contain_text('Recomputed')
+    expect(page.locator('#status')).to_contain_text('Recomputed', timeout=TRIAL_RESULT_TIMEOUT_MS)
     assert json.loads(download(page, 'report'))['report'] == record['report']
     page.locator('#restore').click()
     page.locator('#import').click()

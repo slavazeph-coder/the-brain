@@ -49,6 +49,7 @@ import { createPlaceMcpEndpoint } from "./src/server/placeMcp.js";
 import { DEMO_PLACE } from "./src/place/demoPlace.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createWorldGraceService } from "./src/server/worldGraceService.js";
+import { createWorldEngineService } from "./src/server/worldEngineService.js";
 import { createProjectProcessingBridge } from "./src/server/projectProcessingBridge.js";
 import { createRobotTaskDraftService } from "./src/server/robotTaskDraft.js";
 import { createPaidAnalysisRouter } from "./arena-analysis/server.cjs";
@@ -95,8 +96,10 @@ const worldProcessing = createWorldWorkerProxy(process.env);
 // Both authenticate before reading bodies; uploads retain their 4 MiB cap.
 const worldProjects = createWorldProjectService({ env: process.env });
 const worldGrace = createWorldGraceService({ env: process.env, projects: worldProjects });
+const worldEngine = createWorldEngineService({ env: process.env, projects: worldProjects });
 const projectProcessing = createProjectProcessingBridge({ env: process.env, projects: worldProjects });
 app.use('/api/world/v1/grace', worldGrace.handle);
+app.use('/api/world/v1/engine', worldEngine.handle);
 app.use('/api/world/v1/processing', projectProcessing.handle);
 app.use('/api/world/v1', worldProjects.handle);
 // Authenticate and bound review bodies before the general parser. The service

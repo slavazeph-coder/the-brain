@@ -12,6 +12,7 @@ const names = tools.map((t) => t.name).sort();
 console.log('tools:', names.join(', '));
 
 const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decode', 'brain_firewall', 'brain_layers', 'brain_multimodal_scan', 'brain_promotion_check', 'brain_soliton', 'brain_soliton_explore'];
+expected.push('brain_operations_crew_example','brain_operations_crew','brain_operations_crew_verify');
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 expected.push('brain_embodied_review', 'brain_robot_review');
 
@@ -66,6 +67,13 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
   metrics: { meanPearson: null, latencyMs: 100 }, benchmarkValid: true, dataLeakageDetected: false,
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
+
+const crewRequest=JSON.parse((await client.callTool({name:'brain_operations_crew_example',arguments:{}})).content[0].text);
+const crew=JSON.parse((await client.callTool({name:'brain_operations_crew',arguments:{requestJson:JSON.stringify(crewRequest)}})).content[0].text);
+if(crew.schema!=='brainsnn.operations-crew.receipt.v1'||crew.tasks.length!==30||crew.execution!=='deterministic-tools')throw Error('Operations crew did not execute thirty deterministic checks');
+const crewVerification=JSON.parse((await client.callTool({name:'brain_operations_crew_verify',arguments:{receiptJson:JSON.stringify(crew),requestJson:JSON.stringify(crewRequest)}})).content[0].text);
+if(crewVerification.valid!==true)throw Error('Operations crew receipt did not verify');
+console.log('brain_operations_crew →',crew.status,crew.tasks.length,'checks',crew.artifacts.length,'artifacts');
 
 const operation=JSON.parse((await client.callTool({name:'brain_operations_example',arguments:{kind:'warehouse'}})).content[0].text);
 operation.demand.jobs=8;

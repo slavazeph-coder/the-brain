@@ -6,12 +6,15 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 
 ## Products
 
+- [Spatial Engine](https://www.brainsnn.com/world/engine.html): one reconstruction, map, route and export core in the browser, an offline Node SDK and a tenant-scoped HTTP API. Returns source hashes, actual artifacts and verifiable receipts. Local use needs no key; hosted runs need a provisioned project key. [OpenAPI contract](https://www.brainsnn.com/world/spatial-engine.openapi.json).
 - [Walk](https://www.brainsnn.com/walk/): a phone web app. Walk a space, tap features as you pass them, export GeoPackage, GeoJSON, GPX or CSV. Nothing leaves the phone until you export it.
 - [World Builder](https://www.brainsnn.com/world/): turns a walk video, photos or a scan into an editable 3D site. Exports GLB and OpenUSD scenes, and DXF, IFC4 and 3DM plans. Scale is set from one measured length and checked against separate tape-measure readings.
 - [Robotics](https://www.brainsnn.com/world/?area=robotics): checks a robot against the captured site. Fit check, route report, a Nav2 package (occupancy map, route poses, Nav2 behaviour tree and a supervised runner, every file SHA-256 checked) and a Genesis World physics test.
 - [API](https://www.brainsnn.com/platform/): the World Projects API, with a browser sandbox, an explorer, client review, keys and usage. Live keys go to approved beta workspaces. [API guide](https://www.brainsnn.com/world/api.html).
 
 ## For companies
+
+- [Operations Crew](https://www.brainsnn.com/world/operations-crew.html): thirty deterministic checks across planning, procurement, production, quality, maintenance and logistics. Compares frozen simulation inputs, selects within the entered policy and exports reproducible studies, CSV and a decision receipt. Missing observed evidence remains unavailable. The local checks make no model-provider calls or external operational changes; hosted runs use the same provisioned engine API.
 
 - [For companies](https://www.brainsnn.com/companies/): one site, five outputs, a fixed-fee pilot. Send a phone walkthrough, one measured length and at least three check measurements.
 - [Security and trust](https://www.brainsnn.com/trust/): how captures and projects are stored, protected, audited, exported and deleted, and what is not claimed yet.

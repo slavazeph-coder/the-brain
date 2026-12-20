@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <meta name="description" content="Run the BrainSNN spatial engine in your browser, through a project API, or in your own application. Prepare maps, routes and traceable exports from one versioned request.">
+  <title>Spatial Engine | BrainSNN</title>
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="./world.css">
+  <link rel="stylesheet" href="./spatial-engine.css"><link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
+</head>
+<body class="engine-page">
+  <a class="engine-skip" href="#engine-main">Skip to the engine</a>
+  <header class="nav"><a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a><nav aria-label="Main"><a href="/world/">Workspace</a><a href="./engine.html" aria-current="page">Engine</a><a href="./projects.html">Projects &amp; Grace</a><a href="./api.html">API guide</a></nav></header>
+  <main id="engine-main">
+    <section class="engine-heading"><div><p class="eyebrow">BRAINSNN / SPATIAL ENGINE 1.0</p><h1>Your world.<br><em>Inside your application.</em></h1><p>Turn reconstructed geometry into an editable map, test a route and export the result through one repeatable operation. Run the same engine locally or through your saved project.</p><div class="engine-actions"><a class="primary" href="./BrainSNN-Engine-SDK.zip" download>Download the engine SDK</a><a href="#engine-contract">Read the contract</a></div></div><aside class="engine-summary"><strong>One request. Connected results.</strong><ol><li>Identify the source and calibration</li><li>Prepare the geometry</li><li>Check the route</li><li>Export files and an evidence receipt</li></ol><span id="engine-version">Loading engine…</span></aside></section>
+
+    <div class="engine-workbench">
+      <section class="engine-panel" aria-labelledby="engine-input-title"><p class="eyebrow">01 / INPUT</p><h2 id="engine-input-title">Give the engine a space</h2><p>Start with the authored floor, your open Workspace map, or a World / engine-request JSON file.</p>
+        <div class="engine-actions"><button id="engine-example" type="button">Load example</button><button id="engine-space" type="button">Use current space</button><label class="engine-upload">Open JSON<input id="engine-file" type="file" accept="application/json,.json"></label></div>
+        <label for="engine-request">Versioned engine request<textarea id="engine-request" rows="15" spellcheck="false" aria-describedby="engine-input-help"></textarea></label>
+        <p class="engine-muted" id="engine-input-help">Local runs stay in this browser. Input JSON is limited to 1 MiB. Imported reconstructions retain their scale and review requirements.</p>
+        <div class="engine-actions"><button id="engine-local" type="button" class="primary">Run locally</button><button id="engine-cancel" type="button" hidden>Cancel</button><button id="engine-input-download" type="button">Download request</button></div>
+        <details class="engine-cloud"><summary>Run in a saved project</summary><p>Use a named project credential. This sends the request to BrainSNN and retains its result in your project’s request ledger. Input snapshots are retained as source evidence. Usage counts toward your workspace limits.</p>
+          <form id="engine-connect" autocomplete="off"><label>Project API key<input id="engine-key" type="password" autocomplete="off" spellcheck="false" placeholder="bsk_…" required></label><label>Project ID<input id="engine-project" type="text" autocomplete="off" spellcheck="false" required placeholder="project_…"></label><div class="engine-actions"><button type="submit">Connect project</button><button id="engine-disconnect" type="button" hidden>Disconnect</button></div></form>
+          <p class="engine-muted" id="engine-connection">Credentials stay in page memory.</p><div class="engine-actions"><button id="engine-cloud-run" type="button" disabled>Run in project</button><button id="engine-retry" type="button" hidden>Retry the same request</button></div>
+        </details>
+      </section>
+
+      <section class="engine-panel engine-output" aria-labelledby="engine-output-title"><p class="eyebrow">02 / RESULT</p><h2 id="engine-output-title">A result you can inspect</h2><p id="engine-status" role="status" aria-live="polite">Load an input and run the engine.</p>
+        <canvas id="engine-map" width="1000" height="650" aria-label="Top-down map and computed route. The result details and downloads provide the same information as data."></canvas>
+        <div id="engine-metrics" class="engine-metrics"></div><ol id="engine-stages" class="engine-stages"></ol><p id="engine-qualification" class="engine-muted">The example is authored geometry. Field accuracy and physical robot performance require their own evidence.</p>
+        <div class="engine-actions"><button id="engine-receipt" type="button" disabled>Download receipt</button><button id="engine-open-world" type="button" disabled>Open in Workspace</button></div><div id="engine-artifacts" class="engine-artifacts"></div>
+      </section>
+    </div>
+
+    <section class="engine-contract" aria-labelledby="operations-crew-title"><p class="eyebrow">OPERATIONS CREW</p><h2 id="operations-crew-title">Make one decision across six departments</h2><p>Compare configurations against the same work. Thirty deterministic checks cover capacity, entered cost, queues, observations, outages and logistics. The crew selects an option within your policy and keeps the actual study and tables behind its decision.</p><p><a href="./operations-crew.html">Open Operations Crew →</a></p></section>
+    <section class="engine-contract" id="engine-contract"><p class="eyebrow">03 / BUILD WITH IT</p><h2>Use the same operation everywhere</h2><div class="engine-delivery"><article><h3>Local runtime</h3><p>Import the SDK in Node.js or run the CLI. Geometry processing needs no provider key or network connection.</p><pre tabindex="0"><code>node cli.mjs sample request.json
+node cli.mjs run request.json result.json
+node cli.mjs verify result.json request.json</code></pre></article><article><h3>Project API</h3><p>Discover capabilities, submit a source-bound run and retrieve its durable receipt with the existing project credential.</p><pre tabindex="0"><code>GET  /api/world/v1/engine/capabilities
+POST /api/world/v1/engine/runs
+GET  /api/world/v1/engine/runs/{id}</code></pre></article><article><h3>Native acquisition tools</h3><p>Calibrated RGB-D consistency checks and registered mesh fusion run through the existing local Python tools. Capture processing uses your configured worker.</p><p><a href="https://github.com/slavazeph-coder/the-brain/blob/main/docs/world-spatial-engine.md">Native adapters and integration guide →</a></p></article></div>
+      <p class="engine-muted">Each result keeps its source and review status. Grace can review project proposals through your paid delegation settings.</p>
+      <div class="engine-actions"><a href="./api.html#waitlist">Request hosted or private access</a><a href="./projects.html">Open Projects &amp; Grace</a><a href="./spatial-engine.openapi.json">OpenAPI contract</a></div>
+    </section>
+  </main><script type="module" src="./spatial-engine-ui.mjs"></script>
+  <noscript><p>The workbench needs JavaScript. The SDK and API documentation are available from the links above.</p></noscript>
+</body></html>
