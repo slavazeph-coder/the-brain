@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <title>Site Rehearsal | BrainSNN</title>
+  <meta name="description" content="Explore a 3D site, follow a process through drawings, and test route changes against the same map. Reopen and verify the experiment locally.">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./site-rehearsal.css"><link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
+</head>
+<body class="site">
+  <a class="skip" href="#main">Skip to rehearsal</a>
+  <header><a href="/"><span class="brand-mark" aria-hidden="true">B</span><strong>BrainSNN</strong></a>
+    <nav aria-label="Main"><a href="/world/">Workspace</a><a href="./engine.html">Engine</a><a href="./operations-crew.html">Operations Crew</a></nav>
+  </header>
+  <main id="main">
+    <div class="intro row">
+      <div><small>Spatial engine &nbsp; / &nbsp; Local simulation</small><h1>Site Rehearsal</h1></div>
+      <div class="tools"><button id="reset">Reset example</button><label class="file">Open JSON<input type="file" id="open" accept=".json,application/json" aria-label="Open JSON"></label><button class="primary" id="save">Save run ↓</button></div>
+    </div>
+    <p id="notice" role="status" aria-live="polite">Preparing the example…</p>
+    <div class="layout">
+      <section class="panel stage" aria-label="Scene viewer">
+        <div class="row strip"><h2 id="world-name">Site</h2><span id="dimensions" class="mono"></span></div>
+        <div class="viewport">
+          <div id="viewer"></div><p id="viewer-error" hidden></p>
+          <div class="overlay tools"><button id="orbit" aria-pressed="true">Orbit</button><button id="walk" aria-pressed="false">Walk</button></div>
+          <button id="pause" class="overlay">Pause</button>
+          <div id="pad" class="overlay tools" hidden><button data-step="Left" aria-label="Turn left">↶</button><button data-step="Up" aria-label="Move forward">↑</button><button data-step="Down" aria-label="Move back">↓</button><button data-step="Right" aria-label="Turn right">↷</button></div>
+        </div>
+        <div class="strip row"><div class="tools"><button id="focus">Focus</button><button id="xray" aria-pressed="false">X-ray</button><button id="isolate" aria-pressed="false">Isolate</button><button id="dusk" aria-pressed="false">Dusk</button></div><span class="hint" id="gesture">Drag to orbit · Tap to select</span></div>
+      </section>
+      <aside class="panel inspector" aria-label="Experiment controls">
+        <section>
+          <div class="row"><label for="asset"><small>01 &nbsp; Equipment</small></label><span id="state" class="status"></span></div>
+          <select id="asset"></select>
+          <p id="detail"></p><button id="toggle-valve" class="primary wide">Close valve</button>
+          <p id="flow" class="readout" aria-live="polite"></p>
+        </section>
+        <section>
+          <div class="row"><small>02 &nbsp; Robot route</small><span class="status" id="route-state"></span></div>
+          <dl class="stats"><div><dt>Original</dt><dd id="before">—</dd></div><div><dt>Current</dt><dd id="after">—</dd></div><div><dt>Change</dt><dd id="delta">—</dd></div></dl>
+          <p id="why"></p>
+          <div class="tools"><button id="block">Add delivery pallet</button><button id="clear">Clear</button></div>
+          <details><summary>Goal and obstacle position</summary>
+            <div class="fields"><label>Goal X (m)<input id="gx" type="number" step="any"></label><label>Goal Z (m)<input id="gz" type="number" step="any"></label></div>
+            <button id="target">Set goal</button>
+            <div class="fields"><label>Pallet X (m)<input id="px" type="number" step="any"></label><label>Pallet Z (m)<input id="pz" type="number" step="any"></label></div>
+            <p>Place a 1.3 × 2 m footprint from its minimum X and Z corner with Add delivery pallet.</p>
+          </details>
+        </section>
+        <p class="fine">Simulation only. The robot follows floor obstacles. Drawn pipes do not affect clearance. No device commands or paid calls.</p>
+      </aside>
+      <section class="panel pad drawing" id="drawing">
+        <div class="row"><h2>Process drawing</h2><div id="sheets" class="tools" aria-label="Drawing sheets"></div></div>
+        <div id="diagram"></div><p id="path"></p>
+        <p class="fine">Select a tag to inspect it. Dashed circles lead to another sheet. Moving dots show directed connections, without pressure or flow rates.</p>
+      </section>
+    </div>
+    <div class="evidence">
+      <section class="panel pad" aria-labelledby="capture-title"><small>03 &nbsp; Capture</small><h2 id="capture-title">Sensor timeline</h2>
+        <div id="timeline"></div><input type="range" id="tick" min="0" value="0" aria-label="Replay aligned sample">
+        <p id="playhead" class="mono"></p><div id="metrics"></div><p class="fine">Markers are supplied annotations. Missing frames remain missing. Foot patches describe coverage only.</p>
+      </section>
+      <section class="panel pad"><small>04 &nbsp; Map review</small><h2>Compare a rescan</h2>
+        <p id="alignment"></p><p>Choose a World on the same floor or labelled XYZ points with optional control landmarks. The original route stays visible.</p>
+        <label class="file">Compare JSON<input type="file" id="rescan" accept=".json,application/json" aria-label="Compare a rescan"></label>
+        <p id="comparison" role="status"></p><button id="candidate" hidden>Save unreviewed map ↓</button>
+        <details><summary>Point format</summary><p>Use metres and Y up. Each label identifies one object. Optional fit and check rows map scan X/Z to floor X/Z. A comparison never clears a guard.</p>
+        <pre>{"points":[[2,0,3,"bin"],
+           [3,1,4,"bin"]]}</pre></details>
+      </section>
+      <section class="panel pad"><small>05 &nbsp; Simulation assets</small><h2>Inspect and export</h2>
+        <p id="assets"></p>
+        <div class="tools"><button id="glb" disabled>3D view · GLB</button><button id="scene">Object Studio</button><button id="xml">MuJoCo XML</button></div>
+        <p class="fine">GLB includes visible geometry. Studio and MuJoCo use the full set of box proxies. MuJoCo exports a fixed scene.</p>
+        <div id="tilt"></div><a href="./objects.html">Open Object Studio ↗</a>
+      </section>
+    </div>
+    <details class="panel pad editor"><summary>Inspect or edit the rehearsal input</summary>
+      <p>Open a World, a Spatial Engine receipt or a saved run. Edit the versioned input below to supply a network, observations, materials or robot dimensions. Applying changes replaces the active run. Saved runs include the full input and result.</p>
+      <textarea id="request" rows="15" aria-label="Site rehearsal JSON" spellcheck="false"></textarea><div class="tools"><button id="apply">Apply edited input</button><button id="source">Download input</button><a href="./BrainSNN-Engine-SDK.zip">Engine SDK ↓</a></div>
+    </details>
+    <p class="fine" id="digest"></p>
+  </main>
+  <script type="module" src="./site-rehearsal-ui.mjs"></script>
+</body>
+</html>

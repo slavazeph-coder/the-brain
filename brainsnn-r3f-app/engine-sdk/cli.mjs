@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
-import { runEngine, sampleSpatialEngineRequest, sampleOperationsCrewRequest, verifyEngineReceipt } from './index.mjs';
+import { runEngine, sampleSpatialEngineRequest, sampleOperationsCrewRequest, verifyEngineReceipt,
+  sampleSiteRehearsal, runSiteRehearsal, verifySiteRehearsal, spatialEngineHash, SPATIAL_ENGINE_LIMITS } from './index.mjs';
+
+// Compact site bundles contain one request, one bounded report and the JSON wrapper.
+const siteBundleBytes = SPATIAL_ENGINE_LIMITS.requestBytes + SPATIAL_ENGINE_LIMITS.responseBytes + 1024;
 
 async function readJSON(path, limit) {
   if (!path) throw Error('A file path is required.');
@@ -15,9 +19,9 @@ async function readJSON(path, limit) {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, count)));
   } finally { await handle.close(); }
 }
-async function save(path, value) {
+async function save(path, value, indent = 2) {
   if (!path) throw Error('An output file path is required.');
-  await writeFile(path, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  await writeFile(path, JSON.stringify(value, null, indent) + '\n', { flag: 'wx', mode: 0o600 });
 }
 try {
   const [command, input, output] = process.argv.slice(2);
@@ -27,6 +31,22 @@ try {
   } else if (command === 'sample-operations') {
     await save(input, sampleOperationsCrewRequest());
     console.log('Wrote an authored Operations Crew request.');
+  } else if (command === 'sample-site') {
+    await save(input, sampleSiteRehearsal());
+    console.log('Wrote an authored site rehearsal.');
+  } else if (command === 'rehearse') {
+    const scenario = await readJSON(input, SPATIAL_ENGINE_LIMITS.requestBytes);
+    const report = runSiteRehearsal(scenario);
+    verifySiteRehearsal(report, scenario);
+    await save(output, { input: scenario, report }, 0);
+    console.log(JSON.stringify({ decision: report.decision, reportSha256: report.reportSha256, simulationOnly: true }));
+  } else if (command === 'verify-site') {
+    const bundle = await readJSON(input, siteBundleBytes);
+    if (!bundle?.input || !bundle.report || Object.keys(bundle).length !== 2)
+      throw Error('Expected a site rehearsal bundle containing input and report.');
+    if (output && spatialEngineHash(await readJSON(output, SPATIAL_ENGINE_LIMITS.requestBytes)) !== spatialEngineHash(bundle.input))
+      throw Error('The bundled scenario differs from the supplied input.');
+    console.log(JSON.stringify(verifySiteRehearsal(bundle.report, bundle.input)));
   } else if (command === 'run') {
     const request = await readJSON(input, 1024 * 1024), receipt = runEngine(request);
     verifyEngineReceipt(receipt, { request }); await save(output, receipt);
@@ -43,6 +63,6 @@ try {
     await save(resolve(directory, 'engine-receipt.json'), receipt);
     console.log(`Exported ${receipt.artifacts.length} verified files.`);
   } else {
-    throw Error('Usage: node cli.mjs sample|sample-operations REQUEST.json | run REQUEST.json RESULT.json | verify RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
+    throw Error('Usage: node cli.mjs sample|sample-operations|sample-site REQUEST.json | run|rehearse REQUEST.json RESULT.json | verify|verify-site RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }

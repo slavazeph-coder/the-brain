@@ -1,0 +1,74 @@
+*{box-sizing:border-box}
+.site{margin:0;background:#06060a;color:#edf3fb;font:14px/1.5 var(--b-sans);--line:#243140;--muted:#adbdce;--mint:#85f3dc;--warn:#ffb37f;color-scheme:dark}
+.site [hidden]{display:none!important}
+.site header,.site main{width:min(100% - 56px,1460px);margin:auto}
+.site header,.site header a,.site nav,.site .row,.site .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.site header,.site .row{justify-content:space-between}
+.site header{padding:18px 0;border-bottom:1px solid var(--line)}
+.site a{color:var(--mint);font-weight:550;text-decoration:none}
+.site header a{color:#f8fafc;font-size:18px}
+.site nav{gap:22px}.site nav a{font-size:13px;color:var(--muted)}
+.site a:hover{text-decoration:underline}.skip{position:fixed;top:-200px}.skip:focus{top:0;background:#111821;z-index:4;padding:12px}
+.site h1,.site h2,.site p,.site dl,.site dd{margin:0}
+.site h1{font-size:clamp(36px,4vw,54px);line-height:1;margin-top:9px}
+.site h2{font-size:17px;font-weight:580;letter-spacing:-.02em;overflow-wrap:anywhere}
+.site small,.site .mono,.site .status,.site textarea,.site .stats dd{font-family:var(--b-mono)}
+.site small{font-size:11px;letter-spacing:.115em;text-transform:uppercase;color:var(--mint);font-weight:600}
+.site p,.site .hint,.site .mono,.site dt{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.site p{margin:10px 0}.site .fine,.site .hint,.site .mono,.site dt{font-size:12px}
+.site .intro{margin:26px 0 12px}.site #notice{margin:0 0 19px}
+.site #notice[data-state=error],.site .status[data-warn=true],.site #viewer-error{color:var(--warn)}
+.site button,.site .file,.site select,.site input[type=number],.site textarea{background:#162231;color:#e1ebf5;font:550 13px/1.35 var(--b-sans);border:1px solid #344357;padding:10px 14px;min-height:40px;border-radius:9px;max-width:100%}
+.site button,.site .file,.site summary,.site select{cursor:pointer}
+.site .tools{gap:7px}.site button:hover:not(:disabled),.site .file:hover{border-color:var(--mint)}
+.site button:disabled{opacity:.46;cursor:default}
+.site button.primary{background:var(--mint);color:#041d20;border-color:var(--mint)}.site button.primary:hover{background:#baffed}
+.site button[aria-pressed=true]{border-color:#42857e;color:var(--mint);background:#123839}
+.site .file{display:inline-flex;align-items:center;position:relative;overflow:hidden}
+.site .file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.site .file:focus-within{outline:2px solid var(--mint)}
+.site select,.site input,.site textarea,.site .wide{width:100%}
+.site select,.site textarea,.site input[type=number]{background:#0c141f;margin-top:11px}
+.site .layout,.site .evidence{display:grid;gap:16px;align-items:start}
+.site .layout{grid-template-columns:minmax(0,1fr) minmax(325px,29%);grid-template-areas:'view side' 'diagram side'}
+.site .evidence{margin:16px 0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.site .panel{background:#0f1721;border:1px solid var(--line);border-radius:16px;min-width:0;overflow:hidden}
+.site .stage{grid-area:view}.site .strip{padding:13px 18px}.site .viewport{height:clamp(360px,48vh,630px);background:#091522;position:relative}
+.site #viewer,.site canvas{width:100%;height:100%;display:block}.site canvas{touch-action:none}
+.site .overlay{position:absolute;left:14px;top:14px}.site #pause{left:auto;right:14px}
+.site .overlay button,.site button.overlay{background-color:#0d1928de}
+.site #pad{top:auto;bottom:14px;left:50%;transform:translateX(-50%);flex-wrap:nowrap}
+.site #pad button{font-size:19px}.site #viewer-error{position:absolute;top:40%;padding:0 24px}
+.site .inspector{grid-area:side}.site .inspector section,.site .pad{padding:21px}
+.site .inspector section+section{border-top:1px solid var(--line)}
+.site .inspector>.fine{padding:0 21px 16px;margin-top:0}
+.site .status{font-size:12px;color:var(--mint)}.site .readout{margin:13px 0 0;color:#e2eff6}
+.site .stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;gap:6px}
+.site .stats dd{color:#f0f7fe;margin-top:4px;font-size:clamp(14px,1.3vw,21px);letter-spacing:-.055em}
+.site .stats #after{color:var(--mint)}
+.site details{margin-top:15px}.site summary{font-size:13px;color:#d3e2ef;font-weight:550}
+.site .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;margin:12px 0}
+.site .fields input{margin-top:4px}
+.site .drawing{grid-area:diagram}.site #diagram{background:radial-gradient(#213044 1px,transparent 1px) 0 0/17px 17px;overflow:auto;margin-top:15px;border-radius:8px;max-height:440px}
+.site #diagram svg{display:block;max-width:760px;min-width:480px;margin:auto}.site [data-tag]:hover circle{stroke:white;stroke-width:3}
+.site .evidence h2{margin:8px 0 14px}.site .evidence p{margin:12px 0}.site .evidence pre{font-size:12px;overflow:auto}
+.site #timeline{display:flex;gap:1px;height:22px;margin:16px 0 8px}
+.site #timeline span{flex:1;background:var(--mint)}.site #timeline .gap{background:#fa9769}.site #timeline .partial{background:#a490ee}
+.site input[type=range]{accent-color:var(--mint);margin:0}
+.site .editor textarea{font:13px/1.55 var(--b-mono);margin:0 0 10px}
+.site #digest{margin:20px 0 44px}
+@media(max-width:970px){
+  .site .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:'view' 'side' 'diagram'}
+  .site .inspector{display:grid;grid-template-columns:1fr 1fr}.site .inspector>.fine{grid-column:1/-1}
+  .site .inspector section+section{border:0}.site .evidence{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+  .site main,.site header{width:calc(100% - 24px)}.site header{gap:14px;padding:13px 0}.site nav{gap:13px}
+  .site header a,.site nav a{font-size:13px}.site nav a:last-child{display:none}.site .intro{margin:20px 0 10px}
+  .site .inspector{display:block}.site .inspector section+section{border-top:1px solid var(--line)}
+  .site .strip,.site .inspector section,.site .pad{padding:14px}.site .inspector>.fine{padding:0 14px 12px}
+  .site .viewport{height:clamp(280px,85vw,370px)}
+  .site button,.site .file{padding:10px 11px;font-size:12px}.site .stats dd{font-size:18px}
+  .site .tools{gap:5px}.site .hint{display:none}.site .layout,.site .evidence{gap:12px}
+  .site #diagram svg{min-width:460px}
+}

@@ -2,6 +2,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { sampleSiteRehearsal, verifySiteRehearsal } from '../public/world/site-rehearsal.mjs';
 
 const transport = new StdioClientTransport({ command: 'node', args: ['index.mjs'] });
 const client = new Client({ name: 'brainsnn-smoke', version: '0.0.1' });
@@ -15,6 +17,7 @@ const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decod
 expected.push('brain_operations_crew_example','brain_operations_crew','brain_operations_crew_verify');
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 expected.push('brain_embodied_review', 'brain_robot_review');
+expected.push('brain_site_rehearsal');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -67,6 +70,31 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
   metrics: { meanPearson: null, latencyMs: 100 }, benchmarkValid: true, dataLeakageDetected: false,
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
+
+const rehearse = args => client.callTool({name:'brain_site_rehearsal', arguments:args});
+const siteTool = tools.find(t => t.name === 'brain_site_rehearsal');
+assert.equal(siteTool.annotations.readOnlyHint, true);
+assert.equal(siteTool.annotations.openWorldHint, false);
+const sample = JSON.parse((await rehearse({})).content[0].text);
+assert.deepEqual(sample.input, sampleSiteRehearsal());
+assert.equal(verifySiteRehearsal(sample.report, sample.input).valid, true);
+assert.equal(sample.report.decision, 'baseline');
+const scenario = structuredClone(sample.input);
+scenario.additions.push({id:'temporary',kind:'obstacle',x:6,z:7.5,w:1,d:2,h:1});
+const changed = JSON.parse((await rehearse({requestJson:JSON.stringify(scenario)})).content[0].text);
+assert.deepEqual(changed.input, scenario);
+assert.equal(verifySiteRehearsal(changed.report, scenario).valid, true);
+assert.equal(changed.report.decision, 'reroute');
+assert.ok(changed.report.deltaM > 0);
+assert.equal(changed.report.simulationOnly, true);
+assert.equal(changed.report.hardwareCommands, false);
+assert.equal(changed.report.paidModelCalls, 0);
+for (const args of [{requestJson:''}, {requestJson:'{'}, {requestJson:'{}'}, {requestJson:'null'}, {requestJSON:'{}'}])
+  assert.equal((await rehearse(args)).isError, true, 'Invalid arguments must not silently run the sample.');
+const oversized = await rehearse({requestJson:JSON.stringify('界'.repeat(350_000))});
+assert.equal(oversized.isError, true);
+assert.match(oversized.content[0].text, /exceeds 1 MiB/);
+console.log('brain_site_rehearsal → sample, reroute, local replay and UTF-8 limit passed');
 
 const crewRequest=JSON.parse((await client.callTool({name:'brain_operations_crew_example',arguments:{}})).content[0].text);
 const crew=JSON.parse((await client.callTool({name:'brain_operations_crew',arguments:{requestJson:JSON.stringify(crewRequest)}})).content[0].text);

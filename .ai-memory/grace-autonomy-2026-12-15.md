@@ -24,3 +24,8 @@ User direction: finish and merge the outstanding BrainSNN work; Grace handles ro
 - Actual paid activation still requires the production project database, provider keys with model access, recorded settled client allowance and the owner's delegation. Real robot operation still requires an authenticated and qualified local controller, observed readiness and actual field validation.
 
 Operator/API documentation: `docs/world-grace-autonomy.md`, `docs/world-cloud-policy.md`.
+
+
+## First-client activation toolkit
+
+The offline readiness command and planning helper in `brainsnn-r3f-app/scripts/grace-activation.mjs` use the Grace catalog with transport disabled. Supply eligible model IDs in policy order. The service rotates through that list on fallback, so a three-attempt plan with A and B must include A, B, A. All IDs are verified even when the attempt cap is shorter. Decimal rates use the same six-place integer representation with one rounding per attempt as the provider boundary. The tool cannot confirm provider access, issue credit or enable a policy. See `docs/grace-first-client-activation.md` for rehearsal and reconciliation.

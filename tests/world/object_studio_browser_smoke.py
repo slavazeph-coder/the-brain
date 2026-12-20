@@ -87,7 +87,13 @@ def verify(browser, origin):
     page.goto(origin + '/world/index.html?nosw=1#showcase-scan')
     expect(page.locator('#showcase-scan')).to_have_attribute('aria-selected', 'true')
     page.locator('#showcase-panel [data-showcase-target="/world/objects.html"]').click()
+    # createWorkbench calls adopt() on iframe load, after the editor bundle
+    # and resources finish. Navigation has a separate deadline from the
+    # 5 s DOM assertions below. A missing load or wrong tool must still fail.
+    expect(page.locator('#studio-workbench')).to_have_attribute('data-state', 'ready', timeout=30000)
+    expect(page.locator('#studio-workbench-loading')).to_be_hidden()
     studio = page.frame_locator('#studio-workbench-frame')
+    expect(studio.locator('html')).to_have_attribute('data-embedded', 'studio')
     expect(studio.locator('nav[data-studio-hidden="site-header"]')).to_have_count(1)
     expect(studio.locator('nav')).to_be_hidden()
     expect(studio.locator('h1')).to_be_visible()

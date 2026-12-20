@@ -153,6 +153,12 @@ export const LIMITS = Object.freeze({
   events: { limit: 240, windowMs: 60_000 },
   // Stores an address the caller chooses. A person signs up once or twice.
   waitlist: { limit: 5, windowMs: 60 * 60_000 },
+  // The MCP connector. Claude and ChatGPT call it from their own servers, so
+  // one "IP" here is a whole platform's worth of users, not one person; the
+  // answers come from a record held in memory and cost almost nothing. The
+  // limit is a flood floor, set high so a busy hour on one platform does not
+  // lock everyone on it out.
+  mcp: { limit: 600, windowMs: 60_000 },
 });
 
 /**
@@ -178,6 +184,9 @@ export const DEDICATED_ROUTES = Object.freeze({
   '/api/auth/magic-link': 'magicLink',
   '/api/events': 'events',
   '/api/world/waitlist': 'waitlist',
+  // Not under /api, so the floor never sees it; listed so the table still
+  // names every tier and the route that tier governs.
+  '/mcp': 'mcp',
 });
 
 /**
@@ -224,5 +233,7 @@ export const BODY_LIMITS = Object.freeze({
   // fixture or a few hundred temporal observations.
   neural: '512kb',
   events: '16kb',
+  // A JSON-RPC call with a few short arguments.
+  mcp: '32kb',
   general: '256kb',
 });
