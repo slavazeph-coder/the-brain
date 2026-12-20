@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spatialEngineCapabilities, spatialEngineCanonical, SpatialEngineError } from '../../public/world/spatial-engine.mjs';
+import { siteCampaignCapabilities } from '../../public/world/site-campaign.mjs';
 import { operationsCrewCapabilities } from '../../public/world/operations-crew.mjs';
 import { ProjectError, digest, newId, json } from './worldProjectStore.js';
 
@@ -96,7 +97,7 @@ export function createWorldEngineService({ projects = null, env = process.env, n
       const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) || '/' : url.pathname;
       if (url.search) fail(400, 'unsupported-query', 'The engine does not accept query parameters.');
       if (req.method === 'GET' && path === '/capabilities') return send(200, {
-        ...spatialEngineCapabilities(), operations_crew: operationsCrewCapabilities(), source_revision: sourceRevision,
+        ...spatialEngineCapabilities(), operations_crew: operationsCrewCapabilities(), site_campaign: siteCampaignCapabilities(), source_revision: sourceRevision,
         hosted: { execution: 'bounded-synchronous', credentials: 'named-project-key', durable_receipts: true,
           project_storage_configured: env.WORLD_PROJECTS_ENABLED !== '0' && !!(env.WORLD_PROJECT_DATABASE_URL || env.DATABASE_URL),
           limits: ENGINE_HTTP_LIMITS, paid_model_calls: false, hardware_commands: false },

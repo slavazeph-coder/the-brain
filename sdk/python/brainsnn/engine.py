@@ -25,6 +25,8 @@ _TOKEN = re.compile(r"[A-Za-z0-9:_-]{16,128}\Z")
 _ENGINE_CONTRACTS = {
     "brainsnn.spatial-engine.request.v1": (
         "brainsnn.spatial-engine.receipt.v1", "brainsnn-spatial-engine", "1.0.0"),
+    "brainsnn.site-campaign.request.v1": (
+        "brainsnn.site-campaign.receipt.v1", "brainsnn-site-campaign", "1.0.0"),
     "brainsnn.operations-crew.request.v1": (
         "brainsnn.operations-crew.receipt.v1", "brainsnn-operations-crew", "1.0.0"),
 }
@@ -226,7 +228,7 @@ class Engine:
         schema = request.get("schema")
         contract = _ENGINE_CONTRACTS.get(schema) if isinstance(schema, str) else None
         if contract is None:
-            raise ValueError("Use a supported spatial-engine or operations-crew request schema")
+            raise ValueError("Use a supported spatial-engine, site-campaign or operations-crew request schema")
         token = idempotency_key if idempotency_key is not None else "engine_" + secrets.token_hex(24)
         if not isinstance(token, str) or not _TOKEN.fullmatch(token):
             raise ValueError("Use a 16–128 character safe Idempotency-Key")

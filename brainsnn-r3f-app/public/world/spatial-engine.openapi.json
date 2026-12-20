@@ -3,7 +3,7 @@
   "info": {
     "title": "BrainSNN Project Engine API",
     "version": "1.0.0",
-    "description": "Private project-bound, bounded synchronous execution of the BrainSNN spatial engine or operations crew. Spatial requests compose World/reconstruction-map, route planning and portable exports; operations requests run thirty deterministic specialist checks over paired operational simulations and an entered selection policy. Request schemas select separate strict contracts. Successful runs are durably retained through the tenant idempotency ledger and add processing_jobs_started once; replay does not count another run. These CPU operations make no paid model calls and do not grant a prepaid allowance, collect payment, execute vendor models or issue external actions/hardware commands. Project/source administration and paid Grace delegation retain their existing APIs and entitlements."
+    "description": "Private project-bound, bounded synchronous execution of the BrainSNN spatial engine, operations crew or site campaign. Spatial requests compose World/reconstruction-map, route planning and portable exports; operations requests run thirty deterministic specialist checks over paired operational simulations and an entered selection policy. Site campaigns compare dispatch policies under the same simulated obstruction and handling events. Request schemas select separate strict contracts. Successful runs are durably retained through the tenant idempotency ledger and add processing_jobs_started once; replay does not count another run. These CPU operations make no paid model calls and do not grant a prepaid allowance, collect payment, execute vendor models or issue external actions/hardware commands. Project/source administration and paid Grace delegation retain their existing APIs and entitlements."
   },
   "servers": [
     {
@@ -23,7 +23,7 @@
   "tags": [
     {
       "name": "Spatial engine",
-      "description": "Synchronous spatial and operations requests with durable receipts; no asynchronous job polling or cancellation endpoint."
+      "description": "Synchronous spatial, operations and dispatch requests with durable receipts. No asynchronous job polling or cancellation endpoint."
     }
   ],
   "x-http-limits": {
@@ -39,7 +39,7 @@
         "tags": [
           "Spatial engine"
         ],
-        "summary": "Discover spatial, operations crew and native local capabilities",
+        "summary": "Discover spatial, operations crew, site campaign and native local capabilities",
         "security": [],
         "parameters": [],
         "description": "Public configuration-only catalog. Sends no credential, reads no tenant/project, and does not initialize a paid model call. project_storage_configured indicates configuration presence; it does not prove database health, model access or physical accuracy. Query parameters are rejected.",
@@ -110,7 +110,7 @@
         "tags": [
           "Spatial engine"
         ],
-        "summary": "Execute and retain one source-bound spatial operation",
+        "summary": "Execute and retain one source-bound engine operation",
         "security": [
           {
             "ProjectApiKey": []
@@ -121,7 +121,7 @@
           "processing:write"
         ],
         "x-max-request-utf8-bytes": 1048576,
-        "description": "Execute synchronously in a bounded worker. Supply exactly project_id, expected_version, source_ids and request. The acquisition digest must match a retained source in the project. Inline source bytes are rechecked; external-capture derivation and physical accuracy remain unverified. The result and one processing_jobs_started usage event commit atomically. A same-key/body replay returns the original 201 result with replayed:true and no additional engine usage. No query parameters, compressed body, async job resource or paid-model entitlement. request.schema selects reconstruct-plan-export or compare-and-review. The result schema and engine identity match the submitted request family; both use kind:spatial-engine-run.",
+        "description": "Execute synchronously in a bounded worker. Supply exactly project_id, expected_version, source_ids and request. The acquisition digest must match a retained source in the project. Inline source bytes are rechecked; external-capture derivation and physical accuracy remain unverified. The result and one processing_jobs_started usage event commit atomically. A same-key/body replay returns the original 201 result with replayed:true and no additional engine usage. No query parameters, compressed body, async job resource or paid-model entitlement. request.schema selects reconstruct-plan-export, compare-and-review or compare-dispatch. The result schema and engine identity match the submitted request family. All three use kind:spatial-engine-run.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1168,13 +1168,17 @@
               },
               {
                 "$ref": "#/components/schemas/OperationsCrewRequest"
+              },
+              {
+                "$ref": "#/components/schemas/SiteCampaignRequest"
               }
             ],
             "discriminator": {
               "propertyName": "schema",
               "mapping": {
                 "brainsnn.spatial-engine.request.v1": "#/components/schemas/EngineRequest",
-                "brainsnn.operations-crew.request.v1": "#/components/schemas/OperationsCrewRequest"
+                "brainsnn.operations-crew.request.v1": "#/components/schemas/OperationsCrewRequest",
+                "brainsnn.site-campaign.request.v1": "#/components/schemas/SiteCampaignRequest"
               }
             }
           }
@@ -1736,13 +1740,17 @@
               },
               {
                 "$ref": "#/components/schemas/OperationsCrewReceipt"
+              },
+              {
+                "$ref": "#/components/schemas/SiteCampaignReceipt"
               }
             ],
             "discriminator": {
               "propertyName": "schema",
               "mapping": {
                 "brainsnn.spatial-engine.receipt.v1": "#/components/schemas/Receipt",
-                "brainsnn.operations-crew.receipt.v1": "#/components/schemas/OperationsCrewReceipt"
+                "brainsnn.operations-crew.receipt.v1": "#/components/schemas/OperationsCrewReceipt",
+                "brainsnn.site-campaign.receipt.v1": "#/components/schemas/SiteCampaignReceipt"
               }
             }
           }
@@ -1792,7 +1800,8 @@
           "qualification",
           "source_revision",
           "hosted",
-          "operations_crew"
+          "operations_crew",
+          "site_campaign"
         ],
         "properties": {
           "schema": {
@@ -1995,6 +2004,9 @@
           },
           "operations_crew": {
             "$ref": "#/components/schemas/OperationsCrewCapabilities"
+          },
+          "site_campaign": {
+            "$ref": "#/components/schemas/SiteCampaignCapabilities"
           }
         }
       },
@@ -7867,6 +7879,771 @@
           "modelCalls",
           "externalActions",
           "qualifications"
+        ]
+      },
+      "SiteCampaignEngineIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "const": "brainsnn-site-campaign"
+          },
+          "version": {
+            "type": "string",
+            "const": "1.0.0"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "SiteCampaignCapabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.site-campaign.capabilities.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/SiteCampaignEngineIdentity"
+          },
+          "request": {
+            "type": "string",
+            "const": "brainsnn.site-campaign.request.v1"
+          },
+          "receipt": {
+            "type": "string",
+            "const": "brainsnn.site-campaign.receipt.v1"
+          },
+          "operation": {
+            "type": "string",
+            "const": "compare-dispatch"
+          },
+          "maxShifts": {
+            "type": "integer",
+            "const": 256
+          },
+          "maxTrials": {
+            "type": "integer",
+            "const": 8192
+          },
+          "simulationOnly": {
+            "type": "boolean",
+            "const": true
+          },
+          "hardwareCommands": {
+            "type": "boolean",
+            "const": false
+          },
+          "paidModelCalls": {
+            "type": "integer",
+            "const": 0
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "request",
+          "receipt",
+          "operation",
+          "maxShifts",
+          "maxTrials",
+          "simulationOnly",
+          "hardwareCommands",
+          "paidModelCalls"
+        ]
+      },
+      "SiteCampaignRobot": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Robot"
+          },
+          {
+            "type": "object",
+            "required": [
+              "margin"
+            ]
+          }
+        ],
+        "description": "Supply an explicit margin in metres. Policies may increase this margin and reduce speed."
+      },
+      "SiteCampaignObstacle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "z": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          },
+          "d": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 80
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "obstacle",
+              "unknown",
+              "no-go"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "z",
+          "w",
+          "d"
+        ],
+        "description": "Stable IDs must be unique across the original floor and additions. Footprints must fit the floor extent."
+      },
+      "SiteCampaignInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "site": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "schema": {
+                "type": "string",
+                "const": "brainsnn.site-rehearsal.v1"
+              },
+              "world": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WorldMap"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "objects": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/SiteCampaignObstacle"
+                        },
+                        "minItems": 0,
+                        "maxItems": 128
+                      }
+                    }
+                  }
+                ]
+              },
+              "robot": {
+                "$ref": "#/components/schemas/SiteCampaignRobot"
+              },
+              "goal": {
+                "$ref": "#/components/schemas/Goal"
+              },
+              "additions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SiteCampaignObstacle"
+                },
+                "minItems": 0,
+                "maxItems": 16
+              }
+            },
+            "required": [
+              "schema",
+              "world",
+              "robot",
+              "goal",
+              "additions"
+            ],
+            "description": "Route-only rehearsal. The floor can hold at most 128 objects including the temporary additions."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SiteCampaignSettings"
+          }
+        },
+        "required": [
+          "site",
+          "settings"
+        ]
+      },
+      "SiteCampaignSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "trips": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "shifts": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256
+          },
+          "targetMinutes": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1440
+          },
+          "turnSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "handlingSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "obstructionPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "clearanceSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "seed",
+          "trips",
+          "shifts",
+          "targetMinutes",
+          "turnSeconds",
+          "handlingSeconds",
+          "obstructionPercent",
+          "clearanceSeconds"
+        ]
+      },
+      "SiteCampaignRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.site-campaign.request.v1"
+          },
+          "operation": {
+            "type": "string",
+            "const": "compare-dispatch"
+          },
+          "input": {
+            "$ref": "#/components/schemas/SiteCampaignInput"
+          },
+          "acquisition": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "input-json"
+                  },
+                  "sha256": {
+                    "$ref": "#/components/schemas/Sha256"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "sha256"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ],
+            "description": "Retain the exact UTF-8 bytes of spatialEngineCanonical(request.input) without an added newline. Send the digest of those bytes."
+          }
+        },
+        "required": [
+          "schema",
+          "operation",
+          "input",
+          "acquisition"
+        ],
+        "description": "Compare dispatch strategies across identical simulated shifts. Requires no paid model calls or external dispatch.",
+        "x-max-utf8-bytes": 1048576,
+        "x-max-json-depth": 24,
+        "x-max-json-values": 200000
+      },
+      "SiteCampaignRoute": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "type": "number",
+            "minimum": 0
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6002
+          },
+          "routeSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "distanceM",
+          "turns",
+          "routeSha256"
+        ]
+      },
+      "SiteCampaignPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "detour",
+              "wait"
+            ]
+          },
+          "marginM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "speedMps": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 3
+          },
+          "blockedShifts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256
+          },
+          "lateShifts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256
+          },
+          "successfulShifts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256
+          },
+          "meanSeconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p95Seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meetsTarget": {
+            "type": "boolean"
+          },
+          "clearanceRequired": {
+            "type": "boolean"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteCampaignRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteCampaignRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "strategy",
+          "marginM",
+          "speedMps",
+          "blockedShifts",
+          "lateShifts",
+          "successfulShifts",
+          "meanSeconds",
+          "p95Seconds",
+          "meetsTarget",
+          "clearanceRequired",
+          "base",
+          "current"
+        ],
+        "description": "A route is null when blocked. Shift times exclude blocked shifts and are null when every shift is blocked.",
+        "if": {
+          "properties": {
+            "strategy": {
+              "type": "string",
+              "const": "wait"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "clearanceRequired": {
+              "type": "boolean",
+              "const": true
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "clearanceRequired": {
+              "type": "boolean",
+              "const": false
+            }
+          }
+        }
+      },
+      "SiteCampaignArtifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "dispatch.csv"
+          },
+          "mediaType": {
+            "type": "string",
+            "const": "text/csv"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4194304
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4194304
+          }
+        },
+        "required": [
+          "name",
+          "mediaType",
+          "content",
+          "sha256",
+          "bytes"
+        ],
+        "description": "The byte count and SHA-256 bind the exact UTF-8 CSV content."
+      },
+      "SiteCampaignReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.site-campaign.receipt.v1"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/SiteCampaignEngineIdentity"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "conditional",
+              "no_fit",
+              "review_required"
+            ]
+          },
+          "requestSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "inputSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "siteSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "worldSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "robot": {
+            "$ref": "#/components/schemas/SiteCampaignRobot"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SiteCampaignSettings"
+          },
+          "policyCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "trialCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8192
+          },
+          "shiftsPerPolicy": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteCampaignPolicy"
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteCampaignPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteCampaignArtifact"
+            },
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "simulationOnly": {
+            "type": "boolean",
+            "const": true
+          },
+          "hardwareCommands": {
+            "type": "boolean",
+            "const": false
+          },
+          "paidModelCalls": {
+            "type": "integer",
+            "const": 0
+          },
+          "physicalValidated": {
+            "type": "boolean",
+            "const": false
+          },
+          "receiptSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^campaign_[a-f0-9]{32}$",
+            "maxLength": 41
+          }
+        },
+        "required": [
+          "schema",
+          "engine",
+          "status",
+          "requestSha256",
+          "inputSha256",
+          "siteSha256",
+          "worldSha256",
+          "robot",
+          "settings",
+          "policyCount",
+          "trialCount",
+          "shiftsPerPolicy",
+          "rows",
+          "winner",
+          "reason",
+          "assumptions",
+          "artifacts",
+          "simulationOnly",
+          "hardwareCommands",
+          "paidModelCalls",
+          "physicalValidated",
+          "receiptSha256",
+          "receiptId"
+        ],
+        "description": "Ranked simulated policies. The winner is null when review is required or no candidate fits. A conditional plan depends on independent clearance confirmation.",
+        "x-max-utf8-bytes": 4194304,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "review_required"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "rows": {
+                  "maxItems": 0
+                },
+                "policyCount": {
+                  "type": "integer",
+                  "const": 0
+                },
+                "trialCount": {
+                  "type": "integer",
+                  "const": 0
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "rows": {
+                  "minItems": 1
+                },
+                "policyCount": {
+                  "minimum": 1
+                },
+                "trialCount": {
+                  "minimum": 8
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "review_required",
+                    "no_fit"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "winner": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "winner": {
+                  "type": "object",
+                  "properties": {
+                    "meetsTarget": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "blockedShifts": {
+                      "type": "integer",
+                      "const": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "conditional"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "winner": {
+                  "properties": {
+                    "clearanceRequired": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "winner": {
+                  "properties": {
+                    "clearanceRequired": {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          }
         ]
       }
     }

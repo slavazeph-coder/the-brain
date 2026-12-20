@@ -10,6 +10,7 @@ import { ProjectError } from '../../brainsnn-r3f-app/src/server/worldProjectStor
 import { createWorldEngineService, executeSpatialEngine } from '../../brainsnn-r3f-app/src/server/worldEngineService.js';
 import { sampleSpatialEngineRequest, spatialEngineCanonical } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
 import { sampleOperationsCrewRequest, verifyOperationsCrewReceipt } from '../../brainsnn-r3f-app/public/world/operations-crew.mjs';
+import { prepareSiteCampaignProject, sampleSiteCampaign, siteCampaignCapabilities, verifySiteCampaign } from '../../brainsnn-r3f-app/public/world/site-campaign.mjs';
 import { createProjectsClient } from '../../brainsnn-r3f-app/public/world/projects-client.mjs';
 import { createProjectTestPool } from './helpers/project-test-pool.mjs';
 
@@ -52,6 +53,7 @@ test('public engine discovery never authenticates or initializes project storage
   const res = { setHeader() {}, removeListener() {}, end: text => { body = JSON.parse(text); status = res.statusCode; } };
   await service.handle({ url: '/capabilities', method: 'GET', removeListener() {} }, res);
   assert.equal(status, 200); assert.equal(body.hosted.project_storage_configured, false);
+  assert.deepEqual(body.site_campaign, siteCampaignCapabilities());
   assert.equal(body.hosted.paid_model_calls, false); assert.equal(body.hosted.hardware_commands, false);
   await service.handle({ url: '/capabilities?paid=true', method: 'GET', removeListener() {} }, res);
   assert.equal(status, 400); assert.equal(body.error.code, 'unsupported-query');
@@ -89,6 +91,68 @@ test('the hosted engine runs the real operations crew and replays one source-bou
     assert.deepEqual(replay.data.run, first.data.run);
     assert.deepEqual((await f.call('/engine/runs/' + first.data.run.id)).data.run, first.data.run);
     assert.equal(f.calls(), 1);
+    assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 1);
+  } finally { await f.close(); }
+});
+
+test('retained dispatch inputs run once across concurrent retries and replay through a read-only project key', async () => {
+  const f = await fixture(); try {
+    const request = sampleSiteCampaign(), { body, source, project } = await f.input(request);
+    const key = randomUUID();
+    const attempts = await Promise.all([f.call('/engine/runs', { body, key }), f.call('/engine/runs', { body, key })]);
+    const [first, replay] = attempts.sort((a,b) => Number(a.data.replayed) - Number(b.data.replayed));
+    assert.equal(first.status, 201, JSON.stringify(first.data));
+    assert.equal(replay.status, 201);
+    assert.equal(first.data.replayed, false);
+    assert.equal(replay.data.replayed, true);
+    assert.equal(replay.headers.get('idempotency-replayed'), 'true');
+    const { run } = first.data;
+    assert.deepEqual(replay.data.run, run);
+    assert.equal(run.sources[0].id, source.id);
+    assert.equal(run.sources[0].sha256, run.result.inputSha256);
+    assert.equal(run.project_version, project.version);
+    assert.equal(run.result.schema, 'brainsnn.site-campaign.receipt.v1');
+    assert.equal(run.result.policyCount, 32);
+    assert.equal(run.result.trialCount, 4096);
+    assert.equal(run.result.status, 'ready');
+    assert.equal(run.result.paidModelCalls, 0);
+    assert.equal(run.result.hardwareCommands, false);
+    const retained = await f.call('/engine/runs/' + run.id, { token: f.reader.token });
+    assert.equal(retained.status, 200);
+    assert.deepEqual(retained.data.run, run);
+    assert.equal(verifySiteCampaign(retained.data.run.result, { request }).recomputed, true);
+    const changed = structuredClone(body);
+    changed.request.input.settings.trips++;
+    assert.equal((await f.call('/engine/runs', { body: changed, key })).data.error.code, 'idempotency-conflict');
+    assert.equal(f.calls(), 1);
+    assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 1);
+  } finally { await f.close(); }
+});
+
+test('campaign source mismatch and worker rejection leave the retry key and compute allowance available', async () => {
+  const f = await fixture(); try {
+    const { body } = await f.input(sampleSiteCampaign());
+    const key = randomUUID();
+    assert.equal((await f.call('/engine/runs', { token: f.reader.token, body, key })).status, 403);
+    const changed = structuredClone(body);
+    changed.request.acquisition.source.sha256 = '0'.repeat(64);
+    const stale = await f.call('/engine/runs', { body: changed, key });
+    assert.equal(stale.status, 422);
+    assert.equal(stale.data.error.code, 'engine-source-mismatch');
+    assert.equal(f.calls(), 0, 'the project source must match before starting any worker');
+    // With the original retained digest but changed settings, the worker
+    // must independently reject the body before a receipt or charge commits.
+    const altered = structuredClone(body);
+    altered.request.input.settings.seed++;
+    const invalid = await f.call('/engine/runs', { body: altered, key });
+    assert.equal(invalid.status, 422);
+    assert.equal(invalid.data.error.code, 'engine-invalid-input');
+    assert.equal(f.calls(), 1);
+    assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 0);
+    const valid = await f.call('/engine/runs', { body, key });
+    assert.equal(valid.status, 201, JSON.stringify(valid.data));
+    assert.equal(valid.data.replayed, false);
+    assert.equal(f.calls(), 2);
     assert.equal((await f.call('/usage')).data.billing.processing_jobs_started, 1);
   } finally { await f.close(); }
 });
@@ -219,4 +283,33 @@ test('actual worker deadlines and cancellation terminate bounded compute', async
   await assert.rejects(executeSpatialEngine(sampleSpatialEngineRequest(), { workerPath, timeoutMs: 1 }), { code: 'engine-compute-timeout' });
   const controller = new AbortController(); controller.abort();
   await assert.rejects(executeSpatialEngine(sampleSpatialEngineRequest(), { workerPath, signal: controller.signal }), { code: 'engine-cancelled' });
+});
+
+test('the campaign client recovers lost source and job responses using one pair of request keys', async () => {
+  const f=await fixture();
+  try {
+    const client=createProjectsClient({baseUrl:f.base,apiKey:f.admin.token});
+    const project=(await f.call('/projects',{body:{title:'Plant test',description:'Local authored fixture'}})).data.project;
+    const lost=new Set(['addSource','runEngine']);
+    const flaky={getProject:client.getProject,prepareMutation(method,args){
+      const mutation=client.prepareMutation(method,args);
+      return {async run(options){
+        const saved=await mutation.run(options);
+        if(lost.delete(method))throw Error('Lost '+method);
+        return saved;
+      }};
+    }};
+    const request=sampleSiteCampaign(),intent=prepareSiteCampaignProject(flaky,project.id,request);
+    await assert.rejects(intent.run(),/Lost addSource/);
+    await assert.rejects(intent.run(),/Lost runEngine/);
+    const [a,b]=await Promise.all([intent.run(),intent.run()]);
+    assert.equal(a.run.id,b.run.id);
+    assert.match(a.source.name,/^dispatch-.*\.site-campaign\.json$/);
+    assert.equal(a.run.result.trialCount,4096);
+    assert.equal((await client.getProject(project.id)).project.sources.length,1);
+    assert.equal((await f.call('/usage')).data.billing.processing_jobs_started,1);
+    const again=await prepareSiteCampaignProject(client,project.id,request).run();
+    assert.equal(again.source.id,a.source.id);
+    assert.equal((await client.getProject(project.id)).project.sources.length,1);
+  } finally {await f.close();}
 });

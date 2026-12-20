@@ -18,6 +18,7 @@ import { createScanDirector } from '../src/lib/neuralMirror/index.js';
 import { compareEngineInputs, ENGINE_COMPARE_MAX_CHARS } from '../src/lib/engineComparison.js';
 import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
+import { runSiteCampaign, sampleSiteCampaign } from '../public/world/site-campaign.mjs';
 import { runSiteRehearsal, sampleSiteRehearsal } from '../public/world/site-rehearsal.mjs';
 import { SPATIAL_ENGINE_LIMITS } from '../public/world/spatial-engine.mjs';
 import { reviewRobotRecord } from './robot-review.mjs';
@@ -139,6 +140,17 @@ server.tool(
   },
   async (input) => json(evaluatePromotion(input)),
 );
+
+server.registerTool('brain_site_campaign', {
+  title: 'Compare site dispatch policies',
+  description: 'Compare paired dispatch shifts offline. Omit requestJson for a synthetic pallet blockage. No approval, spending, or hardware control.',
+  inputSchema:z.object({requestJson:z.string().min(1).max(SPATIAL_ENGINE_LIMITS.requestBytes).optional()}).strict(),
+  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
+},async({requestJson})=>{
+  if(requestJson!==undefined&&Buffer.byteLength(requestJson)>SPATIAL_ENGINE_LIMITS.requestBytes)throw Error('Campaign exceeds 1 MiB.');
+  const request=requestJson===undefined?sampleSiteCampaign():JSON.parse(requestJson);
+  return {content:[{type:'text',text:JSON.stringify(runSiteCampaign(request))}]};
+});
 
 server.registerTool('brain_site_rehearsal', {
   title: 'Rehearse a site change locally',

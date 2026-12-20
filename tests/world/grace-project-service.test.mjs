@@ -1,3 +1,7 @@
+import { fileURLToPath } from 'node:url';
+import { createWorldEngineService } from '../../brainsnn-r3f-app/src/server/worldEngineService.js';
+import { createSiteCampaign, sampleSiteCampaign } from '../../brainsnn-r3f-app/public/world/site-campaign.mjs';
+import { spatialEngineCanonical } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -26,7 +30,8 @@ async function fixture({generate,automatic=false,models=MODELS,maxConcurrent}={}
   const providers={catalog:()=>models.map((id,index)=>({id,model:id,provider:['gemini','openai','anthropic'][MODELS.indexOf(id)],label:id,configured:true,availability:'unverified'})),
     upperBound:()=>({costMicrousd:100000}),generate:async args=>{calls.push(args);return generate?generate(args,calls.length):response(args);}};
   const grace=createWorldGraceService({projects:automatic?projects:{...projects,subscribeGrace:undefined},providers,env:{},now:()=>clock,...(maxConcurrent?{maxConcurrent}:{})});
-  const server=createServer((req,res)=>req.url.startsWith('/api/world/v1/grace')?grace.handle(req,res):projects.handle(req,res));
+  const engine=createWorldEngineService({projects, workerPath:fileURLToPath(new URL('../../brainsnn-r3f-app/scripts/spatial-engine-node-worker.mjs',import.meta.url))});
+  const server=createServer((req,res)=>req.url.startsWith('/api/world/v1/engine')?engine.handle(req,res):req.url.startsWith('/api/world/v1/grace')?grace.handle(req,res):projects.handle(req,res));
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base=`http://127.0.0.1:${server.address().port}/api/world/v1`;
   const call=async(path,{body,token=admin.token,key=randomUUID(),method=body===undefined?'GET':'POST'}={})=>{
@@ -41,7 +46,7 @@ async function fixture({generate,automatic=false,models=MODELS,maxConcurrent}={}
   const run=(project,options={})=>call(`/grace/projects/${project.id}/runs`,{body:{expected_version:project.version,goal:'Review the proposed change.'},token:editor.token,...options});
   return {pool,projects,grace,tenant,admin,editor,reviewer,reader,providers,calls,call,credit,policy,run,setTime:value=>{clock=value;},close:async()=>{await grace.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end();}};
 }
-async function pending(f,{confirm=true,createChange=true}={}) {
+async function pending(f,{confirm=true,createChange=true,campaign=null,compute=true,wrongRobot=false}={}) {
   let r=await f.call('/projects',{body:{title:'Grace authored test',description:'Software fixture; no real-world result.'},token:f.editor.token});
   assert.equal(r.status,201,JSON.stringify(r.data));let project=r.data.project;
   const mutate=async(path,body,token=f.editor.token)=>{
@@ -51,6 +56,16 @@ async function pending(f,{confirm=true,createChange=true}={}) {
   const source=await mutate('sources',{name:'measured-reference.txt',media_type:'text/plain',content_text:'Authored clearance fixture: 0.9 metres.'});
   const rev={source_ids:[source.id],robot:{model:'Fixture robot',width_m:0.6,margin_m:0.1},task:{kind:'cleaning',goal:'Authored route'}};
   const base=await mutate('revisions',{...rev,label:'Current',kind:'as_is'});
+  if(campaign){
+    const site=campaign.input.site;
+    const retained=await mutate('sources',{name:'dispatch.site-campaign.json',media_type:'application/json',content_text:spatialEngineCanonical(campaign.input)});
+    if(compute){
+      const result=await f.call('/engine/runs',{body:{project_id:project.id,expected_version:project.version,source_ids:[retained.id],request:campaign}});
+      assert.equal(result.status,201,JSON.stringify(result.data).slice(0,250));
+    }
+    rev.source_ids.push(retained.id);
+    if(!wrongRobot)rev.robot={model:site.robot.name,width_m:site.robot.width,margin_m:site.robot.margin};
+  }
   const proposed=await mutate('revisions',{...rev,label:'Proposed',kind:'proposed',parent_revision_id:base.id});
   const evidence=await mutate('evidence',{revision_id:proposed.id,source_id:source.id,kind:'measured',claim:'Authored clearance',value:0.9,unit:'m',locator:{note:'Reference'},uncertainty:0.02,status:'unreviewed'});
   if(confirm)await mutate(`evidence/${evidence.id}/review`,{decision:'confirmed',reason:'Reviewed the fixture source.'},f.reviewer.token);
@@ -266,5 +281,59 @@ test('automatic review drains later bounded batches without another human action
     const second=await f.call(`/projects/${project.id}/changes`,{body:{expected_version:project.version,...change,title:'Second bounded proposal'},token:f.editor.token});assert.equal(second.status,201);project=second.data.project;
     await f.credit();await f.policy(project,{max_changes:1});await secondEntered.promise;await f.grace.close();
     assert.equal(f.calls.length,2);assert.deepEqual((await f.call(`/projects/${project.id}`)).data.project.changes.map(item=>item.status),['approved','approved']);
+  }finally{await f.close();}
+});
+
+test('Grace binds the actual tenant campaign to a paid proposal without sending the map or calling a model twice',async()=>{
+  const f=await fixture();try{
+    const campaign=sampleSiteCampaign();
+    const {project}=await pending(f,{campaign});
+    await f.policy(project);
+    assert.equal((await f.run(project)).status,402);
+    assert.equal(f.calls.length,0);
+    await f.credit();
+    const key=randomUUID();
+    const first=await f.run(project,{key});
+    assert.equal(first.status,200,JSON.stringify(first.data).slice(0,300));
+    assert.equal(first.data.run.status,'complete');
+    const payload=JSON.parse(f.calls[0].input);
+    assert.equal(payload.dispatch_simulations[0].scenarios,4096);
+    assert.equal(payload.dispatch_simulations[0].simulation_only,true);
+    assert.equal(payload.dispatch_simulations[0].physical_verified,false);
+    assert.deepEqual(first.data.run.receipt.dispatch_simulations,payload.dispatch_simulations);
+    assert.ok(!f.calls[0].input.includes('East pump hall'));
+    assert.equal((await f.run(project,{key})).data.replayed,true);
+    assert.equal(f.calls.length,1);
+  }finally{await f.close();}
+});
+
+test('mismatched robot, unsupported target and uploaded campaign without execution escalate before inference',async()=>{
+  const f=await fixture();try{
+    await f.credit();
+    const sample=sampleSiteCampaign();
+    for(const [options,code] of [
+      [{compute:false},'retained-campaign-required'],
+      [{wrongRobot:true},'campaign-robot-mismatch'],
+      [{campaign:createSiteCampaign(sample.input.site,{targetMinutes:1})},'campaign-unresolved']
+    ]){
+      const {project}=await pending(f,{campaign:sample,...options});
+      await f.policy(project);
+      const result=await f.run(project);
+      assert.equal(result.data.run.status,'escalated');
+      assert.ok(result.data.run.receipt.blockers.some(b=>b.code===code));
+    }
+    assert.equal(f.calls.length,0);
+  }finally{await f.close();}
+});
+
+test('delegated Grace automatically checks the hosted campaign for the proposed revision',{timeout:20000},async()=>{
+  const entered=deferred();const f=await fixture({automatic:true,generate:async args=>{entered.resolve();return response(args);}});try{
+    const {project,change}=await pending(f,{createChange:false,campaign:sampleSiteCampaign()});await f.credit();await f.policy(project);
+    const created=await f.call(`/projects/${project.id}/changes`,{body:{expected_version:project.version,...change},token:f.editor.token});assert.equal(created.status,201);
+    await entered.promise;await f.grace.close();
+    const state=(await f.call(`/grace/projects/${project.id}`)).data;
+    assert.equal(state.runs[0].status,'complete');assert.equal(state.runs[0].receipt.human_required,false);assert.equal(f.calls.length,1);
+    assert.equal(state.runs[0].receipt.dispatch_simulations[0].scenarios,4096);
+    assert.equal((await f.call(`/projects/${project.id}`)).data.project.changes[0].status,'approved');
   }finally{await f.close();}
 });

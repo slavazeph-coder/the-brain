@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v119-site-rehearsal';
+const CACHE = 'world-shell-front-door-workbenches-v120-site-campaign';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './field-ar-camera.mjs', './field-ar-marker.mjs', './field-ar-model.mjs', './field-ar-overlay.mjs', './field-ar-pose.mjs', './field-ar-review.mjs', './field-ar-room.mjs', './field-ar-tracker.mjs', './field-ar-ui.mjs', './field-ar.css', './field-ar.html',
   './object-scene.mjs', './object-finishes.mjs', './room-design.mjs', './room-baked.mjs', './room-baked-ui.mjs', './multiview-recovery.mjs', './multiview-recovery-ui.mjs',
@@ -38,7 +38,8 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './spatial-refine.html', './spatial-refine.css', './spatial-refine-ui.mjs', './spatial-refine-core.mjs', './spatial-refine-evidence.mjs', './spatial-refine-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
   './industrial-planning.html', './industrial-planning.css', './industrial-planning-core.mjs', './industrial-planning-evaluator.mjs', './industrial-planning-review.mjs', './industrial-planning-worker.mjs', './industrial-planning-ui.mjs',
-  './site-rehearsal.html', './site-rehearsal.css', './site-rehearsal-ui.mjs', './site-rehearsal.mjs', './site-assets.mjs', './process-network.mjs', './site-sensors.mjs', './vendor/site-rehearsal-3d.js',
+  './site-rehearsal.html', './site-rehearsal.css', './site-rehearsal-ui.mjs', './site-campaign.mjs', './site-lab-ui.mjs', './site-capture-preview.mjs', './site-lab-worker.mjs', './site-video.mjs', './site-stereo.mjs', './site-loads.mjs', './site-capture.mjs', './site-robot-bridge.mjs',
+    './site-rehearsal.mjs', './site-assets.mjs', './process-network.mjs', './site-sensors.mjs', './vendor/site-rehearsal-3d.js',
   './warehouse-ui.mjs', './warehouse-session.mjs', './warehouse-core.mjs', './warehouse-sample.mjs', './warehouse-view.mjs', './warehouse.css', './vendor/warehouse-3d.js',
   './operations-model.mjs', './operations-simulator.mjs', './operations-review.mjs', './operations-tools.mjs', './operations-worker.mjs', './operations-view.mjs', './operations-ui.mjs', './operations.css',
   './dock.css', './dock-setup.css', './dock-ui.mjs', './dock-setup.mjs', './dock-view.mjs', './dock-tracker.mjs',

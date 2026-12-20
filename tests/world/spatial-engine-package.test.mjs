@@ -24,7 +24,7 @@ test('the downloadable engine SDK runs the same code offline and verifies every 
   assert.equal(build.status, 0, build.stderr);
   const files = unzipSync(readFileSync(join(app, 'public/world/BrainSNN-Engine-SDK.zip')));
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  assert.equal(manifest.version, '1.2.0');
+  assert.equal(manifest.version, '1.3.0');
   assert.equal(JSON.parse(new TextDecoder().decode(files['package.json'])).version, manifest.version);
   assert.deepEqual(Object.keys(files).sort(), [...manifest.files.map(file => file.name), 'manifest.json'].sort());
   for (const file of manifest.files) { assert.equal(files[file.name].length, file.bytes); assert.equal(sha(files[file.name]), file.sha256); }
@@ -32,11 +32,17 @@ test('the downloadable engine SDK runs the same code offline and verifies every 
   try {
     for (const [name, bytes] of Object.entries(files)) { assert.match(name, /^[A-Za-z][A-Za-z.-]+$/); writeFileSync(join(directory, name), bytes); }
     const kit = await import(pathToFileURL(join(directory, 'index.mjs')));
+    for(const name of ['createSiteCaptureStream','createSiteStereoSequence','prepareSiteCampaignProject','reconstructSiteCapture','simulateSiteLoad','prepareSiteRobot','compareSiteRobotTelemetry'])assert.equal(typeof kit[name],'function',name);
     const request = sampleSpatialEngineRequest(), expected = runSpatialEngine(request), result = kit.runSpatialEngine(request);
     assert.deepEqual(result, expected, 'packaged and browser/headless source produce identical receipts');
     assert.equal(kit.verifySpatialEngineReceipt(result, { request }).valid, true);
     assert.equal(typeof kit.createProjectsClient, 'function');
     const call = (...args) => spawnSync(process.execPath, ['cli.mjs', ...args], { cwd: directory, encoding: 'utf8', timeout: 15000 });
+    assert.equal(call('sample-campaign','dispatch.json').status,0);
+    assert.equal(call('run','dispatch.json','dispatch-run.json').status,0);
+    assert.equal(call('verify','dispatch-run.json','dispatch.json').status,0);
+    assert.equal(call('export','dispatch-run.json','matrix').status,0);
+    assert.match(readFileSync(join(directory,'matrix/dispatch.csv'),'utf8'),/detour/);
     assert.equal(call('sample', 'request.json').status, 0);
     assert.equal(call('run', 'request.json', 'result.json').status, 0);
     assert.equal(call('verify', 'result.json', 'request.json').status, 0);

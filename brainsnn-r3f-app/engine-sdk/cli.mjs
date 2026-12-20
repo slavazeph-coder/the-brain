@@ -2,7 +2,7 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
 import { runEngine, sampleSpatialEngineRequest, sampleOperationsCrewRequest, verifyEngineReceipt,
-  sampleSiteRehearsal, runSiteRehearsal, verifySiteRehearsal, spatialEngineHash, SPATIAL_ENGINE_LIMITS } from './index.mjs';
+  sampleSiteCampaign, sampleSiteRehearsal, runSiteRehearsal, verifySiteRehearsal, spatialEngineHash, SPATIAL_ENGINE_LIMITS } from './index.mjs';
 
 // Compact site bundles contain one request, one bounded report and the JSON wrapper.
 const siteBundleBytes = SPATIAL_ENGINE_LIMITS.requestBytes + SPATIAL_ENGINE_LIMITS.responseBytes + 1024;
@@ -31,6 +31,9 @@ try {
   } else if (command === 'sample-operations') {
     await save(input, sampleOperationsCrewRequest());
     console.log('Wrote an authored Operations Crew request.');
+  } else if (command === 'sample-campaign') {
+    await save(input, sampleSiteCampaign());
+    console.log('Wrote a dispatch campaign with a temporary pallet.');
   } else if (command === 'sample-site') {
     await save(input, sampleSiteRehearsal());
     console.log('Wrote an authored site rehearsal.');
@@ -63,6 +66,6 @@ try {
     await save(resolve(directory, 'engine-receipt.json'), receipt);
     console.log(`Exported ${receipt.artifacts.length} verified files.`);
   } else {
-    throw Error('Usage: node cli.mjs sample|sample-operations|sample-site REQUEST.json | run|rehearse REQUEST.json RESULT.json | verify|verify-site RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
+    throw Error('Usage: node cli.mjs sample|sample-operations|sample-site|sample-campaign REQUEST.json | run|rehearse REQUEST.json RESULT.json | verify|verify-site RESULT.json [REQUEST.json] | export RESULT.json NEW_DIRECTORY');
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }

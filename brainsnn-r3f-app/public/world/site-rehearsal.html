@@ -17,7 +17,7 @@
   <main id="main">
     <div class="intro row">
       <div><small>Spatial engine &nbsp; / &nbsp; Local simulation</small><h1>Site Rehearsal</h1></div>
-      <div class="tools"><button id="reset">Reset example</button><label class="file">Open JSON<input type="file" id="open" accept=".json,application/json" aria-label="Open JSON"></label><button class="primary" id="save">Save run ↓</button></div>
+      <div class="tools"><a href="#experiments">Simulation lab ↓</a> <button id="reset">Reset example</button><label class="file">Open JSON<input type="file" id="open" accept=".json,application/json" aria-label="Open JSON"></label><button class="primary" id="save">Save run ↓</button></div>
     </div>
     <p id="notice" role="status" aria-live="polite">Preparing the example…</p>
     <div class="layout">
@@ -58,6 +58,115 @@
         <p class="fine">Select a tag to inspect it. Dashed circles lead to another sheet. Moving dots show directed connections, without pressure or flow rates.</p>
       </section>
     </div>
+    <section class="panel pad" id="experiments" aria-labelledby="experiments-title">
+      <div class="row">
+        <div><small>Simulation lab</small><h2 id="experiments-title">Test this site</h2></div>
+        <div class="tools" id="experiments-switch" role="group" aria-label="Choose experiment">
+          <button aria-controls="dispatch" aria-pressed="true">Dispatch</button>
+          <button aria-controls="reconstruct" aria-pressed="false">Depth capture</button>
+          <button aria-controls="payload" aria-pressed="false">Payload</button>
+          <button aria-controls="bridge" aria-pressed="false">Robot logs</button>
+        </div>
+      </div>
+      <div class="bench" id="dispatch">
+        <div>
+          <h2>Compare shift plans</h2>
+          <p>Add a pallet above to compare detours with waiting for clearance. Each policy sees the same random delays.</p>
+          <div class="fields" id="shift-main"></div>
+          <details><summary>Timing and repeatability</summary><div class="fields" id="shift-more"></div></details>
+          <button id="campaign-run" class="primary">Run campaign</button>
+        </div>
+        <div>
+          <p class="lab-note" id="dispatch-note" role="status"></p>
+          <div id="dispatch-result" hidden>
+            <dl class="stats" id="dispatch-stats"></dl><p id="dispatch-reason"></p>
+            <div class="table-scroll" tabindex="0" aria-label="Ranked dispatch policies">
+              <table><thead><tr><th>Plan</th><th>Margin</th><th>Speed</th><th>On time</th><th>Blocked</th><th>95th percentile</th></tr></thead><tbody id="policies"></tbody></table>
+            </div>
+            <p class="fine" id="dispatch-assumptions"></p>
+            <div class="tools"><button id="campaign-csv">Table ↓</button><button id="campaign-request">SDK input ↓</button><button id="campaign-report">Receipt ↓</button></div>
+            <details id="project-panel">
+              <summary>Save a metered run for Grace</summary>
+              <p>Send the route, full floor and settings to this project. This retains a source and uses one engine job. It does not start a paid model review. Use a scoped project key. The key stays in this tab until success or cancellation.</p>
+              <div class="fields"><label>Project ID<input id="lab-project" type="text" autocomplete="off"></label><label>API key<input id="lab-key" type="password" autocomplete="off"></label></div>
+              <div class="tools"><button id="lab-host">Save in project</button><button id="lab-forget">Clear key</button><a href="./projects.html">Projects &amp; Grace ↗</a></div>
+              <p id="lab-saved" role="status"></p>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div class="bench" id="reconstruct" hidden>
+        <div>
+          <h2>Track objects across frames</h2>
+          <p>Use registered depth and colour frames or unlabelled XYZ points in this floor’s coordinates. The example contains synthetic depth frames.</p>
+          <div class="tools"><button class="primary" id="capture-sample">Try example</button>
+            <label class="file">Open sequence<input type="file" id="depth-file" accept=".json,application/json" aria-label="Open depth sequence"></label></div>
+          <p class="fine">Up to 64 frames, 20,000 samples and 1 MiB. The candidate retains previous obstacles and swept areas. It requires a new review.</p>
+          <details><summary>Import calibrated stereo video</summary>
+            <p>Use a fixed camera, rectified left and right views side by side, up to 64 MiB and 3 minutes. Replace the example calibration with your own per-eye values and left camera pose. Depth is estimated locally.</p>
+            <label>Rig and pose in site coordinates<textarea id="stereo-rig" rows="10" spellcheck="false">{
+  "width": 320, "height": 240,
+  "fx": 280, "fy": 280,
+  "cxLeft": 159.5, "cxRight": 159.5,
+  "cy": 119.5, "baselineMeters": 0.12,
+  "cellM": 0.15,
+  "cameraToWorld": [
+    1,0,0,6, 0,-1,0,1.2,
+    0,0,-1,10, 0,0,0,1
+  ]
+}</textarea></label>
+            <div class="fields"><label>Frames (1–8)<input id="stereo-count" type="number" min="1" max="8" value="4"></label></div>
+            <label class="file">Open stereo clip<input type="file" id="stereo-file" aria-label="Open calibrated stereo video" accept="video/mp4,video/webm,.mp4,.webm"></label>
+          </details>
+          <a href="./objects.html">Open Object Studio ↗</a>
+        </div>
+        <div>
+          <p id="reconstruct-note" class="lab-note" role="status"></p>
+          <div id="reconstruct-result" hidden>
+            <canvas id="capture-plan" aria-label="Object tracks and last observed shape. Select a track or use the arrow keys." tabindex="0"></canvas>
+            <p id="tracks"></p>
+            <div class="tools"><button id="depth-world">Candidate map ↓</button><button id="depth-obj">OBJ ↓</button><button id="depth-scene">Studio ↓</button><button id="depth-input">Sequence ↓</button><button id="depth-report">Report ↓</button></div>
+            <p id="depth-limits" class="fine"></p>
+          </div>
+        </div>
+      </div>
+      <div class="bench" id="payload" hidden>
+        <div>
+          <h2>Carry a liquid load</h2><p>Estimate what happens when a cart brakes or turns along the current route. Start with a sample container, then enter your measured properties.</p>
+          <div id="load-main" class="fields"></div>
+          <details><summary>Container, support and material properties</summary><div id="load-more" class="fields"></div></details>
+          <button id="load-run" class="primary">Simulate load</button>
+        </div>
+        <div>
+          <p class="lab-note" id="payload-note" role="status"></p>
+          <div id="payload-result" hidden>
+            <dl class="stats" id="load-stats"></dl>
+            <p id="load-limits" class="fine"></p>
+            <button id="load-save">Load and results ↓</button>
+          </div>
+        </div>
+      </div>
+      <div class="bench" id="bridge" hidden>
+        <div>
+          <h2>Check a recorded run</h2>
+          <p>Build a ROS 2 path and compare timestamped positions against it. Brand labels identify your own profile. Enter the measured dimensions and limits for the actual robot.</p>
+          <label>Profile label<select id="robot-brand"></select></label>
+          <details><summary>Dimensions, map and tolerance</summary><textarea rows="13" id="robot-profile" aria-label="Robot profile JSON" spellcheck="false"></textarea></details>
+          <button class="primary" id="robot-plan">Prepare path</button>
+        </div>
+        <div>
+          <p class="lab-note" id="bridge-note" role="status"></p>
+          <div id="bridge-result" hidden>
+            <div class="tools"><button id="robot-save">Bound plan ↓</button><button id="robot-path">ROS path ↓</button><button id="robot-example">Example log ↓</button></div>
+            <p>Use a log bound to this exact map, plan, robot and frame. A synthetic replay only checks the software.</p>
+            <div class="tools"><button id="robot-loop">Test example log</button><label class="file">Compare log<input type="file" id="robot-file" aria-label="Compare a robot recording" accept=".json,application/json"></label></div>
+            <p role="status" id="robot-status"></p>
+            <dl class="stats" id="robot-stats"></dl><button id="robot-compare" hidden>Comparison ↓</button>
+          </div>
+          <p class="fine">Offline comparison only. No vendor connection, command publisher or live robot control.</p>
+        </div>
+      </div>
+    </section>
     <div class="evidence">
       <section class="panel pad" aria-labelledby="capture-title"><small>03 &nbsp; Capture</small><h2 id="capture-title">Sensor timeline</h2>
         <div id="timeline"></div><input type="range" id="tick" min="0" value="0" aria-label="Replay aligned sample">

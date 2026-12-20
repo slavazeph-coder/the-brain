@@ -72,3 +72,22 @@
   .site .tools{gap:5px}.site .hint{display:none}.site .layout,.site .evidence{gap:12px}
   .site #diagram svg{min-width:460px}
 }
+
+.site #experiments{margin-top:16px;scroll-margin-top:16px}
+.site .bench{display:grid;grid-template-columns:minmax(305px,33%) minmax(0,1fr);gap:clamp(18px,3.5vw,64px);border-top:1px solid var(--line);margin-top:17px;padding-top:20px}
+.site .bench>div,.site .bench .fields>*{min-width:0}
+.site .bench details{margin:12px 0}
+.site .bench .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site .bench .fields input{min-width:0;background:#0c141f;border:1px solid #344357;padding:10px;border-radius:9px;min-height:40px;color:#e1ebf5}
+.site .bench .lab-note{font-size:15px;color:var(--mint);margin-top:0;line-height:1.6}
+.site .bench .lab-note[data-warn=true]{color:var(--warn)}
+.site .bench .stats{gap:12px;margin:12px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.site .bench dd{overflow-wrap:anywhere}
+.site .table-scroll{max-height:235px;overflow:auto}
+.site .bench table{border-spacing:0;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.site .bench th,.site .bench td{text-align:right;padding:8px 12px;border-bottom:1px solid var(--line)}
+.site .bench th{position:sticky;top:0;background:#152635;color:#bfd2e1;font-size:12px}
+.site .bench tr>[data-best=true]{color:var(--mint)}
+.site .bench tr>*:first-child{text-align:left}
+.site .bench #capture-plan{height:auto;aspect-ratio:2/1;touch-action:pan-y;border-radius:12px}
+@media(max-width:790px){.site .bench{grid-template-columns:minmax(0,1fr)}.site .bench .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.site #experiments-switch button{flex:1 0 40%}}

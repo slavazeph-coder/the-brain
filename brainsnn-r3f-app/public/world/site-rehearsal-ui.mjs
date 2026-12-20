@@ -1,3 +1,4 @@
+import { attachSiteLab } from './site-lab-ui.mjs';
 import { readSpace, USE_SPACE_EVENT } from './space.mjs';
 import { runSiteRehearsal, sampleSiteRehearsal, rehearsalFromWorld, verifySiteRehearsal,
   registerSiteAnchors, alignSitePoints, compareSiteMaps } from './site-rehearsal.mjs';
@@ -165,7 +166,7 @@ function run(next,message,reset=false,choice) {
   put('alignment',landmarkText(report.registration));
   $('request').value=JSON.stringify(input,null,2);
   put('digest','Result SHA-256 · '+report.reportSha256+' · Verification checks reproducibility only.');
-  equipment();capture();assets();changeView(reset);notify(message);
+  equipment();capture();assets();changeView(reset);lab.bind(input,report,reset);notify(message);
 }
 function select(id) {
   const isTag=input.network?.nodes.some(n=>n.tag===id);
@@ -251,6 +252,7 @@ for(const id of ['dusk','xray','isolate'])click(id,()=>{
 });
 function motion(){viewer?.pause(paused);put('pause',paused?'Play':'Pause');}
 click('pause',()=>{paused=!paused;motion();});
+const lab=attachSiteLab({save,read});
 example();
 try{
   const {createSiteViewer}=await import('./vendor/site-rehearsal-3d.js');

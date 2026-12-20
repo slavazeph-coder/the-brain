@@ -17,8 +17,10 @@ The project engine API also accepts the separate
 [`operations-crew.request.v1` family](world-operations-crew.md), which performs
 bounded operational comparisons and deterministic specialist checks. The
 spatial request described here keeps its existing schema, behavior and receipt.
-Both families use the same retained-source, project-version and idempotency
-envelope; the request schema determines the operation and result schema.
+A third family, [Site Rehearsal dispatch campaigns](world-site-rehearsal.md#simulation-lab),
+compares policies under repeatable delays. All three share the retained-source,
+project-version and idempotency envelope. The request schema determines the
+operation and result schema.
 
 ## Run locally
 
