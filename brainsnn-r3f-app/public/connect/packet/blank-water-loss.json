@@ -1,0 +1,91 @@
+{
+  "schema": "xio.packet.v0",
+  "kind": "water-loss",
+  "id": "new-water-loss",
+  "placeId": "your-building-id",
+  "demo": false,
+  "title": "New water loss",
+  "timezone": "Local time at the building",
+  "units": [],
+  "loss": {
+    "reported": {
+      "value": null,
+      "status": "unknown",
+      "next": "Write down when the loss was reported, by whom and how (call, text, email), and keep the call log or message."
+    },
+    "source": {
+      "value": null,
+      "status": "unknown",
+      "next": "Photograph the source of the water before it is repaired."
+    },
+    "category": {
+      "value": null,
+      "status": "unknown",
+      "next": "Record the water category the technician set on site, and why."
+    },
+    "class": {
+      "value": null,
+      "status": "unknown",
+      "next": "Record the class of water damage the technician set on site, and why."
+    },
+    "stopped": {
+      "value": null,
+      "status": "unknown",
+      "next": "Write down when and how the water was stopped, and photograph the valve that was closed."
+    },
+    "shutoffId": null
+  },
+  "rooms": [],
+  "readings": [],
+  "equipment": [],
+  "timeline": [],
+  "approvals": [],
+  "evidence": [
+    {
+      "id": "ev-source",
+      "item": "Source of loss",
+      "status": "missing",
+      "have": [],
+      "need": "A photo of the source before repair, and the repair invoice."
+    },
+    {
+      "id": "ev-affected",
+      "item": "Affected area in each room",
+      "status": "missing",
+      "have": [],
+      "need": "Measured extents of wet ceiling, walls and floor, with photos."
+    },
+    {
+      "id": "ev-moisture-map",
+      "item": "Moisture map",
+      "status": "missing",
+      "have": [],
+      "need": "A first reading at every wet spot and a dry standard from unaffected material of the same kind."
+    },
+    {
+      "id": "ev-drying-log",
+      "item": "Drying log",
+      "status": "missing",
+      "have": [],
+      "need": "Readings at the same spots each day until they reach the dry standard."
+    },
+    {
+      "id": "ev-equipment",
+      "item": "Drying equipment",
+      "status": "missing",
+      "have": [],
+      "need": "What was placed where, when it was placed and when it came out."
+    },
+    {
+      "id": "ev-authorization",
+      "item": "Authorization to work",
+      "status": "missing",
+      "have": [],
+      "need": "Who approved the work, up to what amount, and the call log, email or signature."
+    }
+  ],
+  "review": {
+    "status": "not-reviewed",
+    "next": "Ask the estimator who will write the estimate to review the packet."
+  }
+}

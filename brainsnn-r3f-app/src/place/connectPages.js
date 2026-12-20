@@ -1,7 +1,8 @@
 /**
- * The XIO Connect pages under /connect/: the landing page, one page per
- * question a building record answers, and one page per property-management
- * system and assistant. scripts/build-connect-pages.mjs renders them into
+ * The XIO Connect pages under /connect/: the landing page, the water-loss
+ * packet page for restoration contractors, one page per question a building
+ * record answers, and one page per property-management system and assistant.
+ * scripts/build-connect-pages.mjs renders them, and the packet downloads, into
  * public/connect/; connectPages.test.js fails if the files drift from this.
  *
  * Every page says plainly what works today and what does not, because each
@@ -79,12 +80,44 @@ export const ASSISTANTS = Object.freeze([
 ]);
 
 /**
+ * Prompts to paste once the demo connector is added. Each one is answered by
+ * the tools it names, on the demo as it is today; connectPages.test.js checks
+ * every tool named here is one the demo connector serves.
+ */
+export const PROMPTS = Object.freeze({
+  managers: Object.freeze([
+    { text: 'There is water coming through the ceiling of 4B at Maple Court. Which shutoff do I close first, and what does the record not know?', tools: ['find_shutoff'] },
+    { text: 'When was the boiler at Maple Court last serviced, and is that visit backed by an invoice?', tools: ['get_history'] },
+    { text: 'Is the water heater at Maple Court still under warranty? Say how you know.', tools: ['find_asset'] },
+    { text: 'Who do I call at night at Maple Court, and for what?', tools: ['get_place'] },
+    { text: 'What is still missing from the Maple Court water-loss packet, and which of it is mine to do as the building manager?', tools: ['get_claim_packet'] },
+  ]),
+  restoration: Object.freeze([
+    { text: 'List everything still missing from the Maple Court water-loss packet before it goes to the estimator, with the next step for each.', tools: ['get_claim_packet'] },
+    { text: 'Has the 3B kitchen at Maple Court dried? Compare the latest reading at each spot with the dry standard.', tools: ['get_claim_packet'] },
+    { text: 'Which sizes and wet areas in the Maple Court packet are estimates, and how was each one taken?', tools: ['get_claim_packet'] },
+    { text: 'Who approved the work on the Maple Court loss, up to what amount, what shows it, and what is still waiting for approval?', tools: ['get_claim_packet'] },
+    { text: 'Which shutoff stopped the water at Maple Court, and what does the building record say about the valves in 4B itself?', tools: ['get_claim_packet', 'find_shutoff'] },
+  ]),
+});
+
+/** The restoration page. Its sign-ups count toward water-loss packets. */
+export const RESTORATION_PATH = '/connect/restoration/';
+
+/** Files the restoration page offers, written beside the pages. */
+export const CONNECT_DOWNLOADS = Object.freeze([
+  Object.freeze({ path: '/connect/packet/maple-court-water-loss.json', title: 'The Maple Court water-loss packet (made up)' }),
+  Object.freeze({ path: '/connect/packet/blank-water-loss.json', title: 'A blank water-loss packet' }),
+]);
+
+/**
  * Every generated page with the waitlist source its form sends, so the owner
  * console can count sign-ups per page.
- * @type {ReadonlyArray<{ path: string, source: string, title: string, kind: 'home' | 'question' | 'system', question?: any, system?: any, assistant?: any }>}
+ * @type {ReadonlyArray<{ path: string, source: string, title: string, kind: 'home' | 'restoration' | 'question' | 'system', question?: any, system?: any, assistant?: any }>}
  */
 export const CONNECT_PAGES = Object.freeze([
   { path: '/connect/', source: 'connect', title: 'XIO Connect', kind: 'home' },
+  { path: RESTORATION_PATH, source: 'connect-restoration', title: 'Water-loss packets for restoration', kind: 'restoration' },
   ...QUESTIONS.map((question) => ({ path: `/connect/q/${question.slug}/`, source: `connect-${question.slug}`, title: question.question, kind: 'question', question })),
   ...SYSTEMS.flatMap((system) => ASSISTANTS.map((assistant) => ({
     path: `/connect/${system.slug}/${assistant.slug}/`,

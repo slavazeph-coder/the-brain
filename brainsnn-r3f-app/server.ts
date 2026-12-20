@@ -51,6 +51,7 @@ import { createPlaceConnectorAdmin } from "./src/server/placeConnectorAdmin.js";
 import { createAppsChallenge } from "./src/server/appsChallenge.js";
 import { connectPageRoutes } from "./src/server/connectStatic.js";
 import { DEMO_PLACE } from "./src/place/demoPlace.js";
+import { DEMO_PACKET } from "./src/place/demoPacket.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createWorldGraceService } from "./src/server/worldGraceService.js";
 import { createWorldEngineService } from "./src/server/worldEngineService.js";
@@ -153,7 +154,7 @@ const APP_URL = process.env.APP_URL || process.env.PUBLIC_APP_URL || "https://ww
 // Origins beyond the assistants and this site, comma-separated, for a staging
 // host or a property-management portal that calls the connector from a page.
 const XIO_CONNECT_ORIGINS = process.env.XIO_CONNECT_ALLOWED_ORIGINS || "";
-const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS });
+const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, packets: [DEMO_PACKET], siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS });
 // Real buildings, each behind its own secret link (docs/xio-connect-private.md).
 // Off unless a database is configured; XIO_CONNECT_PRIVATE_ENABLED=0 turns it off.
 const placeConnectorStore = createPlaceConnectorStore({ env: process.env });
@@ -473,6 +474,10 @@ app.post("/api/world/waitlist", limit("waitlist"), apiWaitlist.submit);
 // rather than the app's HTML.
 app.post(["/mcp", "/mcp/"], limit("mcp"), placeMcp.handle);
 app.all(["/mcp", "/mcp/"], placeMcp.methodNotAllowed);
+// The same demo under the address each app's directory listing uses; the
+// path only labels the logs (CLIENT_PATHS in src/server/placeMcp.js).
+app.post(["/mcp/:client(chatgpt|claude)", "/mcp/:client(chatgpt|claude)/"], limit("mcp"), placeMcp.handle);
+app.all(["/mcp/:client(chatgpt|claude)", "/mcp/:client(chatgpt|claude)/"], placeMcp.methodNotAllowed);
 // One real building per secret link. Without a database there are no links,
 // so every address answers as an inactive link would.
 app.post(["/mcp/p/:token", "/mcp/p/:token/"], limit("mcp"), privateMcp ? privateMcp.handle : (_req: express.Request, res: express.Response) => {

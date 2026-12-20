@@ -6,7 +6,7 @@ A real building's record, served to Claude or ChatGPT at its own secret address:
 https://www.brainsnn.com/mcp/p/xcl_<43 characters>
 ```
 
-It runs the same five read-only tools as the public demo (`docs/mcp-connector.md`) against that building's current record. Two things differ. Answers carry no "fictional" warning. A shutoff's operating steps are included when a named person verified them on that valve, on a stated date, and its location was observed.
+It runs the same five building tools as the public demo (`docs/mcp-connector.md`), read-only, against that building's current record. The demo's sixth tool, `get_claim_packet`, is not served here: private packets are not built. Two things differ. Answers carry no "fictional" warning. A shutoff's operating steps are included when a named person verified them on that valve, on a stated date, and its location was observed.
 
 ## How a link works
 
