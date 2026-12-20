@@ -1,4 +1,4 @@
-# BrainSNN Engine SDK 1.3.0
+# BrainSNN Engine SDK 1.4.0
 
 Prepare an editable World map, conservative robot route and traceable exports
 from one versioned request. This kit contains the same implementation as the
@@ -45,13 +45,74 @@ node cli.mjs verify operations-result.json operations-request.json
 node cli.mjs export operations-result.json operations-artifacts
 ```
 
-`runEngine(request)` and `verifyEngineReceipt(receipt, {request})` dispatch the two
-documented schema families. The original spatial exports remain available. Crew
+`runEngine(request)` and `verifyEngineReceipt(receipt, {request})` dispatch the
+spatial, Operations Crew and site campaign families. The phone and site
+rehearsal commands have separate local formats. Crew
 requests allow at most three candidates, three seeds and 100 jobs per scenario.
 The receipt contains computed findings, the policy decision, actual study and CSV
 artifacts, and their hashes. Entered equipment costs are not supplier quotations.
 
 Workbench: https://www.brainsnn.com/world/operations-crew.html
+
+## Solve marked phone views and export an editable room
+
+Mark the corners of a known rectangle on the floor, then label visible floor
+corners and the bases and tops of features in overlapping frames. Save these
+observations as a `brainsnn.phone-room.v1` JSON file. The example models a
+linen room with a door, window and cart. Its 60 cm square sets the scale.
+
+```sh
+node cli.mjs sample-phone marks.json
+node cli.mjs solve-phone marks.json room-bundle.json
+node cli.mjs verify-phone room-bundle.json marks.json
+node cli.mjs export-phone room-bundle.json room-files
+```
+
+Use UTF-8 inputs up to 1 MiB. The solver takes marked observations, so decode
+your video separately in the browser. Keep the original clip and marks for
+review. `verify-phone` recomputes the report from the bundled observations.
+The optional second file checks the original marks against the bundle.
+Browser projects can retain excluded or unmarked frames under `editor`.
+The CLI validates their digest and structure separately. Only active marks
+are included in the report and geometry exports.
+Replay verifies the calculation only. It cannot authenticate the author,
+recover missing pixels or establish that the reference size is correct.
+
+`export-phone` repeats verification before creating a new directory. Inspect
+the generated `room.py`, open it in Blender's Scripting workspace, run it to
+create an editable scene, then save your Blender project. The CLI never
+executes Python. Open `scene.json` in Object Studio or use the candidate
+`world.json` in Site Rehearsal. The World needs scale and map review before
+planning. The directory also contains `input.json` and `receipt.json` with
+the original observations, camera poses, dimension sources and warnings.
+
+```js
+import { samplePhoneRoom, solvePhoneRoom, verifyPhoneRoom, comparePhoneRooms,
+  exportPhoneRoomBlender, exportPhoneRoomScene } from './index.mjs';
+const marks = samplePhoneRoom();
+const room = solvePhoneRoom(marks);
+verifyPhoneRoom(room, marks);
+const script = exportPhoneRoomBlender(room);
+const scene = exportPhoneRoomScene(room);
+console.log(room.dimensions, room.checks, room.warnings, scene.objects.length);
+const revised = solvePhoneRoom({ ...marks, thicknessM: 0.14 });
+console.log(comparePhoneRooms(room, revised).filter(row => row.state === 'changed'));
+```
+
+For decoded RGBA images, use `detectPhoneTile(image)` for an isolated
+high-contrast candidate and `snapPhonePoint(image, {u,v})` for nearby
+corners. `trackPhonePoints(from, to, points)` accepts up to 196 taps on two
+equal-sized images. Each image has integer `width` and `height` and a flat
+`rgba` byte array. Review proposals before use. Reject rows with `ok: false`,
+which preserve the previous pixel coordinates. Scores describe patch
+correlation. Repeating patterns, motion blur and occlusion can break matches.
+Pixel coordinates refer to the sampled image, with U right and V down.
+
+The separate local stdio MCP tool `brain_phone_room` accepts
+`{requestJson: JSON.stringify(marks)}` or `{}` for the authored example. Its
+first text result contains the solved report. The tool makes no provider
+calls and accepts no file paths. The invoking client receives the report,
+so check its data policy before sharing private site measurements.
 
 ## Rehearse a site change offline
 
