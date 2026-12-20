@@ -9,6 +9,7 @@
  */
 import { CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE } from './connectPages.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
+import { inceptionBadgeHtml } from '../lib/inception.js';
 import { DEMO_PLACE } from './demoPlace.js';
 import { findAssets, findShutoffs, getHistory, FACT_STATUSES } from './placeRecord.js';
 
@@ -195,7 +196,7 @@ function layout({ path, title, description, body, current = '' }) {
 </header>
 <main id="main" class="page">
 ${body}
-<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a></footer>
+<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> ${inceptionBadgeHtml()}</footer>
 </main>
 </body>
 </html>

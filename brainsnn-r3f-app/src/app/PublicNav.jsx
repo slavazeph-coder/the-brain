@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { NAV_ITEMS, OVERFLOW_ITEMS } from './navigation.js';
+import { INCEPTION } from '../lib/inception.js';
 
 const LINKS = NAV_ITEMS.filter((item) => !item.cta);
 const CTA = NAV_ITEMS.find((item) => item.cta);
@@ -26,5 +27,5 @@ export function PublicNav({ active }) {
   </header>;
 }
 export function PublicFooter() {
-  return <footer className="bh-footer world-footer"><div><a href="/" className="world-footer-brand">BrainSNN</a><span>Make the real world digital.</span></div><nav aria-label="Footer navigation"><a href="/world/">Workspace</a><a href="/world/?area=renovation">Renovation</a><a href="/world/?area=robotics">Robotics</a><a href="/world/?open=walk">Walk</a><a href="/world/game.html">Play</a><a href="/world/play/index.html?demo=projects">Robot projects</a><a href="/companies/">For companies</a><a href="/world/?open=developer-platform">Developers</a><a href="/world/?open=read-the-processing-api-guide">API guide</a><a href="/world/?open=security-and-trust">Security and trust</a><a href="/world/?area=labs">Research</a></nav></footer>;
+  return <footer className="bh-footer world-footer"><div><a href="/" className="world-footer-brand">BrainSNN</a><span>Make the real world digital.</span><a className="inception-badge" href={INCEPTION.url} target="_blank" rel="noopener" title={INCEPTION.sentence}>{INCEPTION.label}</a></div><nav aria-label="Footer navigation"><a href="/world/">Workspace</a><a href="/world/?area=renovation">Renovation</a><a href="/world/?area=robotics">Robotics</a><a href="/world/?open=walk">Walk</a><a href="/world/game.html">Play</a><a href="/world/play/index.html?demo=projects">Robot projects</a><a href="/companies/">For companies</a><a href="/world/?open=developer-platform">Developers</a><a href="/world/?open=read-the-processing-api-guide">API guide</a><a href="/world/?open=security-and-trust">Security and trust</a><a href="/world/?area=labs">Research</a></nav></footer>;
 }
