@@ -20,6 +20,7 @@ import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
 import { runSiteCampaign, sampleSiteCampaign } from '../public/world/site-campaign.mjs';
 import { runSiteRehearsal, sampleSiteRehearsal } from '../public/world/site-rehearsal.mjs';
+import { samplePhoneRoom, solvePhoneRoom } from '../public/world/phone-room.mjs';
 import { SPATIAL_ENGINE_LIMITS } from '../public/world/spatial-engine.mjs';
 import { reviewRobotRecord } from './robot-review.mjs';
 import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
@@ -140,6 +141,26 @@ server.tool(
   },
   async (input) => json(evaluatePromotion(input)),
 );
+
+server.registerTool('brain_phone_room', {
+  title: 'Estimate a room from marked phone views',
+  description: 'Estimate floor dimensions, camera poses, openings and objects from marked frames and a known rectangle. Omit requestJson for an authored example. Returns the local report, including assumptions, checks and an unreviewed World. Accepts measurements only. No file access, model calls or physical authorization.',
+  inputSchema: z.object({
+    requestJson: z.string().min(1).max(SPATIAL_ENGINE_LIMITS.requestBytes).optional()
+      .describe('A brainsnn.phone-room.v1 JSON string up to 1 MiB in UTF-8.'),
+  }).strict(),
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+}, async ({ requestJson }) => {
+  let input;
+  if (requestJson === undefined) input = samplePhoneRoom();
+  else {
+    if (Buffer.byteLength(requestJson, 'utf8') > SPATIAL_ENGINE_LIMITS.requestBytes)
+      throw Error('Phone room JSON exceeds 1 MiB.');
+    try { input = JSON.parse(requestJson); }
+    catch { throw Error('requestJson must contain valid phone room JSON.'); }
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(solvePhoneRoom(input)) }] };
+});
 
 server.registerTool('brain_site_campaign', {
   title: 'Compare site dispatch policies',

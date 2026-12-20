@@ -12,6 +12,8 @@ Open [Site Rehearsal](https://www.brainsnn.com/world/site-rehearsal.html) from R
 
 ## Using your site
 
+[Phone to Room](world-phone-room.md) can pass a generated floor and obstacles to this page. It recomputes the saved marks before loading them. Review the plan and scale separately. The Blender walls, doors and camera animation remain in the room export.
+
 Use the Workspace space bar or open a World v1 map, a checked Spatial Engine receipt, a Site Rehearsal request or the saved pair of input and report. An engine receipt supplies its World and, when available, route goal and robot envelope. Without a route the initial robot is the cleaning robot preset. Confirm its dimensions, margin and goal before interpreting results. A World without a network or sensor log starts without those overlays. Use the input editor or download the example input for a complete specimen.
 
 - The input schema is `brainsnn.site-rehearsal.v1`. The canonical input limit is 1 MiB. The browser accepts JSON files up to 4 MiB. Each world has at most 128 objects including at most 16 temporary additions. Stable unique IDs are required. The original and branch use the same grid planner and treat unknown areas as blocked. Generated or unreviewed floors keep their review gates. Pipe centerlines are drawings. Model every clearance restriction as floor geometry.

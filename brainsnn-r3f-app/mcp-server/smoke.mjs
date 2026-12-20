@@ -4,6 +4,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { sampleSiteRehearsal, verifySiteRehearsal } from '../public/world/site-rehearsal.mjs';
+import { samplePhoneRoom, verifyPhoneRoom } from '../public/world/phone-room.mjs';
 
 const transport = new StdioClientTransport({ command: 'node', args: ['index.mjs'] });
 const client = new Client({ name: 'brainsnn-smoke', version: '0.0.1' });
@@ -17,7 +18,7 @@ const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decod
 expected.push('brain_operations_crew_example','brain_operations_crew','brain_operations_crew_verify');
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 expected.push('brain_embodied_review', 'brain_robot_review');
-expected.push('brain_site_rehearsal','brain_site_campaign');
+expected.push('brain_site_rehearsal','brain_site_campaign','brain_phone_room');
 
 for (const name of expected) {
   if (!names.includes(name)) throw new Error(`missing tool: ${name}`);
@@ -70,6 +71,30 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
   metrics: { meanPearson: null, latencyMs: 100 }, benchmarkValid: true, dataLeakageDetected: false,
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
+
+const phone = args => client.callTool({ name: 'brain_phone_room', arguments: args });
+const phoneTool = tools.find(t => t.name === 'brain_phone_room');
+assert.equal(phoneTool.annotations.readOnlyHint, true);
+assert.equal(phoneTool.annotations.openWorldHint, false);
+const phoneMarks = samplePhoneRoom();
+const authoredRoom = JSON.parse((await phone({})).content[0].text);
+assert.equal(verifyPhoneRoom(authoredRoom, phoneMarks).recomputed, true);
+phoneMarks.name = 'Offline room check';
+const room = JSON.parse((await phone({requestJson:JSON.stringify(phoneMarks)})).content[0].text);
+assert.equal(room.room.name, phoneMarks.name);
+assert.equal(verifyPhoneRoom(room, phoneMarks).valid, true);
+assert.equal(room.world.scaleReviewed, false);
+assert.equal(room.world.mapReviewed, false);
+assert.equal(room.hardwareCommands, false);
+assert.equal(room.paidModelCalls, 0);
+assert.equal(room.physicalValidated, false);
+for (const args of [{requestJson:''}, {requestJson:'{'}, {requestJson:'null'}, {requestJson:'{}'},
+  {path:'phone.mp4'}, {requestJson:JSON.stringify({...phoneMarks, scaleReviewed:true})}])
+  assert.equal((await phone(args)).isError, true, 'Invalid phone arguments cannot fall through to an example.');
+const hugeRoom = await phone({requestJson:JSON.stringify('界'.repeat(350_000))});
+assert.equal(hugeRoom.isError, true);
+assert.match(hugeRoom.content[0].text, /exceeds 1 MiB/);
+console.log('brain_phone_room → authored and supplied room replay, review gates and UTF-8 limit passed');
 
 const campaign=JSON.parse((await client.callTool({name:'brain_site_campaign',arguments:{}})).content[0].text);
 if(campaign.trialCount!==4096||campaign.hardwareCommands!==false||campaign.winner.strategy!=='detour')throw Error('Dispatch campaign failed');

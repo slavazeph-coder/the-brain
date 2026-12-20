@@ -6,6 +6,8 @@ on:
       - "brainsnn-r3f-app/**"
       - "tests/world/spatial-engine*"
       - "tests/world/operations-crew*"
+      - "tests/world/phone-room*"
+      - "tests/world/fixtures/phone-*"
       - "tests/world/site-rehearsal*"
       - "tests/world/site-*.test.mjs"
       - "tests/world/site-assets*"
@@ -54,6 +56,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Geometry, acquisition and exported package contracts
         run: node --test tests/world/spatial-engine.test.mjs tests/world/operations-crew.test.mjs tests/world/operations-crew-cli.test.mjs tests/world/spatial-engine-package.test.mjs
+      - name: Phone camera fits, tracking, geometry and Blender contracts
+        run: node --test tests/world/phone-room*.test.mjs
       - name: Site rehearsal, asset placement, sensors and process connectivity
         run: >-
           node --test tests/world/site-rehearsal.test.mjs tests/world/site-assets.test.mjs
@@ -98,6 +102,10 @@ jobs:
         env:
           SITE_SCREENSHOT: ${{ runner.temp }}/site-rehearsal
         run: node tests/world/site-rehearsal-browser-smoke.mjs
+      - name: Phone video to editable room on desktop and mobile
+        if: ${{ !cancelled() && steps.browser-install.outcome == 'success' }}
+        timeout-minutes: 4
+        run: node tests/world/phone-room-browser-smoke.mjs
       - name: Keep the browser result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
