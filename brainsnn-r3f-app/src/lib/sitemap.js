@@ -11,6 +11,7 @@
 // because it is confidently wrong.
 
 import { ROUTE_PATHS } from './routeMeta.js';
+import { CONNECT_PATHS } from '../place/connectPages.js';
 
 // Standalone pages the server sends as files rather than through the React
 // route table, in the order a buyer would want them found. They were missing
@@ -30,6 +31,8 @@ export const STATIC_PAGES = Object.freeze([
   '/world/site-rehearsal.html',
   '/trust/',
   '/status/',
+  // XIO Connect: the landing page, its question pages and its property-software pages.
+  ...CONNECT_PATHS,
 ]);
 
 // The homepage and the Workspace first, then the standalone pages, then every

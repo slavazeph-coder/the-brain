@@ -30,7 +30,10 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 
 ## Connect an AI assistant
 
-- XIO Connect, a remote MCP server at `https://www.brainsnn.com/mcp`. Add it in Claude or ChatGPT as a custom connector, with no sign-in. Five read-only tools answer questions about one building from its walk record (shutoffs, equipment, service history), and every answer is labeled observed, estimated or unknown. Today it serves Maple Court, a made-up demo building.
+- [XIO Connect](https://www.brainsnn.com/connect/): a remote MCP server that answers questions about one building from its walk record: shutoffs, equipment and service history, with every answer labeled observed, estimated or unknown. Five read-only tools. The public address, `https://www.brainsnn.com/mcp`, serves Maple Court, a made-up demo building; add it in Claude or ChatGPT as a custom connector, with no sign-in. Real buildings are served only through private links issued to pilot property managers.
+- [Record a building](https://www.brainsnn.com/connect/record/): a phone page that tags shutoffs, panels and equipment on a walk and exports the record. Drafts stay in the browser.
+- [The xio.place.v1 record format](https://www.brainsnn.com/schemas/xio.place.v1.json): an open JSON Schema for the building record.
+- What XIO Connect answers, and what works today: [shutoffs](https://www.brainsnn.com/connect/q/shutoffs/), [service history](https://www.brainsnn.com/connect/q/service-history/), [warranty](https://www.brainsnn.com/connect/q/warranty/), [contractor links](https://www.brainsnn.com/connect/q/vendor-brief/), [move-in evidence](https://www.brainsnn.com/connect/q/move-out/) (not built).
 
 ## Evidence and research
 
@@ -43,4 +46,4 @@ BrainSNN is one spatial platform with two applications, Robotics and Renovation,
 - BrainSNN's Nav2 package has run end to end in Nav2 on ROS 2 Jazzy, in Nav2's loopback simulator without physics, and the route succeeded. It has not yet run on a robot. Its runner sends nothing without --execute, and a person must supervise any run.
 - Scale is unverified until it is checked against a known length. Single-photo depth and generative previews do not establish metric scale or hidden geometry.
 - Hosted robot-policy testing is not yet available.
-- The XIO Connect MCP server serves a made-up demo building today, not real properties. It reads; it cannot dispatch, unlock, buy or message anyone.
+- XIO Connect's public address serves a made-up demo building, not real properties. Real buildings are served only through private pilot links. It reads; it cannot dispatch, unlock, buy or message anyone. It does not connect to property-management software such as AppFolio, Yardi, Buildium or Rent Manager.

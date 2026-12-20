@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Door card · XIO Connect</title>
+<meta name="description" content="Print a card with a QR code that adds a building to Claude or ChatGPT. The code is drawn in your browser; the building's link never leaves the page.">
+<meta name="theme-color" content="#06060a">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="./door-card.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/connect/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> XIO <b>Connect</b></a>
+  <nav class="toplinks" aria-label="XIO Connect"><a href="/connect/">How it works</a><a href="/connect/admin/">Owner console</a></nav>
+</header>
+<main id="main" class="page">
+  <div class="hero no-print">
+    <p class="eyebrow">Door card</p>
+    <h1>A card that adds the building to Claude or ChatGPT</h1>
+    <p class="lede">Scanning the code opens a page that shows the building's connector address and how to add it. The code is drawn in this browser: the link you paste never leaves this page.</p>
+  </div>
+
+  <form id="card-form" class="card no-print" autocomplete="off">
+    <div class="fields">
+      <div class="field"><label for="name">Building name</label><input id="name" type="text" value="Maple Court (demo)"></div>
+      <div class="field"><label for="count">Cards per page</label>
+        <select id="count"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></div>
+    </div>
+    <div class="field"><label for="link">Private link<small>Paste the connector address from the owner console (https://.../mcp/p/xcl_...). Leave it empty for the public demo.</small></label>
+      <input id="link" type="url" inputmode="url" placeholder="https://www.brainsnn.com/mcp/p/xcl_..." spellcheck="false" autocapitalize="off"></div>
+    <div class="field"><label for="headline">Headline</label><input id="headline" type="text" value="Ask about this building in Claude or ChatGPT"></div>
+    <div class="field"><label for="where">Small print</label><input id="where" type="text" value="Scan, then add the connector. For residents and staff of this building."></div>
+    <p id="form-status" class="status" role="status" aria-live="polite"></p>
+    <div class="row"><button id="print" class="btn primary" type="button">Print</button><button id="download" class="btn" type="button">Download the QR code (.svg)</button></div>
+  </form>
+
+  <p class="notice no-print"><strong>Where to put it:</strong> inside units, in the staff room, in the welcome binder, on the inside of the utility room door. Not on a street-facing door: anyone who scans it can ask about the building, including where its shutoffs and equipment are.</p>
+
+  <h2 class="no-print">Preview</h2>
+  <div id="cards" class="door-cards" aria-live="polite"></div>
+
+  <footer class="footer no-print">XIO Connect by BrainSNN · QR code drawn with qrcode-generator (MIT) · "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.</footer>
+</main>
+</body>
+</html>

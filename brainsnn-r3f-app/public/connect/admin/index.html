@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Owner console · XIO Connect</title>
+<meta name="description" content="Save building records, make and revoke private XIO Connect links, and read the pilot gate.">
+<meta name="theme-color" content="#06060a">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="./admin.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/connect/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> XIO <b>Connect</b></a>
+  <nav class="toplinks" aria-label="XIO Connect">
+    <a href="/connect/record/">Record a building</a>
+    <a href="/connect/door-card/">Door card</a>
+    <a href="/connect/admin/" aria-current="page">Owner console</a>
+  </nav>
+</header>
+<main id="main" class="page">
+  <div class="hero">
+    <p class="eyebrow">Owner console</p>
+    <h1>Buildings, links and the pilot gate</h1>
+  </div>
+
+  <form id="sign-in" class="card" hidden>
+    <h2 style="margin-top:0">Sign in</h2>
+    <p class="muted">Use the site's World passcode. The session lives in this tab only.</p>
+    <div class="field"><label for="passcode">Passcode</label><input id="passcode" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p id="sign-in-status" class="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <div id="console" hidden>
+    <section class="card" aria-labelledby="gate-title">
+      <div class="row" style="justify-content: space-between">
+        <h2 id="gate-title" style="margin:0">Pilot gate</h2>
+        <div class="row">
+          <label class="visually-hidden" for="need">Buildings needed</label>
+          <select id="need"><option value="3" selected>3 buildings</option><option value="4">4 buildings</option><option value="5">5 buildings</option></select>
+          <button id="refresh" class="btn small" type="button">Refresh</button>
+          <button id="sign-out" class="btn small" type="button">Sign out</button>
+        </div>
+      </div>
+      <p class="muted small">A building counts when someone got at least one answer through its links in each of the last two weeks (seven-day windows ending today).</p>
+      <p id="gate-verdict" style="font-size:1.2rem"></p>
+      <div class="table-wrap"><table id="gate-table"></table></div>
+    </section>
+
+    <section class="card" aria-labelledby="places-title">
+      <div class="row" style="justify-content: space-between">
+        <h2 id="places-title" style="margin:0">Buildings</h2>
+        <label class="btn small file-button">Save a record (.json)<input id="upload" type="file" accept=".json,application/json"></label>
+      </div>
+      <p id="places-status" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap"><table id="places-table"></table></div>
+    </section>
+
+    <section id="links" class="card" aria-labelledby="links-title" hidden>
+      <h2 id="links-title" style="margin-top:0">Links</h2>
+      <form id="mint" class="fields">
+        <div class="field"><label for="label">Who it is for</label><input id="label" type="text" maxlength="80" placeholder="Front desk, Night maintenance, Unit 4B" required></div>
+        <div class="field"><label for="days">Lasts</label>
+          <select id="days"><option value="">Until revoked</option><option value="7">7 days</option><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option></select></div>
+        <div class="field" style="align-self:end"><button class="btn primary" type="submit">Make a link</button></div>
+      </form>
+      <div id="new-link" class="answer" hidden>
+        <div class="who">Shown once. Copy it now.</div>
+        <div class="copybox"><input id="new-url" type="text" readonly><button id="copy-url" class="btn small" type="button">Copy</button></div>
+        <div class="row"><a id="card-link" class="btn small" href="/connect/door-card/">Make a door card</a><a id="add-link" class="btn small" href="/connect/add/" target="_blank" rel="noopener">Open the add page</a></div>
+      </div>
+      <p id="links-status" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap"><table id="links-table"></table></div>
+    </section>
+
+    <section class="card" aria-labelledby="usage-title">
+      <h2 id="usage-title" style="margin-top:0">Questions answered, last 28 days</h2>
+      <p class="muted small">Counts per day and tool. What people asked is never stored.</p>
+      <div class="table-wrap"><table id="usage-table"></table></div>
+    </section>
+
+    <section class="card" aria-labelledby="demand-title">
+      <h2 id="demand-title" style="margin-top:0">Sign-ups by page</h2>
+      <p class="muted small">Each XIO Connect page's form counts toward that page, so a sign-up on a page for something not built yet is a vote for it. Someone who signs up twice counts once, on the page they used last. Names and addresses are in the waitlist export, not here.</p>
+      <p id="demand-status" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap"><table id="demand-table"></table></div>
+    </section>
+  </div>
+  <footer class="footer">Same operations from a shell: <code>npm run xio:connect:admin -- --help</code></footer>
+</main>
+</body>
+</html>

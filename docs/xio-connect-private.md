@@ -1,0 +1,75 @@
+# XIO Connect: private building links
+
+A real building's record, served to Claude or ChatGPT at its own secret address:
+
+```
+https://www.brainsnn.com/mcp/p/xcl_<43 characters>
+```
+
+It runs the same five read-only tools as the public demo (`docs/mcp-connector.md`) against that building's current record. Two things differ. Answers carry no "fictional" warning. A shutoff's operating steps are included when a named person verified them on that valve, on a stated date, and its location was observed.
+
+## How a link works
+
+- A link is a capability URL: `xcl_` followed by 43 base64url characters, 256 random bits. Anyone who has the address can ask about the building, so it is handed out like a door code: one per person or role, so one can be turned off without replacing the rest.
+- Only the link's SHA-256 digest is stored. A copy of the database does not contain a working link.
+- Each request goes through the same Origin check as `/mcp`, then a lookup by digest. Lookups are cached for 30 seconds, including links that do not exist.
+- A revoked or expired link, or a building that has been turned off, stops answering within 30 seconds on every instance. On the instance that handled the revocation it stops at once.
+- Answers come from the building's current saved version. Saving a changed record makes a new version; saving the same record again does nothing.
+
+| Response | Meaning |
+|---|---|
+| 404, JSON-RPC error -32001 | Not an active link: never issued, revoked, expired, or the building is turned off |
+| 503, -32002 | The record store is unreachable. It is logged as `mcp_private_unavailable` |
+| 503, -32003 | The stored record no longer passes the validator. It is logged as `mcp_private_record_invalid` |
+
+### What is logged and stored
+
+- Server logs: one line per tool call, `{"evt":"mcp_tool","place","link","tool","ok","ms","agent"}`. `link` is the link's id (`lnk_…`), never the secret. Arguments, meaning what someone asked, are never logged or stored.
+- Database: a count per building, link, day and tool (`xio_connect_usage_daily`), and the link's last use, updated at most every five minutes. Counts older than 400 days are deleted, as `/connect/privacy/` says.
+- Where the secret can still appear: the assistant's connector settings, anything it was pasted into, and our host's HTTP request logs, which record request paths. The add page and the door card carry the secret after `#`, which browsers do not send to the server, so opening them leaves no trace in those logs. The connector's own calls do go to `/mcp/p/<secret>`.
+
+## Set it up
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL. Tables are created on first use: `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_usage_daily`, plus `xio_connect_schema_migrations` |
+| `XIO_CONNECT_PRIVATE_ENABLED` | on | `0` turns private links off: every `/mcp/p/…` answers 404 |
+| `XIO_CONNECT_ALLOWED_ORIGINS` | none | Extra browser Origins for `/mcp` and `/mcp/p/…`, comma-separated. The site's own Origin, its www or apex twin, and Claude's and ChatGPT's web Origins are built in |
+| `APP_URL` | `https://www.brainsnn.com` | The address the CLI and the owner console print links under |
+
+Limits: records of at most 256 KiB, 500 buildings, 50 active links per building, links of 1 to 366 days or no end date.
+
+## A pilot building, start to finish
+
+1. **Walk.** The manager walks the building with `/connect/record/` on a phone, then downloads the record (`.json`, or `.zip` with the photos). Drafts stay in their browser.
+2. **Check.** `npm run xio:connect:admin -- check elm-street-12.json` lists every problem, or says ok. The record page runs the same validator.
+3. **Save.** `npm run xio:connect:admin -- save elm-street-12.json --by "Your name"`, or upload it in the owner console at `/connect/admin/` (sign in with the World passcode).
+4. **Make links.** One per person or role: `npm run xio:connect:admin -- link elm-street-12 --label "Night crew" --by "Your name" --days 90`. The address is printed once. Give a contractor a short one: `--days 7`.
+5. **Hand over.** Send `https://www.brainsnn.com/connect/add/#xcl_…`: it shows the address, checks the link works, and gives the Claude and ChatGPT steps. For the utility room, print a door card from `/connect/door-card/#link=xcl_…&name=Elm%20Street%2012`. Its QR code opens the add page. Put the card inside the utility room or the office, not on a public door: anyone who scans it can ask about the building.
+6. **Watch.** `usage --days 28` and `gate`. The owner console shows both, plus sign-ups per XIO Connect page.
+7. **Stop.** `revoke LNK_ID --by "Your name"` ends one link. `disable elm-street-12` stops every link to the building until `enable`. `delete elm-street-12 --confirm elm-street-12` removes the record, every version, its links and their counts, for good.
+
+## The pilot gate
+
+The decision on whether XIO Connect earns more building time: **at least 3 of the first 5 pilot buildings used every week for two weeks.**
+
+- A building is *used* in a seven-day window if at least one question was answered through any of its links: a tool call that succeeded.
+- It *passes* if it was used in each of the last two windows and is not turned off.
+- The gate passes when at least 3 buildings pass.
+
+`npm run xio:connect:admin -- gate --weeks 2 --need 3` prints it, and the owner console shows it with each building's weekly counts. Calls made while testing a building count too, so give pilots their links before you test, and read the gate on real weeks.
+
+## Why links now, and sign-in later
+
+A night-shift superintendent will not create an account to find a valve, and both Claude and ChatGPT add a link-only connector in a minute. Per-person sign-in (OAuth 2.1, scoped to one building, revocable per person) is worth building when the gate passes and buildings ask for it. It should come from a hosted identity provider that supports dynamic client registration and refresh tokens, not be written here.
+
+## Code
+
+- `brainsnn-r3f-app/src/server/placeLinks.js`: link format, digest and address
+- `brainsnn-r3f-app/src/server/placeConnectorStore.js`: records, versions, links, usage, gate, retention, deletion
+- `brainsnn-r3f-app/src/server/placeMcp.js`: `createPrivatePlaceMcpEndpoint`, the private tools and instructions
+- `brainsnn-r3f-app/src/server/placeConnectorAdmin.js`: the owner API under `/api/xio-connect`
+- `brainsnn-r3f-app/scripts/xio-connect-admin.mjs`: the same operations from a shell
+- `brainsnn-r3f-app/public/connect/`: record page, owner console, add page, door card
+- `brainsnn-r3f-app/src/server/connectStatic.js`: the production routes for every folder page under `/connect/`; the server serves `dist` with `index: false`, so a new page folder needs an entry here or it ships as a 404 (`src/server/connectStatic.test.js` fails first)
+- Tests: `src/server/placeMcpPrivate.test.js`, `src/place/placeSteps.test.js`, `src/server/connectStatic.test.js` (`npm test`); `tests/world/xio-connect-store.test.mjs`, `tests/world/connect-record.test.mjs`, `tests/world/xio-place-schema.test.mjs` (`npm run test:world`). The store tests use PGlite, or real PostgreSQL when `WORLD_PROJECT_TEST_DATABASE_URL` is set.

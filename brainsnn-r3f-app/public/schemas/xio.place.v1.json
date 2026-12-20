@@ -1,0 +1,572 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.brainsnn.com/schemas/xio.place.v1.json",
+  "title": "XIO place record, version 1",
+  "description": "What is known about one building, and how it is known. Every location and equipment detail is a fact labelled observed (seen and photographed on a walk, with who, when and the evidence), estimated (inferred, with the basis) or unknown (no value, and a next step instead). This schema checks the shape of a record. validatePlace in https://www.brainsnn.com/connect/place-record.mjs is the full check: it also requires every id to be unique across the record, and every unit a shutoff, asset or event names to be listed in units. XIO Connect stores records of at most 256 KiB.",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "kind",
+    "address",
+    "floors",
+    "units",
+    "contacts",
+    "emergency",
+    "shutoffs",
+    "assets"
+  ],
+  "properties": {
+    "schema": {
+      "const": "xio.place.v1"
+    },
+    "id": {
+      "$ref": "#/$defs/text",
+      "description": "A stable id. XIO Connect stores a building only under an id of 3 to 64 lowercase letters, digits and hyphens, starting with a letter or digit.",
+      "examples": [
+        "elm-street-12"
+      ]
+    },
+    "name": {
+      "$ref": "#/$defs/text",
+      "examples": [
+        "Elm Street 12"
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/text",
+      "examples": [
+        "Four-storey walk-up, 8 apartments"
+      ]
+    },
+    "address": {
+      "$ref": "#/$defs/text"
+    },
+    "demo": {
+      "type": "boolean",
+      "description": "True only for a made-up building. XIO Connect refuses to store a demo record as a real building."
+    },
+    "disclaimer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "floors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Units as a person would say them, written the way questions are matched: \"4B\", not \"Apt 4b\", \"#4B\" or \"Unit 4B\".",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!UNIT|APT|APARTMENT|SUITE|STE|#)[^\\sa-z]+$"
+      }
+    },
+    "contacts": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Who to call. Answers include role, phone and hours only.",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "phone"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/$defs/text",
+            "examples": [
+              "On-call maintenance"
+            ]
+          },
+          "phone": {
+            "$ref": "#/$defs/text"
+          },
+          "hours": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "emergency": {
+      "$ref": "#/$defs/text",
+      "description": "What to do first in an emergency, shown with every overview."
+    },
+    "safety": {
+      "type": "object",
+      "description": "A safety note served with every shutoff answer for that utility.",
+      "properties": {
+        "water": {
+          "type": "string"
+        },
+        "gas": {
+          "type": "string"
+        },
+        "electric": {
+          "type": "string"
+        }
+      }
+    },
+    "walks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/walk"
+      }
+    },
+    "shutoffs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shutoff"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "fact": {
+      "type": "object",
+      "description": "One labelled statement. An unknown fact never carries a value.",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "observed",
+            "estimated",
+            "unknown"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string",
+          "examples": [
+            "photo:walk-2026-12-12/021"
+          ]
+        },
+        "basis": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unknown"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "value",
+              "next"
+            ],
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "next": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "value",
+              "by",
+              "at",
+              "evidence"
+            ],
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/text"
+              },
+              "by": {
+                "$ref": "#/$defs/text"
+              },
+              "at": {
+                "$ref": "#/$defs/text"
+              },
+              "evidence": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "estimated"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "value",
+              "by",
+              "at",
+              "basis"
+            ],
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/text"
+              },
+              "by": {
+                "$ref": "#/$defs/text"
+              },
+              "at": {
+                "$ref": "#/$defs/text"
+              },
+              "basis": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "walk": {
+      "type": "object",
+      "required": [
+        "id",
+        "at",
+        "by",
+        "covered",
+        "photos"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "at": {
+          "$ref": "#/$defs/date"
+        },
+        "by": {
+          "$ref": "#/$defs/text"
+        },
+        "covered": {
+          "$ref": "#/$defs/text"
+        },
+        "notCovered": {
+          "type": "string"
+        },
+        "photos": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "shutoff": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "utility",
+        "serves",
+        "location"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "label": {
+          "$ref": "#/$defs/text",
+          "examples": [
+            "B-stack riser valve"
+          ]
+        },
+        "utility": {
+          "enum": [
+            "water",
+            "gas",
+            "electric"
+          ]
+        },
+        "serves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "location": {
+          "$ref": "#/$defs/fact"
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "How to operate it. Served only on a real building's private link, and only when a named person verified them on the valve.",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 300
+          }
+        },
+        "stepsVerified": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "by",
+            "at"
+          ],
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/text"
+            },
+            "at": {
+              "$ref": "#/$defs/date"
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "stepsVerified": [
+          "steps"
+        ]
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "stepsVerified"
+        ],
+        "properties": {
+          "location": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            }
+          },
+          "stepsVerified": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "stepsVerified": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "unit",
+        "location"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "type": {
+          "$ref": "#/$defs/text",
+          "examples": [
+            "water heater"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The unit it belongs to, or null for shared building equipment."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "location": {
+          "$ref": "#/$defs/fact"
+        },
+        "facts": {
+          "type": "object",
+          "description": "Named facts, such as make, model, serial, installed and warranty.",
+          "additionalProperties": {
+            "$ref": "#/$defs/fact"
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "id",
+        "at",
+        "what",
+        "by",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "at": {
+          "$ref": "#/$defs/date"
+        },
+        "what": {
+          "$ref": "#/$defs/text"
+        },
+        "by": {
+          "$ref": "#/$defs/text"
+        },
+        "assetId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "$180"
+          ]
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "estimated"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "evidence"
+            ],
+            "properties": {
+              "evidence": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "estimated"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "required": [
+              "basis"
+            ],
+            "properties": {
+              "basis": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    }
+  }
+}

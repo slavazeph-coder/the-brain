@@ -1,0 +1,417 @@
+/**
+ * Renders the XIO Connect pages listed in connectPages.js to static HTML.
+ *
+ * The sample answers are not mock-ups: each one is the real output of the
+ * record functions the connector serves, run on Maple Court, the made-up demo
+ * building. If the demo record or a tool changes, the pages change with it,
+ * and connectPages.test.js fails until they are rebuilt with
+ * `npm run build:connect`.
+ */
+import { CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE } from './connectPages.js';
+import { CONNECTOR_RETENTION } from './connectRetention.js';
+import { DEMO_PLACE } from './demoPlace.js';
+import { findAssets, findShutoffs, getHistory, FACT_STATUSES } from './placeRecord.js';
+
+export const SITE = 'https://www.brainsnn.com';
+const DEMO_ADDRESS = `${SITE}/mcp`;
+
+/** Each status's pill takes the colour of the label it is closest to. */
+const STATUS_TONE = Object.freeze({ live: 'observed', pilot: 'observed', partial: 'estimated', planned: 'unknown' });
+
+/** @param {unknown} value */
+export function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** @param {string} status */
+const pill = (status) => `<span class="label ${esc(FACT_STATUSES.includes(status) ? status : 'unknown')}">${esc(FACT_STATUSES.includes(status) ? status : 'unknown')}</span>`;
+
+/** @param {keyof typeof STATUS} status */
+const statusPill = (status) => `<span class="label ${STATUS_TONE[status]}">${esc(STATUS[status])}</span>`;
+
+/** Where a labelled fact came from, in one line. @param {any} fact */
+function provenance(fact) {
+  if (fact.status === 'observed') {
+    return [fact.by && `Seen by ${fact.by}`, fact.at && `on ${fact.at}`].filter(Boolean).join(' ') + (fact.evidence ? `. Evidence: ${fact.evidence}` : '');
+  }
+  if (fact.status === 'estimated') return fact.basis || '';
+  return '';
+}
+
+/** @param {any} fact */
+function factHtml(fact) {
+  const text = fact.value ?? `Not recorded. ${fact.next || ''}`.trim();
+  const from = provenance(fact);
+  return `${pill(fact.status)} ${esc(text)}${from ? `<span class="source">${esc(from)}</span>` : ''}`;
+}
+
+const MAPLE = `<a href="#try">Maple Court</a>`;
+
+/** @param {any} answer */
+function shutoffAnswer(answer, limit = 3) {
+  const items = answer.shutoffs.slice(0, limit).map((shutoff) => {
+    const serves = shutoff.scope === 'building' ? 'whole building' : `serves ${shutoff.serves.join(', ')}`;
+    const pick = shutoff.id === answer.recommended ? ' <strong class="pick">Start here</strong>' : '';
+    return `<li><strong>${esc(shutoff.label)}</strong> <span class="muted">(${esc(serves)})</span>${pick}<br>${factHtml(shutoff.location)}</li>`;
+  });
+  return `<ol class="reply-list">${items.join('')}</ol>${answer.safety ? `<p class="muted small">${esc(answer.safety)}</p>` : ''}`;
+}
+
+/** @param {any} answer */
+function historyAnswer(answer) {
+  const items = answer.events.map((event) => `<li><strong>${esc(event.at)}</strong> ${esc(event.what)} <span class="muted">${esc(event.by)}${event.cost ? `, ${esc(event.cost)}` : ''}</span><br>${pill(event.status)} <span class="source-inline">${esc(event.evidence || event.basis || '')}</span></li>`);
+  return `<ol class="reply-list">${items.join('')}</ol>`;
+}
+
+/** @param {any} answer */
+function assetAnswer(answer) {
+  const asset = answer.matches[0];
+  if (!asset) return `<p>${esc(answer.note)}</p>`;
+  const wanted = ['make', 'model', 'installed', 'warranty'];
+  const rows = wanted.filter((name) => asset.facts[name]).map((name) => `<li><strong>${esc(name[0].toUpperCase() + name.slice(1))}:</strong> ${factHtml(asset.facts[name])}</li>`);
+  const last = asset.lastService ? `<li><strong>Last service:</strong> ${pill(asset.lastService.status)} ${esc(asset.lastService.at)}, ${esc(asset.lastService.what)}</li>` : '';
+  return `<p><strong>${esc(asset.name)}</strong>: ${factHtml(asset.location)}</p><ul class="reply-list">${rows.join('')}${last}</ul>`;
+}
+
+/**
+ * The real answer to one sample question, from the demo record.
+ * @param {{ tool: string, args: any }} sample
+ */
+export function sampleAnswer(sample) {
+  if (sample.tool === 'find_shutoff') return shutoffAnswer(findShutoffs(DEMO_PLACE, sample.args));
+  if (sample.tool === 'get_history') return historyAnswer(getHistory(DEMO_PLACE, { assetId: sample.args.asset_id }));
+  if (sample.tool === 'find_asset') return assetAnswer(findAssets(DEMO_PLACE, sample.args));
+  throw new Error(`No sample renderer for ${sample.tool}`);
+}
+
+/** @param {string} question @param {{ tool: string, args: any }} sample */
+function exchange(question, sample) {
+  return `<div class="answer"><div class="who">You</div>${esc(question)}</div>
+<div class="answer reply"><div class="who">From the ${MAPLE} record, through <code>${esc(sample.tool)}</code></div>
+${sampleAnswer(sample)}
+</div>`;
+}
+
+const LABELS_NOTE = `<p class="muted small">Every location comes with its label: <span class="label observed">observed</span> seen and photographed on a walk, <span class="label estimated">estimated</span> inferred, with the reason given, or <span class="label unknown">unknown</span> not recorded, with what to do instead.</p>`;
+
+const CLAUDE_STEPS = `<ol class="steps-list">
+<li>Open <a href="https://claude.ai/customize/connectors" rel="noopener" target="_blank">Customize, then Connectors</a> in Claude.</li>
+<li>Choose <strong>Add</strong>, then <strong>Add custom connector</strong>.</li>
+<li>Paste the address, choose <strong>Continue</strong>, keep <strong>No sign-in</strong>, then <strong>Add</strong>.</li>
+<li>In a chat, turn it on from the <strong>+</strong> button under Connectors, and ask.</li>
+</ol>
+<p class="muted small">The Free plan allows one custom connector. On Team and Enterprise plans an Owner adds it under Organization settings, then everyone connects.</p>`;
+
+const CHATGPT_STEPS = `<ol class="steps-list">
+<li>Turn on <strong>Developer mode</strong> in Settings, under Security and login.</li>
+<li>In a chat, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>. Some accounts call it a connector or a plugin.</li>
+<li>Paste the address, name it after the building, choose no authentication, and create it.</li>
+<li>Start a new chat, pick it from the <strong>+</strong> menu, and ask.</li>
+</ol>
+<p class="muted small">Developer mode is not offered on every plan. A workspace admin may need to allow it.</p>`;
+
+/** @param {string} id */
+function demoBox(id = 'demo-url') {
+  return `<div class="card" id="try">
+<label for="${id}">Demo connector address</label>
+<div class="copybox"><input id="${id}" type="text" readonly value="${esc(DEMO_ADDRESS)}" data-origin-path="/mcp"><button class="btn primary" type="button" data-copy="${id}">Copy</button></div>
+<p class="muted small">This address serves Maple Court, a made-up building with made-up phone numbers. Nothing it says applies to a real place. A real building gets its own private address instead.</p>
+</div>`;
+}
+
+const SOFTWARE = ['AppFolio', 'Yardi', 'Buildium', 'Rent Manager', 'Other', 'None'];
+const ASSISTANT_CHOICES = ['Claude', 'ChatGPT', 'Both', 'Neither yet'];
+const BUILDINGS = ['1', '2 to 10', '11 to 50', '51 to 200', 'More than 200'];
+
+/** @param {string} name @param {string} label @param {string[]} options @param {string} [selected] */
+function select(name, label, options, selected = '') {
+  const id = `join-${name}`;
+  const opts = ['<option value="">Choose</option>', ...options.map((option) => `<option${option === selected ? ' selected' : ''}>${esc(option)}</option>`)];
+  return `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}" name="${name}">${opts.join('')}</select></div>`;
+}
+
+/**
+ * The sign-up form. Its source names the page, so the owner console can count
+ * sign-ups per page; nothing about the visitor is sent until they submit.
+ * @param {{ source: string, heading: string, intro: string, button: string, software?: string, assistant?: string, prompt?: string }} options
+ */
+function joinForm({ source, heading, intro, button, software = '', assistant = '', prompt = 'What would you ask it first?' }) {
+  return `<section id="join" aria-labelledby="join-title">
+<h2 id="join-title">${esc(heading)}</h2>
+<p class="muted">${intro}</p>
+<form class="card join" data-connect-join>
+<input type="hidden" name="source" value="${esc(source)}">
+<input type="hidden" name="use_case" value="${esc(CONNECT_USE_CASE)}">
+<div class="field"><label for="join-email">Work email</label><input id="join-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+<div class="field"><label for="join-name">Name <small>Optional</small></label><input id="join-name" name="name" type="text" autocomplete="name" maxlength="120"></div>
+<div class="field"><label for="join-company">Company <small>Optional</small></label><input id="join-company" name="company" type="text" autocomplete="organization" maxlength="160"></div>
+${select('buildings', 'Buildings you look after', BUILDINGS)}
+${select('software', 'Property software', SOFTWARE, software)}
+${select('assistant', 'Assistant your team uses', ASSISTANT_CHOICES, assistant)}
+<div class="field wide"><label for="join-details">${esc(prompt)} <small>Optional</small></label><textarea id="join-details" name="details" maxlength="700"></textarea></div>
+<label class="consent wide"><input type="checkbox" name="consent" value="yes" required> Email me about XIO Connect. Nothing else is sent to this address.</label>
+<div class="hp" aria-hidden="true"><label for="join-website">Leave this empty</label><input id="join-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<div class="row wide"><button class="btn primary" type="submit">${esc(button)}</button><p class="status" data-join-status role="status" aria-live="polite"></p></div>
+<noscript><p class="wide muted">This form needs JavaScript. Email <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> instead.</p></noscript>
+</form>
+</section>`;
+}
+
+/**
+ * @param {{ path: string, title: string, description: string, body: string, current?: string }} page
+ */
+function layout({ path, title, description, body, current = '' }) {
+  const nav = [['/connect/#how', 'How it works'], ['/connect/#questions', 'What it answers'], ['/connect/record/', 'Record a building'], ['/connect/#join', 'Pilot']];
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="theme-color" content="#06060a">
+<link rel="canonical" href="${SITE}${path}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${SITE}${path}">
+<meta property="og:image" content="${SITE}/og-image.png">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="/connect/connect-page.mjs"></script>
+</head>
+<body>
+<!-- Generated by scripts/build-connect-pages.mjs from src/place/connectPages.js. Edit those, not this file. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+<a class="brand" href="/connect/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> XIO <b>Connect</b></a>
+<nav class="toplinks" aria-label="XIO Connect">${nav.map(([href, label]) => `<a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+</header>
+<main id="main" class="page">
+${body}
+<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a></footer>
+</main>
+</body>
+</html>
+`;
+}
+
+const HOW = `<section id="how" aria-labelledby="how-title">
+<h2 id="how-title">How a building gets its record</h2>
+<ol class="steps-list">
+<li><strong>Walk it once.</strong> Open <a href="/connect/record/">the record page</a> on a phone. Tag each shutoff, panel and piece of equipment, photograph each rating plate, and mark what you saw, what you are inferring and what you could not reach. Drafts stay in your browser.</li>
+<li><strong>Check it.</strong> The page lists what is missing before you finish: a location with no photo, a unit nothing serves, steps nobody has checked on the valve. Download the record as a file whenever you like.</li>
+<li><strong>Get private links.</strong> During pilots we load your file and send back private links: one for the night crew, one for a plumber that ends in a week. A <a href="/connect/door-card/">door card</a> with a QR code goes on the utility room door. Any link can be turned off at once.</li>
+<li><strong>Ask.</strong> Add a link to Claude or ChatGPT once, then ask in plain words. The assistant reads the record. It cannot dispatch, unlock or message anyone.</li>
+</ol>
+</section>`;
+
+const NOT = `<section aria-labelledby="not-title">
+<h2 id="not-title">What it is not</h2>
+<div class="grid">
+<div class="card"><h3>Not an emergency service</h3><p class="muted">In danger, call your local emergency number. The record tells you where the valve is; it cannot send anyone.</p></div>
+<div class="card"><h3>Not your property software</h3><p class="muted">It does not read leases, tenants, meters or sensors. It holds what a walk of the building found, and nothing else.</p></div>
+<div class="card"><h3>Not a guess</h3><p class="muted">When the record does not know, the answer says <span class="label unknown">unknown</span> and what to do instead. It never offers the nearest thing.</p></div>
+</div>
+</section>`;
+
+const OWN = `<section aria-labelledby="own-title">
+<h2 id="own-title">The record is yours</h2>
+<p>It is a plain JSON file in an <a href="/schemas/xio.place.v1.json">open format, xio.place.v1</a>. You can download it from the record page at any time and read it without us. Private links are stored as one-way hashes, so a leaked database does not leak working links. An address can still end up in an email or a browser history, so treat it like a key and turn it off when someone leaves. More on <a href="/trust/">trust and privacy</a>.</p>
+</section>`;
+
+function home() {
+  const sample = QUESTIONS[0];
+  const questions = QUESTIONS.map((question) => `<a class="card door" href="/connect/q/${question.slug}/">${statusPill(question.status)}<h3>${esc(question.question)}</h3><p class="muted small">${esc(question.title)}</p></a>`).join('');
+  const systems = SYSTEMS.map((system) => `<div class="card"><h3>${esc(system.name)}</h3><p class="small">${ASSISTANTS.map((assistant) => `<a href="/connect/${system.slug}/${assistant.slug}/">With ${esc(assistant.name)}</a>`).join(' · ')}</p></div>`).join('');
+  return layout({
+    path: '/connect/',
+    title: 'XIO Connect: ask your building in Claude or ChatGPT',
+    description: 'Walk a building once and record every shutoff, panel and piece of equipment. Claude and ChatGPT can then answer where the shutoff is, what equipment is there and when it was serviced, and say whether each answer was seen, inferred or never recorded.',
+    body: `<div class="hero">
+<p class="eyebrow">XIO Connect for property managers</p>
+<h1>Ask your building where the shutoff is.</h1>
+<p class="lede">Walk a building once and record what is there: every shutoff, panel and piece of equipment, with photos. XIO Connect turns the walk into a private record that Claude and ChatGPT can read. Anyone you give a link to can ask in plain words, and each answer says whether it was seen, inferred or never recorded.</p>
+<div class="row"><a class="btn primary" href="#try">Try the demo building</a><a class="btn" href="/connect/record/">Record a building</a><a class="btn" href="#join">Pilot a building</a></div>
+</div>
+<section aria-labelledby="sample-title">
+<h2 id="sample-title">An answer, with its label</h2>
+${exchange('There is water coming through the ceiling of 4B. Where do I shut it off?', sample.sample)}
+${LABELS_NOTE}
+</section>
+${HOW}
+<section id="questions" aria-labelledby="questions-title">
+<h2 id="questions-title">What it answers</h2>
+<p class="muted">Each page says plainly what works today. The last one is not built: it is there to count who would use it.</p>
+<div class="grid doors">${questions}</div>
+</section>
+<section aria-labelledby="try-title">
+<h2 id="try-title">Try it on a made-up building</h2>
+${demoBox()}
+<div class="grid">
+<div class="card"><h3>Claude</h3>${CLAUDE_STEPS}</div>
+<div class="card"><h3>ChatGPT</h3>${CHATGPT_STEPS}</div>
+</div>
+<p class="muted small">Then ask: “Where do I shut off the water to 4B?”, “When was the boiler last serviced?” or “Who do I call at night?”</p>
+</section>
+<section aria-labelledby="systems-title">
+<h2 id="systems-title">Next to your property software</h2>
+<p class="muted">XIO Connect does not connect to property-management software. It holds what those systems do not: where things are in the building and what was done to them. Pick yours to see how they sit side by side, and to ask for a direct link.</p>
+<div class="grid">${systems}</div>
+</section>
+${NOT}
+${OWN}
+${joinForm({
+  source: 'connect',
+  heading: 'Pilot a building',
+  intro: 'We are setting up the first buildings with their managers by hand. Tell us about yours and we will email you. No card, no contract.',
+  button: 'Ask for a pilot',
+})}`,
+  });
+}
+
+/** @param {any} question */
+function questionPage(question) {
+  const planned = question.status === 'planned';
+  const others = QUESTIONS.filter((other) => other.slug !== question.slug)
+    .map((other) => `<li><a href="/connect/q/${other.slug}/">${esc(other.question)}</a> ${statusPill(other.status)}</li>`).join('');
+  const answer = question.sample
+    ? `<section aria-labelledby="answer-title"><h2 id="answer-title">What the answer looks like</h2>${exchange(question.question, question.sample)}${LABELS_NOTE}</section>`
+    : `<section aria-labelledby="answer-title"><h2 id="answer-title">There is no answer yet</h2><p class="notice"><strong>This is not built.</strong> Nothing on this page is a working feature. It is here to find out who would use it before anything is built, so the sign-up below is a vote.</p></section>`;
+  const tryIt = planned ? '' : `<section aria-labelledby="try-title"><h2 id="try-title">Ask it yourself</h2>${demoBox()}<p class="muted small">Add the address to <a href="/connect/add/">Claude or ChatGPT</a>, then ask: “${esc(question.question)}”</p></section>`;
+  return layout({
+    path: `/connect/q/${question.slug}/`,
+    title: `${question.question} · XIO Connect`,
+    description: `${question.title}. ${question.summary}`.slice(0, 300),
+    current: '/connect/#questions',
+    body: `<div class="hero narrow">
+<p class="eyebrow">${statusPill(question.status)}</p>
+<h1>${esc(question.question)}</h1>
+<p class="lede"><strong>${esc(question.title)}.</strong> ${esc(question.summary)}</p>
+</div>
+${answer}
+<section aria-labelledby="needs-title"><h2 id="needs-title">What the record needs</h2><ul>${question.needs.map((need) => `<li>${esc(need)}</li>`).join('')}</ul></section>
+${tryIt}
+${joinForm({
+  source: `connect-${question.slug}`,
+  heading: planned ? 'Would you use this?' : 'Use it on your building',
+  intro: planned ? 'Sign up if you would, and say how many units turn over in a year. We build what enough people ask for.' : 'We are setting up the first buildings with their managers by hand. Tell us about yours.',
+  button: planned ? 'I would use this' : 'Ask for a pilot',
+  prompt: planned ? 'How many units turn over in a year?' : 'What would you ask it first?',
+})}
+<section aria-labelledby="more-title"><h2 id="more-title">Other questions</h2><ul>${others}</ul></section>`,
+  });
+}
+
+/** @param {any} system @param {any} assistant */
+function systemPage(system, assistant) {
+  const other = ASSISTANTS.find((item) => item.slug !== assistant.slug);
+  return layout({
+    path: `/connect/${system.slug}/${assistant.slug}/`,
+    title: `${system.name} and ${assistant.name}: building answers with XIO Connect`,
+    description: `${system.name} holds your leases and work orders. XIO Connect holds where the shutoffs are, what equipment is in the building and when it was serviced, and ${assistant.name} can read it. It does not read or change ${system.name} data.`,
+    body: `<div class="hero narrow">
+<p class="eyebrow">For teams on ${esc(system.name)}</p>
+<h1>${esc(system.name)} has the work order. ${esc(assistant.name)} can have the building.</h1>
+<p class="lede">${esc(system.name)} holds your tenants, leases and work orders. It does not hold which valve shuts off 4B, or whether the water heater's warranty is on paper. An XIO Connect record holds that, and ${esc(assistant.name)} can read it while you work.</p>
+</div>
+<p class="notice"><strong>XIO Connect does not connect to ${esc(system.name)}.</strong> It does not read, copy or change ${esc(system.name)} data, and it needs no ${esc(system.name)} login. Today the two sit side by side: ${esc(system.name)} for the lease and the work order, XIO Connect for the building.</p>
+<section aria-labelledby="ask-title">
+<h2 id="ask-title">A work order comes in. You ask ${esc(assistant.name)}.</h2>
+${exchange('There is water coming through the ceiling of 4B. Where do I shut it off?', QUESTIONS[0].sample)}
+${LABELS_NOTE}
+</section>
+<section aria-labelledby="add-title">
+<h2 id="add-title">Add XIO Connect to ${esc(assistant.name)}</h2>
+${demoBox()}
+<div class="card">${assistant.slug === 'claude' ? CLAUDE_STEPS : CHATGPT_STEPS}</div>
+<p class="muted small">On ${esc(other.name)} instead? <a href="/connect/${system.slug}/${other.slug}/">See the ${esc(other.name)} steps</a>.</p>
+</section>
+<section aria-labelledby="direct-title">
+<h2 id="direct-title">Want a direct ${esc(system.name)} link?</h2>
+<p>We have not built one. If a work order opened in ${esc(system.name)} should arrive with the right shutoff and the equipment's service history, sign up below. Every sign-up on this page counts toward ${esc(system.name)}, and we build the link most people ask for first.</p>
+</section>
+${joinForm({
+  source: `connect-${system.slug}-${assistant.slug}`,
+  heading: `XIO Connect for ${system.name} teams`,
+  intro: 'We are setting up the first buildings with their managers by hand. Tell us about yours.',
+  button: 'Ask for a pilot',
+  software: system.name,
+  assistant: assistant.name,
+  prompt: `What should a ${system.name} work order bring with it?`,
+})}
+<p class="muted small">${esc(system.name)} is a trademark of its owner. Claude is a trademark of Anthropic, and ChatGPT of OpenAI. XIO Connect is not affiliated with, endorsed by or sponsored by any of them.</p>`,
+  });
+}
+
+/** What XIO Connect collects, keeps and shares. Every sentence here must stay true of the code it names. */
+function privacy() {
+  return layout({
+    path: CONNECT_PRIVACY_PATH,
+    title: 'XIO Connect privacy',
+    description: 'What XIO Connect collects when an assistant asks about a building, what it never sees, where it is stored, who it is shared with and how long it is kept.',
+    body: `<div class="hero narrow">
+<p class="eyebrow">Privacy</p>
+<h1>XIO Connect privacy</h1>
+<p class="lede">What the connector collects, what it never sees, where it is kept, who receives it and for how long. In effect from ${esc(CONNECTOR_RETENTION.effective)}. BrainSNN runs XIO Connect; write to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> with any question.</p>
+</div>
+<section aria-labelledby="collect-title" class="narrow">
+<h2 id="collect-title">What we collect</h2>
+<ul>
+<li><strong>Building records.</strong> What a building's manager records: the building's name and address, its units, who to call (a role, a phone number and hours), where its shutoffs and equipment are, equipment details and service history, and names of the photos taken on a walk. The photos themselves stay with the manager unless they send them to us. Every saved version is kept, so a change can be traced.</li>
+<li><strong>Questions, only for the moment of answering.</strong> When an assistant uses the connector, it sends the tool's inputs, such as “water” and “4B”. We use them to answer and do not store or log them.</li>
+<li><strong>A record of each call.</strong> Our server logs the building, the link's id (never the link itself), the tool, whether it answered, how long it took and the name the calling software gives. The database keeps a daily count per building, link and tool.</li>
+<li><strong>Refused pages.</strong> If a web page on a site we do not allow tries to call the connector, we log that site's address and the browser's name.</li>
+<li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, and which page you used.</li>
+</ul>
+<h2>What we never see</h2>
+<p>Your conversation with Claude or ChatGPT. The connector receives only the tool calls the assistant decides to make. Anthropic's and OpenAI's own terms cover the conversation. The record page keeps drafts in your browser; nothing on it reaches us until a record is sent or saved.</p>
+</section>
+<section aria-labelledby="use-title" class="narrow">
+<h2 id="use-title">How it is used and stored</h2>
+<p>To answer questions about the building, to show its manager and us how much each link is used, and to decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
+<p>Everything is stored in the United States, on Railway, our host, in a PostgreSQL database. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
+</section>
+<section aria-labelledby="share-title" class="narrow">
+<h2 id="share-title">Who receives it</h2>
+<ul>
+<li><strong>Whoever holds a building's link</strong> can have their assistant read that building's record. That is the purpose of a link, and the building's manager decides who gets one. A link can be turned off at any time.</li>
+<li><strong>The assistant you connect</strong>, Claude (Anthropic) or ChatGPT (OpenAI), receives the answers to the calls it makes.</li>
+<li><strong>Railway</strong> hosts the site and the database, and keeps request logs for its own retention period.</li>
+</ul>
+<p>We do not sell or rent any of it.</p>
+</section>
+<section aria-labelledby="keep-title" class="narrow">
+<h2 id="keep-title">How long it is kept</h2>
+<ul>
+<li>Building records and their versions: until the building is deleted. Deleting removes the record, every version, its links and their counts at once, for good.</li>
+<li>Daily usage counts: ${CONNECTOR_RETENTION.usageDays} days, then deleted.</li>
+<li>Server logs: for our host's log retention period.</li>
+<li>Sign-ups: until you ask us to remove yours.</li>
+</ul>
+</section>
+<section aria-labelledby="choice-title" class="narrow">
+<h2 id="choice-title">Your choices</h2>
+<p>Email <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> to see, correct or delete what we hold about you or your building, or to remove a sign-up. To stop a link, ask the building's manager, or us. XIO Connect is for property managers and their teams, not for children.</p>
+</section>`,
+  });
+}
+
+/**
+ * Every page as a path under public/ and its HTML.
+ * @returns {{ file: string, path: string, html: string }[]}
+ */
+export function renderConnectPages() {
+  return CONNECT_PAGES.map((page) => {
+    const html = page.kind === 'home' ? home()
+      : page.kind === 'question' ? questionPage(page.question)
+        : systemPage(page.system, page.assistant);
+    return { path: page.path, file: `${page.path.slice(1)}index.html`, html };
+  }).concat({ path: CONNECT_PRIVACY_PATH, file: `${CONNECT_PRIVACY_PATH.slice(1)}index.html`, html: privacy() });
+}
