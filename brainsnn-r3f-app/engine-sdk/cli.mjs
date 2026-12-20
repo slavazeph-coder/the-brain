@@ -2,7 +2,7 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
 import { runEngine, sampleSpatialEngineRequest, sampleOperationsCrewRequest, verifyEngineReceipt,
-  samplePhoneRoom, solvePhoneRoom, verifyPhoneRoom, exportPhoneRoomBlender, exportPhoneRoomScene,
+  samplePhoneRoom, solvePhoneRoom, verifyPhoneRoom, restorePhoneRoomInput, exportPhoneRoomBlender, exportPhoneRoomScene,
   sampleSiteCampaign, sampleSiteRehearsal, runSiteRehearsal, verifySiteRehearsal, spatialEngineHash, SPATIAL_ENGINE_LIMITS } from './index.mjs';
 
 // Compact site and phone bundles contain one request, one bounded report and the JSON wrapper.
@@ -27,8 +27,9 @@ async function save(path, value, indent = 2) {
 
 async function readPhoneBundle(path, original) {
   const bundle = await readJSON(path, bundleBytes);
-  if (!bundle?.input || !bundle.report || Object.keys(bundle).length !== 2)
+  if (!bundle?.input || !bundle.report || Object.keys(bundle).some(k=>!['input','report','editor'].includes(k)))
     throw Error('Expected a phone room bundle containing input and report.');
+  restorePhoneRoomInput(bundle.input,bundle.editor);
   if (original && spatialEngineHash(await readJSON(original, SPATIAL_ENGINE_LIMITS.requestBytes)) !== spatialEngineHash(bundle.input))
     throw Error('The bundled room differs from the supplied input.');
   return { ...bundle, verification: verifyPhoneRoom(bundle.report, bundle.input) };

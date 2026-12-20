@@ -48,6 +48,17 @@ function checkPhoneRoom(directory, kit, call) {
   assert.equal(report.world.scaleReviewed, false);
   assert.equal(JSON.parse(run('verify-phone', 'room.json')).recomputed, true);
   assert.deepEqual(JSON.parse(run('verify-phone', 'room.json', 'marks.json')), phoneRoom.verifyPhoneRoom(report, input));
+  const extra = { ...input.frames[0], timeMs: 12, excluded: true };
+  const edited = kit.phoneRoomProject(input, report, [extra]);
+  write('edited.json', edited);
+  assert.ok(JSON.parse(run('verify-phone', 'edited.json', 'marks.json')).recomputed);
+  assert.deepEqual(kit.restorePhoneRoomInput(input, edited.editor).frames, [extra, ...input.frames]);
+  assert.throws(()=>kit.phoneRoomProject(input, report, [{ ...extra, timeMs: input.frames[0].timeMs }]));
+  assert.throws(()=>kit.phoneRoomProject(input, report, [{ ...extra, excluded: false }]));
+  assert.throws(()=>kit.phoneRoomProject(input, report, [{ ...extra, marks: [{id:'x', u:-1, v:0}] }]));
+  edited.editor.frames[0].timeMs++;
+  write('stale-editor.json', edited);
+  assert.notEqual(call('verify-phone', 'stale-editor.json').status, 0);
   run('export-phone', 'room.json', 'room');
   assert.deepEqual(readdirSync(join(directory, 'room')).sort(), ['input.json', 'receipt.json', 'room.py', 'scene.json', 'world.json']);
   assert.deepEqual(read('room/input.json'), input);

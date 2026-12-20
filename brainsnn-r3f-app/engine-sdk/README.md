@@ -72,6 +72,9 @@ Use UTF-8 inputs up to 1 MiB. The solver takes marked observations, so decode
 your video separately in the browser. Keep the original clip and marks for
 review. `verify-phone` recomputes the report from the bundled observations.
 The optional second file checks the original marks against the bundle.
+Browser projects can retain excluded or unmarked frames under `editor`.
+The CLI validates their digest and structure separately. Only active marks
+are included in the report and geometry exports.
 Replay verifies the calculation only. It cannot authenticate the author,
 recover missing pixels or establish that the reference size is correct.
 

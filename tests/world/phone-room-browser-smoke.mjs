@@ -28,6 +28,9 @@ const server = createServer(async (req, res) => {
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const note = (page, hasText) => page.locator('#note').filter({ hasText }).waitFor();
 async function download(page, id) {
+  // Chromium can throttle a burst of ten downloads per second. Space
+  // scripted clicks while still exercising each real download and its bytes.
+  await new Promise(resolve => setTimeout(resolve, 120));
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#' + id).click()]);
   return readFile(await file.path());
 }
@@ -180,10 +183,16 @@ async function walkthrough(page, touch) {
   assert.equal(transferred.report.checks[0].withinTolerance, true);
   assert.match(await page.locator('#warnings').textContent(), /transferred scale/);
   await checkWidth(page);
-  return transferred;
+  await page.locator('#exclude').click();
+  await page.locator('#solve').click();
+  await note(page,'7 camera views');
+  const partial=await json(page,'save');
+  assert.equal(partial.input.frames.length,7);
+  assert.deepEqual(partial.editor.frames,[{...transferred.input.frames.at(-1),excluded:true}]);
+  return {transferred,partial};
 }
 
-async function reopen(page, authored, measured) {
+async function reopen(page, authored, {transferred:measured,partial}) {
   await open(page, authored);
   await note(page, 'Verified by reconstructing');
   const { reportSha256, ...body } = measured.report;
@@ -192,12 +201,18 @@ async function reopen(page, authored, measured) {
   await open(page, { input: measured.input, report: { ...body, reportSha256: spatialEngineHash(body) } });
   await note(page, 'report does not match');
   assert.deepEqual(await json(page, 'save'), authored, 'A rejected project cannot replace the active one');
-  await open(page, measured);
+  await open(page, partial);
   await note(page, 'Verified by reconstructing');
   assert.equal(await page.locator('#source').textContent(), 'Marks only');
   assert.ok(await page.locator('#tile').isDisabled());
   await openClip(page);
   await page.locator('#source').filter({ hasText: '480 × 320 px' }).waitFor();
+  await note(page, '7 camera views');
+  assert.equal(await page.locator('#film button').count(),8);
+  await page.locator('#film button').last().click();
+  assert.equal(await page.locator('#exclude').textContent(),'Include view');
+  await page.locator('#exclude').click();
+  await page.locator('#solve').click();
   await note(page, '8 camera views');
   assert.ok(await page.locator('#tile').isEnabled());
   assert.deepEqual(await json(page, 'save'), measured, 'Reattaching the same video preserves the marks');

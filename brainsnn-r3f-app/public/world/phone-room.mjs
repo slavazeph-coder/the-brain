@@ -19,7 +19,7 @@ const sha=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const id=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(s);
 const title=s=>typeof s==='string'&&s.trim().length&&s.length<=80&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(s);
 const color=s=>typeof s==='string'&&/^#[0-9a-fA-F]{6}$/.test(s);
-function validate(value){
+function validate(value,editing=false){
   const raw=canonical(value);
   check(new TextEncoder().encode(raw).length<=1048576,'Use an input up to 1 MiB.');
   const r=JSON.parse(raw);
@@ -37,14 +37,15 @@ function validate(value){
   check(corners.every(id)&&new Set(corners).size===corners.length,'Use unique floor corner labels.');
   let previous=-1;
   for(const f of list(r.frames,1,64,'marked views')){
-    keys(f,'timeMs tile marks ties pixelsSha256 tileRgb','frame');
+    keys(f,'timeMs tile marks ties pixelsSha256 tileRgb'+(editing?' excluded':''),'frame');
+    if(f.excluded!==undefined)check(f.excluded===true,'Invalid exclusion flag.');
     check(Number.isSafeInteger(f.timeMs)&&f.timeMs>previous&&f.timeMs<=86400000,'Frame times must increase from zero or later.');
     previous=f.timeMs;
     check((f.pixelsSha256===undefined||sha(f.pixelsSha256))&&(r.source.kind!=='video'||sha(f.pixelsSha256)),'Missing decoded frame digest.');
     if(f.tileRgb!==undefined)for(const b of list(f.tileRgb,3,3,'colour channels'))num(b,0,255,'tile colour');
     function point(p){num(p.u,0,r.width-1,'horizontal pixel');num(p.v,0,r.height-1,'vertical pixel');}
     if(f.ties!==undefined)check(!f.tile&&list(f.ties,4,4,'tie labels').every(id)&&new Set(f.ties).size===4,'Transfer from four distinct floor labels.');
-    else for(const p of list(f.tile,4,4,'tile corners')){keys(p,'u v','corner');point(p);}
+    else for(const p of list(f.tile,editing&&(f.excluded||!f.marks?.length)?0:4,4,'tile corners')){keys(p,'u v','corner');point(p);}
     const labels=new Set();
     for(const p of list(f.marks,0,96,'landmarks per view')){
       keys(p,'u v id top','landmark');
@@ -56,6 +57,25 @@ function validate(value){
   list(r.objects??[],0,32,'items');list(r.openings??[],0,24,'openings');list(r.checks??[],0,32,'checks');
   if(r.colors!==undefined){keys(r.colors,'wall floor','colour');check(Object.values(r.colors).every(color),'Use six-digit hex colours.');}
   return r;
+}
+// Inactive frames are editor data. Bind them to the active observations
+// separately so they cannot alter camera fits or a verified report.
+export function restorePhoneRoomInput(input,editor){
+  const active=validate(input);
+  if(editor===undefined)return active;
+  keys(editor,'frames sha256','editor');
+  const extra=list(editor.frames,1,63,'inactive views');
+  check(hash({sourceSha256:hash(active),frames:extra})===editor.sha256,'Saved editor frames differ from this project.');
+  for(const f of extra)check(f?.excluded===true||(!f?.marks?.length&&!f?.tile?.length&&!f?.ties),
+    'A marked editor view must be excluded from the solve.');
+  const frames=[...active.frames,...extra].sort((a,b)=>a?.timeMs-b?.timeMs);
+  return validate({...active,frames},true);
+}
+export function phoneRoomProject(input,report,frames=[]){
+  if(!frames.length)return {input,report};
+  const editor={frames,sha256:hash({sourceSha256:hash(input),frames})};
+  restorePhoneRoomInput(input,editor);
+  return {input,report,editor};
 }
 function combine(a){
   const x=median(a.map(p=>p.x)),z=median(a.map(p=>p.z));

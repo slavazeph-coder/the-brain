@@ -1,4 +1,4 @@
-import { PHONE_ROOM_INPUT, samplePhoneRoom, solvePhoneRoom, comparePhoneRooms } from './phone-room.mjs';
+import { PHONE_ROOM_INPUT, samplePhoneRoom, solvePhoneRoom, comparePhoneRooms, phoneRoomProject, restorePhoneRoomInput } from './phone-room.mjs';
 import { spatialEngineHash as hash } from './spatial-engine.mjs';
 import { sha256 } from './projects-sha256.mjs';
 import { samplePhoneVideo } from './phone-room-video.mjs';
@@ -410,7 +410,7 @@ function results(){
   timeline();
 }
 
-async function solve(next=null,expected=null){
+async function solve(next=null,expected=null,editor=undefined){
   const signal=start(),request=next??params();
   try{
     if(!next&&pending)throw Error('Finish both ends of the feature first.');
@@ -419,14 +419,15 @@ async function solve(next=null,expected=null){
     signal.throwIfAborted();
     if(expected&&hash(result.report)!==hash(expected))throw Error('The report does not match its input. The previous project is unchanged.');
     if(next){
+      const restored=restorePhoneRoomInput(next,editor);
       const same=next.source.kind==='video'&&next.source.sha256===doc?.source.sha256&&
-        next.width===doc.width&&next.height===doc.height&&next.frames.every(f=>images.get(f.timeMs)?.digest===f.pixelsSha256);
+        next.width===doc.width&&next.height===doc.height&&restored.frames.every(f=>images.get(f.timeMs)?.digest===f.pixelsSha256);
       if(!same)images.clear();
       if(next.source.kind==='authored'&&next.width===source.width&&next.height===source.height&&
-        next.frames.every(f=>source.frames.some(s=>s.timeMs===f.timeMs))&&next.name===source.name){
+        restored.frames.every(f=>source.frames.some(s=>s.timeMs===f.timeMs))&&next.name===source.name){
         for(const c of exampleReport.cameras)images.set(c.timeMs,{canvas:trainingFrame(source,c)});
       }
-      doc=copy(request);at=0;history.length=0;selected=pending=drag=pinned=null;controls();
+      doc=restored;at=0;history.length=0;selected=pending=drag=pinned=null;controls();
     }
     input=request;({report,studio}=result);
     $('input').value=JSON.stringify(request,null,2);
@@ -458,7 +459,13 @@ function view(next=mode,lines=wire){
 }
 on('orbit',()=>view('orbit'));on('match',()=>view('camera'));
 on('wire',()=>view(mode,!wire));on('overlay',()=>{overlay=!overlay;$('overlay').setAttribute('aria-pressed',String(overlay));draw();});
-on('save',()=>save('Phone-Room.json',{input,report}));
+on('save',()=>{
+  const frames=doc.frames.filter(f=>!active(f)).map(f=>{
+    const inactive=copy(f);if(!inactive.excluded)delete inactive.excluded;
+    return inactive;
+  });
+  save('Phone-Room.json',phoneRoomProject(input,report,frames));
+});
 on('download',()=>save('Phone-Marks.json',input));
 on('world',()=>save('Room-World.json',report.world));
 on('studio',()=>save('Room-Studio.json',studio));
@@ -492,7 +499,7 @@ load('file',async(file,signal)=>{
   const bundle=JSON.parse(await file.text());signal.throwIfAborted();
   const submitted=bundle?.input??bundle;
   if(submitted?.schema!==PHONE_ROOM_INPUT||(bundle?.input&&!bundle.report))throw Error('Choose a phone room input or saved project.');
-  try{await solve(submitted,bundle.report);}
+  try{await solve(submitted,bundle.report,bundle.editor);}
   catch(error){fail(error);}
 });
 load('video',async(file,signal)=>{
