@@ -1,15 +1,20 @@
 /**
  * The XIO Connect pages under /connect/: the landing page, the water-loss
- * packet page for restoration contractors, one page per question a building
- * record answers, and one page per property-management system and assistant.
+ * packet page for restoration contractors, the XIO Verified page, one page per
+ * question a building record answers, and one page per property-management
+ * system and assistant.
  * scripts/build-connect-pages.mjs renders them, and the packet downloads, into
  * public/connect/; connectPages.test.js fails if the files drift from this.
+ *
+ * The ontology page (ontology.js) and the privacy page have no form.
  *
  * Every page says plainly what works today and what does not, because each
  * page's sign-up form is also how demand is measured: a sign-up on the
  * move-out page is a vote for building move-out evidence, and a sign-up on
  * the AppFolio page is a vote for AppFolio work orders beside the record.
  */
+
+import { ONTOLOGY_PATH } from './ontology.js';
 
 /** Where a feature stands. Shown on its page in these words. */
 export const STATUS = Object.freeze({
@@ -104,6 +109,9 @@ export const PROMPTS = Object.freeze({
 /** The restoration page. Its sign-ups count toward water-loss packets. */
 export const RESTORATION_PATH = '/connect/restoration/';
 
+/** The XIO Verified page: the criteria, the registry lookup and the founding-reviewer sign-up. */
+export const VERIFIED_PATH = '/connect/verified/';
+
 /** Files the restoration page offers, written beside the pages. */
 export const CONNECT_DOWNLOADS = Object.freeze([
   Object.freeze({ path: '/connect/packet/maple-court-water-loss.json', title: 'The Maple Court water-loss packet (made up)' }),
@@ -113,11 +121,12 @@ export const CONNECT_DOWNLOADS = Object.freeze([
 /**
  * Every generated page with the waitlist source its form sends, so the owner
  * console can count sign-ups per page.
- * @type {ReadonlyArray<{ path: string, source: string, title: string, kind: 'home' | 'restoration' | 'question' | 'system', question?: any, system?: any, assistant?: any }>}
+ * @type {ReadonlyArray<{ path: string, source: string, title: string, kind: 'home' | 'restoration' | 'verified' | 'question' | 'system', question?: any, system?: any, assistant?: any }>}
  */
 export const CONNECT_PAGES = Object.freeze([
   { path: '/connect/', source: 'connect', title: 'XIO Connect', kind: 'home' },
   { path: RESTORATION_PATH, source: 'connect-restoration', title: 'Water-loss packets for restoration', kind: 'restoration' },
+  { path: VERIFIED_PATH, source: 'connect-verified', title: 'XIO Verified', kind: 'verified' },
   ...QUESTIONS.map((question) => ({ path: `/connect/q/${question.slug}/`, source: `connect-${question.slug}`, title: question.question, kind: 'question', question })),
   ...SYSTEMS.flatMap((system) => ASSISTANTS.map((assistant) => ({
     path: `/connect/${system.slug}/${assistant.slug}/`,
@@ -129,11 +138,11 @@ export const CONNECT_PAGES = Object.freeze([
   }))),
 ].map((page) => Object.freeze(page)));
 
-/** Generated pages without a sign-up form. */
+/** Generated pages without a sign-up form: the privacy page and the ontology (ontology.js). */
 export const CONNECT_PRIVACY_PATH = '/connect/privacy/';
 
 /** Paths of every generated page, for the sitemap. */
-export const CONNECT_PATHS = Object.freeze([...CONNECT_PAGES.map((page) => page.path), CONNECT_PRIVACY_PATH]);
+export const CONNECT_PATHS = Object.freeze([...CONNECT_PAGES.map((page) => page.path), CONNECT_PRIVACY_PATH, ONTOLOGY_PATH]);
 
 /** Waitlist sources the pages send, one per page. */
 export const CONNECT_SOURCES = Object.freeze(CONNECT_PAGES.map((page) => page.source));

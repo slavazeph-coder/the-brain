@@ -2,14 +2,16 @@ import { describe, expect, it } from '../test/tinyVitest.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, PROMPTS, QUESTIONS, RESTORATION_PATH, SYSTEMS, demandByPage } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, PROMPTS, QUESTIONS, RESTORATION_PATH, SYSTEMS, VERIFIED_PATH, demandByPage } from './connectPages.js';
+import { ONTOLOGY_FILE, ONTOLOGY_PATH, RECORD_KINDS } from './ontology.js';
+import { VERIFICATION_CRITERIA } from './verifiedRecord.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { CONNECTOR_LIMITS } from '../server/placeConnectorStore.js';
 import { placeTools } from '../server/placeMcp.js';
 import { DEMO_PACKET } from './demoPacket.js';
 import { DEMO_PLACE } from './demoPlace.js';
 import { openItems, validatePacket } from './packetRecord.js';
-import { packetAnswer, renderConnectDownloads, renderConnectPages, sampleAnswer, esc } from './renderConnectPages.js';
+import { packetAnswer, registryAnswer, renderConnectDownloads, renderConnectPages, sampleAnswer, esc } from './renderConnectPages.js';
 import { createApiWaitlist, validateWaitlistEntry, WAITLIST_SOURCES, WAITLIST_USE_CASES } from '../server/apiWaitlist.js';
 import { STATIC_PAGES } from '../lib/sitemap.js';
 import { joinBody, joinDetails } from '../../public/connect/connect-page.mjs';
@@ -55,6 +57,41 @@ describe('XIO Connect pages', () => {
     expect(page).toContain('Not built yet');
   });
 
+  it('show the Verified page the registry answer for the demo packet, and every criterion with its state', () => {
+    const page = pages.find((item) => item.path === VERIFIED_PATH)?.html || '';
+    expect(page).toContain(registryAnswer());
+    for (const criterion of VERIFICATION_CRITERIA) {
+      expect(page).toContain(esc(criterion.name));
+      expect(page).toContain(esc(criterion.rule));
+    }
+    expect(page).toContain('Verified labels a record, never a person.');
+    expect(page).toContain('data-registry-lookup="lookup-result"');
+    expect(page).toContain('<input id="lookup-id" name="id"');
+    expect(page).toContain(`value="${DEMO_PACKET.id}"`);
+    expect(page).toContain('id="lookup-result" aria-live="polite"');
+    expect(page).toContain('name="role"');
+    expect(page).toContain('Not built yet');
+    expect(page.includes('>Verified</span> <strong>')).toBe(false);
+  });
+
+  it('show every kind of record on the ontology page, where each lives today, and no form', () => {
+    const page = pages.find((item) => item.path === ONTOLOGY_PATH)?.html || '';
+    expect(page.includes('<form')).toBe(false);
+    expect(page).toContain(`href="${ONTOLOGY_FILE}"`);
+    for (const kind of RECORD_KINDS) {
+      expect(page).toContain(`id="kind-${kind.id}"`);
+      for (const home of kind.today) expect(page).toContain(`<code>${esc(home.pointer)}</code>`);
+      if (kind.gap) expect(page).toContain(esc(kind.gap));
+    }
+  });
+
+  it('link every page to the Verified criteria and the open formats', () => {
+    for (const page of pages) {
+      expect(page.html).toContain(`<a href="${VERIFIED_PATH}">Verified</a>`);
+      expect(page.html).toContain(`<a href="${ONTOLOGY_PATH}">Open formats</a>`);
+    }
+  });
+
   it('offer prompts the demo connector can answer, each with its own copy button', () => {
     const served = placeTools(DEMO_PLACE, { packets: [DEMO_PACKET] }).map((tool) => tool.name);
     const home = pages.find((item) => item.path === '/connect/')?.html || '';
@@ -94,6 +131,7 @@ describe('XIO Connect pages', () => {
     expect(entry?.source).toBe('connect-appfolio-claude');
     expect(entry?.details).toBe('Buildings: 2 to 10\nProperty software: AppFolio\nAssistant: Claude\nWhere is the riser?');
     expect(joinDetails(() => '', 'x'.repeat(1200)).length).toBe(1000);
+    expect(joinDetails((name) => ({ role: ' Estimator ', branches: '3' })[name], 'Hi')).toBe('Role: Estimator\nBranches: 3\nHi');
   });
 
   it('get their own thank-you, not the API waitlist one', async () => {

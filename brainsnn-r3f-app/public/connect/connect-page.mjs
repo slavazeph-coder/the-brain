@@ -1,14 +1,14 @@
-// Shared script for the XIO Connect landing, restoration, question and
-// property-software pages: copy buttons, the demo address for the site the page
-// is served from, and the sign-up form. Without it the pages still read correctly; the form
-// says to email instead.
+// Shared script for the XIO Connect pages: copy buttons, the demo address for
+// the site the page is served from, the sign-up form and the registry lookup.
+// Without it the pages still read correctly; the form says to email instead,
+// and the lookup shows the answer printed on the page.
 
 const FALLBACK = 'hello@brainsnn.com';
 
 // A sign-up's answers, as labelled lines ahead of the person's own words, so one
 // reply can quote them. They go in the waitlist's existing details field (at
 // most 1000 characters); nothing new is collected or stored.
-export const JOIN_FIELDS = Object.freeze([['buildings', 'Buildings'], ['software', 'Property software'], ['assistant', 'Assistant'], ['branches', 'Branches'], ['jobs', 'Water losses a month']]);
+export const JOIN_FIELDS = Object.freeze([['role', 'Role'], ['buildings', 'Buildings'], ['software', 'Property software'], ['assistant', 'Assistant'], ['branches', 'Branches'], ['jobs', 'Water losses a month']]);
 
 /** @param {(name: string) => unknown} get @param {unknown} [details] */
 export function joinDetails(get, details = '') {
@@ -77,6 +77,97 @@ export function mountJoin(form, { fetchImpl = globalThis.fetch } = {}) {
   });
 }
 
+// The registry lookup on /connect/verified/: an id in, the record's status and
+// the criteria it meets out. The page generator prints lookupView's answer for
+// the demo packet, so the printed answer and the form's answer read the same.
+
+/** The label colour each status takes. */
+export const LOOKUP_TONES = Object.freeze({ verified: 'observed', unverified: 'estimated', revoked: 'unknown', demo: 'unknown', 'not-listed': 'unknown', error: 'unknown' });
+
+/** @param {string} text */
+export function errorView(text) {
+  return { status: 'error', name: 'Not answered', title: '', lines: [{ label: 'Error', text }] };
+}
+
+/**
+ * What the lookup shows for one answer from /api/registry/:id.
+ * @param {any} data
+ * @returns {{ status: string, name: string, title: string, lines: { label: string, text: string }[] }}
+ */
+export function lookupView(data) {
+  if (!data || typeof data !== 'object') return errorView('The registry did not answer. Try again in a moment.');
+  if (typeof data.error === 'string') return errorView(data.error);
+  if (data.listed !== true) return { status: 'not-listed', name: String(data.name || 'Not listed'), title: String(data.id || ''), lines: [{ label: 'Status', text: String(data.text || '') }] };
+  const lines = [{ label: 'Status', text: `${data.name}. ${data.text}` }];
+  if (data.disclaimer) lines.push({ label: 'Note', text: String(data.disclaimer) });
+  if (data.kind === 'packet') {
+    for (const criterion of Array.isArray(data.criteria) ? data.criteria : []) {
+      lines.push({ label: String(criterion.name), text: `${criterion.met ? 'Met' : 'Not met'}. ${criterion.detail}` });
+    }
+    const approvals = data.approvals || {};
+    const review = data.review || {};
+    lines.push({ label: 'Approvals', text: `${approvals.approved ?? 0} approved, ${approvals.pending ?? 0} pending, ${approvals.declined ?? 0} declined` });
+    lines.push({ label: 'Estimator review', text: review.status === 'reviewed' ? `Reviewed by ${review.by} on ${review.at}` : 'Not reviewed' });
+  } else if (data.note) {
+    lines.push({ label: 'Criteria', text: String(data.note) });
+  }
+  if (data.labels) lines.push({ label: 'Fact labels', text: `${data.labels.observed} observed, ${data.labels.estimated} estimated, ${data.labels.unknown} unknown` });
+  lines.push({ label: 'Revocation', text: data.revocation ? `Revoked on ${data.revocation.at}: ${data.revocation.reason}` : 'None' });
+  lines.push({ label: 'Criteria version', text: String(data.version) });
+  return { status: String(data.status), name: String(data.name), title: String(data.title || data.id || ''), lines };
+}
+
+/** @param {HTMLElement} target @param {ReturnType<typeof lookupView>} view */
+function showLookup(target, view) {
+  const head = document.createElement('p');
+  head.className = 'lookup-head';
+  const pill = document.createElement('span');
+  pill.className = `label ${LOOKUP_TONES[/** @type {keyof typeof LOOKUP_TONES} */ (view.status)] || 'unknown'}`;
+  pill.textContent = view.name;
+  head.append(pill);
+  if (view.title) {
+    const title = document.createElement('strong');
+    title.textContent = view.title;
+    head.append(' ', title);
+  }
+  const list = document.createElement('dl');
+  list.className = 'lookup-lines';
+  for (const line of view.lines) {
+    const term = document.createElement('dt');
+    term.textContent = line.label;
+    const value = document.createElement('dd');
+    value.textContent = line.text;
+    list.append(term, value);
+  }
+  target.replaceChildren(head, list);
+}
+
+/** @param {HTMLFormElement} form */
+export function mountLookup(form, { fetchImpl = globalThis.fetch } = {}) {
+  const input = /** @type {HTMLInputElement} */ (form.querySelector('input[name=id]'));
+  const target = document.getElementById(form.dataset.registryLookup || '');
+  const button = /** @type {HTMLButtonElement | null} */ (form.querySelector('button[type=submit]'));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const id = input.value.trim();
+    if (!id || !target) return;
+    if (button) button.disabled = true;
+    target.setAttribute('aria-busy', 'true');
+    let view;
+    try {
+      const response = await fetchImpl(`/api/registry/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+      let data = null;
+      try { data = await response.json(); } catch { /* a proxy error page is not JSON */ }
+      view = response.status === 429 ? errorView('Too many lookups from this network. Wait a minute and try again.') : lookupView(data);
+    } catch {
+      view = errorView('Could not reach the registry. Check your connection and try again.');
+    }
+    showLookup(target, view);
+    target.removeAttribute('aria-busy');
+    if (button) button.disabled = false;
+  });
+}
+
 /** @param {HTMLButtonElement} button */
 async function copyFrom(button) {
   const source = document.getElementById(button.dataset.copy || '');
@@ -111,4 +202,5 @@ if (typeof document !== 'undefined') {
     button.addEventListener('click', () => copyFrom(/** @type {HTMLButtonElement} */ (button)));
   }
   for (const form of document.querySelectorAll('form[data-connect-join]')) mountJoin(/** @type {HTMLFormElement} */ (form));
+  for (const form of document.querySelectorAll('form[data-registry-lookup]')) mountLookup(/** @type {HTMLFormElement} */ (form));
 }
