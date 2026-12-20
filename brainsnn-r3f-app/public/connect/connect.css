@@ -146,6 +146,16 @@ details.facts dd { margin: 4px 0 0; color: var(--c-muted); }
 .doors .door h3 { margin: 10px 0 6px; }
 .hero .eyebrow .label { letter-spacing: .04em; }
 
+/* Prompts and the restoration page */
+.prompts { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.prompts .prompt { margin: 0; }
+.prompt-head { margin: 0 0 8px; }
+.prompt-text { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--c-line); background: var(--c-sunk); }
+.after-grid { margin-top: 22px; }
+.status-list { list-style: none; padding: 0; margin: 0; }
+.status-list li { padding: 8px 0; border-bottom: 1px solid var(--c-line); }
+.status-list .label { margin-right: 6px; }
+
 /* Record page */
 .tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; background: var(--c-bg); border-bottom: 1px solid var(--c-line); margin-bottom: 16px; }
 .tabs button { flex: 0 0 auto; min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-muted); font: inherit; font-weight: 600; cursor: pointer; }

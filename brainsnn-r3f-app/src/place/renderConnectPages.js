@@ -7,14 +7,15 @@
  * and connectPages.test.js fails until they are rebuilt with
  * `npm run build:connect`.
  */
-import { CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, RESTORATION_PATH } from './connectPages.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { inceptionBadgeHtml } from '../lib/inception.js';
+import { DEMO_PACKET } from './demoPacket.js';
 import { DEMO_PLACE } from './demoPlace.js';
+import { blankPacket, describePacket } from './packetRecord.js';
 import { findAssets, findShutoffs, getHistory, FACT_STATUSES } from './placeRecord.js';
 
 export const SITE = 'https://www.brainsnn.com';
-const DEMO_ADDRESS = `${SITE}/mcp`;
 
 /** Each status's pill takes the colour of the label it is closest to. */
 const STATUS_TONE = Object.freeze({ live: 'observed', pilot: 'observed', partial: 'estimated', planned: 'unknown' });
@@ -100,6 +101,22 @@ ${sampleAnswer(sample)}
 
 const LABELS_NOTE = `<p class="muted small">Every location comes with its label: <span class="label observed">observed</span> seen and photographed on a walk, <span class="label estimated">estimated</span> inferred, with the reason given, or <span class="label unknown">unknown</span> not recorded, with what to do instead.</p>`;
 
+/**
+ * Prompts to paste into a chat once the connector is on, each with a copy
+ * button and the tools that answer it. The prompt is plain text, so all of it
+ * shows at any width; the copy button reads it from the element.
+ * @param {ReadonlyArray<{ text: string, tools: readonly string[] }>} prompts @param {string} prefix
+ */
+function promptList(prompts, prefix) {
+  const items = prompts.map((prompt, index) => {
+    const id = `${prefix}-${index + 1}`;
+    return `<li class="card prompt"><p class="prompt-head" id="${id}-head"><strong>Prompt ${index + 1}</strong> <span class="muted small">Answered by ${prompt.tools.map((tool) => `<code>${esc(tool)}</code>`).join(' and ')}</span></p>
+<p class="prompt-text" id="${id}">${esc(prompt.text)}</p>
+<button class="btn small" type="button" data-copy="${id}" aria-describedby="${id}-head">Copy</button></li>`;
+  });
+  return `<ol class="prompts">${items.join('')}</ol>`;
+}
+
 const CLAUDE_STEPS = `<ol class="steps-list">
 <li>Open <a href="https://claude.ai/customize/connectors" rel="noopener" target="_blank">Customize, then Connectors</a> in Claude.</li>
 <li>Choose <strong>Add</strong>, then <strong>Add custom connector</strong>.</li>
@@ -116,11 +133,20 @@ const CHATGPT_STEPS = `<ol class="steps-list">
 </ol>
 <p class="muted small">Developer mode is not offered on every plan. A workspace admin may need to allow it.</p>`;
 
+/**
+ * A demo address with its copy button. The page script swaps in the address of
+ * the site it was served from, so a staging copy points at staging.
+ * @param {string} id @param {string} path @param {string} label
+ */
+function addressBox(id, path, label) {
+  return `<label for="${id}">${esc(label)}</label>
+<div class="copybox"><input id="${id}" type="text" readonly value="${esc(`${SITE}${path}`)}" data-origin-path="${esc(path)}"><button class="btn primary" type="button" data-copy="${id}">Copy</button></div>`;
+}
+
 /** @param {string} id */
 function demoBox(id = 'demo-url') {
   return `<div class="card" id="try">
-<label for="${id}">Demo connector address</label>
-<div class="copybox"><input id="${id}" type="text" readonly value="${esc(DEMO_ADDRESS)}" data-origin-path="/mcp"><button class="btn primary" type="button" data-copy="${id}">Copy</button></div>
+${addressBox(id, '/mcp', 'Demo connector address')}
 <p class="muted small">This address serves Maple Court, a made-up building with made-up phone numbers. Nothing it says applies to a real place. A real building gets its own private address instead.</p>
 </div>`;
 }
@@ -128,6 +154,8 @@ function demoBox(id = 'demo-url') {
 const SOFTWARE = ['AppFolio', 'Yardi', 'Buildium', 'Rent Manager', 'Other', 'None'];
 const ASSISTANT_CHOICES = ['Claude', 'ChatGPT', 'Both', 'Neither yet'];
 const BUILDINGS = ['1', '2 to 10', '11 to 50', '51 to 200', 'More than 200'];
+const BRANCHES = ['1', '2 to 5', '6 to 20', 'More than 20'];
+const WATER_JOBS = ['Fewer than 10', '10 to 30', '31 to 100', 'More than 100'];
 
 /** @param {string} name @param {string} label @param {string[]} options @param {string} [selected] */
 function select(name, label, options, selected = '') {
@@ -139,9 +167,11 @@ function select(name, label, options, selected = '') {
 /**
  * The sign-up form. Its source names the page, so the owner console can count
  * sign-ups per page; nothing about the visitor is sent until they submit.
- * @param {{ source: string, heading: string, intro: string, button: string, software?: string, assistant?: string, prompt?: string }} options
+ * `fields` replaces the property-manager questions (buildings, software,
+ * assistant) for an audience that has other answers.
+ * @param {{ source: string, heading: string, intro: string, button: string, software?: string, assistant?: string, prompt?: string, fields?: string }} options
  */
-function joinForm({ source, heading, intro, button, software = '', assistant = '', prompt = 'What would you ask it first?' }) {
+function joinForm({ source, heading, intro, button, software = '', assistant = '', prompt = 'What would you ask it first?', fields = '' }) {
   return `<section id="join" aria-labelledby="join-title">
 <h2 id="join-title">${esc(heading)}</h2>
 <p class="muted">${intro}</p>
@@ -151,9 +181,9 @@ function joinForm({ source, heading, intro, button, software = '', assistant = '
 <div class="field"><label for="join-email">Work email</label><input id="join-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
 <div class="field"><label for="join-name">Name <small>Optional</small></label><input id="join-name" name="name" type="text" autocomplete="name" maxlength="120"></div>
 <div class="field"><label for="join-company">Company <small>Optional</small></label><input id="join-company" name="company" type="text" autocomplete="organization" maxlength="160"></div>
-${select('buildings', 'Buildings you look after', BUILDINGS)}
+${fields || `${select('buildings', 'Buildings you look after', BUILDINGS)}
 ${select('software', 'Property software', SOFTWARE, software)}
-${select('assistant', 'Assistant your team uses', ASSISTANT_CHOICES, assistant)}
+${select('assistant', 'Assistant your team uses', ASSISTANT_CHOICES, assistant)}`}
 <div class="field wide"><label for="join-details">${esc(prompt)} <small>Optional</small></label><textarea id="join-details" name="details" maxlength="700"></textarea></div>
 <label class="consent wide"><input type="checkbox" name="consent" value="yes" required> Email me about XIO Connect. Nothing else is sent to this address.</label>
 <div class="hp" aria-hidden="true"><label for="join-website">Leave this empty</label><input id="join-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
@@ -196,7 +226,7 @@ function layout({ path, title, description, body, current = '' }) {
 </header>
 <main id="main" class="page">
 ${body}
-<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> ${inceptionBadgeHtml()}</footer>
+<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="${RESTORATION_PATH}">Water-loss packets</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> ${inceptionBadgeHtml()}</footer>
 </main>
 </body>
 </html>
@@ -259,7 +289,14 @@ ${demoBox()}
 <div class="card"><h3>Claude</h3>${CLAUDE_STEPS}</div>
 <div class="card"><h3>ChatGPT</h3>${CHATGPT_STEPS}</div>
 </div>
-<p class="muted small">Then ask: “Where do I shut off the water to 4B?”, “When was the boiler last serviced?” or “Who do I call at night?”</p>
+<h3 id="prompts-title" class="after-grid">Then paste a prompt</h3>
+<p class="muted small">Start a new chat with the connector turned on. Each prompt is answered from the made-up record by the tools it names.</p>
+${promptList(PROMPTS.managers, 'pm-prompt')}
+</section>
+<section aria-labelledby="restoration-title">
+<h2 id="restoration-title">After a water loss</h2>
+<div class="card"><p>The demo building also carries a water-loss packet: where the water came from, how each wet area was measured, the moisture readings against the dry standard, the drying equipment, who approved what, and what the estimator still needs. Packets for real buildings are not served yet; the packet page says what works today.</p>
+<p><a class="btn" href="${RESTORATION_PATH}">See the water-loss packet</a></p></div>
 </section>
 <section aria-labelledby="systems-title">
 <h2 id="systems-title">Next to your property software</h2>
@@ -274,6 +311,103 @@ ${joinForm({
   intro: 'We are setting up the first buildings with their managers by hand. Tell us about yours and we will email you. No card, no contract.',
   button: 'Ask for a pilot',
 })}`,
+  });
+}
+
+/** Packet sections as a person reads them in the open list. */
+const PACKET_SECTIONS = Object.freeze({ loss: 'Loss', rooms: 'Rooms', readings: 'Readings', equipment: 'Equipment', approvals: 'Approvals', evidence: 'Evidence', review: 'Review' });
+
+const PACKET_QUESTION = 'What is still missing from the Maple Court water-loss packet before it goes to the estimator?';
+
+const PACKET_LABELS_NOTE = `<p class="muted small">Every fact in a packet has a label: <span class="label observed">observed</span> seen, with who, when and the photo, log or reading attached; <span class="label estimated">estimated</span> inferred, with the basis given, and a size taken from a photo is always an estimate; or <span class="label unknown">unknown</span> not recorded, with the next step instead.</p>`;
+
+const PACKET_PARTS = Object.freeze([
+  ['The loss', 'When it was reported and by whom, the source, the water category and damage class the technician set and why, when and how the water was stopped, and the shutoff in the building record that stopped it.'],
+  ['Rooms and wet areas', 'Each room\'s size and each wet ceiling, wall and floor, with how it was taken: tape, laser, phone scan or an estimate from a photo, and the tolerance. A photo estimate is always labelled estimated.'],
+  ['Moisture readings', 'Each reading with its spot, material, meter and scale, against a dry standard read on unaffected material of the same kind. The latest reading at each spot says whether it has dried.'],
+  ['Equipment and timeline', 'What was placed in which room, when it went in and when it came out, and each step of the job with who did it and what shows it.'],
+  ['Approvals', 'What was asked, up to what amount, who decided and when, and the call log, email or signature that shows it. A waiting approval says what happens next.'],
+  ['Evidence and review', 'For each line an estimator will write, what supports it and what is still needed, and whether an estimator has reviewed the packet. Until one has, the packet says so.'],
+]);
+
+/**
+ * The real answer get_claim_packet gives on the demo packet: what is still
+ * open, each with its next step, in the order the packet reads.
+ */
+export function packetAnswer() {
+  const { open, counts } = describePacket(DEMO_PACKET);
+  const items = open.map((item) => `<li><strong>${esc(PACKET_SECTIONS[/** @type {keyof typeof PACKET_SECTIONS} */ (item.section)] || item.section)}.</strong> ${esc(item.text)}<span class="source">Next: ${esc(item.next)}</span></li>`);
+  return `<p>${counts.open} items are open. Of the ${counts.observed + counts.estimated + counts.unknown} labelled facts about the loss and the rooms, ${counts.observed} are observed, ${counts.estimated} estimated and ${counts.unknown} unknown.</p>
+<ol class="reply-list">${items.join('')}</ol>`;
+}
+
+function restorationPage() {
+  return layout({
+    path: RESTORATION_PATH,
+    title: 'Water-loss packets in Claude and ChatGPT · XIO Connect',
+    description: 'A water-loss packet holds the evidence behind a restoration estimate: the source, how each wet area was measured, moisture readings against the dry standard, equipment, approvals and what is still missing. Claude and ChatGPT can read the made-up demo packet through XIO Connect today. The format and the prompts are free.',
+    body: `<div class="hero">
+<p class="eyebrow">XIO Connect for restoration contractors</p>
+<h1>Ask what the water-loss file is still missing.</h1>
+<p class="lede">A packet keeps one loss's evidence in one file: when it was reported, the source, how each room and wet area was measured, moisture readings against the dry standard, the drying equipment, who approved what, and the evidence behind each line an estimator will write. Claude or ChatGPT can read it and list what is still missing, each with its next step. Every statement says whether it was observed, estimated or never recorded.</p>
+<div class="row"><a class="btn primary" href="#try">Try the demo packet</a><a class="btn" href="/connect/packet/blank-water-loss.json" download>Download a blank packet</a><a class="btn" href="#join">Pilot it on your jobs</a></div>
+</div>
+<p class="notice"><strong>A packet is evidence, not an estimate.</strong> It does not write the estimate, price a line, set the water category or damage class, or decide coverage. The technician, the estimator and the carrier do that. The packet records who did what, when, and on what basis.</p>
+<section aria-labelledby="answer-title">
+<h2 id="answer-title">What the demo packet is still missing</h2>
+<div class="answer"><div class="who">You</div>${esc(PACKET_QUESTION)}</div>
+<div class="answer reply"><div class="who">From the ${MAPLE} packet, through <code>get_claim_packet</code></div>
+${packetAnswer()}
+</div>
+${PACKET_LABELS_NOTE}
+</section>
+<section aria-labelledby="holds-title">
+<h2 id="holds-title">What a packet holds</h2>
+<div class="grid">${PACKET_PARTS.map(([name, text]) => `<div class="card"><h3>${esc(name)}</h3><p class="muted small">${esc(text)}</p></div>`).join('')}</div>
+</section>
+<section id="try" aria-labelledby="try-title">
+<h2 id="try-title">Add the demo connector</h2>
+<p class="muted">Each address serves Maple Court and its water loss, both made up, with made-up phone numbers. Nothing it says applies to a real place or a real claim.</p>
+<div class="grid">
+<div class="card"><h3>Claude</h3>${addressBox('demo-url-claude', '/mcp/claude', 'Address for Claude')}${CLAUDE_STEPS}</div>
+<div class="card"><h3>ChatGPT</h3>${addressBox('demo-url-chatgpt', '/mcp/chatgpt', 'Address for ChatGPT')}${CHATGPT_STEPS}</div>
+</div>
+</section>
+<section id="prompts" aria-labelledby="prompts-title">
+<h2 id="prompts-title">Five prompts to start with</h2>
+<p class="muted">Start a new chat with the connector turned on, then paste one. Each is answered from the made-up packet and building record by the tools it names.</p>
+${promptList(PROMPTS.restoration, 'rs-prompt')}
+</section>
+<section aria-labelledby="files-title">
+<h2 id="files-title">Take the format</h2>
+<p>Free to use, with no sign-up. A packet is a plain JSON file you can read without us. The format is a draft, xio.packet.v0, written to be marked up by restoration estimators before version 1.</p>
+<ul>
+<li><a href="/connect/packet/maple-court-water-loss.json" download>The Maple Court packet</a>: the made-up loss on this page, complete.</li>
+<li><a href="/connect/packet/blank-water-loss.json" download>A blank packet</a>: every loss fact unknown, with the six evidence lines most water losses need. Fill it in one section at a time.</li>
+<li><a href="/schemas/xio.packet.v0.json">The JSON Schema, xio.packet.v0</a>: the shape of a packet, for any validator.</li>
+<li><a href="/connect/packet-record.mjs">The full check, packet-record.mjs</a>: the validator the connector runs. It also checks that ids are unique, that readings and equipment name rooms in the packet, that equipment came out after it went in, and that units and the shutoff belong to the building. It runs in a browser or in Node.</li>
+</ul>
+</section>
+<section aria-labelledby="status-title">
+<h2 id="status-title">What works today</h2>
+<ul class="status-list">
+<li>${statusPill('live')} The packet format, its JSON Schema and the full check, free to download and use.</li>
+<li>${statusPill('live')} <code>get_claim_packet</code> on the demo connector, in Claude and ChatGPT, on the made-up Maple Court packet.</li>
+<li>${statusPill('planned')} Serving your own packets through a private link, beside the building's record.</li>
+<li>${statusPill('planned')} Filling a packet in on a phone at the job. Today a packet is a JSON file.</li>
+</ul>
+</section>
+${joinForm({
+  source: 'connect-restoration',
+  heading: 'Pilot it on your own jobs',
+  intro: 'Pilots are paid and run on your own water losses. Tell us about your branches and we will email you.',
+  button: 'Ask about a pilot',
+  prompt: 'What does the estimator or the carrier send back most often?',
+  fields: `${select('branches', 'Branches', BRANCHES)}
+${select('jobs', 'Water losses a month', WATER_JOBS)}
+${select('assistant', 'Assistant your team uses', ASSISTANT_CHOICES)}`,
+})}
+<p class="muted small">Claude is a trademark of Anthropic, and ChatGPT of OpenAI. XIO Connect is not affiliated with, endorsed by or sponsored by either.</p>`,
   });
 }
 
@@ -411,8 +545,25 @@ function privacy() {
 export function renderConnectPages() {
   return CONNECT_PAGES.map((page) => {
     const html = page.kind === 'home' ? home()
-      : page.kind === 'question' ? questionPage(page.question)
-        : systemPage(page.system, page.assistant);
+      : page.kind === 'restoration' ? restorationPage()
+        : page.kind === 'question' ? questionPage(page.question)
+          : systemPage(page.system, page.assistant);
     return { path: page.path, file: `${page.path.slice(1)}index.html`, html };
   }).concat({ path: CONNECT_PRIVACY_PATH, file: `${CONNECT_PRIVACY_PATH.slice(1)}index.html`, html: privacy() });
+}
+
+/**
+ * The packet downloads the restoration page links to, as files under public/.
+ * @returns {{ file: string, path: string, text: string }[]}
+ */
+export function renderConnectDownloads() {
+  /** @type {Record<string, unknown>} */
+  const contents = {
+    '/connect/packet/maple-court-water-loss.json': DEMO_PACKET,
+    '/connect/packet/blank-water-loss.json': blankPacket(),
+  };
+  return CONNECT_DOWNLOADS.map((download) => {
+    if (!(download.path in contents)) throw new Error(`No content for ${download.path}`);
+    return { path: download.path, file: download.path.slice(1), text: `${JSON.stringify(contents[download.path], null, 2)}\n` };
+  });
 }

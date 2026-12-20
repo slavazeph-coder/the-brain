@@ -3,9 +3,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { describe, expect, it } from '../test/tinyVitest.js';
 import { DEMO_PLACE } from '../place/demoPlace.js';
+import { DEMO_PACKET } from '../place/demoPacket.js';
+import { openItems } from '../place/packetRecord.js';
 import { SERVER_INSTRUCTIONS, createPlaceMcpEndpoint } from './placeMcp.js';
 
-const TOOL_NAMES = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place'];
+const TOOL_NAMES = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -13,16 +15,17 @@ const nativeFetch = globalThis.fetch;
  * The endpoint on a real HTTP port, called the way Claude and ChatGPT call it:
  * the SDK's own Streamable HTTP client, over the network, with JSON bodies.
  */
-async function connector(place = DEMO_PLACE) {
+async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '/mcp' } = {}) {
   const logs = [];
   const app = express();
-  const endpoint = createPlaceMcpEndpoint({ place, siteUrl: 'https://www.brainsnn.com', log: (entry) => logs.push(entry) });
+  const endpoint = createPlaceMcpEndpoint({ place, packets, siteUrl: 'https://www.brainsnn.com', log: (entry) => logs.push(entry) });
+  // Mounted the way server.ts mounts it, per-app addresses included.
   app.use('/mcp', endpoint.validateOrigin, express.json({ limit: '32kb' }));
-  app.post('/mcp', endpoint.handle);
-  app.all('/mcp', endpoint.methodNotAllowed);
+  app.post(['/mcp', '/mcp/:client(chatgpt|claude)'], endpoint.handle);
+  app.all(['/mcp', '/mcp/:client(chatgpt|claude)'], endpoint.methodNotAllowed);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
-  const url = new URL(`http://127.0.0.1:${server.address().port}/mcp`);
+  const url = new URL(`http://127.0.0.1:${server.address().port}${path}`);
   const client = new Client({ name: 'connector-test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(url, { fetch: nativeFetch }));
   return {
@@ -39,7 +42,7 @@ async function connector(place = DEMO_PLACE) {
 }
 
 describe('the MCP connector', () => {
-  it('lists exactly five tools, each titled and marked read-only', async () => {
+  it('lists exactly six tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -80,6 +83,17 @@ describe('the MCP connector', () => {
     }
   });
 
+  it('refuses a packet that is real, invalid or about another building', () => {
+    // A real loss must never be reachable without a private link.
+    for (const patch of [{ demo: false }, { schema: 'other' }, { placeId: 'client-site' }, { units: ['12C'] },
+      { loss: { ...DEMO_PACKET.loss, shutoffId: 'sh-nowhere' } }]) {
+      let refused = false;
+      try { createPlaceMcpEndpoint({ place: DEMO_PLACE, packets: [{ ...DEMO_PACKET, ...patch }] }); }
+      catch { refused = true; }
+      expect(refused).toBe(true);
+    }
+  });
+
   it('validates supplied browser origins before parsing input and still allows server clients', async () => {
     const c = await connector();
     try {
@@ -94,7 +108,7 @@ describe('the MCP connector', () => {
         'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/list' }) });
       expect(response.status).toBe(200);
-      expect((await c.client.listTools()).tools).toHaveLength(5);
+      expect((await c.client.listTools()).tools).toHaveLength(TOOL_NAMES.length);
     } finally {
       await c.close();
     }
@@ -157,8 +171,9 @@ describe('the MCP connector', () => {
         c.call('find_asset', { query: 'boiler' }),
         c.call('get_history', { unit: '4B' }),
         c.call('search_place', { query: 'sump pump' }),
+        c.call('get_claim_packet'),
       ]);
-      expect(answers.map((answer) => Boolean(answer.isError))).toEqual([false, false, false, false, false]);
+      expect(answers.map((answer) => Boolean(answer.isError))).toEqual(TOOL_NAMES.map(() => false));
       expect(answers[0].structuredContent.place.demo).toBe(true);
       for (const answer of answers) {
         expect(answer.structuredContent.source).toEqual({ id: DEMO_PLACE.id, name: DEMO_PLACE.name,
@@ -169,6 +184,83 @@ describe('the MCP connector', () => {
       expect(answers[1].structuredContent.shutoffs[0].steps).toEqual([]);
       expect(answers[2].structuredContent.matches[0].facts.installed.status).toBe('estimated');
       expect(answers[4].structuredContent.results[0].id).toBe('as-sump-pump');
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('serves the made-up water-loss packet with everything still missing and its next step', async () => {
+    const c = await connector();
+    try {
+      const result = await c.call('get_claim_packet');
+      expect(result.isError).toBe(undefined);
+      const answer = result.structuredContent;
+      expect(answer.packet.id).toBe(DEMO_PACKET.id);
+      expect(answer.packet.demo).toBe(true);
+      expect(answer.packet.disclaimer).toMatch(/made up/);
+      expect(answer.source.id).toBe(DEMO_PLACE.id);
+      expect(answer.open).toEqual(openItems(DEMO_PACKET));
+      expect(answer.counts.open).toBe(answer.open.length);
+      for (const item of answer.open) expect(item.next.length > 0).toBe(true);
+      // The ceiling still reads wet; the walls have dried.
+      expect(answer.open.filter((item) => item.section === 'readings').map((item) => item.id)).toEqual(['rd-ceiling-4']);
+      expect(answer.loss.source.status).toBe('observed');
+      expect(answer.loss.category.status).toBe('estimated');
+      expect(answer.rooms[0].affected.ceiling.method).toBe('photo-estimate');
+      expect(JSON.parse(result.content[0].text)).toEqual(answer);
+      const named = await c.call('get_claim_packet', { packet_id: DEMO_PACKET.id });
+      expect(named.structuredContent).toEqual(answer);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('names the packets it has when asked for one it does not', async () => {
+    const c = await connector();
+    try {
+      const result = await c.call('get_claim_packet', { packet_id: 'loss-12c' });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain(`This connector has: ${DEMO_PACKET.id}.`);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('leaves the packet tool out when there is no packet to serve', async () => {
+    const c = await connector(DEMO_PLACE, { packets: [] });
+    try {
+      const { tools } = await c.client.listTools();
+      expect(tools.map((tool) => tool.name)).toEqual(TOOL_NAMES.filter((name) => name !== 'get_claim_packet'));
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('serves the same demo at /mcp/chatgpt and /mcp/claude and labels the logs with the path', async () => {
+    for (const via of ['chatgpt', 'claude']) {
+      const c = await connector(DEMO_PLACE, { path: `/mcp/${via}` });
+      try {
+        expect((await c.client.listTools()).tools.map((tool) => tool.name)).toEqual(TOOL_NAMES);
+        await c.call('find_shutoff', { utility: 'water', unit: '4B' });
+        const entries = c.logs.filter((entry) => entry.evt === 'mcp_tool');
+        expect(entries.map((entry) => [entry.tool, entry.via])).toEqual([['find_shutoff', via]]);
+        // What the app calls itself stays in `client`, apart from the path it used.
+        expect(c.logs.some((entry) => entry.evt === 'mcp_initialize' && entry.client === 'connector-test' && entry.via === via)).toBe(true);
+        expect((await nativeFetch(c.url, { headers: { accept: 'text/event-stream' } })).status).toBe(405);
+      } finally {
+        await c.close();
+      }
+    }
+    const c = await connector();
+    try {
+      const other = await nativeFetch(new URL('/mcp/gemini', c.url), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+      expect(other.status).toBe(404);
+      await c.call('get_place');
+      expect(c.logs.filter((entry) => entry.evt === 'mcp_tool').some((entry) => 'via' in entry)).toBe(false);
     } finally {
       await c.close();
     }
@@ -228,7 +320,7 @@ describe('the MCP connector', () => {
       });
       expect(response.status).toBe(200);
       expect(response.headers.get('mcp-session-id')).toBe(null);
-      expect((await response.json()).result.tools).toHaveLength(5);
+      expect((await response.json()).result.tools).toHaveLength(TOOL_NAMES.length);
     } finally {
       await c.close();
     }

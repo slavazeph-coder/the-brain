@@ -76,7 +76,24 @@
 </ol>
 <p class="muted small">Developer mode is not offered on every plan. A workspace admin may need to allow it.</p></div>
 </div>
-<p class="muted small">Then ask: “Where do I shut off the water to 4B?”, “When was the boiler last serviced?” or “Who do I call at night?”</p>
+<h3 id="prompts-title" class="after-grid">Then paste a prompt</h3>
+<p class="muted small">Start a new chat with the connector turned on. Each prompt is answered from the made-up record by the tools it names.</p>
+<ol class="prompts"><li class="card prompt"><p class="prompt-head" id="pm-prompt-1-head"><strong>Prompt 1</strong> <span class="muted small">Answered by <code>find_shutoff</code></span></p>
+<p class="prompt-text" id="pm-prompt-1">There is water coming through the ceiling of 4B at Maple Court. Which shutoff do I close first, and what does the record not know?</p>
+<button class="btn small" type="button" data-copy="pm-prompt-1" aria-describedby="pm-prompt-1-head">Copy</button></li><li class="card prompt"><p class="prompt-head" id="pm-prompt-2-head"><strong>Prompt 2</strong> <span class="muted small">Answered by <code>get_history</code></span></p>
+<p class="prompt-text" id="pm-prompt-2">When was the boiler at Maple Court last serviced, and is that visit backed by an invoice?</p>
+<button class="btn small" type="button" data-copy="pm-prompt-2" aria-describedby="pm-prompt-2-head">Copy</button></li><li class="card prompt"><p class="prompt-head" id="pm-prompt-3-head"><strong>Prompt 3</strong> <span class="muted small">Answered by <code>find_asset</code></span></p>
+<p class="prompt-text" id="pm-prompt-3">Is the water heater at Maple Court still under warranty? Say how you know.</p>
+<button class="btn small" type="button" data-copy="pm-prompt-3" aria-describedby="pm-prompt-3-head">Copy</button></li><li class="card prompt"><p class="prompt-head" id="pm-prompt-4-head"><strong>Prompt 4</strong> <span class="muted small">Answered by <code>get_place</code></span></p>
+<p class="prompt-text" id="pm-prompt-4">Who do I call at night at Maple Court, and for what?</p>
+<button class="btn small" type="button" data-copy="pm-prompt-4" aria-describedby="pm-prompt-4-head">Copy</button></li><li class="card prompt"><p class="prompt-head" id="pm-prompt-5-head"><strong>Prompt 5</strong> <span class="muted small">Answered by <code>get_claim_packet</code></span></p>
+<p class="prompt-text" id="pm-prompt-5">What is still missing from the Maple Court water-loss packet, and which of it is mine to do as the building manager?</p>
+<button class="btn small" type="button" data-copy="pm-prompt-5" aria-describedby="pm-prompt-5-head">Copy</button></li></ol>
+</section>
+<section aria-labelledby="restoration-title">
+<h2 id="restoration-title">After a water loss</h2>
+<div class="card"><p>The demo building also carries a water-loss packet: where the water came from, how each wet area was measured, the moisture readings against the dry standard, the drying equipment, who approved what, and what the estimator still needs. Packets for real buildings are not served yet; the packet page says what works today.</p>
+<p><a class="btn" href="/connect/restoration/">See the water-loss packet</a></p></div>
 </section>
 <section aria-labelledby="systems-title">
 <h2 id="systems-title">Next to your property software</h2>
@@ -114,7 +131,7 @@
 <noscript><p class="wide muted">This form needs JavaScript. Email <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> instead.</p></noscript>
 </form>
 </section>
-<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> <a class="inception-badge" href="https://www.nvidia.com/en-us/startups/" target="_blank" rel="noopener" title="XIO AI Solutions, the company behind BrainSNN, is a member of NVIDIA Inception.">Member of NVIDIA Inception</a></footer>
+<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="/connect/restoration/">Water-loss packets</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> <a class="inception-badge" href="https://www.nvidia.com/en-us/startups/" target="_blank" rel="noopener" title="XIO AI Solutions, the company behind BrainSNN, is a member of NVIDIA Inception.">Member of NVIDIA Inception</a></footer>
 </main>
 </body>
 </html>

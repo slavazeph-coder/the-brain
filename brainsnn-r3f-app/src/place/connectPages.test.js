@@ -2,10 +2,14 @@ import { describe, expect, it } from '../test/tinyVitest.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, QUESTIONS, SYSTEMS, demandByPage } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, PROMPTS, QUESTIONS, RESTORATION_PATH, SYSTEMS, demandByPage } from './connectPages.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { CONNECTOR_LIMITS } from '../server/placeConnectorStore.js';
-import { renderConnectPages, sampleAnswer, esc } from './renderConnectPages.js';
+import { placeTools } from '../server/placeMcp.js';
+import { DEMO_PACKET } from './demoPacket.js';
+import { DEMO_PLACE } from './demoPlace.js';
+import { openItems, validatePacket } from './packetRecord.js';
+import { packetAnswer, renderConnectDownloads, renderConnectPages, sampleAnswer, esc } from './renderConnectPages.js';
 import { createApiWaitlist, validateWaitlistEntry, WAITLIST_SOURCES, WAITLIST_USE_CASES } from '../server/apiWaitlist.js';
 import { STATIC_PAGES } from '../lib/sitemap.js';
 import { joinBody, joinDetails } from '../../public/connect/connect-page.mjs';
@@ -20,6 +24,50 @@ describe('XIO Connect pages', () => {
       const file = path.join(PUBLIC, page.file);
       expect(existsSync(file)).toBe(true);
       if (readFileSync(file, 'utf8') !== page.html) throw new Error(`public/${page.file} is out of date: run npm run build:connect`);
+    }
+    const downloads = renderConnectDownloads();
+    expect(downloads.map((download) => download.path)).toEqual(CONNECT_DOWNLOADS.map((download) => download.path));
+    for (const download of downloads) {
+      const file = path.join(PUBLIC, download.file);
+      if (!existsSync(file) || readFileSync(file, 'utf8') !== download.text) throw new Error(`public/${download.file} is out of date: run npm run build:connect`);
+    }
+  });
+
+  it('offer the demo packet and a blank one that both pass the full check', () => {
+    const [demo, blank] = renderConnectDownloads().map((download) => JSON.parse(download.text));
+    expect(demo).toEqual(JSON.parse(JSON.stringify(DEMO_PACKET)));
+    expect(validatePacket(demo, DEMO_PLACE)).toEqual([]);
+    expect(validatePacket(blank)).toEqual([]);
+    expect(blank.demo).toBe(false);
+  });
+
+  it('show the restoration page the real open list from the demo packet, and say what a packet is not', () => {
+    const page = pages.find((item) => item.path === RESTORATION_PATH)?.html || '';
+    expect(page).toContain(packetAnswer());
+    for (const item of openItems(DEMO_PACKET)) expect(page).toContain(esc(item.next));
+    expect(page).toContain('A packet is evidence, not an estimate.');
+    expect(page).toContain('data-origin-path="/mcp/claude"');
+    expect(page).toContain('data-origin-path="/mcp/chatgpt"');
+    for (const download of CONNECT_DOWNLOADS) expect(page).toContain(`href="${download.path}" download`);
+    expect(page).toContain('href="/schemas/xio.packet.v0.json"');
+    expect(page).toContain('name="branches"');
+    expect(page.includes('name="buildings"')).toBe(false);
+    expect(page).toContain('Not built yet');
+  });
+
+  it('offer prompts the demo connector can answer, each with its own copy button', () => {
+    const served = placeTools(DEMO_PLACE, { packets: [DEMO_PACKET] }).map((tool) => tool.name);
+    const home = pages.find((item) => item.path === '/connect/')?.html || '';
+    const restoration = pages.find((item) => item.path === RESTORATION_PATH)?.html || '';
+    for (const [audience, html, prefix] of [['managers', home, 'pm-prompt'], ['restoration', restoration, 'rs-prompt']]) {
+      const prompts = PROMPTS[/** @type {'managers' | 'restoration'} */ (audience)];
+      expect(prompts).toHaveLength(5);
+      prompts.forEach((prompt, index) => {
+        for (const tool of prompt.tools) expect(served.includes(tool)).toBe(true);
+        expect(prompt.text).toMatch(/Maple Court/);
+        expect(html).toContain(`<p class="prompt-text" id="${prefix}-${index + 1}">${esc(prompt.text)}</p>`);
+        expect(html).toContain(`data-copy="${prefix}-${index + 1}"`);
+      });
     }
   });
 

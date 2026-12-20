@@ -81,7 +81,7 @@ const WAITLIST_LOCK = 7316402;
 
 export const WAITLIST_MESSAGE = 'Thanks. You are on the API access waitlist. We will email you when access opens; nothing else is sent to this address.';
 const PILOT_MESSAGE = 'Thanks. We received your site pilot request. We will review it and email you about next steps.';
-const CONNECT_MESSAGE = 'Thanks. We will email you about XIO Connect for your buildings. Nothing else is sent to this address.';
+const CONNECT_MESSAGE = 'Thanks. We will email you about XIO Connect. Nothing else is sent to this address.';
 
 /**
  * @param {{pool?: any, env?: Record<string,string|undefined>, now?: () => number, maxEntries?: number, hourlyCeiling?: number}} options

@@ -1,6 +1,6 @@
-// Shared script for the XIO Connect landing, question and property-software
-// pages: copy buttons, the demo address for the site the page is served from,
-// and the sign-up form. Without it the pages still read correctly; the form
+// Shared script for the XIO Connect landing, restoration, question and
+// property-software pages: copy buttons, the demo address for the site the page
+// is served from, and the sign-up form. Without it the pages still read correctly; the form
 // says to email instead.
 
 const FALLBACK = 'hello@brainsnn.com';
@@ -8,7 +8,7 @@ const FALLBACK = 'hello@brainsnn.com';
 // A sign-up's answers, as labelled lines ahead of the person's own words, so one
 // reply can quote them. They go in the waitlist's existing details field (at
 // most 1000 characters); nothing new is collected or stored.
-export const JOIN_FIELDS = Object.freeze([['buildings', 'Buildings'], ['software', 'Property software'], ['assistant', 'Assistant']]);
+export const JOIN_FIELDS = Object.freeze([['buildings', 'Buildings'], ['software', 'Property software'], ['assistant', 'Assistant'], ['branches', 'Branches'], ['jobs', 'Water losses a month']]);
 
 /** @param {(name: string) => unknown} get @param {unknown} [details] */
 export function joinDetails(get, details = '') {
@@ -79,14 +79,22 @@ export function mountJoin(form, { fetchImpl = globalThis.fetch } = {}) {
 
 /** @param {HTMLButtonElement} button */
 async function copyFrom(button) {
-  const input = /** @type {HTMLInputElement | null} */ (document.getElementById(button.dataset.copy || ''));
-  if (!input) return;
+  const source = document.getElementById(button.dataset.copy || '');
+  if (!source) return;
+  // An address is an input; a prompt is plain text on the page.
+  const field = source instanceof HTMLInputElement || source instanceof HTMLTextAreaElement ? source : null;
   const before = button.textContent;
   try {
-    await navigator.clipboard.writeText(input.value);
+    await navigator.clipboard.writeText(field ? field.value : (source.textContent || '').trim());
     button.textContent = 'Copied';
   } catch {
-    input.select();
+    if (field) field.select();
+    else {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(range);
+    }
     button.textContent = 'Press Ctrl+C';
   }
   setTimeout(() => { button.textContent = before; }, 1800);
