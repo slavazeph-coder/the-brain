@@ -97,3 +97,23 @@ Each level opens when the one before is done. Progress stays in the browser (loc
 - **Moving the unrelated services out:** GT3, the mission market and brand-brain still run in this web service. That
   is a Railway change for the owner.
 - **"Find a tool" in the Workspace** still lists Labs tools, and the Workspace area bar still has Labs.
+
+## Follow the robot
+
+Open [the practice room](https://www.brainsnn.com/world/game.html?practice=make-room&camera=follow)
+and press **Go**. Select **Follow** before or during a run to switch between
+the room and a low view behind the robot. Use **Pause** to inspect a turn,
+**Resume** to continue or **Finish** to see the score. Choosing **Turn** or
+**From above** leaves Follow. Starting again cancels the active animation.
+
+The [speed cues described by Daniel Davis](https://lnkd.in/p/gwH-VfEE)
+informed the view. A second camera trails the path, widens its field of view
+and banks slightly. The tapered tracks and lines near the frame edges fade
+on braking. The map fallback follows the same points. Reduced motion skips
+the animation, and hiding the tab pauses it.
+
+The clock compresses the route into the existing game duration. The robot
+travels along the exact planned line segments. Only its heading is smoothed.
+The distance readout is route progress. Planning, room dimensions, clearances
+and star thresholds are independent of playback. For timestamped observations
+use [Fleet History](https://www.brainsnn.com/world/fleet-history.html).

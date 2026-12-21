@@ -94,3 +94,26 @@ button { font: inherit; }
   .game-bar .game-brand strong { display: none; }
   .game-arrows { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); }
 }
+
+/* A passive layer around the edges. The scene retains the pointer and key events. */
+.game-stage #motion-lines { pointer-events: none; z-index: 1; }
+.game-stage #motion-lines[hidden], .route-playback[hidden], #follow[hidden], #hint[hidden] { display: none; }
+.game-view #follow[aria-pressed="true"] { background: var(--g-cyan); color: #04141a; font-weight: 700; }
+.route-playback { position: absolute; z-index: 3; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 20px)); display: flex; align-items: center; gap: 7px; padding: 9px; background: rgba(5,14,24,.94); border: 1px solid #384d61; border-radius: 18px; color: var(--g-text); }
+.route-playback button { cursor: pointer; font-size: .88rem; background: #182939; color: var(--g-text); border: 1px solid #41566a; border-radius: 12px; min-height: 44px; min-width: 66px; padding: 0 10px; }
+.route-playback button:hover { border-color: var(--g-cyan); }
+.route-meter { flex: 1; min-width: 0; padding: 1px 8px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.route-meter span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--g-cyan); }
+.route-meter div { margin-top: 5px; border-radius: 3px; background: #324455; }
+.route-meter i { display: block; transform-origin: left; border-radius: 3px; height: 3px; background: var(--g-cyan); }
+@media (max-width: 440px) {
+  .game-view { right: 8px; top: 8px; gap: 5px; }
+  .game-view button { padding: 0 10px; font-size: 15px; }
+  .route-playback { gap: 4px; bottom: 8px; width: calc(100% - 12px); padding: 6px; }
+  .route-playback button { padding: 0 6px; min-width: 54px; font-size: 14px; }
+  .route-meter { padding: 0 3px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-shake { animation: none; }
+  .game-stars span { transition: none; }
+}

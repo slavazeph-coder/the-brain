@@ -45,6 +45,16 @@
     </section>
     <section class="game-stage" aria-label="The room">
       <canvas id="game-canvas" tabindex="0" aria-label="Room view. Tap an object or use the Choose an object buttons, then move it with the arrows."></canvas>
+      <canvas id="motion-lines" aria-hidden="true" hidden></canvas>
+      <div class="route-playback" id="route-playback" role="group" aria-label="Route animation" hidden>
+        <div class="route-meter" aria-hidden="true">
+          <span>Simulation</span>
+          <strong id="route-distance"></strong>
+          <div><i id="route-progress"></i></div>
+        </div>
+        <button type="button" id="route-pause">Pause</button>
+        <button type="button" id="route-end">Finish</button>
+      </div>
       <div class="game-pad" id="pad" hidden>
         <p><span>Moving</span> <strong id="picked-name"></strong></p>
         <div class="game-arrows" role="group" aria-label="Move it">
@@ -56,6 +66,7 @@
         <button type="button" class="game-plain" id="drop">Done</button>
       </div>
       <div class="game-view" role="group" aria-label="Look around">
+        <button type="button" id="follow" aria-pressed="false" title="Follow the robot during a run" hidden>Follow</button>
         <button type="button" id="turn">Turn</button>
         <button type="button" id="above" aria-pressed="false">From above</button>
       </div>

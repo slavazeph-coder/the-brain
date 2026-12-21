@@ -188,7 +188,7 @@ function occupancy(events) {
   }
   return {peakRobots,congestionS:congestionMs/1000};
 }
-function summarize(layout,zone,window,cellM) {
+function summarize(layout,zone,window,cellM,replay) {
   const rows=zone===undefined?layout.all:layout.byZone.get(zone);
   check(rows,'Unknown zone on selected layout.');
   const {from,to,selected}=window;
@@ -216,6 +216,14 @@ function summarize(layout,zone,window,cellM) {
       const right=Math.min(b,(Math.floor(left/60000)+1)*60000);
       if (selected(left)) {
         slices.push([left,right]);
+        // Replay uses the same half-open intervals and sample-start zones as
+        // the report. Copy clipped endpoints only for a local replay request.
+        if (replay) {
+          const start=(left-t)/(row.end-t), stop=(right-t)/(row.end-t);
+          const dx=row.nextX-x, dz=row.nextZ-z;
+          replay.push({robot, startMs:left, endMs:right, state:row.state, speedMps:row.speed,
+            x:x+dx*start, z:z+dz*start, endX:x+dx*stop, endZ:z+dz*stop});
+        }
         seconds+=(right-left)/1000;
       }
       left=right;
@@ -294,6 +302,8 @@ export function createFleetIndex(bundle) {
       else if (dt>maxGapMs) prior.gap=dt;
       else {
         prior.end=row.t;
+        prior.nextX=row.x;
+        prior.nextZ=row.z;
         prior.speed=Math.hypot(row.x-prior.x,row.z-prior.z)*1000/dt;
         if (prior.state==='needs-charge') row.request=false;
       }
@@ -315,7 +325,7 @@ export function createFleetIndex(bundle) {
   const info=Object.freeze({schema,source,sourceId,site,floor,units,timeZone,cellM,maxGapS,
     indexedSamples:rows.length-duplicates,duplicates,layoutChanges:switches,overlappingSamples:overlaps,
     zoneAssignments:budget.assignments,gridEntries:budget.entries,edgeTests:budget.edges});
-  function query(options={}) {
+  function analyze(options,replay) {
     fields(options,['layout','compareLayout','zone','from','to','weekday','startHour','endHour','site','floor']);
     const {layout=layouts.keys().next().value,compareLayout,zone}=options;
     check((options.site===undefined || options.site===site) && (options.floor===undefined || options.floor===floor),
@@ -323,7 +333,7 @@ export function createFleetIndex(bundle) {
     check(layouts.has(layout) && (compareLayout===undefined || (layouts.has(compareLayout)&&compareLayout!==layout)),
       'Select an existing layout and a distinct comparison layout.');
     const window=queryWindow(options,calendar,maxGapMs);
-    const run=id=>summarize(layouts.get(id),zone,window,cellM);
+    const run=id=>summarize(layouts.get(id),zone,window,cellM,id===layout?replay:undefined);
     const {candidates,...primary}=run(layout);
     const warnings=[
       'Sample-start positions assign intervals to cells and zones. Concurrent presence can indicate congestion. Confirm blockages separately.',
@@ -351,7 +361,12 @@ export function createFleetIndex(bundle) {
       ...primary,filters:{...options,layout},comparison,indexStats:{...info,candidateSamples},warnings,
       metricVerified:false,hardwareCommands:false};
   }
-  return Object.freeze({info,query});
+  function query(options={}) { return analyze(options); }
+  function queryReplay(options={}) {
+    const intervals=[];
+    return {report:analyze(options,intervals),intervals};
+  }
+  return Object.freeze({info,query,queryReplay});
 }
 
 export function analyzeFleetHistory(bundle,options={}) {
