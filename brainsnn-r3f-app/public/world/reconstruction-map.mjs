@@ -1,5 +1,6 @@
 /** Reconstructed points + camera poses -> a proposed, unreviewed World v1 planning map.
  * Nothing here verifies scale, free space or collision geometry: the output always needs review. */
+import {evaluatePhoneEstimate} from './phone-span.mjs';
 import {SCHEMA,LIMITS,normalizeWorld} from './core.mjs';
 
 export const PROPOSAL=Object.freeze({cameraHeight:1.35,minCameraHeight:.3,maxCameraHeight:2.5,robotHeight:1.9,cell:.2,floorBand:.1,obstacleMin:.12,walkedRadius:.35,maxWalkStep:1,minObstacleHits:2,strongObstacleHits:4,maxPoints:200000,minMeasuredDistance:.05,maxMeasuredDistance:200});
@@ -105,6 +106,21 @@ function readMeasurement(measurement){
   return {a:a.slice(),b:b.slice(),distance,span};
 }
 
+// A viewer pick copies the original XYZ exactly. Search the full input because
+// the occupancy-grid sampler can skip the selected points in a large cloud.
+function assertPhoneAnchors(points,stride,{a,b}){
+  const packed=points instanceof Float32Array;
+  if(packed&&(!Number.isSafeInteger(stride)||stride<3||points.length%stride))
+    throw new Error('Use a complete point buffer with a valid XYZ stride.');
+  function contains([x,y,z]){
+    if(!packed)return Array.isArray(points)&&points.some(p=>Array.isArray(p)&&p[0]===x&&p[1]===y&&p[2]===z);
+    for(let i=0;i<points.length;i+=stride)
+      if(points[i]===x&&points[i+1]===y&&points[i+2]===z)return true;
+    return false;
+  }
+  if(!contains(a)||!contains(b))throw new Error('Pick both phone endpoints on this reconstruction.');
+}
+
 /** The worker's estimated metric scale (reconstruction.json scale_estimate), or null when there is none to use.
  *  It comes from a depth model, not a measurement: a proposal at this scale is labelled estimated. */
 export function readScaleEstimate(reconstruction){
@@ -115,26 +131,30 @@ export function readScaleEstimate(reconstruction){
 }
 
 /**
- * Scale comes from `measurement` (two picked points + the real distance between them) when given, else from the
- * worker's estimated metric scale when the reconstruction has one and `useEstimate` is on, else from the assumed height
- * the phone was held at.
+ * An explicit pair can be a manual reference or a separately labelled phone estimate.
+ * Without a pair, prefer the worker's estimated scale when available and enabled.
+ * The last fallback is the assumed phone height.
  * @param {{points:Float32Array|number[][],stride?:number,reconstruction:object,name?:string,cameraHeight?:number,robotHeight?:number,
- *   measurement?:{a:number[],b:number[],distance:number}}} input
+ *   measurement?:{a:number[],b:number[],distance:number},phoneSpan?:{a:number[],b:number[],capture:object}}} input
  * @returns {{world:object,report:object}}
  */
-export function proposeWorld({points,stride=14,reconstruction,name='Reconstructed space',cameraHeight=PROPOSAL.cameraHeight,robotHeight=PROPOSAL.robotHeight,measurement=null,useEstimate=true}){
-  const measured=readMeasurement(measurement),estimated=!measured&&useEstimate?readScaleEstimate(reconstruction):null;
-  if(!measured&&!estimated&&(!Number.isFinite(cameraHeight)||cameraHeight<PROPOSAL.minCameraHeight||cameraHeight>PROPOSAL.maxCameraHeight))throw new Error(`Camera height must be between ${PROPOSAL.minCameraHeight} and ${PROPOSAL.maxCameraHeight} m.`);
+export function proposeWorld({points,stride=14,reconstruction,name='Reconstructed space',cameraHeight=PROPOSAL.cameraHeight,robotHeight=PROPOSAL.robotHeight,measurement=null,phoneSpan=null,useEstimate=true}){
+  if(measurement!=null&&phoneSpan!=null)throw new Error('Choose one scale source.');
+  const phone=phoneSpan==null?null:evaluatePhoneEstimate(phoneSpan.capture);
+  const pair=readMeasurement(phone?{a:phoneSpan.a,b:phoneSpan.b,distance:phone.distanceM}:measurement);
+  if(phone)assertPhoneAnchors(points,stride,pair);
+  const measured=phone?null:pair,estimated=!pair&&useEstimate?readScaleEstimate(reconstruction):null;
+  if(!pair&&!estimated&&(!Number.isFinite(cameraHeight)||cameraHeight<PROPOSAL.minCameraHeight||cameraHeight>PROPOSAL.maxCameraHeight))throw new Error(`Camera height must be between ${PROPOSAL.minCameraHeight} and ${PROPOSAL.maxCameraHeight} m.`);
   if(!Number.isFinite(robotHeight)||robotHeight<.2||robotHeight>3)throw new Error('Robot height must be between 0.2 and 3 m.');
   const cameras=readCameras(reconstruction),cloud=pointsOf(points,stride),{up,agreement}=upAxis(cameras);
   const {floor,camera,support}=floorHeight(cloud.map(p=>dot(p,up)),cameras.map(c=>dot(c.centre,up)));
   const unitHeight=camera-floor;
   if(!(unitHeight>0))throw new Error('Cameras are not above the detected floor. Check that this is a walkthrough.');
-  // Metres per reconstruction unit: from the measured pair, else the depth model's estimate, else the assumed phone height.
-  const scale=measured?measured.distance/measured.span:estimated?estimated.metresPerUnit:cameraHeight/unitHeight,impliedCameraHeight=scale*unitHeight;
+  // Metres per reconstruction unit: from the selected pair, else the depth model's estimate, else the assumed phone height.
+  const scale=pair?pair.distance/pair.span:estimated?estimated.metresPerUnit:cameraHeight/unitHeight,impliedCameraHeight=scale*unitHeight;
   // A measurement that puts the phone below knee height or above a raised arm is a wrong pick or a typo, not a room.
-  if(measured&&(impliedCameraHeight<PROPOSAL.minCameraHeight||impliedCameraHeight>PROPOSAL.maxCameraHeight))
-    throw new Error(`A ${measured.distance} m measurement between these points puts the phone ${impliedCameraHeight.toFixed(2)} m above the floor while recording. Check the two picked points and the distance.`);
+  if(pair&&(impliedCameraHeight<PROPOSAL.minCameraHeight||impliedCameraHeight>PROPOSAL.maxCameraHeight))
+    throw new Error(`A ${phone?phone.distanceM.toFixed(2):pair.distance} m measurement between these points puts the phone ${impliedCameraHeight.toFixed(2)} m above the floor while recording. Check the two picked points and the distance.`);
   const structure=cloud.filter(p=>{const h=(dot(p,up)-floor)*scale;return h>.3&&h<robotHeight;});
   const axes=horizontalAxes(up,structure,cloud),basis={up,agreement,...axes};
   const project=p=>[dot(p,basis.ex),dot(p,basis.up),dot(p,basis.ez)];
@@ -145,7 +165,7 @@ export function proposeWorld({points,stride=14,reconstruction,name='Reconstructe
   const xs=[...relevant.map(p=>p[0]),...C.map(p=>p[0])].sort((a,b)=>a-b),zs=[...relevant.map(p=>p[2]),...C.map(p=>p[2])].sort((a,b)=>a-b);
   const pad=.5,minX=Math.min(quantile(xs,.01),...C.map(p=>p[0]))-pad,maxX=Math.max(quantile(xs,.99),...C.map(p=>p[0]))+pad;
   const minZ=Math.min(quantile(zs,.01),...C.map(p=>p[2]))-pad,maxZ=Math.max(quantile(zs,.99),...C.map(p=>p[2]))+pad;
-  if(maxX-minX>79||maxZ-minZ>79)throw new Error(`At this scale (phone ${impliedCameraHeight.toFixed(2)} m above the floor) the space spans more than 80 m. Check the ${measured?'measured distance':estimated?'estimated scale with a measured distance':'camera height'} or capture a smaller area.`);
+  if(maxX-minX>79||maxZ-minZ>79)throw new Error(`At this scale (phone ${impliedCameraHeight.toFixed(2)} m above the floor) the space spans more than 80 m. Check the ${pair?'selected span':estimated?'estimated scale with a measured distance':'camera height'} or capture a smaller area.`);
 
   // Whole-centimetre cells keep every coordinate a clean decimal; coarser cells only if the map needs fewer boxes.
   const CELLS=[20,25,30,40,50,60,80,100];let cell=PROPOSAL.cell,result=null;
@@ -199,7 +219,8 @@ export function proposeWorld({points,stride=14,reconstruction,name='Reconstructe
   if(!start)throw new Error('No free floor was observed. Walk through the space while recording.');
   const area=n=>Math.round(n*cell*cell*10)/10;
   const warnings=[
-    measured?`Scale from a self-reported ${measured.distance} m measurement between two picked points (1 reconstruction unit ≈ ${scale.toFixed(3)} m; implied phone height ${impliedCameraHeight.toFixed(2)} m). Check a second known distance before trusting clearances.`
+    phone?`Scale estimated from two phone readings (${phone.source}, mean ${phone.distanceM.toFixed(2)} m, difference ${(phone.spreadM*100).toFixed(1)} cm, phone ${impliedCameraHeight.toFixed(2)} m above the floor). Confirm scale and critical clearances independently.`
+      :measured?`Scale from a self-reported ${measured.distance} m measurement between two picked points (1 reconstruction unit ≈ ${scale.toFixed(3)} m; implied phone height ${impliedCameraHeight.toFixed(2)} m). Check a second known distance before trusting clearances.`
       :estimated?`Scale estimated by a metric-depth model (${estimated.model}${estimated.frames?` on ${estimated.frames} frames`:''}): 1 reconstruction unit ≈ ${scale.toFixed(3)} m, phone ${impliedCameraHeight.toFixed(2)} m above the floor. Not measured: on laser-measured test scenes it read 6–16% high. Measure one distance before trusting clearances.`
       :`Scale estimated from an assumed ${cameraHeight} m camera height (1 reconstruction unit ≈ ${scale.toFixed(3)} m). Confirm with a measured distance.`,
     ...(estimated&&(impliedCameraHeight<PROPOSAL.minCameraHeight||impliedCameraHeight>PROPOSAL.maxCameraHeight)?[`At the estimated scale the phone was ${impliedCameraHeight.toFixed(2)} m above the floor while recording, which is unusual: the floor or the estimate may be wrong. Measure a distance.`]:[]),
@@ -210,7 +231,8 @@ export function proposeWorld({points,stride=14,reconstruction,name='Reconstructe
   const world=normalizeWorld({schema:SCHEMA,name:String(name).slice(0,160),width:m(nx),depth:m(nz),provenance:'observed',scaleReviewed:false,mapReviewed:false,start,objects,
     geometrySource:{kind:'reconstruction-proposal',name:String(name).slice(0,160),warnings}});
   const report={schema:'brainsnn.map-proposal.v1',method:'camera-up/floor-histogram/occupancy-grid-v1',alignment:basis.method,cameras:cameras.length,points:cloud.length,upAgreement:Math.round(basis.agreement*1000)/1000,
-    floorSupport:Math.round(support*1000)/1000,scaleSource:measured?'measured-pair':estimated?'estimated-metric-depth':'assumed-camera-height',assumedCameraHeight:measured||estimated?null:cameraHeight,scaleEstimate:estimated,
+    floorSupport:Math.round(support*1000)/1000,scaleSource:phone?'estimated-phone-span':measured?'measured-pair':estimated?'estimated-metric-depth':'assumed-camera-height',assumedCameraHeight:pair||estimated?null:cameraHeight,scaleEstimate:estimated,
+    ...(phone?{phoneEstimate:{...phone,a:pair.a,b:pair.b,spanUnits:pair.span}}:{}),
     impliedCameraHeight:Math.round(impliedCameraHeight*1000)/1000,measurement:measured,metresPerUnit:scale,robotHeight,cell,grid:[nx,nz],walkedDistance:Math.round(result.walkedDistance*100)/100,
     area:{free:area(result.counts.free),obstacle:area(result.counts.obstacle),unknown:area(result.counts.unknown)},objects:{obstacles:obstacles.length,unknown:unknown.length},
     // Input coordinates -> map metres: x=dot(p,ex)*scale-offset[0], y=(dot(p,up)-floor)*scale, z=dot(p,ez)*scale-offset[1].

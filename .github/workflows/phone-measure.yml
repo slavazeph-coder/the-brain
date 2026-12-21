@@ -1,0 +1,26 @@
+name: BrainSNN iPhone measurement
+on:
+  push:
+    branches: [main, "codex/phone-*"]
+    paths: &measurement
+      - 'mobile/BrainSNNMeasure/**'
+      - 'brainsnn-r3f-app/public/world/phone-span.mjs'
+      - '.github/workflows/phone-measure.yml'
+  pull_request:
+    paths: *measurement
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Check Swift readings against the web importer and build unsigned
+        run: sh mobile/BrainSNNMeasure/check.sh

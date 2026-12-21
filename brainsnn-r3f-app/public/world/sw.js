@@ -1,7 +1,7 @@
 // World Builder shell worker. Network first, cache as an offline fallback for the app shell only.
 // Remote models, worker-API calls, uploads and cross-origin requests are never cached: fresh code and
 // fresh evidence always win; the cache only stores the app shell and its bundled authored example.
-const CACHE = 'world-shell-front-door-workbenches-v121-phone-room';
+const CACHE = 'world-shell-front-door-workbenches-v122-phone-fleet';
 const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', './sandbox-session.mjs', './core.mjs', './catalog.mjs', './renderer.mjs', './hero-demo.mjs', './playground-help.mjs', './playground-icons.mjs', './playground-controls.mjs', './robot-setup.mjs', './unified-workspace-ui.mjs', './scene-workspace.mjs', './workspace-results.mjs', './drawing-review-ui.mjs', './drawing-review.css', './world-layer-tools.mjs', './world-layer-tools.css', './layer-preview.mjs', './layer-job-client.mjs', './biomechanics-tool.mjs', './biomechanics-preview.mjs', './camera-calibration-tool.mjs', './camera-calibration-data.mjs', './examples/camera-calibration/camera-setup.toml', './examples/camera-calibration/example-walk.trc', './examples/biomechanics/authored-pendulum.osim', './examples/biomechanics/authored-motion.mot', './examples/biomechanics/kinematics-options.json', './photo-locator.mjs', './share-video.mjs', './demo-replay-ui.mjs', './review-questions.mjs', './visual-viewer.mjs',
   './field-ar-camera.mjs', './field-ar-marker.mjs', './field-ar-model.mjs', './field-ar-overlay.mjs', './field-ar-pose.mjs', './field-ar-review.mjs', './field-ar-room.mjs', './field-ar-tracker.mjs', './field-ar-ui.mjs', './field-ar.css', './field-ar.html',
   './object-scene.mjs', './object-finishes.mjs', './room-design.mjs', './room-baked.mjs', './room-baked-ui.mjs', './multiview-recovery.mjs', './multiview-recovery-ui.mjs',
@@ -38,6 +38,8 @@ const SHELL = ['./index.html', './world.css', './app.mjs', './sandbox-ui.mjs', '
   './spatial-refine.html', './spatial-refine.css', './spatial-refine-ui.mjs', './spatial-refine-core.mjs', './spatial-refine-evidence.mjs', './spatial-refine-worker.mjs',
   './clothed-template-tool.mjs', './clothed-template-data.mjs', './clothed-template-glb.mjs', './clothed-template-worker.mjs',
   './industrial-planning.html', './industrial-planning.css', './industrial-planning-core.mjs', './industrial-planning-evaluator.mjs', './industrial-planning-review.mjs', './industrial-planning-worker.mjs', './industrial-planning-ui.mjs',
+  './phone-measure-ui.mjs', './phone-span.mjs', './phone-xr.mjs', './phone-room-span.mjs',
+  './fleet-history.html', './fleet-history.css', './fleet-history.mjs', './fleet-history-example.mjs', './fleet-history-ui.mjs',
   './phone-room.html', './phone-room.css', './phone-room.mjs', './phone-room-ui.mjs', './phone-room-drawing.mjs',
   './phone-room-pose.mjs', './phone-room-worker.mjs', './phone-room-studio.mjs', './phone-room-blender.mjs',
   './phone-room-tracks.mjs', './phone-room-video.mjs', './vendor/phone-room-3d.js',

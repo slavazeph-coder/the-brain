@@ -7,6 +7,14 @@ on:
       - "tests/world/spatial-engine*"
       - "tests/world/operations-crew*"
       - "tests/world/phone-room*"
+      - "tests/world/phone-span*"
+      - "tests/world/phone-xr*"
+      - "tests/world/fleet-history*"
+      - "tests/world/test_fleet_history_archive.py"
+      - "tests/world/noca.test.mjs"
+      - "scripts/fleet_history/**"
+      - "scripts/phone-span-check.mjs"
+      - "scripts/world-noca/**"
       - "tests/world/fixtures/phone-*"
       - "tests/world/site-rehearsal*"
       - "tests/world/site-*.test.mjs"
@@ -58,6 +66,10 @@ jobs:
         run: node --test tests/world/spatial-engine.test.mjs tests/world/operations-crew.test.mjs tests/world/operations-crew-cli.test.mjs tests/world/spatial-engine-package.test.mjs
       - name: Phone camera fits, tracking, geometry and Blender contracts
         run: node --test tests/world/phone-room*.test.mjs
+      - name: Phone estimates and fleet history contracts
+        run: |
+          node --test tests/world/phone-span*.test.mjs tests/world/phone-xr.test.mjs tests/world/fleet-history.test.mjs
+          python -m unittest discover -s tests/world -p test_fleet_history_archive.py
       - name: Site rehearsal, asset placement, sensors and process connectivity
         run: >-
           node --test tests/world/site-rehearsal.test.mjs tests/world/site-assets.test.mjs
@@ -81,6 +93,11 @@ jobs:
         id: browser-install
         working-directory: brainsnn-r3f-app
         run: npx playwright install --with-deps chromium --only-shell
+      - name: Fleet filters and fictional draft readback in Chromium
+        timeout-minutes: 3
+        run: |
+          node tests/world/fleet-history-browser-smoke.mjs
+          NOCA_TEST_CHROMIUM=playwright node --test tests/world/noca.test.mjs
       - name: Production Nav2 download, pilot form and route status on desktop and phone
         timeout-minutes: 4
         run: node tests/world/nav2-browser-smoke.mjs

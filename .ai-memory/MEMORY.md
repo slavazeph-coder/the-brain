@@ -24,6 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+- [Two-pass phone measurements](../docs/world-phone-measure.md) retain estimate status even after a successful scan. [Fleet history](../docs/world-fleet-history.md) compares recorded or authored shifts locally. [Grace’s fictional NOCA draft](../docs/world-noca.md) is preview-only over local MCP. No tool grants field approval or issues hardware commands.
 - [Phone to Room, calibrated views and Blender](phone-room-2026-12-20.md)
 - [Site Rehearsal, SDK and simulated process connectivity](site-rehearsal-2026-12-19.md)
 

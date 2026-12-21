@@ -13,6 +13,8 @@ import * as rehearsal from '../../brainsnn-r3f-app/public/world/site-rehearsal.m
 import * as assets from '../../brainsnn-r3f-app/public/world/site-assets.mjs';
 import * as sensors from '../../brainsnn-r3f-app/public/world/site-sensors.mjs';
 import * as processNetwork from '../../brainsnn-r3f-app/public/world/process-network.mjs';
+import * as fleetHistory from '../../brainsnn-r3f-app/public/world/fleet-history.mjs';
+import * as phoneSpan from '../../brainsnn-r3f-app/public/world/phone-span.mjs';
 import * as phoneRoom from '../../brainsnn-r3f-app/public/world/phone-room.mjs';
 import * as phonePose from '../../brainsnn-r3f-app/public/world/phone-room-pose.mjs';
 import * as phoneTracks from '../../brainsnn-r3f-app/public/world/phone-room-tracks.mjs';
@@ -104,6 +106,13 @@ test('the downloadable engine SDK runs the same code offline and verifies every 
     for (const [name, bytes] of Object.entries(files)) { assert.match(name, /^[A-Za-z][A-Za-z.-]+$/); writeFileSync(join(directory, name), bytes); }
     const kit = await import(pathToFileURL(join(directory, 'index.mjs')));
     for(const name of ['createSiteCaptureStream','createSiteStereoSequence','prepareSiteCampaignProject','reconstructSiteCapture','simulateSiteLoad','prepareSiteRobot','compareSiteRobotTelemetry'])assert.equal(typeof kit[name],'function',name);
+    const phoneInput = { source: 'phone-readings', lengthsM: [1, 1.005] };
+    assert.deepEqual(kit.evaluatePhoneEstimate(phoneInput), phoneSpan.evaluatePhoneEstimate(phoneInput));
+    assert.throws(() => kit.evaluatePhoneSpan(phoneInput));
+    const filters = {layout: 'before', compareLayout: 'after', weekday: 1, startHour: 9, endHour: 10};
+    const history = fleetHistory.analyzeFleetHistory(fleetHistory.fleetExample(), filters);
+    assert.deepEqual(kit.createFleetIndex(kit.fleetExample()).query(filters), history);
+    assert.deepEqual(kit.analyzeFleetHistory(kit.fleetExample(), filters), history);
     const request = sampleSpatialEngineRequest(), expected = runSpatialEngine(request), result = kit.runSpatialEngine(request);
     assert.deepEqual(result, expected, 'packaged and browser/headless source produce identical receipts');
     assert.equal(kit.verifySpatialEngineReceipt(result, { request }).valid, true);

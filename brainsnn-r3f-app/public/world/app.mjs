@@ -28,6 +28,8 @@ import {capturePath,viewAt,pathLength} from './capture-path.mjs';
 import {captureReportCard} from './capture-report.mjs';
 import {reconstructionQualityCard,assertReconstructionCloud,reconstructionBytesSha256,loadReconstructionExample} from './reconstruction-quality.mjs';
 import {readNativeCapture,prepareNativeCapture,NATIVE_CAPTURE} from './native-capture.mjs';
+import {createPhoneMeasure} from './phone-measure-ui.mjs';
+import {evaluatePhoneEstimate} from './phone-span.mjs';
 import {createMeasurementReview} from './measurement-ui.mjs';
 import {createBimWorkflow} from './bim-workflow-ui.mjs';
 import {createSurfaceReview} from './surface-review-ui.mjs';
@@ -187,6 +189,19 @@ function event(type,detail){events.push({time:new Date().toISOString(),type,deta
   try{document.dispatchEvent(new CustomEvent('world:event',{detail:{type,detail,robotId,map:world?.name||null,origin:worldOrigin,area:type==='plan_completed'&&Number.isFinite(result?.reachableArea)?result.reachableArea:null}}));}catch{/* the log still records */}}
 const observations=createObservationReview({getSources:()=>sources,status,event});
 const measurements=createMeasurementReview({getWorld:()=>world,status,event,download});
+const phoneMeasure=createPhoneMeasure({
+  download, cameraBusy:()=>capture.state!=='idle',
+  onMatch:raw=>{
+    if(tab!=='capture'||!activeSource?.visual||!activeSource.reconstruction)return;
+    beginScalePick(raw);
+  },
+  onDiscard:()=>{
+    if(!calibration.phone)return;
+    calibration={visual:calibration.visual,picks:[],picking:false,distance:''};
+    visualViewer?.setMarkers([]);
+    if(tab==='capture'){renderPanel();update();}
+  },
+});
 function stopReplay(){cancelAnimationFrame(replayFrame);replayFrame=null;$('replay').textContent='Replay';}
 // A what-if compares one robot's route before and after a map edit. Once the robot's footprint, speed or margin changes,
 // that comparison is no longer like for like, so it is dropped rather than shown as "same robot". Returns true if it was.
@@ -250,7 +265,7 @@ function proposalCard(source){
     :`${numericField('Phone height while recording · m','camera-height',cameraHeight,PROPOSAL.minCameraHeight,PROPOSAL.maxCameraHeight,.05)}<p class="micro">This worker gave no scale estimate, so scale comes from this height until you confirm a measured distance.</p>`;
   return `<div class="proposal-card"><h4>Real → sim</h4><p class="micro">Turn this reconstruction into a robot planning map: floor from the lowest dense layer of points, obstacles up to robot height, unseen areas blocked.</p>${scale}<button class="primary wide" data-action="propose-map">Make the robot map →</button><p class="micro">The map must be reviewed before planning.</p>${calibrationCard(source.visual)}</div>`;
 }
-function measuredScale(visual){const c=calibrationFor(visual),d=Number(c.distance);if(c.picks.length!==2||c.picking||!(d>=PROPOSAL.minMeasuredDistance&&d<=PROPOSAL.maxMeasuredDistance))return null;const span=pickedSpan(visual,c.picks);return span>1e-6?{metresPerUnit:d/span,distance:d,span}:null;}
+function measuredScale(visual){const c=calibrationFor(visual),d=Number(c.distance);if(c.phone||c.picks.length!==2||c.picking||!(d>=PROPOSAL.minMeasuredDistance&&d<=PROPOSAL.maxMeasuredDistance))return null;const span=pickedSpan(visual,c.picks);return span>1e-6?{metresPerUnit:d/span,distance:d,span}:null;}
 // COLMAP-frame points (multi-view reconstructions) are flipped to Y-up on hand-off; anything else is already Y-up.
 function arenaFrame(source){return source?.derivation?.engine==='colmap-sparse'||source?.derivation?.coordinateFrame==='colmap'||source?.reconstruction?.coordinate_frame==='colmap'?'colmap':'right-handed-y-up';}
 // Only the scene compiler's engine promises a GLB/USD scene; accepting clouds alone does not.
@@ -280,8 +295,25 @@ function semanticRoomCard(source){
   if(!entry||!multiView(source)||!sourceJobOptions(sourceBindings.get(source),client).source_job)return '';
   return '<div class="proposal-card"><h4>Objects in this room</h4><label class="check"><input id="semantic-consent" type="checkbox">Use the measured cloud and this worker’s retained camera frames to label objects locally.</label><button class="wide" data-action="metric-semantic-room" '+(isRemoteActive()?'disabled':'')+'>Find objects across views</button></div>';
 }
+function beginScalePick(phone=null){
+  const c=calibrationFor(activeSource.visual);
+  if(phone&&!c.phone&&c.picks.length&&!confirm('Replace the independent reference points and clear their checks? Cancelling keeps the existing reference.'))return;
+  bimWorkflow.reset();
+  Object.assign(c,{picking:true,picks:[],distance:'',phone});
+  display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);
+  status(phone?'Tap point A of the same span on this reconstruction.':'Tap the first end of the distance you measured.');
+  renderPanel();update();$('visual-canvas').scrollIntoView({block:'center'});
+}
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
-  return `<div class="calibration"><p class="micro"><b>Measured scale (recommended).</b> Measure a distance in the room, such as a doorway's width, then tap both ends in the 3D view.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}${semanticRoomCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
+  if(c.phone){
+    const estimate=evaluatePhoneEstimate(c.phone);
+    return `<div class="calibration"><p class="micro">Phone estimate · ${estimate.distanceM.toFixed(2)} m</p>
+      ${done?`<button class="primary wide" id="propose-phone" data-action="propose-phone">Preview map at phone scale</button>
+        <p class="micro">Use only if the highlighted points match the same two physical marks. The map will remain unverified.</p>`
+        :`<p role="status">Tap point ${c.picks.length?'B':'A'} on the 3D view.</p>`}
+      <button class="wide" data-action="cancel-phone">Cancel match</button></div>`;
+  }
+  return `<div class="calibration"><p class="micro"><b>Independent reference</b> · If you have a known length, tap both ends in the 3D view and enter the distance.</p><button class="wide" data-action="pick-scale" aria-pressed="${c.picking}">${c.picking?`Cancel picking · ${c.picks.length} of 2 points`:done?'Pick the two points again':'Pick two measured points'}</button>${c.picking?`<p class="micro" role="status">Tap point ${c.picks.length+1} of 2 in the 3D view. Drag still orbits; zoom in for precision.</p>`:''}${done?`<p class="micro" id="picked-span">Picked span: ${pickedSpan(visual,c.picks).toPrecision(5)} reconstruction units.</p>${numericField('Measured distance · m','measured-distance',c.distance,PROPOSAL.minMeasuredDistance,PROPOSAL.maxMeasuredDistance,.01)}${activeSource?.reconstruction?'<button class="primary wide" data-action="propose-measured">Propose map at measured scale →</button>':'<p class="micro">Without camera poses there is no map proposal here; the measured scale is applied when you open this cloud in Arena sim.</p>'}${metricSceneCard(activeSource)}${registeredMeshCard(activeSource)}${semanticRoomCard(activeSource)}<div id="dimension-review-slot">${bimWorkflow.captureHTML(activeSource,measuredScale(visual),c,sceneEngine())}</div>`:''}</div>`;}
 function recoveryCard(evidence) {
   const result=reconstructionRecovery(evidence),audit=reconstructionFrameAudit(evidence);
   if (!result) return '';
@@ -363,6 +395,12 @@ function renderPanel(){
     // A photo has one job here, a 3D preview: its steps come first, and the other ways in fold away while it is open.
     const photo=activeSource?.kind==='image',ways=`<button class="upload-drop wide" data-action="video"><span>↑</span>Choose walkthrough video</button><button class="wide" data-action="files">Choose photos, video or map</button><details class="native-capture-options"><summary>More: calibrated capture files</summary><p class="micro">Choose its capture JSON and 3–11 unchanged JPEG/PNG photos together. JSON up to 1 MiB; each photo up to 64 MiB. Keep the original filenames. Ordinary phone photos and browser recordings do not contain this calibration.</p><button class="wide" data-action="native-capture">Import calibrated capture</button></details><button class="wide" data-action="phone">Use iPhone camera ↗</button><button class="wide" data-action="record">${capture.state==='requesting'?'Cancel camera request':capture.state==='stopping'?'Finishing recording…':capture.state==='recording'?'Stop recording':'Record walkthrough'}</button><p class="micro">Up to 12 files · photos 200 MiB · videos 5 min, 2 GiB<br>On iPhone, Photo Library converts a video before this page gets it, which can take minutes for a long 4K video. Faster: in Photos, Share → Save to Files, then pick it here with Choose File.<br>Browser recording: 90 seconds, no audio.</p>${installable()?'<button class="wide" data-action="install">Add to Home Screen</button>':''}`;
     p.innerHTML=`${photo?`<h3>Your photo is ready.</h3><p>${activeSource.visual?'Drag the preview to look around. You can also find and review objects in the photo.':`Make a 3D preview you can look around. Your photo stays on this device. The first use downloads a 50 MB model.${siteProcessing||caps?.engines?.some(e=>e.available&&e.id==='photo-metric')?' For a preview in estimated metres, open “Process capture” below and approve an upload.':''}`}</p>`:`<h3>Add a photo or video.</h3><p>Use a photo for a 3D preview, or a slow walkthrough video to build a space. Files stay on your device until you approve an upload.</p>${ways}`}<div>${sources.map((s,i)=>`<div class="source-row"><button data-source="${i}">${esc(s.name)}${s.kind==='video'&&s.width&&s.height?` · ${s.width}×${s.height}`:''}${s.kind==='capture'?` · calibration for ${s.capture.frames.length} photos`:''}</button><button data-remove="${i}" aria-label="Remove ${esc(s.name)}">×</button></div>`).join('')}</div>${recoveryCard(activeSource?.reconstruction)}${captureReportCard(activeSource?.captureReport)}${reconstructionQualityCard(activeSource?.reconstruction)}${activeSource?.kind==='image'?`<button class="${activeSource.visual?'':'primary '}wide" data-action="depth" ${depthAbort?'disabled':''}>${activeSource.visual?'Rebuild':'Create'} 3D preview</button><p class="micro">Runs on this device. Relative depth only; hidden surfaces are unknown.</p><button class="${activeSource.visual&&!detectAbort?'primary ':''}wide" data-action="${detectAbort?'cancel-detect':'detect'}">${detectAbort?'Cancel object detection':activeSource.visual?'Find objects in this photo':'Find objects in this photo'}</button><p class="micro" id="detect-status" role="status">Suggests names from 80 common object categories. You review them; the map is not changed.</p>`:''}${activeSource?.visual?'<button class="wide" data-action="visual-export">Download visible points (PLY) ↗</button><button class="wide" data-action="arena-cloud">Download point cloud (JSON) ↗</button>':''}${activeSource?.visual&&activeSource.reconstruction?`${proposalCard(activeSource)}`:activeSource?.visual&&activeSource.visual.origin!=='depth'?`<p class="micro">Import the matching reconstruction.json to propose a planning map from these points.</p>${calibrationCard(activeSource.visual)}`:activeSource?.visual?calibrationCard(activeSource.visual):''}${depthAbort?'<button class="wide" data-action="cancel-depth">Cancel 3D preview</button>':''}<p id="depth-status" role="status">${esc(depthStatus)}</p><details class="processing-options"><summary>Process capture · more 3D options</summary><label class="check"><input id="auto-open-results" type="checkbox" ${autoOpenResults?'checked':''}><span>Open completed worker results automatically in this tab</span></label><p><a href="./api.html" data-workbench-link>processing API guide</a></p><button class="wide" data-action="da3-example">Try the DA3 reconstruction example</button><p class="micro">Recorded model output from two published photos. Opens locally; scale is unmeasured.</p><p>A processing service can combine overlapping views into a 3D space. Check its scale and obstacles before planning a route.</p><button class="wide${!client&&siteProcessing?.available?' primary':''}" data-action="connection">${client?'Worker connection':siteProcessing?.available?'Process on BrainSNN':'Connect processing worker'}</button>${caps?`<label>Choose what to create<select id="engine"><option value="">Choose an available option</option>${caps.engines.filter(e=>e.available&&!['locate-photo','demo-replay','omniverse-pack','asbuilt-update','asbuilt-evidence','splat-repair','localization-map','motion-retarget','metric-depth-sequence','depth-pro-2'].includes(e.id)).map(e=>`<option value="${esc(e.id)}"${e.id===preferredEngine()?' selected':''}>${esc(e.label||e.id)}</option>`).join('')}</select></label><p class="micro">Building a space needs overlapping views. Object suggestions can use one photo or video. ${sources.some(s=>s.kind==='capture')?'The capture JSON and its matching original photos are sent together. Their hashes are checked locally first; the worker validates calibration and poses.':'All photo/video files in this session are sent.'}</p><label class="check"><input id="consent" type="checkbox"><span>I approve sending the selected source files to ${esc(new URL(client.base).host)} for this job.</span></label><button class="primary wide" data-action="process" ${isRemoteActive()?'disabled':''}>Process these files</button>`:''}${isMainRemoteActive()?'<button class="wide" data-action="cancel-job">Cancel upload / job</button>':''}<p id="job-status">${esc(jobStatus)}</p></details>${photo?`<details class="more-sources"><summary>Add a walkthrough video or more photos</summary>${ways}</details>`:''}<p class="note">Walk slowly around the floor, return to your start, and revisit narrow or occluded passages. Keep bystanders out of frame.</p>`;
+    const phoneSlot=document.createElement('div');
+    const anchor=p.querySelector('.proposal-card, .calibration')||p.querySelector('[data-action="record"]');
+    if(anchor?.dataset.action==='record')anchor.after(phoneSlot);
+    else if(anchor)anchor.before(phoneSlot);
+    else p.append(phoneSlot);
+    phoneMeasure.mount(phoneSlot,!!(activeSource?.visual&&activeSource.reconstruction));
   }else if(tab==='world'){
     p.innerHTML=`<h3>Change your space.</h3><p>Name the map, set its size, then add or select objects. Sizes and positions are in metres.</p>${world?`<label>Map name<input id="map-name" value="${esc(world.name)}" maxlength="160"></label><div class="field-row">${numericField('Width · m','floor-width',world.width,1,80,.1,!!world.floor)}${numericField('Depth · m','floor-depth',world.depth,1,80,.1,!!world.floor)}</div>${world.geometrySource?`<p class="note">Imported ${esc(world.geometrySource.kind)} geometry. The original floor polygon is preserved.</p>${world.geometrySource.warnings.map(w=>`<p class="micro">${esc(w)}</p>`).join('')}`:''}<div class="field-row">${numericField('Robot start X · m','start-x',world.start.x,0,world.width)}${numericField('Robot start Z · m','start-z',world.start.z,0,world.depth)}</div>${checkFirst(world)}<label class="check"><input id="scale-reviewed" type="checkbox" ${world.scaleReviewed?'checked':''} ${world.provenance==='generated'?'disabled':''}><span>I checked scale and critical clearances against independent measurements.</span></label><label class="check"><input id="map-reviewed" type="checkbox" ${world.mapReviewed?'checked':''} ${world.provenance==='generated'?'disabled':''}><span>I reviewed obstacles, unknown areas and the start position.</span></label><button class="wide" data-action="add-object">Add an obstacle or unknown area</button><button class="wide" data-action="save-map">Save map in this browser</button><button class="wide" data-action="map-export">Download map (JSON) ↗</button>`:'<p>Import RoomPlan or a BrainSNN floor map, or create a measured map. Visual depth alone does not establish collision geometry.</p>'}<button class="wide" data-action="new-map">Start a blank measured map</button><button class="wide" data-action="restore">Open saved map</button><p class="note">Sample dimensions are authored, not captured. Imported and changed maps must be reviewed again.</p><div id="geometry-evidence"></div>`;measurements.render($('geometry-evidence'));
   }else if(tab==='understand'){
@@ -392,7 +430,8 @@ function update(){
 }
 function updateWorkflow(){
   const hasCapture=sources.some(s=>s.file),hasGeometry=!!activeSource?.visual,scaled=!!(hasGeometry&&measuredScale(activeSource.visual)),hasScene=bimWorkflow.hasScene;
-  const states=[hasCapture?'Source ready':'Choose video',scaled?'Entered scale':hasGeometry?'Set a distance':'Await geometry',hasScene?'Scene available':scaled?'Add checks':'Await scale',hasScene?'Artifacts available':'Await compilation'];
+  const phoneMatched=hasGeometry&&calibration.phone&&calibration.picks.length===2;
+  const states=[hasCapture?'Source ready':'Choose video',scaled?'Entered scale':phoneMatched?'Phone estimate':hasGeometry?'Set a distance':'Await geometry',hasScene?'Scene available':scaled?'Add checks':'Await scale',hasScene?'Artifacts available':'Await compilation'];
   ['capture','scale','review','export'].forEach((step,i)=>{const node=$('workflow-'+step);if(!node)return;node.querySelector('small').textContent=states[i];node.classList.toggle('complete',[hasCapture,scaled,hasScene,hasScene][i]);});
   // These steps take a walkthrough to a building model. They show while one is under way, or on the Capture tab as the way ahead;
   // a single photo cannot take them, and the sample map does not need them.
@@ -996,10 +1035,11 @@ async function action(name,value){try{
   if(name==='map-export'&&world)download('brainsnn-world.json',world);
   if(name==='pick-dimension'){calibration.picking=false;display='visual';renderMedia();visualViewer?.orbit(false);if(bimWorkflow.startPicking())$('visual-canvas').scrollIntoView({block:'center'});return;}
   if(name==='add-dimension'){await bimWorkflow.addReading();return;}
-  if(name==='pick-scale'&&activeSource?.visual){bimWorkflow.reset();const c=calibrationFor(activeSource.visual);
-    if(c.picking){c.picking=false;c.picks=[];visualViewer?.setMarkers([]);status('Point picking cancelled.');}
-    else{c.picking=true;c.picks=[];display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);status('Tap the first end of the distance you measured.');}
-    renderPanel();if(c.picking)$('visual-canvas').scrollIntoView({block:'center'});return;}
+  if((name==='pick-scale'||name==='cancel-phone')&&activeSource?.visual){
+    const c=calibrationFor(activeSource.visual);
+    if(name==='pick-scale'&&!c.picking){beginScalePick();return;}
+    Object.assign(c,{picking:false,picks:[],distance:'',phone:null});
+    visualViewer?.setMarkers([]);status('Point picking cancelled.');renderPanel();update();return;}
   if(['metric-textured-mesh','metric-semantic-room'].includes(name)&&activeSource?.visual){
     const semantic=name==='metric-semantic-room';
     const source=activeSource,c=calibrationFor(source.visual);
@@ -1032,16 +1072,23 @@ async function action(name,value){try{
     // Carry the same-worker reconstruction's evidence even when optional naming
     // is off. source_job is read-only ancestry; nameObjects remains consented above.
     await runJob(entry.id,[{file,kind:'cloud',name:file.name}],ancestry,[source]);return;}
-  if((name==='propose-map'||name==='propose-measured')&&activeSource?.visual&&activeSource.reconstruction){
-    const visual=activeSource.visual,c=calibrationFor(visual);let measurement=null;
-    if(name==='propose-measured'){c.distance=$('measured-distance')?.value??'';if(c.picks.length!==2)throw new Error('Pick two points first.');
+  if((name==='propose-map'||name==='propose-measured'||name==='propose-phone')&&activeSource?.visual&&activeSource.reconstruction){
+    const visual=activeSource.visual,c=calibrationFor(visual);let measurement=null,phoneSpan=null;
+    if(name==='propose-phone'){
+      if(!c.phone||c.picking||c.picks.length!==2)throw new Error('Match the phone reading to two points on this scan first.');
+      phoneSpan={a:pickedPoint(visual,c.picks[0]),b:pickedPoint(visual,c.picks[1]),capture:c.phone};
+    }
+    else if(name==='propose-measured'){c.distance=$('measured-distance')?.value??'';if(c.picks.length!==2)throw new Error('Pick two points first.');
       measurement={a:pickedPoint(visual,c.picks[0]),b:pickedPoint(visual,c.picks[1]),distance:c.distance===''?NaN:Number(c.distance)};}
     else if($('camera-height'))cameraHeight=Number($('camera-height').value);
-    const {world:proposed,report}=proposeWorld({points:visual.points,reconstruction:activeSource.reconstruction,name:`Proposed map / ${activeSource.name}`,cameraHeight,measurement});
-    if(world&&world.provenance!=='authored'&&!confirm('Replace the current map with a map proposed from this reconstruction?'))return;
-    const derived=activeSource.derivation||{},origin=sourceBindings.get(activeSource),binding={transform:report.transform,sourceSha256:derived.sha256,scaleMethod:measurement?'measured point pair':report.scaleEstimate?'reconstruction estimate':'camera-height estimate',job:/^colmap-/.test(derived.engine||'')&&origin?derived.job:null,source:activeSource.name,sourceClient:origin?.sourceClient};
-    apply(proposed,`Map proposed from ${report.cameras} camera poses and ${report.points.toLocaleString()} points${measurement?` at your measured ${measurement.distance} m scale (phone ${report.impliedCameraHeight} m above the floor)`:report.scaleEstimate?` at the estimated scale, 1 unit ≈ ${report.metresPerUnit.toFixed(3)} m (not measured)`:''}: ${report.area.free} m² seen free, ${report.area.obstacle} m² obstacles, ${report.area.unknown} m² unknown. Review scale and obstacles, then plan.`,{proposal:binding});
+    const {world:proposed,report}=proposeWorld({points:visual.points,reconstruction:activeSource.reconstruction,name:`Proposed map / ${activeSource.name}`,cameraHeight,measurement,phoneSpan});
+    if(world&&(phoneSpan?!untouchedSample(world):world.provenance!=='authored')&&
+      !confirm(phoneSpan?'Replace the current map and clear its undo history? The phone estimate will still require independent checks.':
+        'Replace the current map with a map proposed from this reconstruction?'))return;
+    const derived=activeSource.derivation||{},origin=sourceBindings.get(activeSource),binding={transform:report.transform,sourceSha256:derived.sha256,scaleMethod:phoneSpan?'phone estimate':measurement?'measured point pair':report.scaleEstimate?'reconstruction estimate':'camera-height estimate',job:/^colmap-/.test(derived.engine||'')&&origin?derived.job:null,source:activeSource.name,sourceClient:origin?.sourceClient};
+    apply(proposed,`Map proposed from ${report.cameras} camera poses and ${report.points.toLocaleString()} points${phoneSpan?' at the estimated phone scale':measurement?` at your measured ${measurement.distance} m scale (phone ${report.impliedCameraHeight} m above the floor)`:report.scaleEstimate?` at the estimated scale, 1 unit ≈ ${report.metresPerUnit.toFixed(3)} m (not measured)`:''}: ${report.area.free} m² seen free, ${report.area.obstacle} m² obstacles, ${report.area.unknown} m² unknown. Review scale and obstacles, then plan.`,{proposal:binding});
     event('map_proposed',{source:activeSource.name,...(activeSource.derivation||{}),method:report.method,cameras:report.cameras,points:report.points,scaleSource:report.scaleSource,assumedCameraHeight:report.assumedCameraHeight,impliedCameraHeight:report.impliedCameraHeight,...(report.scaleEstimate?{scaleEstimate:report.scaleEstimate}:{}),
+      ...(report.phoneEstimate?{phoneEstimate:report.phoneEstimate}:{}),
       ...(report.measurement?{measurement:{a:report.measurement.a,b:report.measurement.b,distance:report.measurement.distance,spanUnits:report.measurement.span,selfReported:true}}:{}),metresPerUnit:report.metresPerUnit,area:report.area,scaleVerified:false});
     setTab('world');
   }
@@ -1067,12 +1114,12 @@ async function action(name,value){try{
   if(name==='nav2-export'&&world){const{nav2Script,nav2FileName}=await import('./nav2-export.mjs');download(nav2FileName(world),await nav2Script(world,robot,result),'text/x-python');event('nav2_export',{route:result?.goal?'goal':'coverage',robot:robot.name||robotId});status('Nav2 package saved. Run it with python3 to write the folder, then read its README: the runner sends nothing without --execute.');}
   if(name==='scenario-export'&&baseline)download('brainsnn-scenarios.json',{schema:'brainsnn.comparison.v1',baseline,current:{world,result,assumptions},claim:'Scenario estimates, not measured outcomes.'});
   if(name==='add-note'){const text=$('note-text').value.trim(),s=$('note-source').value,t=Number($('note-time').value);if(!text||!Number.isFinite(t)||t<0||t>86400)throw new Error('Enter an observation and valid timestamp.');event('human_observation',{source:s===''?'reviewed map':sources[Number(s)]?.name,seconds:t,text:text.slice(0,400)});$('note-text').value='';status('Human-authored observation saved in this session.');}
-  if(name==='clear'){if(!confirm('Clear the local map, captures and observations? Remote uploads expire separately on the worker.'))return;resetProjectReview();await layerTools?.clear();workspaceResults.clear();sourceBindings=new WeakMap();sceneContext=null;artifactAbort?.abort();sceneAbort?.abort();cancelConnection();capture.stop({discard:true});await cancelRemote();depthAbort?.abort();detectAbort?.abort();artifactAbort?.abort();sceneAbort?.abort();$('scene-dialog').close();sceneViewer?.destroy();sceneViewer=null;scenePromise=null;depthStatus='';observations.clear();measurements.clear();bimWorkflow.reset({clearDrafts:true});visibleVisual=null;calibration={visual:null,picks:[],picking:false,distance:''};visualViewer?.destroy();visualViewer=null;sources.forEach(s=>URL.revokeObjectURL(s.url));sources=[];activeSource=null;events=[];baseline=null;client=null;caps=null;job=null;jobExecution=null;setAutoOpenResults(true);localStorage.removeItem('brainsnn.world.v1');apply(sampleWorld(),'Local session cleared. Authored sample restored.');setTab('world');$('worker-summary').textContent='Local planning available';$('worker-note').textContent='No model is connected.';}
+  if(name==='clear'){if(!confirm('Clear the local map, captures and observations? Remote uploads expire separately on the worker.'))return;resetProjectReview();await layerTools?.clear();workspaceResults.clear();sourceBindings=new WeakMap();sceneContext=null;artifactAbort?.abort();sceneAbort?.abort();cancelConnection();capture.stop({discard:true});await cancelRemote();depthAbort?.abort();detectAbort?.abort();artifactAbort?.abort();sceneAbort?.abort();$('scene-dialog').close();sceneViewer?.destroy();sceneViewer=null;scenePromise=null;depthStatus='';observations.clear();measurements.clear();bimWorkflow.reset({clearDrafts:true});visibleVisual=null;calibration={visual:null,picks:[],picking:false,distance:''};phoneMeasure.clear();visualViewer?.destroy();visualViewer=null;sources.forEach(s=>URL.revokeObjectURL(s.url));sources=[];activeSource=null;events=[];baseline=null;client=null;caps=null;job=null;jobExecution=null;setAutoOpenResults(true);localStorage.removeItem('brainsnn.world.v1');apply(sampleWorld(),'Local session cleared. Authored sample restored.');setTab('world');$('worker-summary').textContent='Local planning available';$('worker-note').textContent='No model is connected.';}
 }catch(e){status(e.message,true);}}
 $('panel').addEventListener('click',e=>{const box=e.target.closest?.('#located-photo');if(box)tapPhoto(e,box);});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.objectChip!==undefined){selected=b.dataset.objectChip;renderInspector();return;}
-  if(b.dataset.workflow){const step=b.dataset.workflow;if(step==='review'&&bimWorkflow.hasScene){const context=workspaceResults.get(sceneContext?.jobKey)||currentResultContext(),index=context?.job.artifacts.findIndex(a=>a.name==='scene.glb')??-1;if(index>=0){void openSceneArtifact(index,context);return;}}setTab(step==='export'?'evidence':'capture');$('workspace').scrollIntoView({block:'start',behavior:'smooth'});if(step==='scale')($('measured-distance')||document.querySelector('[data-action=pick-scale]'))?.focus({preventScroll:true});if(step==='review')$('dimension-review')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
+  if(b.dataset.workflow){const step=b.dataset.workflow;if(step==='review'&&bimWorkflow.hasScene){const context=workspaceResults.get(sceneContext?.jobKey)||currentResultContext(),index=context?.job.artifacts.findIndex(a=>a.name==='scene.glb')??-1;if(index>=0){void openSceneArtifact(index,context);return;}}setTab(step==='export'?'evidence':'capture');$('workspace').scrollIntoView({block:'start',behavior:'smooth'});if(step==='scale')($('measured-distance')||document.querySelector('[data-action=pick-scale], [data-action=cancel-phone], .phone-measure > summary'))?.focus({preventScroll:true});if(step==='review')$('dimension-review')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
   if(b.dataset.dimensionRemove!==undefined){bimWorkflow.removeReading(Number(b.dataset.dimensionRemove));return;}
   if(b.dataset.bimRemove!==undefined){bimWorkflow.removeOpening(Number(b.dataset.bimRemove));return;}
   if(b.dataset.bimAction){try{if(b.dataset.bimAction==='add')bimWorkflow.addOpening();else if(b.dataset.bimAction==='recompile')void bimWorkflow.recompile().catch(error=>sceneStatus(error.message,true));}catch(error){sceneStatus(error.message,true);}return;}
@@ -1147,6 +1194,11 @@ $('run').onclick=run;$('replay').onclick=replay;$('scrub').oninput=()=>{stopRepl
     if(bimWorkflow.pick(index)){if(!bimWorkflow.picking)revealMeasurement('dimension-distance');return;}
     if(c.picks.includes(index)){status('That point is already picked. Tap the other end of the distance.',true);return;}
     c.picks.push(index);visualViewer.setMarkers(c.picks);if(c.picks.length===2)c.picking=false;
+    if(c.phone){
+      renderPanel();update();status(c.picking?'Tap point B of the same span.':'Both points picked. Check their positions before previewing the map.');
+      if(!c.picking)revealMeasurement('propose-phone');
+      return;
+    }
     renderPanel();status(c.picks.length===2?'Both points picked. Enter the distance you measured between them.':'Now tap the other end of the distance you measured.');
     if(c.picks.length===2)revealMeasurement('measured-distance');});}
 document.querySelector('.tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();const buttons=Array.from(e.currentTarget.querySelectorAll('[role=tab]')),current=e.target.closest('[role=tab]')||e.currentTarget.querySelector('[aria-selected=true]'),i=Math.max(0,buttons.indexOf(current)),n=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(['ArrowRight','ArrowDown'].includes(e.key)?1:buttons.length-1))%buttons.length;buttons[n].focus();buttons[n].click();});
@@ -1378,6 +1430,9 @@ else {
   const entry = new URLSearchParams(location.search);
   void enterSpace(entry).then(() => sandbox.start()).then(() => {
     if (entry.has('open') || entry.has('area') || entry.get('da3Example') === '1') openFromLink(entry, {focus:false});
+    else if (entry.get('measure') === 'phone') {
+      void sandbox.select('capture').then(()=>phoneMeasure.reveal());
+    }
   });
 }
 // Other arrivals replace the map themselves; until they do, tools in this tab see what is open here.

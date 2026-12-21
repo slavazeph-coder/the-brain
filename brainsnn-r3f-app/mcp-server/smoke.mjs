@@ -18,6 +18,7 @@ const expected = ['brain_affect', 'brain_analyze', 'brain_compare', 'brain_decod
 expected.push('brain_operations_crew_example','brain_operations_crew','brain_operations_crew_verify');
 expected.push('brain_operations_example','brain_operations_compare','brain_operations_propose','brain_operations_rank');
 expected.push('brain_embodied_review', 'brain_robot_review');
+expected.push('brain_phone_span', 'brain_fleet_history', 'brain_maple_draft');
 expected.push('brain_site_rehearsal','brain_site_campaign','brain_phone_room');
 
 for (const name of expected) {
@@ -72,6 +73,41 @@ const missingScore = JSON.parse((await client.callTool({ name: 'brain_promotion_
 } } })).content[0].text);
 if (missingScore.promote !== false) throw new Error('brain_promotion_check accepted a missing benchmark');
 
+const span = args => client.callTool({name: 'brain_phone_span', arguments: args});
+const history = args => client.callTool({name: 'brain_fleet_history', arguments: args});
+const preview = args => client.callTool({name: 'brain_maple_draft', arguments: args});
+const draft = JSON.parse((await preview({})).content[0].text);
+assert.equal(draft.fictional, true);
+assert.equal(draft.submitted, false);
+assert.equal(draft.measurementVerified, false);
+assert.equal(Object.keys(draft.fields).length, 5);
+assert.equal(Object.hasOwn(draft,'approvalDigest'), false);
+assert.equal((await preview({submit:true})).isError, true);
+for (const name of ['brain_phone_span','brain_fleet_history','brain_maple_draft']) {
+  const { annotations } = tools.find(t => t.name === name);
+  assert.equal(annotations.readOnlyHint, true);
+  assert.equal(annotations.openWorldHint, false);
+}
+const readings = lengthsM => ({requestJson:JSON.stringify({source:'phone-readings', lengthsM})});
+const estimate = JSON.parse((await span(readings([1,1.004]))).content[0].text);
+assert.equal(estimate.distanceM, 1.002);
+assert.equal(estimate.metricVerified, false);
+assert.equal(estimate.hardwareCommands, false);
+for (const args of [{},readings([1,2]),{path:'file.json'},{requestJson:'null'},{requestJson:'界'.repeat(6000)}])
+  assert.equal((await span(args)).isError,true);
+const demoFleet = JSON.parse((await history({options:{layout:'before',compareLayout:'after',weekday:1}})).content[0].text);
+assert.equal(demoFleet.source,'authored');
+assert.equal(demoFleet.hardwareCommands,false);
+assert.equal(demoFleet.summary.distanceM,414);
+assert.equal(demoFleet.comparison.distanceM,360);
+assert.ok(demoFleet.cellCount>0 && !('cells' in demoFleet));
+const {fleetExample} = await import('../public/world/fleet-history.mjs');
+const importedFleet = JSON.parse((await history({requestJson:JSON.stringify(fleetExample()),options:{weekday:1}})).content[0].text);
+assert.equal(importedFleet.summary.waitingS,248);
+for (const args of [{options:{weekday:7}},{options:{layout:'absent'}},{path:'file.json'},
+                    {requestJson:'null'},{requestJson:'{'},{requestJson:'界'.repeat(350000)}])
+  assert.equal((await history(args)).isError,true);
+console.log('Phone repeatability and local fleet comparisons passed');
 const phone = args => client.callTool({ name: 'brain_phone_room', arguments: args });
 const phoneTool = tools.find(t => t.name === 'brain_phone_room');
 assert.equal(phoneTool.annotations.readOnlyHint, true);

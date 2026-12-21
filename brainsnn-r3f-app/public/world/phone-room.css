@@ -28,3 +28,5 @@ textarea{margin:12px 0;font:12px/1.5 var(--b-mono,monospace)}
 @media(max-width:460px){.stage{aspect-ratio:1.36}.frame{gap:4px}#stamp{font-size:10px}.intro .tools{width:100%}.intro .tools>*{flex:1;justify-content:center;text-align:center;padding:9px 3px}.mode select{max-width:174px}.mode label{max-width:100%}}
 
 #loupe{position:absolute;top:8px;width:min(32%,144px);height:auto;pointer-events:none;border-radius:50%;border:2px solid #9ffae3;box-shadow:0 2px 15px #05121b88}
+#span-result{font-variant-numeric:tabular-nums}#span-result:not(.bad){color:#eef5f7}
+.checks .file{width:auto}.checks .file:has(input:disabled){opacity:.43;cursor:default}

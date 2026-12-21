@@ -8,6 +8,8 @@ export * from '../public/world/site-capture.mjs';
 export * from '../public/world/site-stereo.mjs';
 export * from '../public/world/site-loads.mjs';
 export * from '../public/world/site-robot-bridge.mjs';
+export { evaluatePhoneSpan, evaluatePhoneEstimate, PHONE_SOURCES, PHONE_MAX_BYTES } from '../public/world/phone-span.mjs';
+export * from '../public/world/fleet-history.mjs';
 export * from '../public/world/phone-room.mjs';
 export * from '../public/world/phone-room-pose.mjs';
 export * from '../public/world/phone-room-tracks.mjs';
