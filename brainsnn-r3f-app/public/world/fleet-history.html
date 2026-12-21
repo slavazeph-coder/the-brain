@@ -49,9 +49,34 @@
             <h2>Floor activity</h2>
             <label>Show <select id="metric"><option value="dwellS">Time in cell</option><option value="waitingS">Reported wait</option><option value="samples">Samples</option></select></label>
           </div>
-          <div class="map-wrap"><canvas id="map" width="1000" height="540" role="img" tabindex="0" aria-describedby="map-note cell"></canvas><span id="probe" aria-hidden="true" hidden></span></div>
+          <div class="map-wrap"><canvas id="map" width="1000" height="540" role="img" tabindex="0" aria-describedby="map-note cell"></canvas><canvas id="replay-layer" width="1000" height="540" aria-hidden="true" hidden></canvas><span id="probe" aria-hidden="true" hidden></span></div>
           <div class="legend"><span>0</span><i></i><span id="high"></span><span class="candidate">◇ Charger candidate</span></div>
           <p id="map-note"></p><p id="cell" aria-live="polite"></p>
+          <details id="replay">
+            <summary>Replay a robot <span>1× speed</span></summary>
+            <p id="replay-empty" hidden>No continuous positions in this selection. Try another time or zone.</p>
+            <div id="replay-controls" hidden>
+              <label id="replay-search-label" hidden>Find a robot<input type="search" id="replay-search" placeholder="Search IDs · first 200 shown" maxlength="96"></label>
+              <div class="replay-pickers">
+                <label>Robot<select id="replay-robot"></select></label>
+                <div>
+                  <label for="replay-run">Run <span id="replay-count"></span></label>
+                  <div class="run-steps">
+                    <button type="button" id="replay-prev" aria-label="Previous run">‹</button>
+                    <input id="replay-run" type="number" inputmode="numeric" min="1" step="1" value="1">
+                    <button type="button" id="replay-next" aria-label="Next run">›</button>
+                  </div>
+                </div>
+              </div>
+              <div class="replay-line"><strong id="replay-speed"></strong><span id="replay-state"></span></div>
+              <div class="replay-transport">
+                <button type="button" id="replay-play" class="primary">Play</button>
+                <input type="range" id="replay-time" min="0" max="1" step="1" value="0" aria-label="Time in current run">
+                <span id="replay-clock"></span>
+              </div>
+              <p id="replay-help">Positions follow straight lines between samples. Each run stops at a gap, filter break or layout change. Speed is the average over each interval.</p>
+            </div>
+          </details>
         </section>
         <aside class="surface" aria-label="Findings">
           <article><h3>Where do waits add up?</h3><strong id="bottleneck"></strong><p id="bottleneck-detail"></p></article>

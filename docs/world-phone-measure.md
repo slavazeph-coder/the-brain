@@ -14,8 +14,14 @@ Open **World → Capture → Measure with your phone** or go to `/world/index.ht
 | Available input | What BrainSNN can check |
 | --- | --- |
 | [iPhone development app](../mobile/BrainSNNMeasure/README.md) | ARKit tracking and detected plane hits. On iPhones with scene depth, each mark must also agree with nearby high-confidence LiDAR samples. Save to Files and choose **Open phone scan (JSON)**. |
-| **Start AR measurement** in a supported phone browser | WebXR plane hits, pose availability, brief hit stability and repeated viewpoints. Requires HTTPS, immersive AR, hit testing and a screen DOM overlay. This is a separate browser path from native ARKit. |
+| **Start AR measurement** in a supported phone browser | WebXR plane hits, hold progress, camera motion and repeated viewpoints. Requires HTTPS, immersive AR, hit testing and a screen DOM overlay. This is a separate browser path from native ARKit. |
 | **Enter two phone readings** | Type two readings from Apple Measure or another phone app in the same unit. Only length agreement is available. The readings stay labelled as typed estimates. |
+
+### Hold steady in WebXR
+
+Keep the dot on the mark until the bar fills and **Ready to mark** appears. Each hold needs at least six observations over at least 250 ms. The bar starts over if the hit moves more than 10 mm or the camera moves more than 20 mm from the start of the hold, a gap exceeds 100 ms or the surface disappears. A tap uses the latest individual hit. The bar shows how long the aim has held steady and whether enough samples have arrived. It cannot measure accuracy.
+
+On the second pass, **View shift** shows how far the camera moved since the same mark on the first pass. **Angle** shows how much the viewing direction changed. The hold begins only when both conditions are met. If the angle is too small, move farther sideways. Point A and point B each use their own first-pass view. The camera image stays steady and the overlay adds no artificial movement. Tracking loss or a session interruption clears both passes. If 90 seconds elapse after the first mark, restart at A.
 
 ### Limits
 

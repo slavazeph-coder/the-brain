@@ -289,6 +289,45 @@ def check_hugging_face_frame(chromium, url, base):
         browser.close()
 
 
+def check_motion(page, base, touch):
+    """Exercise both motion renderers without relying on a frame arriving before a click."""
+    page.emulate_media(reduced_motion='no-preference')
+    view = 'map' if touch else 'iso'
+    page.goto(f'{base}/world/game.html?practice=make-room&camera=follow&view={view}', wait_until='domcontentloaded')
+    wait_level(page, 'make-room')
+    if touch:
+        assert page.locator('html').get_attribute('data-renderer') == 'map'
+    assert page.locator('#follow').get_attribute('aria-pressed') == 'true'
+    page.evaluate("() => { document.getElementById('go').click(); document.getElementById('route-pause').click(); }")
+    assert page.locator('#motion-lines').is_visible()
+    assert page.locator('#route-pause').inner_text() == 'Resume'
+    assert page.locator('#go').is_disabled()
+    initial = page.locator('#route-distance').inner_text()
+    assert '17.1 m' in initial
+    page.wait_for_timeout(80)
+    assert initial == page.locator('#route-distance').inner_text()
+    page.locator('#above').click()
+    assert page.locator('#motion-lines').is_hidden()
+    assert page.locator('#above').get_attribute('aria-pressed') == 'true'
+    page.locator('#follow').click()
+    assert page.locator('#above').get_attribute('aria-pressed') == 'false'
+    page.locator('#route-pause').click()
+    page.wait_for_function("text => document.getElementById('route-distance').innerText !== text", arg=initial)
+    page.evaluate("document.getElementById('route-end').click()")
+    assert page.locator('#route-playback').is_hidden()
+    assert page.locator('#motion-lines').is_hidden()
+    assert 'not shorter yet' in page.locator('#result').inner_text()
+    assert not page.locator('#go').is_disabled()
+    page.evaluate("() => { document.getElementById('go').click(); document.getElementById('route-pause').click(); }")
+    page.locator('#reset').click()
+    assert page.locator('#route-playback').is_hidden() and page.locator('#result').inner_text() == ''
+    page.emulate_media(reduced_motion='reduce')
+    page.locator('#follow').wait_for(state='hidden')
+    go(page)
+    assert page.locator('#route-playback').is_hidden()
+    assert 'not shorter yet' in page.locator('#result').inner_text()
+
+
 def verify_browser(engine, url, output):
     flags = {'args': ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']} if engine.name == 'chromium' else {}
     browser = engine.launch(headless=True, **flags)
@@ -302,6 +341,7 @@ def verify_browser(engine, url, output):
             errors = []
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
+            check_motion(page, base, touch)
             check_practice(page, base, touch)
             play(page, url, touch)
             page.screenshot(path=str(output / f'robot-game-{engine.name}-{name}.png'))

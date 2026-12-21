@@ -14,7 +14,49 @@ export function createRenderer(canvas, {wheelZoom = true, fixed = null} = {}) {
   if (fixed) { width = fixed.width; height = fixed.height; canvas.width = width; canvas.height = height; }
   else { ro = new ResizeObserver(() => { const r = canvas.getBoundingClientRect(); width = Math.max(1, r.width); height = Math.max(1, r.height); const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw(); });
     ro.observe(canvas); }
+  // A tight view for the flat fallback. Retain the user's north-up overview
+  // and zoom, so leaving the replay restores the original projection exactly.
+  let motion = null, followCos = 1, followSin = 0, followScale = 1;
+  const following = () => !!motion?.follow && mode !== 'top';
+  function setMotion(pose) {
+    motion = pose;
+    if (pose?.follow) {
+      drag = null;
+      const angle = -Math.PI / 2 - pose.heading + .06 * pose.turn;
+      followCos = Math.cos(angle);
+      followSin = Math.sin(angle);
+      followScale = 1 / (4 + .65 * pose.speed);
+    }
+    draw();
+  }
+  function drawWake(pose) {
+    const trail = pose.trail;
+    if (!trail?.length || !pose.speed) return;
+    ctx.save();
+    const braking = pose.accel < -.12;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = braking ? '#ff865b' : '#62deff';
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 8 * pose.speed;
+    let prev = project(trail[0].x, .035, trail[0].z);
+    for (let i = 1; i < trail.length; i++) {
+      const curr = project(trail[i].x, .035, trail[i].z), t = i / (trail.length - 1);
+      ctx.globalAlpha = (.1 + .43 * t) * pose.speed;
+      ctx.lineWidth = 1 + (following() ? 15 : 8) * t * pose.speed;
+      ctx.beginPath();
+      ctx.moveTo(prev[0], prev[1]); ctx.lineTo(curr[0], curr[1]);
+      ctx.stroke();
+      prev = curr;
+    }
+    ctx.restore();
+  }
   function project(x, y, z) {
+    if (following()) {
+      const dx = x - motion.x, dz = z - motion.z;
+      const across = dx * followCos - dz * followSin, depth = dx * followSin + dz * followCos;
+      const scale = Math.min(width, height) * followScale / Math.max(.65, 1 - depth * .07);
+      return [width * .5 + across * scale, height * .64 + (depth * .65 - y * .8) * scale, depth];
+    }
     const W = world?.width || 18, D = world?.depth || 13, f = focus?.amount || 0;
     x -= W / 2 + (f ? (focus.x - W / 2) * f : 0); z -= D / 2 + (f ? (focus.z - D / 2) * f : 0);
     const c = Math.cos(yaw), s = Math.sin(yaw), rx = x * c - z * s, rz = x * s + z * c;
@@ -84,9 +126,10 @@ export function createRenderer(canvas, {wheelZoom = true, fixed = null} = {}) {
     if (result?.route.length) {
       // A route to a chosen goal is a single path, drawn bolder than the dense coverage sweep.
       ctx.beginPath(); result.route.forEach((p,i) => { const v = project(p.x,.025,p.z); i ? ctx.lineTo(...v.slice(0,2)) : ctx.moveTo(...v.slice(0,2)); }); const toGoal=!!result.goal; ctx.lineWidth=toGoal?1.6:.65; ctx.strokeStyle=toGoal?'#00f5ff55':'#00f5ff2b'; ctx.stroke();
-      const end = Math.min(result.route.length, Math.max(1, Math.floor(cursor * (result.route.length - 1)) + 1));
+      const end = Math.min(result.route.length, Math.max(1, Math.floor((motion?.cursor ?? cursor) * (result.route.length - 1)) + 1));
       ctx.beginPath(); for(let i=0; i<end; i++){ const v=project(result.route[i].x,.03,result.route[i].z); i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]); } ctx.lineWidth=toGoal?2.8:1.35;ctx.strokeStyle=toGoal?'#00f5ffe6':'#00f5ffa6';ctx.stroke();
     }
+    if (motion) drawWake(motion);
     const lifted = mode !== 'top' && lift?.height > 0 ? world.objects.find(o => o.id === lift.id) : null;
     const objects = [...world.objects].filter(o => o !== lifted).sort((a,b) => project(a.x,0,a.z)[2]-project(b.x,0,b.z)[2]);
     for(const o of objects) drawObject(o);
@@ -97,13 +140,17 @@ export function createRenderer(canvas, {wheelZoom = true, fixed = null} = {}) {
       ctx.beginPath();ctx.arc(tip[0],tip[1],4,0,Math.PI*2);ctx.fillStyle='#f4c76a';ctx.fill();ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillStyle='#f6e2b8';ctx.fillText('Photo taken here',tip[0],tip[1]-10);}
     if(marks?.goal){const g=project(marks.goal.x,.05,marks.goal.z);ctx.beginPath();ctx.arc(g[0],g[1],9,0,Math.PI*2);ctx.strokeStyle='#f4c76a';ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.arc(g[0],g[1],3,0,Math.PI*2);ctx.fillStyle='#f4c76a';ctx.fill();
       ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillStyle='#f6e2b8';ctx.fillText('Goal',g[0],g[1]-14);}
-    const pos=result?.route[Math.min(result.route.length-1,Math.floor(cursor*(result.route.length-1)))]||world.start;
+    const pos=motion||result?.route[Math.min(result.route.length-1,Math.floor(cursor*(result.route.length-1)))]||world.start;
     if(robotBody){const route=result?.route;let heading=0;if(route?.length>1){const i=Math.max(1,Math.min(route.length-1,Math.floor(cursor*(route.length-1))));const a=route[i-1],b=route[i];if(a&&b&&(a.x!==b.x||a.z!==b.z))heading=Math.atan2(b.z-a.z,b.x-a.x);}
+      if (motion) heading = motion.heading;
       const fx=Math.cos(heading),fz=Math.sin(heading),hd=robotBody.depth/2,hw=robotBody.width/2,at=(f,s)=>[pos.x+fx*f-fz*s,.05,pos.z+fz*f+fx*s];
-      const body=[at(hd,hw),at(hd,-hw),at(-hd,-hw),at(-hd,hw)];polygon(body,'#00f5ff30','#9ffcff',2);line(body[0],body[1],'#ffffff',3);}
+      const body=[at(hd,hw),at(hd,-hw),at(-hd,-hw),at(-hd,hw)];polygon(body,'#00f5ff30','#9ffcff',2);line(body[0],body[1],'#ffffff',3);
+      if (motion) line(body[2],body[3], motion.accel < -.12 ? '#ff865b' : '#62deff', 1 + 2 * motion.speed);
+    }
     for(const t of tags) tag(...t);
     const p=project(pos.x,.18,pos.z); ctx.beginPath();ctx.arc(p[0],p[1],8,0,Math.PI*2);ctx.fillStyle='#00f5ff22';ctx.fill();ctx.strokeStyle='#00f5ff88';ctx.lineWidth=1;ctx.stroke();ctx.beginPath();ctx.arc(p[0],p[1],3.5,0,Math.PI*2);ctx.fillStyle='#b1ffff';ctx.fill();
-    if (robotBody) tag('Robot', p[0], p[1] - 10, true);
+    if (robotBody && !motion) tag('Robot', p[0], p[1] - 10, true);
+    if (following()) return;
     ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#9cc9d8';ctx.textAlign='center'; const wp=project(W/2,0,D+.6);ctx.fillText(`${W.toFixed(1)} m`,wp[0],wp[1]+10); const dp=project(W+.8,0,D/2);ctx.fillText(`${D.toFixed(1)} m`,dp[0]+17,dp[1]);
   }
   function hull(points){const pts=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
@@ -117,11 +164,11 @@ export function createRenderer(canvas, {wheelZoom = true, fixed = null} = {}) {
       for(const yy of ys)for(const [cx,cz] of [[o.x,o.z],[o.x+o.w,o.z],[o.x+o.w,o.z+o.d],[o.x,o.z+o.d]])corners.push(project(cx,yy,cz));
       if(inside(hull(corners),x,y))return o.id;const c=project(o.x+o.w/2,y0+h/2,o.z+o.d/2),dist=Math.hypot(c[0]-x,c[1]-y);if(dist<best){best=dist;near=o.id;}}
     return near;}
-  function down(e){if(e.pointerType==='touch')return;drag={x:e.clientX,yaw};canvas.setPointerCapture(e.pointerId);}
+  function down(e){if(following()||e.pointerType==='touch')return;drag={x:e.clientX,yaw};canvas.setPointerCapture(e.pointerId);}
   function move(e){if(drag){yaw=drag.yaw+(e.clientX-drag.x)/220;draw();}}
   function up(){drag=null;}
-  function wheel(e){if(e.ctrlKey)return;e.preventDefault();zoom=Math.max(.5,Math.min(2.3,zoom*Math.exp(-e.deltaY*.001)));draw();}
-  function key(e){if(!['ArrowLeft','ArrowRight','+','-','=','0'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(['+','='].includes(e.key))zoom=Math.min(2.3,zoom*1.1);if(e.key==='-')zoom=Math.max(.5,zoom/1.1);if(e.key==='0'){zoom=1;yaw=-.55;}draw();}
+  function wheel(e){if(following()||e.ctrlKey)return;e.preventDefault();zoom=Math.max(.5,Math.min(2.3,zoom*Math.exp(-e.deltaY*.001)));draw();}
+  function key(e){if(following()||!['ArrowLeft','ArrowRight','+','-','=','0'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(['+','='].includes(e.key))zoom=Math.min(2.3,zoom*1.1);if(e.key==='-')zoom=Math.max(.5,zoom/1.1);if(e.key==='0'){zoom=1;yaw=-.55;}draw();}
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);if(wheelZoom)canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('keydown',key);
-  return {getView(){return {yaw,zoom,mode};},screenPoint(x,y,z){if(!world)return null;const p=project(x,y,z);return {x:p[0],y:p[1]};},setWorld(w){world=w;draw();},setResult(r){result=r;cursor=0;draw();},setGhost(g){ghost=Array.isArray(g)&&g.length>1?g:null;draw();},setMarks(m){marks=m||null;draw();},setCursor(c){cursor=Math.max(0,Math.min(1,c));draw();},setSelected(id){selected=id;draw();},setMode(m){mode=m;draw();},setView(v){if(Number.isFinite(v?.yaw))yaw=v.yaw;if(Number.isFinite(v?.zoom))zoom=Math.max(.5,Math.min(2.3,v.zoom));if(v&&'focus' in v)focus=v.focus&&Number.isFinite(v.focus.x)&&Number.isFinite(v.focus.z)?{x:v.focus.x,z:v.focus.z,amount:Math.max(0,Math.min(1,+v.focus.amount||0))}:null;draw();},setLift(id,height=0){lift=id&&height>0?{id,height:Math.min(height,50)}:null;draw();},reset(){zoom=1;yaw=-.55;focus=null;lift=null;draw();},setRobot(r){robotBody=r&&Number.isFinite(r.width)&&Number.isFinite(r.depth)?{width:r.width,depth:r.depth}:null;draw();},setLabels(on){showNames=!!on;draw();},pick,destroy(){ro.disconnect();cancelAnimationFrame(raf);for(const [event,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['wheel',wheel],['keydown',key]])canvas.removeEventListener(event,fn);}};
+  return {setMotion,getView(){return {yaw,zoom,mode};},screenPoint(x,y,z){if(!world)return null;const p=project(x,y,z);return {x:p[0],y:p[1]};},setWorld(w){motion=null;world=w;draw();},setResult(r){motion=null;result=r;cursor=0;draw();},setGhost(g){ghost=Array.isArray(g)&&g.length>1?g:null;draw();},setMarks(m){marks=m||null;draw();},setCursor(c){cursor=Math.max(0,Math.min(1,c));draw();},setSelected(id){selected=id;draw();},setMode(m){mode=m;draw();},setView(v){if(Number.isFinite(v?.yaw))yaw=v.yaw;if(Number.isFinite(v?.zoom))zoom=Math.max(.5,Math.min(2.3,v.zoom));if(v&&'focus' in v)focus=v.focus&&Number.isFinite(v.focus.x)&&Number.isFinite(v.focus.z)?{x:v.focus.x,z:v.focus.z,amount:Math.max(0,Math.min(1,+v.focus.amount||0))}:null;draw();},setLift(id,height=0){lift=id&&height>0?{id,height:Math.min(height,50)}:null;draw();},reset(){motion=null;zoom=1;yaw=-.55;focus=null;lift=null;draw();},setRobot(r){robotBody=r&&Number.isFinite(r.width)&&Number.isFinite(r.depth)?{width:r.width,depth:r.depth}:null;draw();},setLabels(on){showNames=!!on;draw();},pick,destroy(){ro.disconnect();cancelAnimationFrame(raf);for(const [event,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['wheel',wheel],['keydown',key]])canvas.removeEventListener(event,fn);}};
 }

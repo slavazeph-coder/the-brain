@@ -72,12 +72,26 @@ private struct MeasureScreen: View {
                 .overlay {
                     if model.span.result == nil {
                         ZStack {
-                            Circle().stroke(lineWidth: 2).frame(width: 30, height: 30)
+                            Circle().stroke(.white.opacity(0.6), lineWidth: 2)
+                            Circle().trim(from: 0, to: CGFloat(model.holdProgress))
+                                .stroke(Color.mint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
                             Circle().frame(width: 5, height: 5)
+                                .foregroundStyle(model.holdProgress >= 1 ? Color.mint : .white)
                         }
-                        .foregroundStyle(model.tracking ? Color.mint : .white)
+                        .frame(width: 38, height: 38)
                         .shadow(color: .black, radius: 2)
                         .accessibilityHidden(true)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if model.span.result == nil && model.tracking {
+                        Text(model.aimHint)
+                            .font(.subheadline.weight(.medium))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(model.holdProgress >= 1 ? Color.mint : .white)
+                            .padding(10).background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+                            .padding(12)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -114,7 +128,8 @@ private struct MeasureScreen: View {
                 } else {
                     Button(model.span.samples.count.isMultiple(of: 2) ? "Mark A" : "Mark B",
                            systemImage: "scope", action: model.mark)
-                        .disabled(!model.tracking)
+                        .disabled(!model.tracking || model.holdProgress < 1)
+                        .accessibilityHint(Text(model.aimHint))
                 }
             }
             .buttonStyle(.borderedProminent)

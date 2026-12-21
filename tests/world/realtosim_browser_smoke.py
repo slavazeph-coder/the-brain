@@ -207,7 +207,7 @@ def calibrate(page, mobile, label):
     page.locator('[data-action=pick-scale]').click()
     assert page.locator('[data-action=pick-scale]').get_attribute('aria-pressed') == 'true'
     # Picking brings the canvas into view. Wait for that product scroll; do not scroll it here on the user's behalf.
-    wait_in_view(page, '#visual-canvas', f'{label}-calibration-picking')
+    wait_in_view(page, '#visual-canvas', f'{label}-calibration-picking', focus=True)
     assert 'Selected points turn cyan' in page.locator('#scene-help').inner_text()
     trail = []
     # Tap where points are actually drawn, as a person would: lit pixels of the rendered cloud (the WebGL canvas
@@ -309,7 +309,7 @@ def phone_preview(page, mobile, label):
 
     load_capture(raw)
     panel.locator('[data-phone=match]').click()
-    wait_in_view(page, '#visual-canvas', f'{label}-phone-picking')
+    wait_in_view(page, '#visual-canvas', f'{label}-phone-picking', focus=True)
     for side, done in [('left', "document.querySelector('#status').textContent.includes('point B')"),
                        ('right', "!!document.querySelector('#propose-phone')")]:
         for x, y in page.evaluate(VISIBLE_POINT_TARGETS)[side]:

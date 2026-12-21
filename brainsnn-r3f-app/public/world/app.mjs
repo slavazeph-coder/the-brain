@@ -302,7 +302,9 @@ function beginScalePick(phone=null){
   Object.assign(c,{picking:true,picks:[],distance:'',phone});
   display='visual';renderMedia();visualViewer?.orbit(false);visualViewer?.setMarkers([]);
   status(phone?'Tap point A of the same span on this reconstruction.':'Tap the first end of the distance you measured.');
-  renderPanel();update();$('visual-canvas').scrollIntoView({block:'center'});
+  // Replacing the panel removes the tapped button. Hand focus to the canvas
+  // after this tap, without competing with the phone panel's scroll animation.
+  renderPanel();update();revealMeasurement('visual-canvas');
 }
 function calibrationCard(visual){const c=calibrationFor(visual),done=c.picks.length===2&&!c.picking;
   if(c.phone){
@@ -346,9 +348,14 @@ function stopPathPlay(){if(pathPlay){cancelAnimationFrame(pathPlay.raf);pathPlay
 function visualHelp(){return calibration.picking||bimWorkflow.picking?'Tap both measured endpoints. Selected points turn cyan. Drag to orbit.':'Drag to orbit · Pinch or scroll to zoom · Missing surfaces remain unknown';}
 function revealMeasurement(id){
   const field=$(id);
-  // Finish pointer dispatch before transferring focus from the canvas. This handoff should not
+  // Finish pointer dispatch before transferring focus to or from the canvas. This handoff should not
   // compete with the document's smooth scroll or leave the next required field offscreen.
-  requestAnimationFrame(()=>{if(!field?.isConnected||$(id)!==field)return;field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:'instant'});});
+  requestAnimationFrame(()=>{
+    if(!field?.isConnected||$(id)!==field||field.hidden)return;
+    if(id==='visual-canvas'&&(!calibration.picking||tab!=='capture'))return;
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'center',behavior:'instant'});
+  });
 }
 function renderMedia(){
   const box=$('media-preview'), source=activeSource, capture=!!source&&(tab==='capture'||!world);

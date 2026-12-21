@@ -56,4 +56,23 @@ summary{cursor:pointer;font-weight:600}details p{max-width:90ch;margin-bottom:12
 @media(max-width:890px){.workbench{grid-template-columns:1fr}.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:610px){:root{font-size:14px}.filters,.numbers{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{gap:8px}nav{gap:12px;font-size:13px}.surface,details{padding:14px}.candidate{margin-left:0}.source{margin-top:18px}select{font-size:16px}main{padding-top:22px}.row{gap:8px}.row label{display:flex;align-items:center;gap:8px}.row label select{max-width:170px}.button,button{padding:10px 12px}}
 
+#replay-layer{position:absolute;inset:0;pointer-events:none;background:transparent}
+#replay{padding:12px 14px;background:#0a1019;border-radius:12px}
+#replay summary span{color:var(--accent);float:right;font-size:13px}
+#replay label{display:block;min-width:0;color:var(--muted);font-size:13px}
+#replay input:not([type=range]),#replay select{display:block;width:100%;font-size:16px;min-height:42px;background:#161e2a;color:inherit;border:1px solid #364659;border-radius:9px;padding:8px;margin-top:3px}
+#replay-search-label,.replay-pickers,.replay-line,.replay-transport{margin-top:10px}
+.replay-pickers{display:grid;grid-template-columns:minmax(0,2fr) minmax(142px,1fr);gap:10px}
+.run-steps{display:flex;align-items:center;gap:4px}
+.run-steps button{margin-top:3px;padding:0;flex:0 0 40px;font-size:23px;line-height:1}
+#replay-run{min-width:0;text-align:center;appearance:textfield;-moz-appearance:textfield}
+#replay-run::-webkit-inner-spin-button,#replay-run::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+@media(max-width:370px){.replay-pickers{grid-template-columns:minmax(0,1fr)}}
+.replay-line,.replay-transport{display:flex;align-items:center;gap:10px;font-size:14px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+#replay-speed{color:var(--accent);font-size:18px}
+#replay-state,#replay-clock{color:var(--muted)}
+#replay-time{flex:1 1 100px;min-width:78px;height:36px;accent-color:var(--accent);cursor:pointer;margin:0}
+#replay-play{min-width:76px}
+#replay-help{font-size:13px;margin-bottom:0}
+@media(max-width:610px){#replay-clock{flex-basis:100%;text-align:right}.replay-line{gap:3px 10px}#replay{padding:10px}}
 [hidden]{display:none!important}

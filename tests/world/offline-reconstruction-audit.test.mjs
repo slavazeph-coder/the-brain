@@ -39,11 +39,11 @@ test('the installed World Builder shell precaches every reconstruction audit imp
   const imported=[...app.matchAll(/from ['"]\.\/((?:reconstruction-|surface-review)[^'"]*\.mjs)['"]/g)].map(match=>match[1]);
   assert.ok(imported.includes('reconstruction-frame-audit.mjs'),'Expected frame audit in app import graph');
   for(const name of imported)assert.ok(sw.includes(`'./${name}'`),`Missing offline shell asset: ${name}`);
-  assert.match(sw,/world-shell-front-door-workbenches-v122-phone-fleet/,'Changes to precache need a new cache version');
+  assert.match(sw,/world-shell-front-door-workbenches-v123-motion/,'Changes to precache need a new cache version');
   for (const asset of ['field-ar-camera.mjs', 'field-ar-marker.mjs', 'field-ar-model.mjs', 'field-ar-overlay.mjs', 'field-ar-pose.mjs', 'field-ar-review.mjs', 'field-ar-room.mjs', 'field-ar-tracker.mjs', 'field-ar-ui.mjs', 'field-ar.css', 'field-ar.html']) {
     assert.ok(sw.includes("'./"+asset+"'"), asset+' is available offline');
   }
-  for (const asset of ['phone-measure-ui.mjs','phone-span.mjs','phone-xr.mjs','phone-room-span.mjs','fleet-history.html','fleet-history.css','fleet-history.mjs','fleet-history-example.mjs','fleet-history-ui.mjs',
+  for (const asset of ['game-motion.mjs','fleet-replay.mjs','phone-measure-ui.mjs','phone-span.mjs','phone-xr.mjs','phone-room-span.mjs','fleet-history.html','fleet-history.css','fleet-history.mjs','fleet-history-example.mjs','fleet-history-ui.mjs',
     'embodied-control.mjs','embodied-evidence.mjs','embodied-physics.mjs','embodied-worker.mjs','embodied-ui.mjs','embodied-site.mjs','embodied-tools.mjs','embodied.css','embodied-fixture.xml',
     'reconstruction-quality.mjs','slamer-frame-review.mjs','examples/depth-anything3/reconstruction.ply','examples/depth-anything3/reconstruction.json']) {
     assert.ok(sw.includes(`'./${asset}'`), `${asset} must open offline`);

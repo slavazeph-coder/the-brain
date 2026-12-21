@@ -87,3 +87,20 @@ For larger recordings, use the [local SQLite archive](../scripts/fleet_history/R
 Limit files to 16 MiB before parsing. The module also checks compact JSON size and allows 1–100,000 samples, 1–12 layouts, 1–128 zones per layout and up to 64 chargers per layout. Coordinates are bounded to ±1,000,000 m. Choose `cellM` from 0.25–100 and `maxGapS` from 0.1–60. The index rejects workloads above 500,000 grid entries, 12 million polygon edge tests or 500,000 zone assignments. Use a smaller time range, simpler geometry or larger cells as appropriate.
 
 Run `node --test tests/world/fleet-history.test.mjs` to check the example, spatial membership, time clipping, daylight saving transitions, duplicate handling, gaps and validation.
+
+## Replay one robot
+
+Open **Replay a robot** under the heatmap. Select a robot and a continuous run,
+then press **Play** for 1× replay or drag the time slider. The marker follows
+the selected layout. Comparisons remain in the report. The arrow shows the
+direction between successive positions. Speed is average travel over that
+interval. Positions between observations are interpolated. A short trail
+fades as the robot stops. With reduced motion, use the slider to step through
+the same positions manually.
+
+A missing interval, a layout switch or a filter that excludes part of the
+track splits the replay. Zone selection follows the same sample-start rule as
+the report. The marker can cross the zone edge before the next observation.
+Use `createFleetIndex(bundle).queryReplay(filters)` to get `{report, intervals}`
+in local JavaScript. The standard report and downloaded JSON omit these
+per-robot intervals. The bundled tracks are authored examples.
