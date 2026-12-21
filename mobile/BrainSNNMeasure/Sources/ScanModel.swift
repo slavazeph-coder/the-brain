@@ -11,6 +11,9 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var span = PhoneSpan(lidar: ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth))
     @Published private(set) var tracking = false
     @Published var notice: String?
+    @Published private(set) var holdProgress = 0.0
+    @Published private(set) var aimHint = ScanIssue.frame.rawValue
+    private var hold = AimHold()
     private var running = false
     private var marker: SCNNode?
     private var startedAt: TimeInterval?
@@ -54,15 +57,22 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func clearMarks() {
+        resetAim()
         marker?.removeFromParentNode()
         marker = nil
         span = PhoneSpan(lidar: span.lidar)
     }
 
-    private func sample() throws -> SpanSample {
+    private func resetAim(_ issue: ScanIssue = .frame) {
+        hold = AimHold()
+        if holdProgress != 0 { holdProgress = 0 }
+        if aimHint != issue.rawValue { aimHint = issue.rawValue }
+    }
+
+    private func sample() throws -> (SpanSample, UUID) {
         guard running, tracking, let frame = view.session.currentFrame,
               let startedAt, frame.timestamp > startedAt,
-              let lastFrameAt, (0..<0.2).contains(Date().timeIntervalSince(lastFrameAt)),
+              let lastFrameAt, (0..<0.1).contains(Date().timeIntervalSince(lastFrameAt)),
               case .normal = frame.camera.trackingState else { throw ScanIssue.frame }
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         guard let query = view.raycastQuery(from: center, allowing: .existingPlaneGeometry, alignment: .any),
@@ -78,15 +88,39 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
         let c = frame.camera.transform.columns.3
         var residual: Double?
         if span.lidar { residual = try depthResidual(frame: frame, hit: p) }
-        return SpanSample(point: SIMD3(Double(p.x), Double(p.y), Double(p.z)),
-                          camera: SIMD3(Double(c.x), Double(c.y), Double(c.z)),
-                          time: frame.timestamp - startedAt, depthResidualM: residual)
+        let hitSample = SpanSample(point: SIMD3(Double(p.x), Double(p.y), Double(p.z)),
+                                   camera: SIMD3(Double(c.x), Double(c.y), Double(c.z)),
+                                   time: frame.timestamp - startedAt, depthResidualM: residual)
+        try span.checkAim(hitSample)
+        return (hitSample, plane.identifier)
+    }
+
+    private func updateAim() {
+        do {
+            let (next, plane) = try sample()
+            hold.observe(next, plane: plane)
+            let progress = hold.progress
+            if holdProgress != progress { holdProgress = progress }
+            let hint = progress >= 1 ? "Ready to mark" : ScanIssue.moving.rawValue
+            if aimHint != hint { aimHint = hint }
+        } catch let issue as ScanIssue {
+            if issue == .expired {
+                clearMarks()
+                notice = issue.rawValue
+            }
+            resetAim(issue)
+        } catch {
+            resetAim()
+        }
     }
 
     func mark() {
         do {
-            let next = try sample()
+            // Validate the tap itself, including fresh depth, after the ring fills.
+            let (next, plane) = try sample()
+            guard hold.canMark(next, plane: plane) else { throw ScanIssue.moving }
             try span.append(next)
+            resetAim()
             notice = nil
             marker?.removeFromParentNode()
             marker = nil
@@ -104,6 +138,7 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
             }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } catch let issue as ScanIssue {
+            resetAim(issue)
             switch issue {
             case .endpoint, .disagreement, .expired:
                 clearMarks()
@@ -112,6 +147,7 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
             }
             notice = issue.rawValue
         } catch {
+            resetAim()
             notice = "Unable to mark this point. Try again."
         }
     }
@@ -121,14 +157,18 @@ final class ScanModel: NSObject, ObservableObject, ARSessionDelegate {
         MainActor.assumeIsolated {
             guard running else { return }
             if startedAt == nil { startedAt = frame.timestamp }
-            lastFrameAt = Date()
             if case .normal = frame.camera.trackingState {
-                guard !tracking else { return }
-                tracking = true
-                notice = nil
+                // A queued callback must not count a later frame twice.
+                guard view.session.currentFrame?.timestamp == frame.timestamp else { return }
+                lastFrameAt = Date()
+                if !tracking {
+                    tracking = true
+                    notice = nil
+                }
+                updateAim()
             } else {
                 guard tracking else { return }
-                if !span.samples.isEmpty { clearMarks() }
+                clearMarks()
                 tracking = false
                 notice = "Tracking changed. Move slowly in good light and start at A."
             }
