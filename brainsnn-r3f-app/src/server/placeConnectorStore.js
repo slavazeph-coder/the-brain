@@ -1,3 +1,8 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { spatialEngineCanonical } from '../../public/world/spatial-engine.mjs';
+import { executeSpatialEngine } from './worldEngineService.js';
+import { ProjectError } from './worldProjectStore.js';
 import { Pool } from 'pg';
 import { createHash, randomBytes } from 'node:crypto';
 import { validatePlace } from '../place/placeRecord.js';
@@ -26,6 +31,8 @@ export const CONNECTOR_LIMITS = Object.freeze({
   packetBytes: 262144,
   reviewText: 600,
   reviewsPerLinkVersion: 50,
+  replaysPerVersion: 50,
+  replayBytes: 65536,
   places: 500,
   activeLinksPerPlace: 50,
   label: 80,
@@ -120,6 +127,41 @@ export function checkConnectorRecord(record) {
   return { record: JSON.parse(text), bytes, sha256: digest(text) };
 }
 
+// The web app runs from its own directory. Node test runs may be started one
+// level up. Use the same isolated worker limits as the Spatial Engine.
+const worker = 'scripts/grace-replay-node-worker.mjs';
+const replayWorker = existsSync(worker) ? resolve(worker) : resolve('brainsnn-r3f-app', worker);
+
+function exactKeys(value, keys) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
+
+function checkReplayRequest(input, fields) {
+  if (!exactKeys(input, ['version', 'planId', ...fields])) bad('Use only the requested replay fields.');
+  requireVersion(input.version);
+  if (typeof input.planId !== 'string' || !/^replay_[a-f0-9]{64}$/.test(input.planId)) bad('Supply the displayed Grace plan id.');
+  let encoded;
+  try { encoded = spatialEngineCanonical(input); } catch { bad('Use bounded JSON with valid text and numbers.'); }
+  if (Buffer.byteLength(encoded) > CONNECTOR_LIMITS.replayBytes || encoded.includes('\\u0000')) {
+    bad('Send a replay of at most 64 KiB, without null characters.');
+  }
+  return JSON.parse(encoded);
+}
+
+function checkReplayOutcome(outcome, trips) {
+  if (!exactKeys(outcome, ['source', 'attempts', 'completed', 'onTime', 'interventions', 'cost', 'minutes'])
+    || outcome.source !== 'operator') bad('Only a field operator report can be recorded.');
+  const { attempts, completed, onTime, interventions, cost, minutes } = outcome;
+  if (attempts !== trips || !Number.isSafeInteger(completed) || completed < 0 || completed > attempts
+    || !Number.isSafeInteger(onTime) || onTime < 0 || onTime > completed
+    || !Number.isSafeInteger(interventions) || interventions < 0 || interventions > 1000000
+    || !Number.isFinite(cost) || cost < 0 || cost > 1000000
+    || !Number.isFinite(minutes) || minutes <= 0 || minutes > 1440) {
+    bad('Enter one shift matching the planned deliveries, with valid counts, USD cost and duration.');
+  }
+}
+
 const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS xio_connect_places (
     id TEXT PRIMARY KEY,
@@ -179,6 +221,24 @@ const MIGRATIONS = [
     decided_by TEXT,
     reason TEXT,
     UNIQUE (link_id, version, fingerprint))`,
+  `CREATE TABLE IF NOT EXISTS xio_connect_replays (
+    id TEXT PRIMARY KEY,
+    place_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    plan_id TEXT NOT NULL,
+    proposal JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    created_by TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('pending','held','approved','declined')),
+    reason TEXT,
+    decided_at TIMESTAMPTZ,
+    decided_by TEXT,
+    outcome JSONB,
+    recorded_at TIMESTAMPTZ,
+    recorded_by TEXT,
+    CHECK (decision='approved' OR outcome IS NULL),
+    FOREIGN KEY (place_id, version) REFERENCES xio_connect_place_versions(place_id, version) ON DELETE CASCADE,
+    UNIQUE (place_id, version, plan_id))`,
 ];
 const migrationId = digest(JSON.stringify(MIGRATIONS));
 
@@ -624,6 +684,106 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     return { as_of: dayOf(now()), weeks, need, passing, total: buildings.length, passes: passing >= need, buildings };
   }
 
+  // Owner plans never flow into the private link tools. Recompute outside a
+  // transaction, then check the building and lock it before every write.
+  async function lockReplayPlace(client, placeId, version) {
+    const row = (await client.query('SELECT version, disabled_at FROM xio_connect_places WHERE id=$1 FOR UPDATE', [placeId])).rows[0];
+    if (!row) throw new ConnectorError(404, 'place-not-found', 'No such building is stored.');
+    if (row.disabled_at) throw new ConnectorError(409, 'place-disabled', 'This building is disabled.');
+    if (Number(row.version) !== version) throw new ConnectorError(409, 'stale-version', 'Reload this building and check its new version.');
+  }
+
+  function replayRecord(row) {
+    return {
+      ...json(row.proposal), id: row.id, placeId: row.place_id, version: Number(row.version),
+      createdAt: iso(row.created_at), createdBy: row.created_by, decision: row.decision,
+      reason: row.reason, decidedAt: iso(row.decided_at), decidedBy: row.decided_by,
+      outcome: json(row.outcome), recordedAt: iso(row.recorded_at), recordedBy: row.recorded_by,
+      stale: Boolean(row.stale), simulationOnly: true, hardwareCommands: false, physicalValidated: false,
+    };
+  }
+
+  async function listReplays(placeId) {
+    placeIdOf(placeId);
+    await initialize();
+    const { rows } = await pool.query(`SELECT r.*, (p.version <> r.version OR p.disabled_at IS NOT NULL) AS stale
+      FROM xio_connect_replays r JOIN xio_connect_places p ON p.id=r.place_id
+      WHERE r.place_id=$1 ORDER BY r.version DESC, r.created_at DESC, r.id LIMIT $2`,
+    [placeId, CONNECTOR_LIMITS.replaysPerVersion]);
+    return rows.map(replayRecord);
+  }
+
+  let runningReplays = 0;
+  async function proposeReplay(placeId, input, { by }) {
+    placeIdOf(placeId);
+    const actor = name(by, 'the proposer', CONNECTOR_LIMITS.actor);
+    const { version, planId, config, site } = checkReplayRequest(input, ['config', 'site']);
+    if (site?.world?.provenance !== 'observed' || !exactKeys(site, ['schema', 'world', 'robot', 'goal', 'additions'])) {
+      bad('Use the route fields of an observed site. Demo geometry, sensors and recordings cannot be attached.');
+    }
+    await initialize();
+    if (runningReplays >= 2) throw new ConnectorError(429, 'replay-busy', 'Other replays are running. Retry shortly.');
+    runningReplays++;
+    let forecast;
+    try {
+      forecast = await executeSpatialEngine({ config, site }, { workerPath: replayWorker });
+    } catch (error) {
+      if (error instanceof ProjectError) throw new ConnectorError(error.status, error.code, error.message);
+      throw error;
+    } finally {
+      runningReplays--;
+    }
+    if (forecast.planId !== planId) throw new ConnectorError(409, 'stale-plan', 'Run the current plan again before saving.');
+    return transaction(async (client) => {
+      await lockReplayPlace(client, placeId, version);
+      const previous = (await client.query('SELECT * FROM xio_connect_replays WHERE place_id=$1 AND version=$2 AND plan_id=$3',
+        [placeId, version, planId])).rows[0];
+      if (previous) return replayRecord(previous);
+      const total = (await client.query('SELECT count(*) AS n FROM xio_connect_replays WHERE place_id=$1 AND version=$2',
+        [placeId, version])).rows[0];
+      if (Number(total.n) >= CONNECTOR_LIMITS.replaysPerVersion) throw new ConnectorError(429, 'replay-limit', 'This building version has reached its replay limit.');
+      const id = `rpl_${randomBytes(12).toString('hex')}`;
+      const decision = forecast.status === 'hold' ? 'held' : 'pending';
+      const row = (await client.query(`INSERT INTO xio_connect_replays
+        (id, place_id, version, plan_id, proposal, decision, created_at, created_by)
+        VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8) RETURNING *`,
+      [id, placeId, version, planId, JSON.stringify({ ...forecast, site }), decision, time(), actor])).rows[0];
+      return replayRecord(row);
+    });
+  }
+
+  async function updateReplay(placeId, id, input, { by }, mode) {
+    placeIdOf(placeId);
+    if (typeof id !== 'string' || !/^rpl_[a-f0-9]{24}$/.test(id)) bad('Use a saved replay id.');
+    const actor = name(by, 'the reviewer', CONNECTOR_LIMITS.actor);
+    const deciding = mode === 'decision';
+    const { version, planId, decision, reason, outcome } = checkReplayRequest(input, deciding ? ['decision', 'reason'] : ['outcome']);
+    if (deciding && !['approved', 'declined'].includes(decision)) bad('Choose approved or declined.');
+    await initialize();
+    return transaction(async (client) => {
+      await lockReplayPlace(client, placeId, version);
+      const row = (await client.query('SELECT * FROM xio_connect_replays WHERE place_id=$1 AND id=$2 FOR UPDATE',
+        [placeId, id])).rows[0];
+      if (!row) throw new ConnectorError(404, 'replay-not-found', 'This replay is not on file for the building.');
+      if (Number(row.version) !== version || row.plan_id !== planId) {
+        throw new ConnectorError(409, 'stale-plan', 'Review the exact plan saved against this building version.');
+      }
+      if (deciding) {
+        if (row.decision !== 'pending') throw new ConnectorError(409, 'decision-closed', 'This plan is held or already decided.');
+        return replayRecord((await client.query(`UPDATE xio_connect_replays
+          SET decision=$3, reason=$4, decided_at=$5, decided_by=$6 WHERE id=$1 AND place_id=$2 RETURNING *`,
+        [id, placeId, decision, name(reason, 'a decision reason', CONNECTOR_LIMITS.reviewText), time(), actor])).rows[0]);
+      }
+      if (row.decision !== 'approved' || row.outcome !== null) {
+        throw new ConnectorError(409, 'outcome-unavailable', 'Record one outcome for an approved replay.');
+      }
+      checkReplayOutcome(outcome, json(row.proposal).config.trips);
+      return replayRecord((await client.query(`UPDATE xio_connect_replays
+        SET outcome=$3::jsonb, recorded_at=$4, recorded_by=$5 WHERE id=$1 AND place_id=$2 RETURNING *`,
+      [id, placeId, JSON.stringify(outcome), time(), actor])).rows[0]);
+    });
+  }
+
   async function status() {
     try {
       await initialize();
@@ -653,6 +813,10 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     getReview,
     listReviews,
     decideReview,
+    proposeReplay,
+    listReplays,
+    decideReplay: (placeId, id, input, actor) => updateReplay(placeId, id, input, actor, 'decision'),
+    recordReplayOutcome: (placeId, id, input, actor) => updateReplay(placeId, id, input, actor, 'outcome'),
     recordUse,
     usage,
     gate,

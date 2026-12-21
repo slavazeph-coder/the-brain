@@ -106,6 +106,10 @@ export const PROMPTS = Object.freeze({
   ]),
 });
 
+// Replay is an interactive page authored under public/connect/replay/, separate from the generated pages.
+export const REPLAY_PATH = '/connect/replay/';
+export const HOTEL_LINEN_PROMPT = 'Use replay_hotel for the fictional hotel. Can Grace plan 24 linen deliveries in 35 minutes without staff clearing the cart? Compare the two simulated outcomes and describe what a site operator still needs to check.';
+
 /** The restoration page. Its sign-ups count toward water-loss packets. */
 export const RESTORATION_PATH = '/connect/restoration/';
 

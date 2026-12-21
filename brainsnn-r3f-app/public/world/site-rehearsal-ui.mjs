@@ -210,6 +210,19 @@ click('target',()=>run({...input,goal:{x:$('gx').valueAsNumber,z:$('gz').valueAs
 click('reset',example);
 click('apply',()=>open(JSON.parse($('request').value)));
 click('save',()=>save('Rehearsal.json',{input,report}));
+click('replay',()=>{
+  // Send the active route only, not the rehearsal's process network, sensor data or recordings.
+  const {schema,world,robot,goal,additions}=input;
+  const route=JSON.stringify({schema,world,robot,goal,additions});
+  if(route.length>1048576)throw Error('This map is too large for the tab. Choose Save run, then open the file in BrainSNN Replay.');
+  try {
+    sessionStorage.setItem('brainsnn.replay.site.v1',route);
+  } catch {
+    throw Error('Tab storage is unavailable. Choose Save run, then open that file in BrainSNN Replay.');
+  }
+  const page=window.frameElement ? window.parent : window;
+  page.location.assign('/connect/replay/#site-rehearsal');
+});
 click('source',()=>save('Rehearsal-Input.json',input));
 click('scene',()=>save('Site-Assets.json',report.assets));
 click('xml',()=>save('Site.xml',exportSiteMJCF(report.world,input.attributes),'application/xml'));

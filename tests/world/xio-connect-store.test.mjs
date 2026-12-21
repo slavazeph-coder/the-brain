@@ -20,7 +20,8 @@ const express = require('express');
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 
-const TABLES = ['xio_connect_usage_daily', 'xio_connect_links', 'xio_connect_place_versions', 'xio_connect_places', 'xio_connect_schema_migrations'];
+const TABLES = ['xio_connect_usage_daily', 'xio_connect_links', 'xio_connect_place_versions', 'xio_connect_places',
+  'xio_connect_schema_migrations', 'xio_connect_reviews', 'xio_connect_replays'];
 const BY = { by: 'Owner (test)' };
 
 async function fixture() {

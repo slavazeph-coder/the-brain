@@ -46,6 +46,20 @@ test('the click router sends each tool URL to the tool the catalogue opens there
   }
 });
 
+test('the hotel replay opens from the homepage, companies, XIO Connect, Robotics and Site Rehearsal', () => {
+  const target = '/connect/replay/';
+  const hotel = findToolBySlug(workspace, 'hotel-replay');
+  assert.equal(hotel.chapter.id, 'robot');
+  assert.equal(hotel.feature.target, target);
+  for (const name of ['src/app/FrontDoor.jsx', 'public/connect/index.html', 'public/companies/index.html', 'public/world/site-rehearsal.html']) {
+    const source = readFileSync(join(app, name), 'utf8');
+    assert.ok(source.includes(`href="${target}"`), name);
+  }
+  const index = readFileSync(join(app, 'public/llms.txt'), 'utf8');
+  assert.ok(index.includes('https://www.brainsnn.com' + target));
+  assert.match(index, /replay_hotel.*hotel_linen_run/);
+});
+
 test('Site Rehearsal opens from Robotics and the engine integration pages', () => {
   const target = '/world/site-rehearsal.html';
   assert.equal(WORKSPACE_TOOL_LINKS[target], 'site-rehearsal');

@@ -17,7 +17,7 @@
   <main id="main">
     <div class="intro row">
       <div><small>Spatial engine &nbsp; / &nbsp; Local simulation</small><h1>Site Rehearsal</h1></div>
-      <div class="tools"><a href="#experiments">Simulation lab ↓</a> <button id="reset">Reset example</button><label class="file">Open JSON<input type="file" id="open" accept=".json,application/json" aria-label="Open JSON"></label><button class="primary" id="save">Save run ↓</button></div>
+      <div class="tools"><a href="#experiments">Simulation lab ↓</a> <button id="reset">Reset example</button><label class="file">Open JSON<input type="file" id="open" accept=".json,application/json" aria-label="Open JSON"></label><button class="primary" id="save">Save run ↓</button> <a href="/connect/replay/" target="_top">Hotel demo with Grace</a></div>
     </div>
     <p id="notice" role="status" aria-live="polite">Preparing the example…</p>
     <div class="layout">
@@ -42,7 +42,11 @@
           <div class="row"><small>02 &nbsp; Robot route</small><span class="status" id="route-state"></span></div>
           <dl class="stats"><div><dt>Original</dt><dd id="before">—</dd></div><div><dt>Current</dt><dd id="after">—</dd></div><div><dt>Change</dt><dd id="delta">—</dd></div></dl>
           <p id="why"></p>
-          <div class="tools"><button id="block">Add delivery pallet</button><button id="clear">Clear</button></div>
+          <div class="tools">
+            <button id="block">Add delivery pallet</button><button id="clear">Clear</button>
+            <button id="replay" class="primary wide">Test this route with Grace</button>
+          </div>
+          <p class="fine">Open BrainSNN Replay with this map, robot, goal and temporary obstacles in this tab.</p>
           <details><summary>Goal and obstacle position</summary>
             <div class="fields"><label>Goal X (m)<input id="gx" type="number" step="any"></label><label>Goal Z (m)<input id="gz" type="number" step="any"></label></div>
             <button id="target">Set goal</button>

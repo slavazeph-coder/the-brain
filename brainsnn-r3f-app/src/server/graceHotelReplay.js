@@ -1,0 +1,85 @@
+import { z } from 'zod';
+import { HOTEL_LINEN_PROMPT, REPLAY_PATH } from '../place/connectPages.js';
+import { defaults, runGrace } from '../../public/connect/replay/grace.mjs';
+
+// This fixture is separate from the building and its evidence. Neither the
+// caller nor a connector record can supply a site, a command or a model.
+export const HOTEL_SOURCE = Object.freeze({
+  id: 'demo-hotel-linen',
+  name: 'Hotel linen run',
+  demo: true,
+  disclaimer: 'Fictional hotel simulation. Costs and interventions are estimates. No field trial, authorization, robot command or payment.',
+});
+
+const input = z.strictObject({
+  trips: z.number().int().min(1).max(256).optional().describe('One-way linen deliveries per shift. Default 24.'),
+  targetMinutes: z.number().int().min(1).max(1440).optional().describe('Deadline in minutes for the whole shift. Default 35.'),
+  cart: z.enum(['blocked', 'clear', 'unknown']).optional().describe('Blocked models a recurring cart. Use unknown when the cart is out of sight.'),
+  withoutHelp: z.boolean().optional().describe('Require a route independent of staff clearance. Default true.'),
+  obstructionPercent: z.number().min(0).max(100).optional().describe('Chance of encountering the cart per trip. Default 35 percent.'),
+  clearanceSeconds: z.number().min(0).max(3600).optional().describe('Assumed average wait for staff clearance in seconds. Default 90.'),
+  budget: z.number().min(0).max(1000000).optional().describe('Illustrative US dollars available per shift. Default 10.'),
+});
+
+const absent = z.null().describe('Not available for this scenario.');
+const metric = z.number().or(absent);
+const strategy = z.enum(['detour', 'wait', 'direct']);
+const forecast = z.object({
+  strategy, successfulShifts: z.number().int(), lateShifts: z.number().int(), blockedShifts: z.number().int(),
+  p95Seconds: metric, meanSeconds: metric, meetsTarget: z.boolean(), clearanceRequired: z.boolean(),
+  currency: z.literal('USD'), shiftCost: metric, costPerJob: metric, withinBudget: z.boolean(), interventionsPer100: metric,
+}).or(absent);
+
+const output = z.object({
+  source: z.object({ id: z.literal(HOTEL_SOURCE.id), name: z.string(), demo: z.literal(true), disclaimer: z.string() }),
+  principal: z.literal('Grace'), simulationOnly: z.literal(true), hardwareCommands: z.literal(false),
+  paidModelCalls: z.literal(0), physicalValidated: z.literal(false), executed: z.literal(false),
+  decisionId: z.string(), receiptId: z.string(), status: z.enum(['ready', 'hold', 'review']),
+  reason: z.string(), summary: z.string(), strategy: strategy.or(absent), blocked: z.boolean(),
+  assumptions: z.array(z.string()), shiftsPerPolicy: z.number().int(),
+  settings: input.required().extend({
+    speed: z.number(), margin: z.number(), hourlyCost: z.number(), robotHourlyCost: z.number(),
+  }),
+  wait: forecast, detour: forecast, selected: forecast,
+  specialties: z.array(z.object({ name: z.string(), detail: z.string() })),
+  demoUrl: z.string().describe('Opens the interactive sample with the same simulation settings.'),
+});
+
+// One fixed hotel and one matched campaign per request. Zod projects just
+// the comparison from the result, excluding geometry and full trial artifacts.
+export const hotelReplayTool = {
+  name: 'replay_hotel',
+  title: 'Grace · Replay the hotel linen run',
+  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls.',
+  inputSchema: input,
+  outputSchema: output,
+  run(args) {
+    const result = runGrace(input.parse(args));
+    const { config, receipt } = result;
+    const { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
+      speed, margin, hourlyCost, robotHourlyCost } = config;
+    const query = new URLSearchParams({ target: String(targetMinutes), trips: String(trips) });
+    for (const key of ['cart', 'budget', 'obstructionPercent', 'clearanceSeconds']) {
+      if (config[key] !== defaults[key]) query.set(key, String(config[key]));
+    }
+    if (withoutHelp !== defaults.withoutHelp) query.set('noHelp', withoutHelp ? '1' : '0');
+    return output.parse({
+      source: HOTEL_SOURCE, principal: result.principal, decisionId: result.id, receiptId: receipt.receiptId,
+      status: result.status, reason: result.reason, summary: result.summary,
+      strategy: result.blocked ? null : result.strategy, blocked: result.blocked,
+      settings: { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
+        speed, margin, hourlyCost, robotHourlyCost },
+      assumptions: receipt.assumptions, shiftsPerPolicy: receipt.shiftsPerPolicy,
+      wait: result.wait, detour: result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
+      simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
+      paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
+      demoUrl: `https://www.brainsnn.com${REPLAY_PATH}?${query}`,
+    });
+  },
+};
+
+export function registerHotelPrompt(server) {
+  server.registerPrompt('hotel_linen_run', { title: 'Compare hotel linen routes', description: HOTEL_LINEN_PROMPT }, () => ({
+    messages: [{ role: 'user', content: { type: 'text', text: HOTEL_LINEN_PROMPT } }],
+  }));
+}

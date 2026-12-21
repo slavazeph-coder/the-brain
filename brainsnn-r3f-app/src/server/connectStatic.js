@@ -1,6 +1,6 @@
 import express from 'express';
 import path from 'node:path';
-import { CONNECT_PATHS } from '../place/connectPages.js';
+import { CONNECT_PATHS, REPLAY_PATH } from '../place/connectPages.js';
 
 /**
  * The XIO Connect pages are folders, each with an index.html, under
@@ -15,7 +15,7 @@ import { CONNECT_PATHS } from '../place/connectPages.js';
 export const CONNECT_TOOL_PATHS = Object.freeze(['/connect/record/', '/connect/add/', '/connect/door-card/', '/connect/admin/']);
 
 /** Every folder page under /connect/, in the order they are routed. */
-export const CONNECT_FOLDER_PAGES = Object.freeze([...CONNECT_PATHS, ...CONNECT_TOOL_PATHS]);
+export const CONNECT_FOLDER_PAGES = Object.freeze([...CONNECT_PATHS, REPLAY_PATH, ...CONNECT_TOOL_PATHS]);
 
 /**
  * Routes for every XIO Connect folder page. The address without its trailing

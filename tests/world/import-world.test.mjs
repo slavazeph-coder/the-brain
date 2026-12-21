@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {importWorld} from '../../brainsnn-r3f-app/public/world/import-world.mjs';
 import {sampleWorld,normalizeWorld,planWorld,arenaMap,usdScene,ROBOTS} from '../../brainsnn-r3f-app/public/world/core.mjs';
-const site=globalThis.BrainSNNSiteCore;
+import site from '../../brainsnn-r3f-app/public/arena/site-core.js';
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 const concave=[[0,0],[8,0],[8,3],[3,3],[3,8],[0,8]];
 const room=floor=>({name:'Captured floor',floors:[{transform:identity,polygonCorners:floor.map(([x,z])=>[x,0,z])}],objects:[],walls:[]});

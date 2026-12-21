@@ -17,6 +17,9 @@ import { demandByPage } from '../place/connectPages.js';
  *   POST /places/:id/links            {label, days?, review?, packet?} -> the secret just once
  *   GET  /places/:id/reviews          internal proposals and prior decisions
  *   POST /places/:id/reviews/:reviewId/decision  record an owner decision without execution
+ *   GET  /places/:id/replays         owner-only forecast and outcome history
+ *   POST /places/:id/replays         retain a recomputed plan for review
+ *   POST /places/:id/replays/:replayId/decision|outcome  record only
  *   POST /links/:id/revoke            revoke one link
  *   GET  /usage?days=28[&place=id]    daily calls per building and tool
  *   GET  /gate?weeks=2&need=3         the pilot gate
@@ -85,6 +88,12 @@ export function createPlaceConnectorAdmin({ store, authorize, siteUrl, onRevoke 
     // The URL supplies both IDs, and only this authenticated route supplies the reviewer.
     return store.decideReview({ placeId: req.params.id, id: req.params.reviewId, version, decision, reason: reason.trim(), by });
   }));
+  router.get('/places/:id/replays', run(async (req) => ({ replays: await store.listReplays(req.params.id) })));
+  router.post('/places/:id/replays', run((req) => store.proposeReplay(req.params.id, req.body, { by }), 201));
+  router.post('/places/:id/replays/:replayId/decision', run((req) =>
+    store.decideReplay(req.params.id, req.params.replayId, req.body, { by })));
+  router.post('/places/:id/replays/:replayId/outcome', run((req) =>
+    store.recordReplayOutcome(req.params.id, req.params.replayId, req.body, { by })));
   router.post('/links/:id/revoke', run(async (req) => { const result = await store.revokeLink(req.params.id, { by }); onRevoke(); return result; }));
   router.get('/usage', run((req) => store.usage({ days: whole(req.query.days, 28), ...(req.query.place ? { placeId: String(req.query.place) } : {}) })));
   router.get('/gate', run((req) => store.gate({ weeks: whole(req.query.weeks, 2), need: whole(req.query.need, 3) })));

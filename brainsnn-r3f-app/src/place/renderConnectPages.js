@@ -7,7 +7,7 @@
  * and connectPages.test.js fails until they are rebuilt with
  * `npm run build:connect`.
  */
-import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, RESTORATION_PATH, VERIFIED_PATH } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, HOTEL_LINEN_PROMPT, REPLAY_PATH, RESTORATION_PATH, VERIFIED_PATH } from './connectPages.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { inceptionBadgeHtml } from '../lib/inception.js';
 import { DEMO_PACKET } from './demoPacket.js';
@@ -350,13 +350,13 @@ function home() {
   return layout({
     path: '/connect/',
     title: 'XIO Connect by BrainSNN | Ask your building in ChatGPT or Claude',
-    description: 'Bring service history, equipment and site photos into one building record. Explore the fictional Maple Court demo and see what the next contractor should check.',
+    description: 'Try BrainSNN Replay with Grace in a simulated hotel. Ask ChatGPT or Claude about repairs and service history in the fictional Maple Court building record.',
     body: `<div class="hero maple-hero">
 <p class="eyebrow">XIO Connect by BrainSNN</p>
 <h1>Ask your building.</h1>
 <div class="hero-actions">
-<p class="lede">Give ChatGPT or Claude a record of your building. Find the last repair, check the evidence and brief the next contractor.</p>
-<div class="row"><a class="btn primary" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
+<p class="lede">Find the last repair with ChatGPT or Claude. Or try BrainSNN Replay. Can a hotel robot make 24 linen deliveries in 35 minutes without staff moving a cart?</p>
+<div class="row"><a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a><a class="btn" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
 </div>
 </div>
 ${walkthrough()}
@@ -380,6 +380,11 @@ ${demoBox()}
 <h3 id="prompts-title" class="after-grid">Then paste a prompt</h3>
 <p class="muted small">Start a new chat with the connector turned on. Each prompt is answered from the made-up record by the tools it names.</p>
 ${promptList(PROMPTS.managers, 'pm-prompt')}
+</section>
+<section aria-labelledby="hotel-title">
+<h2 id="hotel-title">Run the hotel simulation with Grace</h2>
+<p>Grace is the principal agent in <a href="${REPLAY_PATH}">BrainSNN Replay</a>. Ask her to compare waiting for staff with taking a detour. This fictional hotel is separate from Maple Court and available on the public connector only.</p>
+${promptList([{ text: HOTEL_LINEN_PROMPT, tools: ['replay_hotel'] }], 'hotel-prompt')}
 </section>
 <section aria-labelledby="restoration-title">
 <h2 id="restoration-title">After a water loss</h2>
