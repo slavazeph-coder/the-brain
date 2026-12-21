@@ -215,3 +215,27 @@ th { color: var(--c-muted); font-weight: 600; }
   .door-cards { grid-template-columns: repeat(2, 1fr); gap: 8mm; }
   .door-card { break-inside: avoid; border: 1px dashed #999; border-radius: 0; }
 }
+
+/* Ontology and Verified pages */
+.chain { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px 0; align-items: center; }
+.chain li { display: inline-flex; align-items: center; }
+.chain li + li::before { content: "→"; color: var(--c-muted); margin: 0 10px; }
+.chain a { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--c-line); background: var(--c-surface); text-decoration: none; font-weight: 600; }
+.chain a:hover { border-color: var(--c-accent); }
+.kind { scroll-margin-top: 16px; }
+.kind-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.kind-head h3 { margin: 0; }
+.homes { margin: 0 0 12px; padding-left: 20px; }
+.homes li { margin: 0 0 8px; overflow-wrap: anywhere; }
+.criteria { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: criterion; }
+.criteria .card { margin: 0; }
+.lookup-head { margin: 0 0 10px; }
+.lookup-head .label { margin-right: 6px; }
+.lookup-lines { display: grid; grid-template-columns: minmax(120px, 13em) 1fr; gap: 6px 14px; margin: 0; }
+.lookup-lines dt { font-weight: 600; }
+.lookup-lines dd { margin: 0; color: var(--c-muted); overflow-wrap: anywhere; }
+.lookup[aria-busy="true"], [aria-busy="true"] { opacity: .6; }
+@media (max-width: 560px) {
+  .lookup-lines { grid-template-columns: 1fr; gap: 2px; }
+  .lookup-lines dd { margin-bottom: 8px; }
+}

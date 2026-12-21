@@ -39,6 +39,8 @@ All six carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempo
 
 The demo is uneven on purpose. The basement and unit 3B were walked; 4B was not entered. So "water is coming through the ceiling in 4B, where's the shutoff?" gets the B-stack riser valve (observed, photographed) and an honest "4B's own valves are not recorded yet".
 
+The criteria a packet must meet before it is called verified, and the public lookup that checks it, are in `docs/xio-verified.md`. No packet is verified yet.
+
 ## Connect it
 
 The same steps, for people rather than developers, are on `https://www.brainsnn.com/connect/add/`.

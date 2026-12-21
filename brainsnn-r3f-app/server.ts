@@ -52,6 +52,7 @@ import { createAppsChallenge } from "./src/server/appsChallenge.js";
 import { connectPageRoutes } from "./src/server/connectStatic.js";
 import { DEMO_PLACE } from "./src/place/demoPlace.js";
 import { DEMO_PACKET } from "./src/place/demoPacket.js";
+import { createRegistry, REGISTRY_ROUTE } from "./src/place/registry.js";
 import { createWorldProjectService } from "./src/server/worldProjectService.js";
 import { createWorldGraceService } from "./src/server/worldGraceService.js";
 import { createWorldEngineService } from "./src/server/worldEngineService.js";
@@ -466,6 +467,14 @@ app.use("/api", (req, res, next) => {
 // with the existing World passcode session, never with a public route.
 const apiWaitlist = createApiWaitlist({ env: process.env });
 app.post("/api/world/waitlist", limit("waitlist"), apiWaitlist.submit);
+
+// The public registry behind /connect/verified/: anyone can look up a record's
+// Verified status by id. It lists only the records given here, the made-up
+// Maple Court building and its packet, and never reads the private building
+// store, so a private building answers exactly like an unknown id. Limited by
+// the general API floor above.
+const publicRegistry = createRegistry({ places: [DEMO_PLACE], packets: [DEMO_PACKET] });
+app.get(REGISTRY_ROUTE, publicRegistry.handle);
 
 // The remote MCP connector people add to Claude or ChatGPT by URL
 // (docs/mcp-connector.md). Read-only, one place per connection, and for now

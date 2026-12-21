@@ -7,13 +7,17 @@
  * and connectPages.test.js fails until they are rebuilt with
  * `npm run build:connect`.
  */
-import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, RESTORATION_PATH } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, RESTORATION_PATH, VERIFIED_PATH } from './connectPages.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { inceptionBadgeHtml } from '../lib/inception.js';
 import { DEMO_PACKET } from './demoPacket.js';
 import { DEMO_PLACE } from './demoPlace.js';
+import { ONTOLOGY_FILE, ONTOLOGY_PATH, ONTOLOGY_RULES, ONTOLOGY_VERSION, RECORD_FORMATS, RECORD_KINDS, ontologyDocument } from './ontology.js';
 import { blankPacket, describePacket } from './packetRecord.js';
 import { findAssets, findShutoffs, getHistory, FACT_STATUSES } from './placeRecord.js';
+import { createRegistry } from './registry.js';
+import { NOT_LISTED, VERIFICATION_CRITERIA, VERIFICATION_STATUSES, VERIFICATION_VERSION } from './verifiedRecord.js';
+import { LOOKUP_TONES, lookupView } from '../../public/connect/connect-page.mjs';
 
 export const SITE = 'https://www.brainsnn.com';
 
@@ -226,7 +230,7 @@ function layout({ path, title, description, body, current = '' }) {
 </header>
 <main id="main" class="page">
 ${body}
-<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="${RESTORATION_PATH}">Water-loss packets</a> · <a href="/schemas/xio.place.v1.json">Open record format</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> ${inceptionBadgeHtml()}</footer>
+<footer class="footer">XIO Connect by <a href="/">BrainSNN</a> · <a href="/connect/">What it is</a> · <a href="/connect/record/">Record a building</a> · <a href="${RESTORATION_PATH}">Water-loss packets</a> · <a href="${VERIFIED_PATH}">Verified</a> · <a href="${ONTOLOGY_PATH}">Open formats</a> · <a href="/connect/privacy/">Privacy</a> · <a href="/trust/">Security</a> ${inceptionBadgeHtml()}</footer>
 </main>
 </body>
 </html>
@@ -395,6 +399,7 @@ ${promptList(PROMPTS.restoration, 'rs-prompt')}
 <li>${statusPill('live')} <code>get_claim_packet</code> on the demo connector, in Claude and ChatGPT, on the made-up Maple Court packet.</li>
 <li>${statusPill('planned')} Serving your own packets through a private link, beside the building's record.</li>
 <li>${statusPill('planned')} Filling a packet in on a phone at the job. Today a packet is a JSON file.</li>
+<li>${statusPill('planned')} An <a href="${VERIFIED_PATH}">XIO Verified</a> status for a packet. The criteria are drafted and the lookup works; checking that photos were signed when they were taken is not built.</li>
 </ul>
 </section>
 ${joinForm({
@@ -408,6 +413,152 @@ ${select('jobs', 'Water losses a month', WATER_JOBS)}
 ${select('assistant', 'Assistant your team uses', ASSISTANT_CHOICES)}`,
 })}
 <p class="muted small">Claude is a trademark of Anthropic, and ChatGPT of OpenAI. XIO Connect is not affiliated with, endorsed by or sponsored by either.</p>`,
+  });
+}
+
+/** The registry the server answers lookups from, made the same way: the demo building and its packet. */
+const PUBLIC_REGISTRY = createRegistry({ places: [DEMO_PLACE], packets: [DEMO_PACKET] });
+
+/** A registry answer as HTML, line for line what the lookup form shows. @param {ReturnType<typeof lookupView>} view */
+function lookupHtml(view) {
+  const title = view.title ? ` <strong>${esc(view.title)}</strong>` : '';
+  return `<p class="lookup-head"><span class="label ${LOOKUP_TONES[/** @type {keyof typeof LOOKUP_TONES} */ (view.status)] || 'unknown'}">${esc(view.name)}</span>${title}</p>
+<dl class="lookup-lines">${view.lines.map((line) => `<dt>${esc(line.label)}</dt><dd>${esc(line.text)}</dd>`).join('')}</dl>`;
+}
+
+/** What the registry says about the demo packet, as the lookup prints it. */
+export function registryAnswer() {
+  return lookupHtml(lookupView(PUBLIC_REGISTRY.lookup(DEMO_PACKET.id).body));
+}
+
+const ROLES = ['Restoration contractor', 'Property manager or owner', 'Estimator or adjuster', 'Insurer or claims administrator', 'Other'];
+
+const VERISK_SURVEY = 'https://www.verisk.com/company/newsroom/ai-editing-tools-are-fueling-a-new-era-of-insurance-fraud-according-to-new-research-from-verisk/';
+const PIXEL_CREDENTIALS = 'https://blog.google/security/pixel-android-trusted-images-c2pa-content-credentials/';
+
+function verifiedPage() {
+  const criteria = VERIFICATION_CRITERIA.map((criterion) => `<li class="card"><div class="kind-head"><h3>${esc(criterion.name)}</h3>${criterion.checkable ? '<span class="label observed">Checked today</span>' : '<span class="label unknown">Not built yet</span>'}</div><p class="muted small">${esc(criterion.rule)}</p></li>`).join('');
+  const statuses = [
+    ...Object.entries(VERIFICATION_STATUSES).map(([id, status]) => `<li><span class="label ${LOOKUP_TONES[/** @type {keyof typeof LOOKUP_TONES} */ (id)]}">${esc(status.name)}</span> ${esc(status.text)}</li>`),
+    `<li><span class="label ${LOOKUP_TONES['not-listed']}">${esc(NOT_LISTED.name)}</span> ${esc(NOT_LISTED.text)}</li>`,
+  ].join('');
+  return layout({
+    path: VERIFIED_PATH,
+    title: 'XIO Verified: what a record must show · XIO Connect',
+    description: `The criteria, draft ${VERIFICATION_VERSION}, for calling a water-loss packet verified: photos signed when they were taken, nothing open, and a named estimator's review. No packet is verified yet. Look up where any listed record stands.`,
+    body: `<div class="hero">
+<p class="eyebrow">XIO Verified · criteria draft ${esc(VERIFICATION_VERSION)}</p>
+<h1>No verified context, no agent action.</h1>
+<p class="lede">A water-loss packet will be called verified only when its evidence has been checked: photos signed by the camera when they were taken, nothing left open, and a named estimator's review. No packet is verified yet, because checking those signatures is not built. This page says exactly what it will take, and the lookup shows where a listed record stands today.</p>
+<div class="row"><a class="btn primary" href="#lookup">Look up a record</a><a class="btn" href="#criteria">Read the criteria</a><a class="btn" href="#join">Help write version 1</a></div>
+</div>
+<p class="notice"><strong>Verified labels a record, never a person.</strong> It will not say an estimate is right, that a loss is covered, or that anyone is honest. It will say the evidence was checked, against which criteria, and when.</p>
+<section id="lookup" aria-labelledby="lookup-title">
+<h2 id="lookup-title">Look up a record</h2>
+<form class="card lookup" data-registry-lookup="lookup-result" role="search" aria-label="Registry lookup">
+<label for="lookup-id">Packet or building id</label>
+<div class="copybox"><input id="lookup-id" name="id" type="text" required maxlength="100" autocomplete="off" spellcheck="false" value="${esc(DEMO_PACKET.id)}"><button class="btn primary" type="submit">Look up</button></div>
+<p class="muted small">The demo packet's id is filled in; the demo building is <code>${esc(DEMO_PLACE.id)}</code>. Any other id answers Not listed until its owner publishes it.</p>
+</form>
+<div class="answer reply" id="lookup-result" aria-live="polite">
+${registryAnswer()}
+</div>
+<p class="muted small">The same answer as JSON: <code>GET /api/registry/{id}</code>.</p>
+</section>
+<section id="criteria" aria-labelledby="criteria-title">
+<h2 id="criteria-title">The criteria, draft ${esc(VERIFICATION_VERSION)}</h2>
+<p class="muted">A packet is verified only when it meets every one. The check is <a href="/connect/verified-record.mjs">verified-record.mjs</a>, which anyone can read and run in a browser or in Node.</p>
+<ol class="criteria">${criteria}</ol>
+</section>
+<section aria-labelledby="statuses-title">
+<h2 id="statuses-title">What a lookup can say</h2>
+<ul class="status-list">${statuses}</ul>
+</section>
+<section aria-labelledby="stamp-title" class="narrow">
+<h2 id="stamp-title">How a stamp will work</h2>
+<p class="muted">No stamp has been given. These rules apply from the first one.</p>
+<ul>
+<li>A stamp names the criteria version it passed and the date it was checked.</li>
+<li>Any stamp can be revoked at once. The lookup then says Revoked, with the reason and the date. A stamp is never removed silently.</li>
+<li>An owner can ask for any status to be looked at again by writing to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>. The request and the answer go into the record's history.</li>
+<li>Records are private by default. The registry lists a record only when its owner publishes it.</li>
+</ul>
+</section>
+<section aria-labelledby="rates-title" class="narrow">
+<h2 id="rates-title">Rates</h2>
+<p>Nothing has been verified, so there is nothing to report. From the first stamp, this section will show for each quarter how many stamps were given, revoked and appealed, and how many later turned out to rest on altered evidence.</p>
+</section>
+<section aria-labelledby="why-title" class="narrow">
+<h2 id="why-title">Why a photo has to be signed when it is taken</h2>
+<ul>
+<li>In a survey Verisk published in March 2026, 99% of the 300 insurance claims professionals asked said they had encountered manipulated or AI-altered documentation, and 32% were very confident they could identify a deepfake. <a href="${VERISK_SURVEY}" rel="noopener" target="_blank">Verisk's announcement</a>.</li>
+<li>Cameras can now sign a photo as it is taken. Google says the Pixel 10's camera app attaches C2PA Content Credentials to every JPEG photo. <a href="${PIXEL_CREDENTIALS}" rel="noopener" target="_blank">Google's announcement</a>.</li>
+<li>XIO will not try to spot fakes in photos after the fact; insurers already buy tools for that. It will check the signature a camera made at capture, and tie each photo to the room, the reading and the approval it supports.</li>
+</ul>
+</section>
+${joinForm({
+  source: 'connect-verified',
+  heading: 'Help write version 1',
+  intro: 'We are asking three founding reviewers to mark up the criteria before version 1: a restoration company, a property portfolio, and an estimator or adjuster. Tell us which criterion you would change.',
+  button: 'Ask to review the criteria',
+  prompt: 'Which criterion would you change, and why?',
+  fields: select('role', 'You are', ROLES),
+})}
+<p class="muted small">Verisk is a trademark of Verisk Analytics, and Google and Pixel of Google. XIO Connect is not affiliated with, endorsed by or sponsored by either.</p>`,
+  });
+}
+
+/** The ontology page: every kind, how it connects, and where it lives today. */
+function ontologyPage() {
+  /** @param {string} id */
+  const nameOf = (id) => RECORD_KINDS.find((kind) => kind.id === id)?.name || id;
+  const chain = RECORD_KINDS.map((kind) => `<li><a href="#kind-${kind.id}">${esc(kind.name)}</a></li>`).join('');
+  const rules = ONTOLOGY_RULES.map((rule) => `<div class="card"><h3>${esc(rule.title)}</h3><p class="muted small">${esc(rule.text)}</p></div>`).join('');
+  const kinds = RECORD_KINDS.map((kind) => {
+    const relations = kind.relations.map((relation) => `${esc(relation.verb)} <a href="#kind-${relation.target}">${esc(nameOf(relation.target))}</a>`).join(' · ');
+    const homes = kind.today.length
+      ? `<ul class="homes">${kind.today.map((home) => `<li><a href="${RECORD_FORMATS[home.format].file}"><code>${esc(home.format)}</code></a> <code>${esc(home.pointer)}</code><span class="source">${esc(home.what)}</span></li>`).join('')}</ul>`
+      : '<p class="small">No format holds it yet.</p>';
+    return `<article class="card kind" id="kind-${kind.id}" aria-labelledby="kind-${kind.id}-name">
+<div class="kind-head"><h3 id="kind-${kind.id}-name">${esc(kind.name)}</h3>${statusPill(kind.status)}</div>
+<p>${esc(kind.definition)}</p>
+<p class="small"><strong>Holds:</strong> ${kind.holds.map((item) => esc(item)).join('; ')}.</p>
+<p class="small"><strong>Connects:</strong> ${relations}.</p>
+<p class="small"><strong>Lives in today:</strong></p>
+${homes}
+${kind.gap ? `<p class="small"><strong>Missing:</strong> ${esc(kind.gap)}</p>` : ''}
+<p class="muted small"><strong>Nearest terms elsewhere:</strong> ${kind.standards.map((mapping) => `${esc(mapping.standard)}, ${esc(mapping.term)}`).join(' · ')}</p>
+</article>`;
+  }).join('\n');
+  return layout({
+    path: ONTOLOGY_PATH,
+    title: 'Physical context ontology, draft 0.1 · XIO Connect',
+    description: 'The kinds of record an agent reads about a building: property, room, system, asset, issue, evidence, approval and action. What each one is, how they connect, and which field of the open XIO formats holds it today. Free to use and implement.',
+    body: `<div class="hero">
+<p class="eyebrow">Physical context ontology · draft ${esc(ONTOLOGY_VERSION)}</p>
+<h1>Eight kinds of record an agent can read about a building.</h1>
+<p class="lede">Property, room, system, asset, issue, evidence, approval and action. This page says what each one is, how they connect, and which field of the open XIO formats holds it today. A kind that no format holds yet says so. Free to read, use and implement.</p>
+<div class="row"><a class="btn primary" href="${ONTOLOGY_FILE}" download>Download it as JSON</a><a class="btn" href="${RECORD_FORMATS['xio.place.v1'].file}">Place record format</a><a class="btn" href="${RECORD_FORMATS['xio.packet.v0'].file}">Water-loss packet format</a></div>
+</div>
+<section aria-labelledby="chain-title">
+<h2 id="chain-title">The chain</h2>
+<ol class="chain">${chain}</ol>
+<p class="muted">A property contains rooms and assets and is served by systems. An issue affects them. Evidence shows the issue and backs the approvals. An action, once actions exist, needs an approval and cites the evidence.</p>
+</section>
+<section aria-labelledby="rules-title">
+<h2 id="rules-title">Rules for every record</h2>
+<div class="grid">${rules}</div>
+</section>
+<section aria-labelledby="kinds-title">
+<h2 id="kinds-title">The eight kinds</h2>
+${kinds}
+</section>
+<section aria-labelledby="version-title" class="narrow">
+<h2 id="version-title">Version and changes</h2>
+<p>Version ${esc(ONTOLOGY_VERSION)}, a draft, written to be marked up by restoration estimators, property managers and insurers before version 1. Send changes to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</p>
+<p>The nearest terms in other standards are informative, not claims of conformance. IFC is published by buildingSMART International, Brick by the Brick Consortium, IICRC S500 by the IICRC, PROV-O by the W3C and Content Credentials by the C2PA. XIO is not affiliated with any of them.</p>
+<p>What a record must show before it is called verified is on the <a href="${VERIFIED_PATH}">XIO Verified</a> page.</p>
+</section>`,
   });
 }
 
@@ -546,10 +697,23 @@ export function renderConnectPages() {
   return CONNECT_PAGES.map((page) => {
     const html = page.kind === 'home' ? home()
       : page.kind === 'restoration' ? restorationPage()
-        : page.kind === 'question' ? questionPage(page.question)
-          : systemPage(page.system, page.assistant);
+        : page.kind === 'verified' ? verifiedPage()
+          : page.kind === 'question' ? questionPage(page.question)
+            : systemPage(page.system, page.assistant);
     return { path: page.path, file: `${page.path.slice(1)}index.html`, html };
-  }).concat({ path: CONNECT_PRIVACY_PATH, file: `${CONNECT_PRIVACY_PATH.slice(1)}index.html`, html: privacy() });
+  }).concat(
+    { path: CONNECT_PRIVACY_PATH, file: `${CONNECT_PRIVACY_PATH.slice(1)}index.html`, html: privacy() },
+    { path: ONTOLOGY_PATH, file: `${ONTOLOGY_PATH.slice(1)}index.html`, html: ontologyPage() },
+  );
+}
+
+/**
+ * The ontology as the JSON file the ontology page offers, under public/.
+ * @returns {{ file: string, path: string, text: string }}
+ */
+export function renderOntologyFile() {
+  const document = ontologyDocument({ verificationPage: VERIFIED_PATH, verificationVersion: VERIFICATION_VERSION });
+  return { path: ONTOLOGY_FILE, file: ONTOLOGY_FILE.slice(1), text: `${JSON.stringify(document, null, 2)}\n` };
 }
 
 /**
