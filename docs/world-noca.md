@@ -10,7 +10,7 @@ From the repository root, run the following with Node.js.
 node scripts/world-noca/run.mjs
 ```
 
-The default and `--dry-run` validate the bundled example, print its fields and a SHA-256 approval digest, and stop. They run no NOCA commands, make no network or model calls and require no credentials. The local stdio MCP tool `brain_maple_draft` takes no arguments and returns the five fictional fields and review state. It omits the approval digest and execution target. Its source is `prepareMapleDraft()` in [maple-draft.mjs](../scripts/world-noca/maple-draft.mjs). It accepts no records, URLs or commands.
+The default and `--dry-run` validate the bundled example, print its fields and a SHA-256 approval digest, and stop. They run no NOCA commands, make no network or model calls and require no credentials. The local stdio MCP tool `brain_maple_draft` takes no arguments and returns the five fictional fields and review state. It omits the approval digest and execution target. Its source is `prepareMapleDraft()` in [maple-draft.mjs](../brainsnn-r3f-app/mcp-server/maple-draft.mjs). It accepts no records, URLs or commands.
 
 The draft preserves the fictional record's provenance. The 3B size retains its recorded method and tolerance, the ceiling area remains a photo estimate, the 4B dimensions stay unknown, and the estimator review stays open. A matching readback verifies text entry only. It never verifies a physical measurement or authorizes work.
 

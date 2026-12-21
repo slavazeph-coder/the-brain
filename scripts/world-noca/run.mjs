@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { digest, prepareMapleDraft } from './maple-draft.mjs';
+import { digest, prepareMapleDraft } from '../../brainsnn-r3f-app/mcp-server/maple-draft.mjs';
 
 function check(condition, message) {
   if (!condition) throw new Error(message);

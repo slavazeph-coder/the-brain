@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { DEMO_PACKET } from '../../brainsnn-r3f-app/src/place/demoPacket.js';
-import { DEMO_PLACE } from '../../brainsnn-r3f-app/src/place/demoPlace.js';
-import { describePacket, validatePacket } from '../../brainsnn-r3f-app/src/place/packetRecord.js';
+import { DEMO_PACKET } from '../src/place/demoPacket.js';
+import { DEMO_PLACE } from '../src/place/demoPlace.js';
+import { describePacket, validatePacket } from '../src/place/packetRecord.js';
 
 export function digest(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');

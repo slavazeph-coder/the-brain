@@ -24,7 +24,7 @@ import { evaluatePhoneEstimate, PHONE_MAX_BYTES } from '../public/world/phone-sp
 import { analyzeFleetHistory, fleetExample } from '../public/world/fleet-history.mjs';
 import { samplePhoneRoom, solvePhoneRoom } from '../public/world/phone-room.mjs';
 import { SPATIAL_ENGINE_LIMITS } from '../public/world/spatial-engine.mjs';
-import { prepareMapleDraft } from '../../scripts/world-noca/maple-draft.mjs';
+import { prepareMapleDraft } from './maple-draft.mjs';
 import { reviewRobotRecord } from './robot-review.mjs';
 import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
 

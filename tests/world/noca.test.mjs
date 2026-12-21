@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
-import { digest, prepareMapleDraft } from '../../scripts/world-noca/maple-draft.mjs';
+import { digest, prepareMapleDraft } from '../../brainsnn-r3f-app/mcp-server/maple-draft.mjs';
 import { run } from '../../scripts/world-noca/run.mjs';
 
 const plan = prepareMapleDraft();
