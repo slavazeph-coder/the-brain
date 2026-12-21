@@ -27,7 +27,7 @@ export function createPhoneMeasure({download, onMatch, onDiscard, cameraBusy}) {
     </details>
     <div data-phone="message" role="status" tabindex="-1"></div>
     <section data-phone="result" hidden>
-      <p class="scale-chip"><b data-phone="length"></b><span data-phone="imperial"></span></p>
+      <p class="phone-length"><b data-phone="length"></b><span data-phone="imperial"></span></p>
       <p class="micro" data-phone="basis"></p>
       <p class="micro">For planning only. Both readings can be off. Verify before cutting or ordering.</p>
       <button class="primary wide" type="button" data-phone="match">Match A and B on this scan</button>
