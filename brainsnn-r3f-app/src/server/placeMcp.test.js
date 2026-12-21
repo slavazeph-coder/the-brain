@@ -258,13 +258,34 @@ describe('the MCP connector', () => {
     }
   });
 
+  it('each simulated fault holds a clear hotel route, including links opened from MCP', async () => {
+    const c = await connector();
+    try {
+      for (const fault of ['blackout', 'drift', 'stop', 'timeout', 'mismatch']) {
+        const { structuredContent: run } = await c.call('replay_hotel', { fault, cart: 'clear' });
+        expect(run.settings.fault).toBe(fault);
+        expect(run.status).toBe('hold');
+        expect(run.blocked).toBe(true);
+        expect(run.selected).toBe(null);
+        expect(run.executed).toBe(false);
+        const goal = initialGoal(new URL(run.demoUrl).search);
+        expect(goal.fault).toBe(fault);
+        const restored = runGrace(goal);
+        expect(restored.signal.code).toBe(fault);
+        expect(restored.id).toBe(run.decisionId);
+      }
+    } finally {
+      await c.close();
+    }
+  });
+
   it('rejects attempts to override the hotel fixture, add actions or exceed simulation bounds', async () => {
     const c = await connector();
     try {
       for (const args of [
         { site: {} }, { source: 'private' }, { command: 'start' }, { trips: 257 }, { trips: 1.5 },
         { targetMinutes: 0 }, { obstructionPercent: 101 }, { clearanceSeconds: -1 }, { budget: -1 },
-        { withoutHelp: 'yes' }, { cart: 'assume-clear' },
+        { withoutHelp: 'yes' }, { cart: 'assume-clear' }, { fault: 'allow' },
       ]) {
         expect((await c.call('replay_hotel', args)).isError).toBe(true);
       }

@@ -11,6 +11,7 @@ export function sceneTrip({ site, baseline, current, strategy, config,
   cart = true, cartState = config?.cart ?? (cart ? 'blocked' : 'clear') }) {
   const unknown = cartState === 'unknown';
   const active = cartState === 'clear' ? [] : site?.additions || [];
+  if (config?.fault) return { active, unknown, reason: 'Simulation stopped' };
   const waiting = active.length > 0 && strategy === 'wait';
   const route = active.length && !waiting ? current : baseline;
   const world = site?.world;
@@ -54,7 +55,8 @@ export function sceneTrip({ site, baseline, current, strategy, config,
 // Orthographic cutaway. The fixed floor and its furnishings are drawn once
 // per camera/size/plan so even a phone without WebGL can follow the robot.
 function floorLayer({site, baseline, trip, width, height, camera, ratio}) {
-  const {robot, goal} = site;
+  const {goal} = site;
+  const robot = trip.stoppedRobot ?? site.robot;
   const world = normalizeWorld(site.world);
   const overhead = camera === 'Plan', follow = camera === 'Follow';
   const a = overhead ? 0 : .285;
@@ -264,7 +266,7 @@ function floorLayer({site, baseline, trip, width, height, camera, ratio}) {
       ctx.translate(width/2-u*zoom,height/2-v*zoom);ctx.scale(zoom,zoom);
     }
     ctx.drawImage(layer,0,0,width,height);
-    if (!pose?.cleared) for (const o of trip.active) drawCart(o);
+    if (trip.unknown || !pose?.cleared) for (const o of trip.active) drawCart(o);
     if (pose) drawRobot(pose);
     if (!follow || !pose) {
       if (hotel && width>=490) {
@@ -283,7 +285,7 @@ function floorLayer({site, baseline, trip, width, height, camera, ratio}) {
       const close = Math.abs(sx-gx)<94 && Math.abs(sy-gy)<45;
       label(world.start,'Pickup',mint,close && sy<=gy ? -30 : 30);
       label(goal,'Handoff',mint,close && sy>gy ? -30 : 30);
-      if (trip.active.length && !pose?.cleared && hotel) {
+      if (trip.active.length && (trip.unknown || !pose?.cleared) && hotel) {
         const o=trip.active[0];
         label({x:o.x+o.w/2,z:o.z+o.d},trip.unknown?'Last seen':'Cart',coral,26);
       }
@@ -313,18 +315,18 @@ export function createScene(container) {
   const distance=element(controls,'span','trip-distance');
   const ctx=canvas.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let camera='3D', data, trip, render, progress=0, frame=0, last, visible=true;
+  let camera='3D', data, trip, render, pose, progress=0, frame=0, last, visible=true;
   let autoplay=!reduced.matches;
   function draw() {
-    const pose=trip?.sample?.(progress);
+    if (trip?.sample) pose=trip.sample(progress);
     render?.(ctx,pose);
     const note = !ctx?'Plan view unavailable':trip?.reason || (progress>=1?'At handoff':
       pose?.paused?'Waiting for staff':pose?.cleared?'Cleared in model':
       !trip?.active?.length?'Clear path':trip.waiting?'Wait for clearance':'Taking detour');
     if (status.textContent!==note) status.textContent=note;
-    play.disabled=slider.disabled=!ctx || !pose;
-    cameras.lastElementChild.disabled=play.disabled;
-    const text=!play.disabled && autoplay?'Pause':progress>=1?'Replay':'Play';
+    play.disabled=slider.disabled=!ctx || !trip?.sample;
+    cameras.lastElementChild.disabled=!ctx || !pose;
+    const text=play.disabled?'Play':autoplay?'Pause':progress>=1?'Replay':'Play';
     if (play.textContent!==text) play.textContent=text;
     slider.value=String(Math.round(progress*1000));
     slider.setAttribute('aria-valuetext',Math.round(progress*100)+' percent, '+note);
@@ -366,10 +368,14 @@ export function createScene(container) {
     };
   }
   play.onclick=()=>{
+    if (play.disabled) return;
     if (progress>=1) progress=0;
     autoplay=!autoplay;refresh();
   };
-  slider.oninput=()=>{autoplay=false;progress=slider.valueAsNumber/1000;refresh();};
+  slider.oninput=()=>{
+    if (slider.disabled) return;
+    autoplay=false;progress=slider.valueAsNumber/1000;refresh();
+  };
   const resize = new ResizeObserver(layout);
   resize.observe(canvas);
   const intersection = new IntersectionObserver(([entry])=>{
@@ -380,10 +386,24 @@ export function createScene(container) {
   reduced.addEventListener('change',stopMotion);
   return {
     update(next) {
+      cancelAnimationFrame(frame);
+      const nextTrip=sceneTrip(next);
+      // Keep the last rendered pose, not an interpolation along a new plan.
+      // The cart, robot settings and policy can change on the same floor.
+      if (next.config?.fault) autoplay=false;
+      if (next.config?.fault && pose && data.site?.world &&
+          JSON.stringify([data.site.world,data.site.goal]) === JSON.stringify([next.site?.world,next.site?.goal])) {
+        nextTrip.stoppedRobot=trip.stoppedRobot ?? data.site.robot;
+        nextTrip.length=trip.length;
+        nextTrip.reason='Stopped in place';
+        pose={...pose,paused:true};
+      } else {
+        pose=undefined;
+        progress=0;
+      }
       data=next;
-      trip=sceneTrip(data);
-      if (!trip.sample && camera==='Follow') selectCamera('3D');
-      progress=0;
+      trip=nextTrip;
+      if (!trip.sample && !pose && camera==='Follow') selectCamera('3D');
       canvas.setAttribute('aria-label',trip.reason || 'Illustrative one-way route from pickup to handoff. '+
         (trip.active.length ? trip.waiting?'Wait for modeled clearance.':'Take the planned detour.':'Follow the direct route.'));
       render=null;

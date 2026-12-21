@@ -2,6 +2,7 @@
  * Grace's local planning role. The same bounded, deterministic decision runs in
  * the browser and in the connector. No network, actuation, billing or approval.
  */
+import { faults, replaySignals } from './signals.mjs';
 import { createSiteCampaign, runSiteCampaign } from '../../world/site-campaign.mjs';
 import { runSiteRehearsal } from '../../world/site-rehearsal.mjs';
 import { spatialEngineCanonical as canonical, spatialEngineHash as hash } from '../../world/spatial-engine.mjs';
@@ -53,7 +54,7 @@ function check(ok, message) {
 
 function settings(options, site) {
   const raw = JSON.parse(canonical(options));
-  check(raw && typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw).every(k => Object.hasOwn(defaults, k)),
+  check(raw && typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw).every(k => Object.hasOwn(defaults, k) || (k === 'fault' && faults.includes(raw.fault))),
     'Use only the documented Grace Replay controls.');
   const { width, depth, margin, speed } = site.robot;
   const c = { ...defaults, width, depth, margin, speed, cart: site.additions.length ? 'blocked' : 'clear', ...raw };
@@ -159,6 +160,7 @@ export function runGrace(options = {}, source = hotelSite()) {
   check(input.additions.every(o => !o.kind || o.kind === 'obstacle'),
     'Keep unknown and no-go areas on the permanent map. Only movable obstacles can be temporary.');
   const config = settings(options, input);
+  check(!config.fault || sourceHash === hotelHash, 'Failure tests are for the fictional hotel only.');
   const { width, depth, margin, speed, trips, targetMinutes, clearanceSeconds, obstructionPercent } = config;
   if (config.cart === 'clear' && input.additions.length) {
     check(sourceHash === hotelHash, 'Only the example cart can be cleared. Review imported obstacles in Site Rehearsal.');
@@ -178,20 +180,21 @@ export function runGrace(options = {}, source = hotelSite()) {
     ?? candidates.sort((a, b) => b.successfulShifts - a.successfulShifts)[0] ?? detour;
   const selected = direct ?? (config.strategy === 'auto' ? recommended : config.strategy === 'wait' ? wait : detour);
   const strategy = selected?.strategy ?? (config.strategy === 'wait' ? 'wait' : 'detour');
-  const blocked = config.cart === 'unknown' || !selected?.possible;
-  const [status, reason] = advice(config, selected, receipt, blocked);
+  const signal = replaySignals(config.fault, selected, baseline, current, margin);
+  const blocked = config.cart === 'unknown' || !selected?.possible || !!signal?.hold;
+  const [status, reason] = signal?.hold ? ['hold',signal.reason] : advice(config, selected, receipt, blocked);
   const summary = blocked ? reason : `${selected.successfulShifts} of ${receipt.shiftsPerPolicy} simulated shifts on time. ${reason}`;
   const specialties = [
     { name: 'Sales and service', detail: `${trips} one-way deliveries in ${targetMinutes} minutes. The 95th percentile must meet the deadline with no blocked shifts.` },
     { name: 'Operations', detail: selected?.possible ? `${selected.interventionsPer100} expected staff clearances per 100 attempts. ${config.withoutHelp ? 'No staff help allowed.' : 'Staff help allowed.'}` : 'Resolve the blocked route before estimating interventions.' },
-    { name: 'Vision and inspection', detail: config.cart === 'unknown' ? 'Obstruction location unconfirmed. Last known geometry retained.' : !selected ? receipt.reason : `${site.additions.length} temporary obstacle${site.additions.length === 1 ? '' : 's'} on the supplied floor. Unknown areas remain blocked.` },
+    { name: 'Vision and inspection', detail: signal?.hold ? signal.reason : config.cart === 'unknown' ? 'Obstruction location unconfirmed. Last known geometry retained.' : !selected ? receipt.reason : `${site.additions.length} temporary obstacle${site.additions.length === 1 ? '' : 's'} on the supplied floor. Unknown areas remain blocked.` },
     { name: 'Engineering and simulation', detail: blocked ? 'Hold movement until a route is supported.' : `${(selected.clearanceRequired ? baseline : current).distance.toFixed(2)} m on the example trip at ${speed} m/s. Shift time at the 95th percentile is ${minutes(selected.p95Seconds)}.` },
     { name: 'Finance', detail: selected?.possible ? `${money(selected.shiftCost)} per shift and ${money(selected.costPerJob)} per delivery. Estimates include robot time and expected staff clearance time.` : 'No cost estimate for a blocked route.' },
   ];
   const id = 'replay_' + hash({ version: 1, sourceHash, config, receipt: receipt.receiptSha256, strategy, status });
   return {
     id, config, site, request, receipt, baseline, current, status, reason, summary, strategy, blocked,
-    wait, detour, direct, selected, specialties, simulationOnly: true, physicalValidated: false,
+    wait, detour, direct, selected, signal, specialties, simulationOnly: true, physicalValidated: false,
     principal: 'Grace', hardwareCommands: false, paidModelCalls: 0, executed: false,
   };
 }
