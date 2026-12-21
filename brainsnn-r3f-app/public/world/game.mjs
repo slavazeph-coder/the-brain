@@ -223,7 +223,7 @@ function ownRoomPanel() {
   return [
     el('a', { class: 'game-big', href: '/world/?open=walk', 'data-link': 'walk', text: 'Film a room with your phone' }),
     el('a', { class: 'game-link', href: '/world/?open=add-photos-or-a-walkthrough', 'data-link': 'capture', text: 'Add photos or a video instead' }),
-    el('p', { class: 'game-note', text: 'Your room is a preview until you check one length with a tape measure. Your video stays on your device until you choose to send it.' }),
+    el('p', { class: 'game-note', text: 'Use phone estimates for a preview. Check critical dimensions independently. Your video stays on your device until you choose to send it.' }),
   ];
 }
 function forRealPanel() {

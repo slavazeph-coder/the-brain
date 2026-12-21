@@ -15,7 +15,7 @@ export const WORLD_GOALS = Object.freeze([
     title: 'Plan my room',
     summary: 'Explore a space before rearranging it.',
     availability: 'Capture and review',
-    guidance: 'Record a slow, overlapping walkthrough. Add a real tape measurement before trusting any dimensions.',
+    guidance: 'Record a slow, overlapping walkthrough. Measure a span twice with your phone for a preview. Check critical dimensions independently.',
     captureTip: 'Walk slowly around the room, show corners and doorways, and return to a place already filmed. Worker reconstruction may be incomplete.',
     useCase: 'general',
   },

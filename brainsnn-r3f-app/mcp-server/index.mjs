@@ -20,8 +20,11 @@ import { evaluatePromotion } from '../src/lib/researchDirector.js';
 import { executeOperationsTool } from '../public/world/operations-tools.mjs';
 import { runSiteCampaign, sampleSiteCampaign } from '../public/world/site-campaign.mjs';
 import { runSiteRehearsal, sampleSiteRehearsal } from '../public/world/site-rehearsal.mjs';
+import { evaluatePhoneEstimate, PHONE_MAX_BYTES } from '../public/world/phone-span.mjs';
+import { analyzeFleetHistory, fleetExample } from '../public/world/fleet-history.mjs';
 import { samplePhoneRoom, solvePhoneRoom } from '../public/world/phone-room.mjs';
 import { SPATIAL_ENGINE_LIMITS } from '../public/world/spatial-engine.mjs';
+import { prepareMapleDraft } from '../../scripts/world-noca/maple-draft.mjs';
 import { reviewRobotRecord } from './robot-review.mjs';
 import { reviewEmbodiedRecord } from '../public/world/embodied-tools.mjs';
 
@@ -141,6 +144,58 @@ server.tool(
   },
   async (input) => json(evaluatePromotion(input)),
 );
+
+const localAnalysis = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+function localInput(text, limit) {
+  if (Buffer.byteLength(text, 'utf8') > limit) throw Error('Input exceeds the UTF-8 byte limit.');
+  try { return JSON.parse(text); }
+  catch { throw Error('requestJson must contain valid JSON.'); }
+}
+
+server.registerTool('brain_maple_draft', {
+  title: 'Preview the fictional Maple Court draft',
+  description: 'Show five fields and their review status from a fixed fictional loss packet. Accepts no input. No browser session, form submission, customer records or approval.',
+  inputSchema: z.object({}).strict(),
+  annotations: localAnalysis,
+}, async () => {
+  const { mode, fictional, source, fields, submitted, measurementVerified, hardwareCommands } = prepareMapleDraft();
+  return json({ mode, fictional, source, fields, submitted, measurementVerified, hardwareCommands });
+});
+
+server.registerTool('brain_phone_span', {
+  title: 'Check two phone readings',
+  description: 'Check a two-pass brainsnn.phone-span.v1 capture or a pair of typed readings in metres. Agreement cannot verify absolute accuracy. No map changes or approvals.',
+  inputSchema: z.object({
+    requestJson: z.string().min(1).max(PHONE_MAX_BYTES)
+      .describe('Up to 16 KiB. Use original capture JSON, or {"source":"phone-readings","lengthsM":[1,1.005]}.'),
+  }).strict(),
+  annotations: localAnalysis,
+}, async ({ requestJson }) => json({
+  ...evaluatePhoneEstimate(localInput(requestJson, PHONE_MAX_BYTES)),
+  hardwareCommands: false, status: 'estimate', physicalValidated: false,
+}));
+
+const fleetId = z.string().min(1).max(96);
+server.registerTool('brain_fleet_history', {
+  title: 'Compare robot travel and waiting by zone and shift',
+  description: 'Summarize a single-floor brainsnn.fleet-history.v1 bundle up to 1 MiB. Omit requestJson only for an authored example. Use local hours and Sunday 0 through Saturday 6. Returns descriptive totals and charger screening. No robot commands.',
+  inputSchema: z.object({
+    requestJson: z.string().min(1).max(SPATIAL_ENGINE_LIMITS.requestBytes).optional(),
+    options: z.object({
+      site: fleetId.optional(), floor: fleetId.optional(), layout: fleetId.optional(),
+      compareLayout: fleetId.optional(), zone: fleetId.optional(),
+      weekday: z.number().int().min(0).max(6).optional(),
+      startHour: z.number().int().min(0).max(23).optional(),
+      endHour: z.number().int().min(1).max(24).optional(),
+      from: z.string().max(48).optional(), to: z.string().max(48).optional(),
+    }).strict().optional(),
+  }).strict(),
+  annotations: localAnalysis,
+}, async ({ requestJson, options }) => {
+  const bundle = requestJson === undefined ? fleetExample() : localInput(requestJson, SPATIAL_ENGINE_LIMITS.requestBytes);
+  const { cells, ...summary } = analyzeFleetHistory(bundle, options);
+  return json({ ...summary, cellCount: cells.length, cellsOmitted: true });
+});
 
 server.registerTool('brain_phone_room', {
   title: 'Estimate a room from marked phone views',

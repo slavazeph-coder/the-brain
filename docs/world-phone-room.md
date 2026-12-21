@@ -13,6 +13,14 @@
 7. **Solve room**, switch between orbit and the matched camera, and inspect overlay alignment at each timestamp. Supply two labels and an independent length in metres under **Check an independent length**. Set the allowed error in centimetres. Check several directions and distances. Pin a version with **Compare against this version**, correct a mark or size, then solve again to see the changes.
 8. Save the project before leaving. It retains the active marks, source and frame digests, inputs and the report. Excluded and unmarked views are preserved separately for editing. Only the active views feed the solve and geometry exports. Reopen the project first, then open the same video to restore the pixels. A different file opens as a new project. A different pixel digest for the same file prevents automatic reattachment.
 
+## Compare a phone measurement
+
+After solving, choose **Measure with your phone**. The [phone measurement tool](world-phone-measure.md) opens in another tab. Capture two passes across the same two floor marks, such as the bases of the left and right door jambs. Use **Save phone JSON** or save a capture from the iPhone app. Return to **Compare a phone measurement**, open the JSON and pick the two matching floor labels. The example doorway uses **J1** and **J2**.
+
+The panel recalculates the mean 3D length and the difference between passes from the four recorded hits. It compares this mean with the straight line between the selected X/Z positions. A phone mean of 0.90 m across J1 and J2 in the 1.00 m example doorway reads **10.0 cm shorter**. Recheck the endpoints and scale if the readings differ. A close match can still hide a shared error.
+
+Use a level floor. The panel asks for a rescan if the endpoints differ in height by more than 2.5 cm in either pass. This is a screening rule. It cannot establish whether the marks refer to the same physical points. The editor accepts only two-pass phone JSON, and keeps the comparison in this tab until a new solve, edit or reset. The known tile still defines scale. Phone estimates stay out of independent checks, saved projects, exports and review decisions.
+
 ## Reading the result
 
 A known rectangle defines X and Z in metres. Y is up. The solver estimates a camera pose per view and refines it against repeated floor marks. The shared focal estimate uses eligible perspectives. Vertical estimates use the top and foot on the same upright. Check lengths are held out of fitting. Reprojection RMS measures image fit. It cannot detect a consistently wrong reference. A good check in one area can still hide an error elsewhere.

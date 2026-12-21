@@ -460,3 +460,13 @@ body.playground :is(.panel .event,.panel .event b){font-size:var(--reading-small
 
 /* Native reconstruction filtering counts fit the existing capture panel. */
 .reconstruction-counts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:12px;line-height:1.6;margin:12px 0}.reconstruction-counts dt{min-width:0;overflow-wrap:anywhere}.reconstruction-counts dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+.phone-measure{margin:12px 0;padding:12px;border:1px solid rgba(104,234,255,.32);border-radius:12px;background:rgba(104,234,255,.045)}
+.phone-measure summary{font-weight:640;color:var(--cyan);cursor:pointer;padding:5px 0}
+.phone-measure details{margin:10px 0}
+.phone-measure .field-row>*{min-width:0}
+.phone-measure [data-phone=message]:not(:empty){margin:10px 0;font-size:14px;color:#fab340}
+.phone-measure.has-reading :is([data-phone=instructions],[data-phone=support]){display:none}
+.panel .phone-measure .micro{font-family:inherit;line-height:1.4;margin:8px 0}
+.panel .phone-measure [data-phone=length]{font-size:1.35em;letter-spacing:-.03em}
+.phone-measure [data-phone=message]{scroll-margin-top:84px}

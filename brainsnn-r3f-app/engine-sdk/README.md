@@ -255,3 +255,25 @@ This is a versioned integration kit from the BrainSNN repository. It does not
 introduce a new open-source license for BrainSNN. Component notices are retained
 in the bundle. Commercial/private deployment terms are arranged with XIO through
 the API access form: https://www.brainsnn.com/world/api.html#waitlist
+
+## Phone measurements and fleet history
+
+```js
+import { evaluatePhoneEstimate, createFleetIndex, fleetExample } from './index.mjs';
+const estimate = evaluatePhoneEstimate({source:'phone-readings', lengthsM:[1,1.004]});
+const index = createFleetIndex(fleetExample());
+const monday = index.query({layout:'before', compareLayout:'after', weekday:1, startHour:9, endHour:10});
+console.log(estimate.distanceM, monday.summary.waitingS, monday.comparison.distanceM);
+```
+
+Use `evaluatePhoneSpan(capture)` to require a two-pass sensor file. A successful
+check measures repeatability. The result remains an unverified estimate. For
+fleet imports, pass one floor in metres using the shape of `fleetExample()`.
+Hour filters use the site's time zone. Compare observed times and work volumes
+before using the travel totals to assess a layout.
+
+The local stdio MCP tools `brain_phone_span` and `brain_fleet_history` take a
+`requestJson` string (16 KiB and 1 MiB respectively). Only the fleet tool here
+allows omission to open an authored example. Pass the same query as `options`
+for a fleet summary without the heatmap cells. Neither tool changes a project,
+approves measurements or issues commands.

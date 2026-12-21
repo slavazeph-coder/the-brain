@@ -50,8 +50,19 @@
       <div class="tools"><button class="primary" id="solve">Solve room</button><button id="save">Save project ↓</button></div>
     </section>
   </div>
+  <section class="strip" aria-labelledby="span-title">
+    <div class="row"><h2 id="span-title">Compare a phone measurement</h2><span class="tag">Unverified estimate</span></div>
+    <p><a href="./index.html?measure=phone" target="_blank" rel="noopener">Measure with your phone ↗</a> in a new tab. Measure the same two floor points twice, choose <strong>Save phone JSON</strong>, then open that file here and select the matching labels.</p>
+    <div class="tools checks">
+      <label class="file">Open phone JSON<input id="span-file" type="file" accept=".json,application/json" disabled></label>
+      <label>Floor point A<select id="span-from" disabled></select></label><label>Floor point B<select id="span-to" disabled></select></label>
+      <button id="span-clear" disabled>Clear reading</button>
+    </div>
+    <p id="span-result" role="status" aria-live="polite"></p>
+    <p class="helptext">Both readings can share the same error. This comparison stays in this tab and clears when the room changes. It leaves scale, independent checks and exports unchanged.</p>
+  </section>
   <section class="strip"><div class="row"><h2>03 &nbsp; Check an independent length</h2><span id="accuracy" class="tag"></span></div>
-    <p>Compare against a tape, plan, laser or scan. This length stays out of the camera fit.</p>
+    <p>Use a length established independently of the phone estimate and reference tile. This length stays out of the camera fit.</p>
     <div class="tools checks"><label>From<select id="from"></select></label><label>To<select id="to"></select></label>
       <label>Known length (m)<input id="known" type="number" step="any"></label><label>Tolerance (cm)<input id="tolerance" type="number" step="any" value="3"></label>
       <button id="check">Check distance</button><button id="clear-checks">Clear checks</button></div>

@@ -138,6 +138,7 @@ def check(browser, url, ply, evidence, mobile=False):
     for extra in page.context.pages[1:]:
         extra.close()
     measured = calibrate(page, mobile, label)
+    phone_preview(page, mobile, label)
     assert not errors, errors
     context.close()
     print(f'{label}: proposed, gated, reviewed and planned {distance} m; measured scale {measured:.4f} m/unit', flush=True)
@@ -201,7 +202,7 @@ VISIBLE_POINT_TARGETS = """() => {
 
 def calibrate(page, mobile, label):
     """Tap two reconstruction points, enter their true distance and re-propose at that exact scale."""
-    page.on('dialog', lambda dialog: dialog.accept())
+    page.once('dialog', lambda dialog: dialog.accept())
     page.locator('[data-tab=capture]').click()
     page.locator('[data-action=pick-scale]').click()
     assert page.locator('[data-action=pick-scale]').get_attribute('aria-pressed') == 'true'
@@ -248,6 +249,104 @@ def calibrate(page, mobile, label):
     assert abs(event['metresPerUnit'] * K - 1) < 2e-3, event['metresPerUnit']
     assert abs(event['impliedCameraHeight'] - 1.35) < .1, event['impliedCameraHeight']
     return event['metresPerUnit']
+
+
+
+def phone_preview(page, mobile, label):
+    """Manual and synthetic AR inputs are proposals only. Exercise the existing World picker."""
+    page.locator('[data-tab=capture]').click()
+    panel = page.locator('.phone-measure')
+    panel.locator(':scope > summary').click()
+    wait_in_view(page, '[data-phone=manual] > summary', f'{label}-phone-options')
+    panel.locator('[data-phone=manual] > summary').click()
+    wait_in_view(page, '[data-phone=first]', f'{label}-phone-typing')
+    panel.locator('[data-phone=first]').fill('90')
+    panel.locator('[data-phone=second]').fill('91')
+    panel.locator('[data-phone=check]').click()
+    assert panel.locator('[data-phone=result]').is_visible()
+    assert panel.locator('[data-phone=save]').is_hidden()
+    panel.locator('[data-phone=second]').fill('98')
+    assert panel.locator('[data-phone=result]').is_hidden()
+    panel.locator('[data-phone=check]').click()
+    assert 'disagree' in panel.locator('[data-phone=message]').inner_text()
+    panel.locator('[data-phone=manual] > summary').click()
+
+    def hit(x, t):
+        return {'point': [x, 0, 0], 'camera': [x + (.4 if t > 2 else 0), 0, 1],
+                'tracking': 'normal', 'time': t, 'depthResidualM': .005}
+
+    raw = {'schema': 'brainsnn.phone-span.v1', 'source': 'arkit-lidar', 'units': 'm',
+           'sessionId': 'bbe34044-0771-4374-a652-67afa95c2718', 'metricVerified': False,
+           'passes': [{'a': hit(0, 1), 'b': hit(3, 2)}, {'a': hit(0, 3), 'b': hit(3.004, 4)}]}
+
+    def load_capture(data):
+        panel.locator('[data-phone=file]').set_input_files(
+            {'name': 'phone.json', 'mimeType': 'application/json', 'buffer': json.dumps(data).encode()})
+
+    load_capture(raw)
+    panel.locator('[data-phone=match]').wait_for()
+    assert '3.00 m' in panel.locator('[data-phone=length]').inner_text()
+    assert 'LiDAR' in panel.locator('[data-phone=basis]').inner_text()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    panel.screenshot(path=str(OUTPUT / f'{label}-phone.png'))
+    reference = page.locator('#measured-distance').input_value()
+    dismissed = []
+    def decline(dialog):
+        dismissed.append(dialog.message)
+        dialog.dismiss()
+    page.once('dialog', decline)
+    panel.locator('[data-phone=match]').click()
+    assert 'independent reference' in dismissed[-1] and reference
+    assert page.locator('#measured-distance').input_value() == reference
+    page.once('dialog', lambda dialog: dialog.accept())
+    panel.locator('[data-phone=match]').click()
+    assert page.locator('#measured-distance').count() == 0
+    # A failed replacement must discard the previous proposal, even mid-pick.
+    load_capture({**raw, 'metricVerified': True})
+    page.locator('[data-action=pick-scale]').wait_for()
+    assert panel.locator('[data-phone=result]').is_hidden()
+    assert page.locator('[data-action=cancel-phone]').count() == 0
+
+    load_capture(raw)
+    panel.locator('[data-phone=match]').click()
+    wait_in_view(page, '#visual-canvas', f'{label}-phone-picking')
+    for side, done in [('left', "document.querySelector('#status').textContent.includes('point B')"),
+                       ('right', "!!document.querySelector('#propose-phone')")]:
+        for x, y in page.evaluate(VISIBLE_POINT_TARGETS)[side]:
+            if mobile:
+                page.touchscreen.tap(x, y)
+            else:
+                page.mouse.click(x, y)
+            page.wait_for_timeout(250)
+            if page.evaluate(done):
+                break
+        assert page.evaluate(done), page.locator('#status').inner_text()
+    wait_in_view(page, '#propose-phone', f'{label}-phone-apply', focus=True)
+    assert page.locator('[data-action=propose-measured]').count() == 0
+    assert page.locator('#dimension-review-slot').count() == 0
+    page.once('dialog', decline)
+    page.locator('#propose-phone').click()
+    assert 'undo history' in dismissed[-1] and page.locator('#propose-phone').is_visible()
+    page.on('dialog', lambda dialog: dialog.accept())
+    page.locator('#propose-phone').click()
+    page.wait_for_function("document.querySelector('#status').textContent.includes('estimated phone scale')", timeout=5000)
+    assert not page.locator('#scale-reviewed').is_checked() and not page.locator('#map-reviewed').is_checked()
+    assert 'two phone readings' in page.locator('#panel').inner_text()
+    page.locator('#run').click()
+    assert 'Confirm independently measured scale' in page.locator('#status').inner_text()
+    page.locator('[data-tab=evidence]').click()
+    with page.expect_download() as download:
+        page.locator('[data-action=proof]').click()
+    proof = json.loads(Path(download.value.path()).read_text())
+    detail = [e for e in proof['events'] if e['type'] == 'map_proposed'][-1]['detail']
+    assert detail['scaleSource'] == 'estimated-phone-span' and detail['scaleVerified'] is False
+    assert 'measurement' not in detail and detail['phoneEstimate']['source'] == 'arkit-lidar'
+    assert abs(detail['phoneEstimate']['distanceM'] - 3.002) < 1e-8
+    assert raw['sessionId'] not in json.dumps(proof)
+    page.locator('[data-action=clear]').click()
+    page.locator('[data-tab=capture]').click()
+    assert panel.locator('[data-phone=first]').input_value() == ''
+    assert panel.locator('[data-phone=result]').is_hidden()
 
 
 if __name__ == '__main__':

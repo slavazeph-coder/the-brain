@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#06060a">
+  <meta name="description" content="Review where robots wait, compare warehouse layouts and screen charger locations from local fleet history in BrainSNN.">
+  <title>Fleet history | BrainSNN</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./fleet-history.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="BrainSNN home"><span class="brand-mark" aria-hidden="true">B</span>BrainSNN</a>
+    <nav aria-label="Operations"><a href="/world/">Workspace</a><a href="./operations-crew.html">Operations Crew</a><a href="./site-rehearsal.html">Site Rehearsal</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">World / Operations</p><h1>Fleet history</h1>
+        <p>Find where robots wait, compare travel and test potential charger locations.</p></div>
+      <div class="actions">
+        <button type="button" id="example">Load example</button>
+        <label class="button" id="choose">Open fleet JSON<input type="file" id="file" accept=".json,application/json" aria-label="Open fleet history JSON"></label>
+        <button type="button" id="download" class="primary" disabled>Save report ↓</button>
+      </div>
+    </section>
+    <div class="source"><b id="origin">Loading authored example…</b><span id="context"></span></div>
+    <div class="filters" id="filters">
+      <label>Floor<select id="floor"></select></label>
+      <label>Layout<select id="layout"></select></label>
+      <label>Compare with<select id="compare"></select></label>
+      <label>Day<select id="weekday"></select></label>
+      <label>From<select id="start"></select></label>
+      <label>Until<select id="end"></select></label>
+    </div>
+    <p role="status" id="status"></p>
+    <section id="report" hidden aria-label="Results">
+      <dl class="numbers">
+        <div><dt>Robots seen</dt><dd id="robots"></dd></div>
+        <div><dt>Travel</dt><dd id="distance"></dd></div>
+        <div><dt>Reported wait</dt><dd id="waiting"></dd></div>
+        <div><dt>Total robot time</dt><dd id="covered"></dd></div>
+      </dl>
+      <div class="workbench">
+        <section class="surface">
+          <div class="row">
+            <h2>Floor activity</h2>
+            <label>Show <select id="metric"><option value="dwellS">Time in cell</option><option value="waitingS">Reported wait</option><option value="samples">Samples</option></select></label>
+          </div>
+          <div class="map-wrap"><canvas id="map" width="1000" height="540" role="img" tabindex="0" aria-describedby="map-note cell"></canvas><span id="probe" aria-hidden="true" hidden></span></div>
+          <div class="legend"><span>0</span><i></i><span id="high"></span><span class="candidate">◇ Charger candidate</span></div>
+          <p id="map-note"></p><p id="cell" aria-live="polite"></p>
+        </section>
+        <aside class="surface" aria-label="Findings">
+          <article><h3>Where do waits add up?</h3><strong id="bottleneck"></strong><p id="bottleneck-detail"></p></article>
+          <article><h3>Did travel change?</h3><strong id="delta"></strong><p id="delta-detail"></p></article>
+          <article><h3>Which charger is closest on average?</h3><strong id="charger"></strong><p id="charger-detail"></p></article>
+        </aside>
+      </div>
+      <section class="surface zones">
+        <div class="row"><h2>Zone breakdown</h2><button type="button" id="all">Show all zones</button></div>
+        <p>Select a zone to filter the report. Shared time counts seconds with two or more robots in the same zone. It can include productive work.</p>
+        <div class="scroll" role="region" aria-label="Zone statistics" tabindex="0">
+          <table><thead><tr><th>Zone</th><th>Robots</th><th>Dwell</th><th>Wait</th><th>Shared time</th><th>Peak robots</th><th>Travel</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <p id="caveats"></p>
+      </section>
+    </section>
+    <details>
+      <summary>How to open your own history</summary>
+      <p>Use metres and timestamped robot positions in one coordinate frame per floor. Start with the example JSON and replace its layouts, zones and samples. Use "recorded" only for actual telemetry. A multi-floor file can wrap up to 12 histories from the same site in a single object with a floors array.</p>
+      <button type="button" id="template">Save example JSON ↓</button>
+      <p>Files up to 16 MiB stay in this tab. Times follow the selected floor’s local time zone. The end hour is exclusive. Gaps above the file’s limit do not count toward travel or time. Each segment belongs to its starting position. Overlapping zones can count the same segment.</p>
+      <p>Only a reported waiting state counts as a wait. The charger comparison uses straight-line distance from requests to each candidate. Check access, travel paths, capacity and power in a site study before placement. This tool sends no robot commands.</p>
+    </details>
+    <noscript>Enable JavaScript to inspect a fleet history in this tab.</noscript>
+  </main>
+  <script type="module" src="./fleet-history-ui.mjs"></script>
+</body>
+</html>

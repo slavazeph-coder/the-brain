@@ -1,0 +1,10 @@
+body { margin: 0; background: #f3f5f1; color: #163936; font: 16px/1.35 system-ui, sans-serif; }
+main { max-width: 64rem; margin: 3vh auto; padding: 1.25rem; }
+header, footer { color: #39635b; font-size: .85rem; font-weight: 600; }
+h1 { font-size: 2rem; margin: .4rem 0 0; }
+p { margin: 0 0 1.15rem; }
+label { display: block; font-size: .875rem; font-weight: 600; margin: .6rem 0; }
+input { box-sizing: border-box; width: 100%; background: white; border: 1px solid #adbbb6; padding: .5rem; border-radius: .375rem; margin-top: .2rem; color: inherit; font-size: .95rem; }
+input:focus-visible { outline: 2px solid #168475; }
+footer { margin-top: 1.25rem; }
+#receipt { font: .875rem/1.5 monospace; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 import { PHONE_ROOM_INPUT, samplePhoneRoom, solvePhoneRoom, comparePhoneRooms, phoneRoomProject, restorePhoneRoomInput } from './phone-room.mjs';
 import { spatialEngineHash as hash } from './spatial-engine.mjs';
 import { sha256 } from './projects-sha256.mjs';
+import { bindPhoneRoomSpan } from './phone-room-span.mjs';
 import { samplePhoneVideo } from './phone-room-video.mjs';
 import { snapPhonePoint } from './phone-room-tracks.mjs';
 import { exportPhoneRoomBlender } from './phone-room-blender.mjs';
@@ -85,6 +86,7 @@ function selectOptions(element,options,defaultIndex=0){
   if(options.some(([v])=>String(v)===prev))element.value=prev;
   else element.selectedIndex=Math.min(defaultIndex,options.length-1);
 }
+const setSpanRoom=bindPhoneRoomSpan($,selectOptions);
 function menu(){
   const labels=[...new Set([...doc.outline,...doc.frames.flatMap(f=>f.marks.map(m=>m.id))])].map(v=>[v,v]);
   for(const key of ['point','from','to'])selectOptions($(key),labels,key==='to'?1:0);
@@ -167,7 +169,7 @@ function seek(i){
   at=i;selected=pending=drag=null;timeline();
 }
 function invalidate(keepDraft=false){
-  cancel();report=input=studio=null;
+  cancel();report=input=studio=null;setSpanRoom(null);
   viewer?.update(null);$('empty').hidden=false;text('empty','Solve the room to inspect its geometry.');
   for(const id of ['summary','dimensions','result','warnings','accuracy','cameras','digest'])$(id).replaceChildren();
   for(const id of actions)$(id).disabled=true;
@@ -429,7 +431,7 @@ async function solve(next=null,expected=null,editor=undefined){
       }
       doc=restored;at=0;history.length=0;selected=pending=drag=pinned=null;controls();
     }
-    input=request;({report,studio}=result);
+    input=request;({report,studio}=result);setSpanRoom(report);
     $('input').value=JSON.stringify(request,null,2);
     results();
     notify((expected?'Verified by reconstructing the saved marks. ':'')+
