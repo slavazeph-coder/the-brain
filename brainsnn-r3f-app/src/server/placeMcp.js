@@ -1,3 +1,5 @@
+import { cardTools, cardUri, registerPlaceCard } from './placeCard.js';
+import { workflowTools, registerPlaceResources, nullableText } from './placeWorkflows.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
@@ -28,12 +30,9 @@ import { LINK_TOKEN, linkDigest } from './placeLinks.js';
 /**
  * The remote MCP endpoint people add to Claude or ChatGPT as a connector.
  *
- * One place per connection, read-only. Five tools answer questions about the
- * building it is connected to; on the public demo a sixth, get_claim_packet,
- * serves the made-up water-loss packet. None can act: there is no tool here
- * that dispatches, unlocks, buys, approves or messages anyone. Those arrive
- * later as separate write tools behind a person's approval, and are not
- * stubbed in early.
+ * One place per connection. Every public tool reads only the fictional
+ * sample. A private link can carry a version-bound packet, or permission
+ * to file internal requests. No MCP tool decides, pays or dispatches.
  *
  * Stateless Streamable HTTP: every POST gets a fresh server and transport, so
  * concurrent clients cannot see each other's request ids and nothing has to be
@@ -55,12 +54,12 @@ import { LINK_TOKEN, linkDigest } from './placeLinks.js';
  *                  manager verified are served with who verified them.
  */
 
-export const PLACE_MCP_VERSION = '0.3.0';
+export const PLACE_MCP_VERSION = '0.4.0';
 
 /** The apps with their own demo address. */
 export const CLIENT_PATHS = Object.freeze(['chatgpt', 'claude']);
 
-/** Every tool here only reads one record held in memory. */
+/** Defaults for all queries. A review request is a separate, explicitly marked write. */
 const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 
 export const SERVER_INSTRUCTIONS = [
@@ -93,7 +92,7 @@ export const PRIVATE_SERVER_INSTRUCTIONS = [
 /**
  * Web origins of the assistants whose servers call connectors. A request from
  * a page on one of these, or from a server that sends no Origin at all, is let
- * through. Both endpoints are read-only and set no cookies, and the responses
+ * through. These endpoints set no cookies, and their responses
  * carry no CORS headers, so another page's browser can neither change anything
  * nor read the answer; the check exists to keep a refusal visible, not to hide
  * public data. Add more with XIO_CONNECT_ALLOWED_ORIGINS (comma-separated).
@@ -207,7 +206,7 @@ function isServable(place) {
 }
 
 const Fact = z.object({
-  value: z.string().nullable(),
+  value: nullableText,
   status: z.enum(FACT_STATUSES),
   by: z.string().optional(),
   at: z.string().optional(),
@@ -223,7 +222,7 @@ const PlaceOutput = z.object({
     kind: z.string(),
     address: z.string(),
     demo: z.boolean(),
-    disclaimer: z.string().nullable(),
+    disclaimer: nullableText,
     floors: z.number().int(),
     units: z.array(z.string()),
   }),
@@ -243,9 +242,9 @@ const PlaceOutput = z.object({
 
 const ShutoffOutput = z.object({
   utility: z.enum(UTILITIES),
-  unit: z.string().nullable(),
-  safety: z.string().nullable(),
-  recommended: z.string().nullable(),
+  unit: nullableText,
+  safety: nullableText,
+  recommended: nullableText,
   shutoffs: z.array(z.object({
     id: z.string(),
     label: z.string(),
@@ -260,31 +259,31 @@ const ShutoffOutput = z.object({
 
 const AssetOutput = z.object({
   query: z.string(),
-  unit: z.string().nullable(),
+  unit: nullableText,
   matches: z.array(z.object({
     id: z.string(),
     type: z.string(),
     name: z.string(),
-    unit: z.string().nullable(),
+    unit: nullableText,
     location: Fact,
     facts: z.record(z.string(), Fact),
     lastService: z.object({ at: z.string(), what: z.string(), status: z.string() }).nullable(),
   })),
-  note: z.string().nullable(),
+  note: nullableText,
 });
 
 const HistoryOutput = z.object({
-  assetId: z.string().nullable(),
-  unit: z.string().nullable(),
+  assetId: nullableText,
+  unit: nullableText,
   total: z.number().int(),
   events: z.array(z.object({
     id: z.string(),
     at: z.string(),
     what: z.string(),
     by: z.string(),
-    assetId: z.string().nullable(),
-    unit: z.string().nullable(),
-    cost: z.string().nullable(),
+    assetId: nullableText,
+    unit: nullableText,
+    cost: nullableText,
     status: z.enum(['observed', 'estimated']),
     evidence: z.string().optional(),
     basis: z.string().optional(),
@@ -302,10 +301,10 @@ const PacketOutput = z.object({
     placeId: z.string(),
     units: z.array(z.string()),
     demo: z.boolean(),
-    disclaimer: z.string().nullable(),
-    timezone: z.string().nullable(),
+    disclaimer: nullableText,
+    timezone: nullableText,
   }),
-  loss: z.object({ reported: Fact, source: Fact, category: Fact, class: Fact, stopped: Fact, shutoffId: z.string().nullable() }),
+  loss: z.object({ reported: Fact, source: Fact, category: Fact, class: Fact, stopped: Fact, shutoffId: nullableText }),
   rooms: z.array(z.object({
     id: z.string(),
     unit: z.string(),
@@ -319,7 +318,7 @@ const PacketOutput = z.object({
     value: z.number(), dryStandard: z.number(), at: z.string(), by: z.string(), ...Logged,
   })),
   equipment: z.array(z.object({
-    id: z.string(), type: z.string(), count: z.number().int(), roomId: z.string(), placed: z.string(), removed: z.string().nullable(), ...Logged,
+    id: z.string(), type: z.string(), count: z.number().int(), roomId: z.string(), placed: z.string(), removed: nullableText, ...Logged,
   })),
   timeline: z.array(z.object({ id: z.string(), at: z.string(), what: z.string(), by: z.string(), ...Logged })),
   approvals: z.array(z.object({
@@ -348,7 +347,7 @@ const SearchOutput = z.object({
     kind: z.enum(['unit', 'shutoff', 'asset', 'event']),
     id: z.string(),
     title: z.string(),
-    status: z.string().nullable(),
+    status: nullableText,
     snippet: z.string(),
   })),
 });
@@ -358,13 +357,16 @@ const SearchOutput = z.object({
  * server registers. `mode` is 'demo' for the public fictional building and
  * 'private' for a real building behind its own link.
  * @param {any} place
- * @param {{ mode?: 'demo' | 'private', packets?: readonly any[] }} [options]
+ * @param {{ mode?: 'demo' | 'private', packets?: readonly any[], revision?: number | null, review?: any }} [options]
  */
-export function placeTools(place, { mode = 'demo', packets = [] } = {}) {
-  if (mode === 'private') return privateTools(place);
-  if (mode !== 'demo') throw new Error(`Unknown XIO Connect mode: ${mode}`);
-  const source = requireDemo(place);
-  requireDemoPackets(place, packets);
+export function placeTools(place, { mode = 'demo', packets = [], revision = null, review = null } = {}) {
+  if (mode === 'private') {
+    if (packets.some((packet) => packet?.demo !== false || validatePacket(packet, place).length)) throw new Error('Invalid private packet.');
+  } else {
+    if (mode !== 'demo') throw new Error(`Unknown XIO Connect mode: ${mode}`);
+    requireDemoPackets(place, packets);
+  }
+  const source = mode === 'demo' ? requireDemo(place) : requirePrivate(place);
   const packetTools = packets.length === 0 ? [] : [{
     name: 'get_claim_packet',
     title: 'Water-loss packet',
@@ -375,6 +377,8 @@ export function placeTools(place, { mode = 'demo', packets = [] } = {}) {
     outputSchema: PacketOutput,
     run: (args) => pickPacket(packets, args.packet_id),
   }];
+  const workflows = workflowTools(place, { packets, revision, review: mode === 'private' ? review : null });
+  if (mode === 'private') return privateTools(place, [...packetTools, ...workflows]);
   return [
     {
       name: 'get_place',
@@ -429,6 +433,7 @@ export function placeTools(place, { mode = 'demo', packets = [] } = {}) {
       run: (args) => searchPlace(place, args.query),
     },
     ...packetTools,
+    ...workflows,
   ].map((tool) => ({
     ...tool,
     description: 'Fictional Maple Court demo. ' + tool.description,
@@ -438,11 +443,11 @@ export function placeTools(place, { mode = 'demo', packets = [] } = {}) {
 }
 
 /**
- * The same five tools for a real building. Descriptions speak of "the
+ * Shared reads plus explicit permissions for a real building. Descriptions speak of "the
  * building", never its name, and find_shutoff returns verified steps.
  * @param {any} place
  */
-function privateTools(place) {
+function privateTools(place, extra) {
   const source = requirePrivate(place);
   return [
     {
@@ -497,10 +502,11 @@ function privateTools(place) {
       outputSchema: SearchOutput,
       run: (args) => searchPlace(place, args.query),
     },
+    ...extra,
   ].map((tool) => ({
     ...tool,
     outputSchema: tool.outputSchema.extend({ source: PrivateSource }),
-    run: (args) => ({ source: { ...source }, ...tool.run(args) }),
+    run: async (args) => ({ source: { ...source }, ...await tool.run(args) }),
   }));
 }
 
@@ -519,10 +525,13 @@ function defaultLog(entry) {
  * and how long it took, and never the arguments: what someone asked about
  * their building is theirs, not the log's.
  * @param {any} place
- * @param {{ siteUrl?: string, mode?: 'demo' | 'private', packets?: readonly any[], onCall?: (call: { tool: string, ok: boolean, ms: number }) => void }} [options]
+ * @param {{ siteUrl?: string, mode?: 'demo' | 'private', packets?: readonly any[], revision?: number | null, review?: any, onCall?: (call: { tool: string, ok: boolean, ms: number }) => void }} [options]
  */
-export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = [], onCall = () => {} } = {}) {
+export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = [], revision = null, review = null, onCall = () => {} } = {}) {
   const origin = siteUrl ? siteUrl.replace(/\/$/, '') : null;
+  const instructions = mode === 'demo' ? SERVER_INSTRUCTIONS : review
+    ? PRIVATE_SERVER_INSTRUCTIONS.replace('This connector is read-only.', 'Only when explicitly asked, request_approval can store an internal proposal for a person to consider. A decision never authorizes any action here.')
+    : PRIVATE_SERVER_INSTRUCTIONS;
   const server = new McpServer(
     {
       name: 'xio-connect',
@@ -530,21 +539,25 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
       version: PLACE_MCP_VERSION,
       ...(origin ? { websiteUrl: origin, icons: [{ src: `${origin}/favicon.svg`, mimeType: 'image/svg+xml' }] } : {}),
     },
-    { instructions: mode === 'private' ? PRIVATE_SERVER_INSTRUCTIONS : SERVER_INSTRUCTIONS },
+    { instructions },
   );
-  for (const tool of placeTools(place, { mode, packets })) {
+  const tools = placeTools(place, { mode, packets, revision, review });
+  registerPlaceCard(server);
+  registerPlaceResources(server, tools, { demo: mode === 'demo', onCall });
+  for (const tool of tools) {
     const config = {
       title: tool.title,
+      ...(cardTools.has(tool.name) ? { _meta: { ui: { resourceUri: cardUri } } } : {}),
       description: tool.description,
       outputSchema: tool.outputSchema,
-      annotations: { title: tool.title, ...READ_ONLY },
+      annotations: { title: tool.title, ...READ_ONLY, readOnlyHint: tool.name !== 'request_approval' },
       ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
     };
     server.registerTool(tool.name, config, async (...params) => {
       const args = tool.inputSchema ? params[0] : {};
       const started = Date.now();
       try {
-        const structured = tool.run(args);
+        const structured = await tool.run(args);
         onCall({ tool: tool.name, ok: true, ms: Date.now() - started });
         // The JSON text is for clients that read only `content`; the spec asks
         // for both when a tool declares an output schema.
@@ -558,6 +571,9 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
           const message = [safety, place.disclaimer, error.message].filter(Boolean).join(' ');
           return { isError: true, content: [{ type: 'text', text: message }] };
         }
+        if (tool.name === 'request_approval' || tool.name === 'get_approval_status') {
+          return { isError: true, content: [{ type: 'text', text: 'Review unavailable. Check the link, current record version and review details. No work or payment was executed.' }] };
+        }
         throw new Error('The building record could not be read. Try again in a moment.');
       }
     });
@@ -568,9 +584,9 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
 /**
  * Serve one JSON-RPC POST with a fresh server for `place`.
  * @param {any} req @param {any} res
- * @param {{ place: any, packets?: readonly any[], mode: 'demo' | 'private', siteUrl?: string, log: (entry: Record<string, unknown>) => void, tags: Record<string, unknown>, onCall?: (call: { tool: string, ok: boolean, ms: number }) => void }} options
+ * @param {{ place: any, packets?: readonly any[], revision?: number | null, review?: any, mode: 'demo' | 'private', siteUrl?: string, log: (entry: Record<string, unknown>) => void, tags: Record<string, unknown>, onCall?: (call: { tool: string, ok: boolean, ms: number }) => void }} options
  */
-async function serve(req, res, { place, packets = [], mode, siteUrl, log, tags, onCall = () => {} }) {
+async function serve(req, res, { place, packets = [], revision = null, review = null, mode, siteUrl, log, tags, onCall = () => {} }) {
   const client = printable(req.get?.('user-agent'));
   if (req.body?.method === 'initialize') {
     log({ evt: 'mcp_initialize', ...tags, client: printable(req.body?.params?.clientInfo?.name), agent: client });
@@ -586,6 +602,8 @@ async function serve(req, res, { place, packets = [], mode, siteUrl, log, tags, 
       siteUrl,
       mode,
       packets,
+      revision,
+      review,
       onCall: (call) => {
         log({ evt: 'mcp_tool', ...tags, ...call, agent: client });
         onCall(call);
@@ -646,7 +664,7 @@ export { LINK_TOKEN, linkDigest };
  * cached too, so guessing costs the database nothing. The secret itself is
  * never logged: log lines carry the place id and the link id.
  *
- * @param {{ store: { resolveLink: (token: string) => Promise<any>, recordUse?: (use: any) => Promise<void> }, siteUrl?: string, allowedOrigins?: string, log?: (entry: Record<string, unknown>) => void, cacheMs?: number, now?: () => number }} options
+ * @param {{ store: { resolveLink: (token: string) => Promise<any>, recordUse?: (use: any) => Promise<void>, requestReview?: (data: any) => Promise<any>, getReview?: (data: any) => Promise<any> }, siteUrl?: string, allowedOrigins?: string, log?: (entry: Record<string, unknown>) => void, cacheMs?: number, now?: () => number }} options
  */
 export function createPrivatePlaceMcpEndpoint({ store, siteUrl, allowedOrigins: extra = '', log = defaultLog, cacheMs = 30_000, now = Date.now }) {
   if (!store || typeof store.resolveLink !== 'function') throw new Error('A private XIO Connect endpoint needs a connector store.');
@@ -664,6 +682,9 @@ export function createPrivatePlaceMcpEndpoint({ store, siteUrl, allowedOrigins: 
     // A record stored before a stricter rule existed can stop validating; it
     // is refused with its own message rather than failing inside a request.
     const entry = found ? { ...found, servable: isServable(found.place?.record) } : null;
+    // Never reuse a cached record on links that can read a packet or write
+    // a request. Each call must see revocations and revisions immediately.
+    if (entry?.link?.review || entry?.link?.packet) return entry;
     if (cache.size >= 1000) cache.delete(cache.keys().next().value);
     cache.set(key, { at: now(), entry });
     return entry;
@@ -686,8 +707,17 @@ export function createPrivatePlaceMcpEndpoint({ store, siteUrl, allowedOrigins: 
       return res.status(503).json({ jsonrpc: '2.0', error: { code: -32003, message: 'This building\'s record needs its manager to fix it before it can answer questions.' }, id: null });
     }
     const tags = { place: entry.place.id, link: entry.link.id };
+    const scope = { placeId: entry.place.id, linkId: entry.link.id };
+    const review = entry.link.review === true && store.requestReview && store.getReview ? {
+      request: (proposal) => store.requestReview({ ...proposal, ...scope }),
+      get: (id) => store.getReview({ id, ...scope }),
+    } : null;
+    res.setHeader('Cache-Control', 'private, no-store');
     await serve(req, res, {
       place: entry.place.record,
+      revision: entry.place.version ?? null,
+      packets: entry.link.packet ? [entry.link.packet] : [],
+      review,
       mode: 'private',
       siteUrl,
       log,

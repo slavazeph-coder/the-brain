@@ -2,11 +2,11 @@
 
 A remote MCP server that lets Claude or ChatGPT answer questions about one building from its walk record: where to shut off the water, what the water heater is and when it was last serviced, and which of those answers are confirmed.
 
-- Address: `https://www.brainsnn.com/mcp`. The same demo also answers at `/mcp/claude` and `/mcp/chatgpt`, the addresses each app's directory listing and the restoration page use; the path only labels the logs (`via`), so use per app can be counted.
+- Address: `https://www.brainsnn.com/mcp`. The same demo also answers at `/mcp/claude` and `/mcp/chatgpt`, client-specific aliases for testing; the path only labels the logs (`via`), so use per app can be counted.
 - Transport: Streamable HTTP, stateless, JSON responses. `GET` and `DELETE` answer 405.
 - Sign-in: none. It serves one public demo building, Maple Court, and one water loss there, both made up. Real buildings are served only at private links, `/mcp/p/xcl_…`: see `docs/xio-connect-private.md`.
-- Version: 0.3.0.
-- Access: read-only. No tool dispatches, unlocks, buys, approves or messages anyone.
+- Version: 0.4.0.
+- Public access is read-only. Private links can opt into internal proposal storage. No tool dispatches, unlocks, buys, approves or messages anyone.
 
 Every successful tool response carries the same `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records, and refuses to start with a packet that is not made up, not valid or not about the demo building.
 
@@ -24,7 +24,7 @@ Every location, date and detail in a place record carries one of three labels. T
 
 ## Tools
 
-All six carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
+The nine public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
 
 | Tool | Answers | Arguments |
 |---|---|---|
@@ -33,9 +33,16 @@ All six carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempo
 | `find_asset` | Equipment with location, make, model, serial, install date, warranty, last service | `query`, optional `unit` |
 | `get_history` | Service and inspection history, newest first | optional `asset_id`, `unit`, `limit` |
 | `search_place` | Units, shutoffs, equipment and history in one search | `query` |
-| `get_claim_packet` | The made-up water-loss packet: the loss, rooms with how each size and wet area was measured, moisture readings against the dry standard, equipment, timeline, approvals, the evidence behind each line an estimator will write, and `open`: everything still missing, each with its next step | optional `packet_id` |
+| `get_claim_packet` | The authorized water-loss packet with the loss, rooms with how each size and wet area was measured, moisture readings against the dry standard, equipment, timeline, approvals, the evidence behind each line an estimator will write, and `open`: everything still missing, each with its next step | optional `packet_id` |
+| `get_place_context` | Equipment IDs, evidence gaps, references, current version and permissions | optional `offset` |
+| `prepare_visit` | Draft service brief with up to three service entries and a checklist | `asset_id` |
+| `compare_visits` | Last two entries for one asset, or unknown when they cannot be compared | `asset_id` |
 
-`get_claim_packet` is on the public demo only. A packet records evidence; it is not an estimate, sets no prices and does not decide coverage, and the server instructions say so. Its format is `xio.packet.v0`, a draft: `brainsnn-r3f-app/public/schemas/xio.packet.v0.json`, checked against the validator by `tests/world/xio-packet-schema.test.mjs`. The restoration page, `https://www.brainsnn.com/connect/restoration/`, shows its real answer, five prompts and the downloads.
+All connections offer five prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
+
+Private links have eight reads by default. The owner can include a current-version packet and independently enable `request_approval` and `get_approval_status`. Only the request tool writes. See [private connections](xio-connect-private.md) for limits and revocation.
+
+`get_claim_packet` is available for the fictional demo and for links carrying an owner-attached packet. A packet records evidence; it is not an estimate, sets no prices and does not decide coverage, and the server instructions say so. Its format is `xio.packet.v0`, a draft: `brainsnn-r3f-app/public/schemas/xio.packet.v0.json`, checked against the validator by `tests/world/xio-packet-schema.test.mjs`. The restoration page, `https://www.brainsnn.com/connect/restoration/`, shows its real answer, five prompts and the downloads.
 
 The demo is uneven on purpose. The basement and unit 3B were walked; 4B was not entered. So "water is coming through the ceiling in 4B, where's the shutoff?" gets the B-stack riser valve (observed, photographed) and an honest "4B's own valves are not recorded yet".
 
@@ -102,8 +109,7 @@ Neither directory is needed to use the connector by URL. The submission pack, wi
 
 - Sign-in. Private buildings use secret links for now (`docs/xio-connect-private.md`). Per-person OAuth 2.1, scoped to one building, comes after the pilot gate, from a hosted identity provider that supports dynamic client registration and refresh tokens.
 - Property-management software. XIO Connect does not read AppFolio, Yardi, Buildium, Rent Manager or any other system. The pages at `/connect/<system>/<assistant>/` count who asks for that.
-- Actions. Requests, approvals and dispatch would arrive as separate write tools behind a person's approval, not here.
-- Real packets. `get_claim_packet` serves only the made-up packet. Serving a contractor's own packets through a private link, beside the building's record, is not built.
+- External actions. An owner decision records an outcome only. No tool can send a message, release funds, submit a claim, operate equipment or dispatch a contractor.
 
 ## Code
 

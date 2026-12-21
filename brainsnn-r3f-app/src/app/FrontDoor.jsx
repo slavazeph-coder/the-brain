@@ -128,6 +128,18 @@ export function FrontDoor() {
       <PublicNav active="home" />
       <main id="front-door-main" className="fd-main">
         <RouteLine />
+        <a className="fd-connect" href="/connect/" onClick={() => track('front_door_opened', { door: 'connect' })}>
+          <svg viewBox="0 0 104 108" aria-hidden="true" focusable="false">
+            <path d="M4 101h96M16 101V23l41-16 31 12v82M57 7v94M16 23l41 9 31-13M16 43l41 7 31-10M16 63l41 5 31-7M16 83l41 3 31-4M30 26v75M43 29v72M73 25v76" />
+            <path className="fd-connect-unit" d="M57 32l16-7v20l-16 5zm-27-6 13 3v19l-13-3zm0 39 13 1.5v18.5l-13-1z" />
+          </svg>
+          <span className="fd-connect-copy">
+            <span className="fd-eyebrow">XIO Connect by BrainSNN · Pilot</span>
+            <strong>Ask ChatGPT or Claude about your building.</strong>
+            <span>When was the boiler last serviced? Check the records at Maple Court, a fictional property.</span>
+          </span>
+          <span className="fd-pill fd-pill-primary">Try the demo <ArrowRight size={17} aria-hidden="true" /></span>
+        </a>
         <section className="fd-hero" aria-labelledby="fd-title">
           <div className="fd-hero-copy">
             <p className="fd-eyebrow">Free robot game</p>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Owner console · XIO Connect</title>
-<meta name="description" content="Save building records, make and revoke private XIO Connect links, and read the pilot gate.">
+<meta name="description" content="Manage building records and private XIO Connect links, review proposals and track pilot use.">
 <meta name="theme-color" content="#06060a">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -26,7 +26,7 @@
 <main id="main" class="page">
   <div class="hero">
     <p class="eyebrow">Owner console</p>
-    <h1>Buildings, links and the pilot gate</h1>
+    <h1>Buildings and owner reviews</h1>
   </div>
 
   <form id="sign-in" class="card" hidden>
@@ -64,24 +64,45 @@
 
     <section id="links" class="card" aria-labelledby="links-title" hidden>
       <h2 id="links-title" style="margin-top:0">Links</h2>
-      <form id="mint" class="fields">
+      <p class="muted small">Anyone with the address can read this building without signing in. Addresses can appear in browser history and server logs. Use an approved account, give each recipient a separate link and revoke it when access ends.</p>
+      <form id="mint" autocomplete="off">
+        <div class="fields">
         <div class="field"><label for="label">Who it is for</label><input id="label" type="text" maxlength="80" placeholder="Front desk, Night maintenance, Unit 4B" required></div>
         <div class="field"><label for="days">Lasts</label>
           <select id="days"><option value="">Until revoked</option><option value="7">7 days</option><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option></select></div>
-        <div class="field" style="align-self:end"><button class="btn primary" type="submit">Make a link</button></div>
+        </div>
+        <fieldset style="min-inline-size:0">
+          <legend>Optional access for this new link</legend>
+          <label><input type="checkbox" id="allow-review"> Allow this link to request an owner review</label>
+          <p class="muted small">Anyone with this link can submit a proposal and check its status. XIO saves each request with its evidence, amount and building version. Only the site owner can record a decision.</p>
+          <label for="packet">Share a water-loss packet (.json)</label>
+          <input id="packet" type="file" accept=".json,application/json" style="max-width:100%" aria-describedby="packet-help">
+          <p id="packet-help" class="muted small">Attach only a real <code>xio.packet.v0</code> file you have permission to share. Check for personal details first. Anyone with the link can read the entire attached packet through their assistant. Packet access ends when the building version changes.</p>
+        </fieldset>
+        <button id="mint-submit" class="btn primary" type="submit">Make a link</button>
       </form>
       <div id="new-link" class="answer" hidden>
         <div class="who">Shown once. Copy it now.</div>
-        <div class="copybox"><input id="new-url" type="text" readonly><button id="copy-url" class="btn small" type="button">Copy</button></div>
+        <div class="copybox"><input id="new-url" aria-label="Private connector address" type="text" readonly><button id="copy-url" class="btn small" type="button">Copy</button></div>
         <div class="row"><a id="card-link" class="btn small" href="/connect/door-card/">Make a door card</a><a id="add-link" class="btn small" href="/connect/add/" target="_blank" rel="noopener">Open the add page</a></div>
       </div>
       <p id="links-status" class="status" role="status" aria-live="polite"></p>
       <div class="table-wrap"><table id="links-table"></table></div>
     </section>
 
+    <section id="reviews" class="card" aria-labelledby="reviews-title" hidden style="overflow-wrap:anywhere">
+      <div class="row" style="justify-content: space-between">
+        <h2 id="reviews-title" style="margin:0">Owner reviews</h2>
+        <button id="reload-reviews" type="button" class="btn small">Refresh requests</button>
+      </div>
+      <p class="notice">Internal decisions only. Confirm the evidence independently. A decision never pays, sends a message, authorizes work, approves an insurance claim or operates equipment.</p>
+      <p id="reviews-status" class="status" role="status" aria-live="polite"></p>
+      <div id="review-list"></div>
+    </section>
+
     <section class="card" aria-labelledby="usage-title">
       <h2 id="usage-title" style="margin-top:0">Questions answered, last 28 days</h2>
-      <p class="muted small">Counts per day and tool. What people asked is never stored.</p>
+      <p class="muted small">Daily counts exclude question text. Review requests and decisions are stored separately.</p>
       <div class="table-wrap"><table id="usage-table"></table></div>
     </section>
 
@@ -92,7 +113,7 @@
       <div class="table-wrap"><table id="demand-table"></table></div>
     </section>
   </div>
-  <footer class="footer">Same operations from a shell: <code>npm run xio:connect:admin -- --help</code></footer>
+  <footer class="footer">For basic building and link management from a shell, use <code>npm run xio:connect:admin -- --help</code>.</footer>
 </main>
 </body>
 </html>

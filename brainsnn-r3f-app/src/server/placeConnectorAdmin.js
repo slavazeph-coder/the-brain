@@ -5,8 +5,7 @@ import { demandByPage } from '../place/connectPages.js';
 
 /**
  * Owner-only JSON API for private XIO Connect buildings, under
- * /api/xio-connect. It is the same set of operations as
- * scripts/xio-connect-admin.mjs, for the site owner signed in with the World
+ * /api/xio-connect. Requires the site owner signed in with the World
  * passcode session (a Bearer header, so there is no cookie to forge).
  *
  *   GET  /places                      buildings, active link counts, last use
@@ -15,7 +14,9 @@ import { demandByPage } from '../place/connectPages.js';
  *   GET  /places/:id/versions         every saved version, newest first
  *   POST /places/:id/disable|enable   stop or restore every link to a building
  *   GET  /places/:id/links            links, without secrets
- *   POST /places/:id/links            {label, days?} -> the link, its secret and address, once
+ *   POST /places/:id/links            {label, days?, review?, packet?} -> the secret just once
+ *   GET  /places/:id/reviews          internal proposals and prior decisions
+ *   POST /places/:id/reviews/:reviewId/decision  record an owner decision without execution
  *   POST /links/:id/revoke            revoke one link
  *   GET  /usage?days=28[&place=id]    daily calls per building and tool
  *   GET  /gate?weeks=2&need=3         the pilot gate
@@ -66,9 +67,24 @@ export function createPlaceConnectorAdmin({ store, authorize, siteUrl, onRevoke 
   router.get('/places/:id/links', run(async (req) => ({ links: await store.listLinks(req.params.id) })));
   router.post('/places/:id/links', run(async (req) => {
     const days = req.body?.days === undefined || req.body?.days === null ? null : req.body.days;
-    const { link, token } = await store.mintLink(req.params.id, { label: req.body?.label, by, days });
-    return { link, token, url: connectorUrl(siteUrl, token), note: 'This address is shown once. Anyone who has it can ask about this building; revoke it to stop it.' };
+    const { label, review = false, packet } = req.body ?? {};
+    if (typeof review !== 'boolean') throw new ConnectorError(422, 'invalid-input', 'Set review to true or false.');
+    if (packet !== undefined && (packet?.demo !== false || packet?.placeId !== req.params.id || packet?.schema !== 'xio.packet.v0')) {
+      throw new ConnectorError(422, 'invalid-input', 'Attach a non-demo water-loss packet for this building.');
+    }
+    const { link, token } = await store.mintLink(req.params.id, { label, by, days, review, packet });
+    return { link, token, url: connectorUrl(siteUrl, token), note: 'This address is shown once. Anyone with the link can use its permissions. Revoke it to stop access.' };
   }, 201));
+  router.get('/places/:id/reviews', run(async (req) => ({ reviews: await store.listReviews(req.params.id) })));
+  router.post('/places/:id/reviews/:reviewId/decision', run(async (req) => {
+    const { version, decision, reason } = req.body ?? {};
+    if (!Number.isSafeInteger(version) || version < 1 || !['approved', 'rejected'].includes(decision)
+      || typeof reason !== 'string' || !reason.trim() || reason.length > 600) {
+      throw new ConnectorError(422, 'invalid-input', 'Choose approve or reject for the displayed version and enter a reason of up to 600 characters.');
+    }
+    // The URL supplies both IDs, and only this authenticated route supplies the reviewer.
+    return store.decideReview({ placeId: req.params.id, id: req.params.reviewId, version, decision, reason: reason.trim(), by });
+  }));
   router.post('/links/:id/revoke', run(async (req) => { const result = await store.revokeLink(req.params.id, { by }); onRevoke(); return result; }));
   router.get('/usage', run((req) => store.usage({ days: whole(req.query.days, 28), ...(req.query.place ? { placeId: String(req.query.place) } : {}) })));
   router.get('/gate', run((req) => store.gate({ weeks: whole(req.query.weeks, 2), need: whole(req.query.need, 3) })));

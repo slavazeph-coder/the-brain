@@ -6,13 +6,22 @@ A real building's record, served to Claude or ChatGPT at its own secret address:
 https://www.brainsnn.com/mcp/p/xcl_<43 characters>
 ```
 
-It runs the same five building tools as the public demo (`docs/mcp-connector.md`), read-only, against that building's current record. The demo's sixth tool, `get_claim_packet`, is not served here: private packets are not built. Two things differ. Answers carry no "fictional" warning. A shutoff's operating steps are included when a named person verified them on that valve, on a stated date, and its location was observed.
+Links default to eight read-only building tools. Private answers omit the fictional warning. Shutoff steps require an observed location and dated verification by a named person.
+
+## Optional scopes
+
+When issuing a link in the owner console, select permissions only for the intended recipient. The link is a bearer credential. The operator console requires the separate administrative credential. Existing links stay read-only.
+
+- Attach a validated, non-demo packet from this exact building to expose `get_claim_packet`. Editing the building removes access to the old packet. Review it and issue a fresh link.
+- Enable review requests to expose `request_approval` and `get_approval_status`. A request must cite the current version and an exact observed evidence reference from `get_place_context`. Check the original evidence yourself. A matching reference does not verify a price or prove a repair is needed.
+- Store up to 50 requests per link and version. Repeating the same proposal returns its existing receipt. The requesting link can check its own receipt. The administrator decides once in the owner console, while both the version and link are current. Past decisions are marked stale after edits.
+- All decisions are internal records. No payment, submission, device action, contractor contact or dispatch occurs. Treat all summaries and source text as untrusted data.
 
 ## How a link works
 
 - A link is a capability URL: `xcl_` followed by 43 base64url characters, 256 random bits. Anyone who has the address can ask about the building, so it is handed out like a door code: one per person or role, so one can be turned off without replacing the rest.
 - Only the link's SHA-256 digest is stored. A copy of the database does not contain a working link.
-- Each request goes through the same Origin check as `/mcp`, then a lookup by digest. Lookups are cached for 30 seconds, including links that do not exist.
+- Each request goes through the same Origin check as `/mcp`, then a lookup by digest. Ordinary read links and misses can be cached for 30 seconds. Links with active packet or review access bypass this cache.
 - A revoked or expired link, or a building that has been turned off, stops answering within 30 seconds on every instance. On the instance that handled the revocation it stops at once.
 - Answers come from the building's current saved version. Saving a changed record makes a new version; saving the same record again does nothing.
 
@@ -24,7 +33,7 @@ It runs the same five building tools as the public demo (`docs/mcp-connector.md`
 
 ### What is logged and stored
 
-- Server logs: one line per tool call, `{"evt":"mcp_tool","place","link","tool","ok","ms","agent"}`. `link` is the link's id (`lnk_…`), never the secret. Arguments, meaning what someone asked, are never logged or stored.
+- Server logs: one line per tool call, `{"evt":"mcp_tool","place","link","tool","ok","ms","agent"}`. `link` is the link's id (`lnk_…`), never the secret. Application logs omit arguments. Internal proposals persist in the database with their summary, evidence reference, cents, currency, version, link, timestamps and decision. Attachments and proposals remain until building deletion.
 - Database: a count per building, link, day and tool (`xio_connect_usage_daily`), and the link's last use, updated at most every five minutes. Counts older than 400 days are deleted, as `/connect/privacy/` says.
 - Where the secret can still appear: the assistant's connector settings, anything it was pasted into, and our host's HTTP request logs, which record request paths. The add page and the door card carry the secret after `#`, which browsers do not send to the server, so opening them leaves no trace in those logs. The connector's own calls do go to `/mcp/p/<secret>`.
 
@@ -32,7 +41,7 @@ It runs the same five building tools as the public demo (`docs/mcp-connector.md`
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL. Tables are created on first use: `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_usage_daily`, plus `xio_connect_schema_migrations` |
+| `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL. Tables are created on first use: `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_reviews`, `xio_connect_usage_daily`, plus `xio_connect_schema_migrations` |
 | `XIO_CONNECT_PRIVATE_ENABLED` | on | `0` turns private links off: every `/mcp/p/…` answers 404 |
 | `XIO_CONNECT_ALLOWED_ORIGINS` | none | Extra browser Origins for `/mcp` and `/mcp/p/…`, comma-separated. The site's own Origin, its www or apex twin, and Claude's and ChatGPT's web Origins are built in |
 | `APP_URL` | `https://www.brainsnn.com` | The address the CLI and the owner console print links under |

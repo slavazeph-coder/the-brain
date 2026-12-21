@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { createHash, randomBytes } from 'node:crypto';
 import { validatePlace } from '../place/placeRecord.js';
+import { validatePacket } from '../place/packetRecord.js';
 import { LINK_TOKEN, linkDigest, newLinkToken } from './placeLinks.js';
 import { CONNECTOR_RETENTION } from '../place/connectRetention.js';
 
@@ -22,6 +23,9 @@ import { CONNECTOR_RETENTION } from '../place/connectRetention.js';
 
 export const CONNECTOR_LIMITS = Object.freeze({
   recordBytes: 262144,
+  packetBytes: 262144,
+  reviewText: 600,
+  reviewsPerLinkVersion: 50,
   places: 500,
   activeLinksPerPlace: 50,
   label: 80,
@@ -33,11 +37,16 @@ export const CONNECTOR_LIMITS = Object.freeze({
 });
 
 /** The tools a call can be counted against; anything else is not stored. */
-export const COUNTED_TOOLS = Object.freeze(['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place']);
+export const COUNTED_TOOLS = Object.freeze([
+  'get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place',
+  'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits',
+  'request_approval', 'get_approval_status',
+]);
 
 /** Lowercase letters, digits and dashes: it appears in log lines and admin URLs. */
 export const PLACE_ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const LINK_ID = /^lnk_[a-f0-9]{24}$/;
+const REVIEW_ID = /^rev_[a-f0-9]{24}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const DAY = 86400000;
 
@@ -69,6 +78,30 @@ function name(value, what, max) {
   if (typeof value !== 'string' || !value.trim() || value.length > max || CONTROL.test(value)) bad(`Give ${what} of at most ${max} characters.`);
   return value.trim();
 }
+
+// A link's optional packet is immutable. A new attachment needs a new link.
+// Validate the serialized value both at issuance and before each disclosure.
+function checkPacketAttachment(input, place) {
+  if (input?.demo !== false) bad('Attach a non-demo water-loss packet.');
+  const encoded = JSON.stringify(input);
+  if (Buffer.byteLength(encoded, 'utf8') > CONNECTOR_LIMITS.packetBytes) bad('Packet is larger than 256 KiB.');
+  const packet = JSON.parse(encoded);
+  const problems = validatePacket(packet, place);
+  if (packet.demo !== false || problems.length) bad('The packet does not match this building or has invalid fields.', problems.slice(0, 50));
+  return encoded;
+}
+
+function requireReviewId(id) {
+  if (typeof id !== 'string' || !REVIEW_ID.test(id)) bad('Give the review id returned by the request.');
+}
+
+function requireVersion(version) {
+  if (!Number.isSafeInteger(version) || version < 1 || version > 2147483647) bad('Give a positive building version.');
+}
+
+const receipt = (row) => ({ id: row.id, status: row.status, version: Number(row.version) });
+const staleReview = (row, at) => Number(row.version) !== Number(row.current_version) ||
+  Boolean(row.disabled_at || row.revoked_at || !row.can_review || (row.expires_at && new Date(row.expires_at).getTime() <= at));
 
 /**
  * Everything a record must pass before it is stored for a private link.
@@ -127,6 +160,25 @@ const MIGRATIONS = [
     failures INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (place_id, link_id, day, tool))`,
   'CREATE INDEX IF NOT EXISTS xio_connect_usage_day ON xio_connect_usage_daily(day)',
+  // Existing link holders gain no permissions, including during a rolling deploy.
+  'ALTER TABLE xio_connect_links ADD COLUMN IF NOT EXISTS can_review BOOLEAN NOT NULL DEFAULT FALSE',
+  'ALTER TABLE xio_connect_links ADD COLUMN IF NOT EXISTS packet JSONB',
+  'ALTER TABLE xio_connect_links ADD COLUMN IF NOT EXISTS packet_version INTEGER',
+  `CREATE TABLE IF NOT EXISTS xio_connect_reviews (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES xio_connect_links(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    fingerprint TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents BETWEEN 0 AND 100000000),
+    currency TEXT NOT NULL CHECK (currency IN ('CAD', 'USD')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at TIMESTAMPTZ NOT NULL,
+    decided_at TIMESTAMPTZ,
+    decided_by TEXT,
+    reason TEXT,
+    UNIQUE (link_id, version, fingerprint))`,
 ];
 const migrationId = digest(JSON.stringify(MIGRATIONS));
 
@@ -199,6 +251,8 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
       id: row.id,
       place_id: row.place_id,
       label: row.label,
+      review: row.can_review === true,
+      packet_version: row.packet_version ?? null,
       state,
       created_at: iso(row.created_at),
       created_by: row.created_by,
@@ -287,10 +341,11 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
 
   /**
    * A new private link. The secret is returned here and never again.
-   * @param {string} placeId @param {{ label: string, by: string, days?: number | null }} options
+   * @param {string} placeId @param {{ label: string, by: string, days?: number | null, review?: boolean, packet?: any }} options
    */
-  async function mintLink(placeId, { label, by, days = null } = { label: '', by: '' }) {
+  async function mintLink(placeId, { label, by, days = null, review = false, packet = null } = { label: '', by: '' }) {
     const id = placeIdOf(placeId);
+    if (typeof review !== 'boolean') bad('The review permission must be true or false.');
     const linkLabel = name(label, 'a label that says who the link is for, such as "Front desk"', CONNECTOR_LIMITS.label);
     const actor = name(by, 'who is making the link', CONNECTOR_LIMITS.actor);
     if (days !== null && days !== undefined && (!Number.isInteger(days) || days < 1 || days > CONNECTOR_LIMITS.linkDays)) {
@@ -302,15 +357,18 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     const token = newLinkToken();
     const linkId = `lnk_${randomBytes(12).toString('hex')}`;
     const row = await transaction(async (client) => {
-      const place = (await client.query('SELECT id, disabled_at FROM xio_connect_places WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      const place = (await client.query('SELECT id, disabled_at, version, record FROM xio_connect_places WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!place) throw new ConnectorError(404, 'place-not-found', `No building ${id} is stored. Save its record first.`);
       const active = Number((await client.query(`SELECT count(*) AS n FROM xio_connect_links
         WHERE place_id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $2)`, [id, stamp])).rows[0].n);
       if (active >= CONNECTOR_LIMITS.activeLinksPerPlace) {
         throw new ConnectorError(409, 'link-limit', `Building ${id} already has ${active} active links. Revoke one before making another.`);
       }
-      return (await client.query(`INSERT INTO xio_connect_links (id,place_id,digest,label,created_at,created_by,expires_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [linkId, id, linkDigest(token), linkLabel, stamp, actor, expires])).rows[0];
+      const encoded = packet === null ? null : checkPacketAttachment(packet, json(place.record));
+      return (await client.query(`INSERT INTO xio_connect_links
+          (id,place_id,digest,label,created_at,created_by,expires_at,can_review,packet,packet_version)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) RETURNING *`,
+      [linkId, id, linkDigest(token), linkLabel, stamp, actor, expires, review, encoded, encoded ? place.version : null])).rows[0];
     });
     return { link: linkSummary(row), token };
   }
@@ -332,29 +390,140 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
   async function listLinks(placeId) {
     const id = placeIdOf(placeId);
     await initialize();
-    const { rows } = await pool.query('SELECT * FROM xio_connect_links WHERE place_id=$1 ORDER BY created_at DESC, id', [id]);
+    // Keep potentially large attachments and capability digests out of inventory queries.
+    const { rows } = await pool.query(`SELECT id, place_id, label, can_review, packet_version, created_at, created_by,
+      expires_at, revoked_at, revoked_by, last_used_at FROM xio_connect_links WHERE place_id=$1 ORDER BY created_at DESC, id`, [id]);
     return rows.map(linkSummary);
   }
 
   /**
    * The building behind a link, if the link is active and the building is on.
    * @param {string} token
-   * @returns {Promise<{ link: { id: string, label: string }, place: { id: string, version: number, record: any } } | null>}
+   * @returns {Promise<{ link: { id: string, label: string, review: boolean, packet?: any }, place: { id: string, version: number, record: any } } | null>}
    */
   async function resolveLink(token) {
     if (typeof token !== 'string' || !LINK_TOKEN.test(token)) return null;
     await initialize();
-    const row = (await pool.query(`SELECT l.id AS link_id, l.label, p.id AS place_id, p.version, p.record
+    const row = (await pool.query(`SELECT l.id AS link_id, l.label, l.can_review,
+        CASE WHEN l.packet_version=p.version THEN l.packet END AS packet, p.id AS place_id, p.version, p.record
       FROM xio_connect_links l JOIN xio_connect_places p ON p.id=l.place_id
       WHERE l.digest=$1 AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > $2) AND p.disabled_at IS NULL`,
     [linkDigest(token), time()])).rows[0];
     if (!row) return null;
-    return { link: { id: row.link_id, label: row.label }, place: { id: row.place_id, version: Number(row.version), record: json(row.record) } };
+    const place = { id: row.place_id, version: Number(row.version), record: json(row.record) };
+    const link = { id: row.link_id, label: row.label, review: row.can_review === true };
+    if (row.packet) {
+      try {
+        const packet = json(row.packet);
+        checkPacketAttachment(packet, place.record);
+        return { link: { ...link, packet }, place };
+      } catch {
+        // A malformed or outdated attachment must never escape through the building link.
+      }
+    }
+    return { link, place };
+  }
+
+  // Re-check authority under locks rather than trusting a connector's cached
+  // view of the link. All mutations take the building lock before the link.
+  async function lockReviewSource(client, placeId, linkId, version) {
+    const place = (await client.query('SELECT version, disabled_at FROM xio_connect_places WHERE id=$1 FOR UPDATE', [placeId])).rows[0];
+    const link = (await client.query(`SELECT can_review, revoked_at, expires_at FROM xio_connect_links
+      WHERE id=$1 AND place_id=$2 FOR UPDATE`, [linkId, placeId])).rows[0];
+    if (!place || place.disabled_at || !link?.can_review || link.revoked_at ||
+        (link.expires_at && new Date(link.expires_at).getTime() <= now())) {
+      throw new ConnectorError(403, 'review-unavailable', 'An active review link for this building is required.');
+    }
+    if (Number(place.version) !== version) {
+      throw new ConnectorError(409, 'stale-version', 'The building record has changed. Review it again before requesting a decision.');
+    }
+  }
+
+  // A request can only enter the inbox. It never changes a building, sends
+  // messages, moves money or grants an external capability.
+  async function requestReview({ placeId, linkId, version, summary, evidence, amountCents, currency }) {
+    placeIdOf(placeId);
+    if (typeof linkId !== 'string' || !LINK_ID.test(linkId)) bad('A valid review link id is required.');
+    requireVersion(version);
+    const text = name(summary, 'a summary', CONNECTOR_LIMITS.reviewText);
+    const reference = name(evidence, 'an evidence reference', CONNECTOR_LIMITS.reviewText);
+    if (!Number.isSafeInteger(amountCents) || amountCents < 0 || amountCents > 100000000) bad('Give an amount in whole cents between 0 and 100000000.');
+    if (currency !== 'CAD' && currency !== 'USD') bad('Choose CAD or USD.');
+    const fingerprint = digest(canonicalJson({ text, reference, amountCents, currency }));
+    await initialize();
+    return transaction(async (client) => {
+      await lockReviewSource(client, placeId, linkId, version);
+      const rows = (await client.query(`SELECT id, version, status, fingerprint FROM xio_connect_reviews
+        WHERE link_id=$1 AND version=$2`, [linkId, version])).rows;
+      const duplicate = rows.find((item) => item.fingerprint === fingerprint);
+      if (duplicate) return receipt(duplicate);
+      if (rows.length >= CONNECTOR_LIMITS.reviewsPerLinkVersion) {
+        throw new ConnectorError(429, 'review-limit', 'This link has reached its request limit for this building version.');
+      }
+      const id = `rev_${randomBytes(12).toString('hex')}`;
+      const row = (await client.query(`INSERT INTO xio_connect_reviews
+        (id,link_id,version,fingerprint,summary,evidence,amount_cents,currency,created_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,status,version`,
+      [id, linkId, version, fingerprint, text, reference, amountCents, currency, time()])).rows[0];
+      return receipt(row);
+    });
+  }
+
+  // The requesting link can see only the status of its own request. An old
+  // decision remains in the history but never transfers to a newer version.
+  async function getReview({ placeId, linkId, id }) {
+    placeIdOf(placeId);
+    requireReviewId(id);
+    if (typeof linkId !== 'string' || !LINK_ID.test(linkId)) bad('A valid review link id is required.');
+    await initialize();
+    const row = (await pool.query(`SELECT r.id, r.status, r.version, p.version AS current_version
+      FROM xio_connect_reviews r JOIN xio_connect_links l ON r.link_id=l.id JOIN xio_connect_places p ON p.id=l.place_id
+      WHERE p.id=$1 AND l.id=$2 AND r.id=$3 AND l.can_review AND l.revoked_at IS NULL
+        AND (l.expires_at IS NULL OR l.expires_at > $4) AND p.disabled_at IS NULL`, [placeId, linkId, id, time()])).rows[0];
+    if (!row) throw new ConnectorError(404, 'review-not-found', 'No request is available through this link.');
+    return { ...receipt(row), stale: Number(row.version) !== Number(row.current_version) };
+  }
+
+  /** Owner only. Never forward this collection to the agent. @param {string} placeId */
+  async function listReviews(placeId) {
+    placeIdOf(placeId);
+    await initialize();
+    const { rows } = await pool.query(`SELECT r.*, p.version AS current_version, p.disabled_at, l.can_review, l.revoked_at, l.expires_at
+      FROM xio_connect_reviews r JOIN xio_connect_links l ON r.link_id=l.id JOIN xio_connect_places p ON p.id=l.place_id
+      WHERE p.id=$1 ORDER BY r.created_at DESC, r.id`, [placeId]);
+    const at = now();
+    return rows.map((row) => ({
+      ...receipt(row), linkId: row.link_id, summary: row.summary, evidence: row.evidence, amountCents: Number(row.amount_cents),
+      currency: row.currency, createdAt: iso(row.created_at), decidedAt: iso(row.decided_at), decidedBy: row.decided_by,
+      reason: row.reason, stale: staleReview(row, at),
+    }));
+  }
+
+  /** Owner only. The decision is final for this exact proposal and revision. */
+  async function decideReview({ placeId, id, version, decision, reason, by }) {
+    placeIdOf(placeId);
+    requireReviewId(id);
+    requireVersion(version);
+    const actor = name(by, 'who made the decision', CONNECTOR_LIMITS.actor);
+    const note = reason == null || reason === '' ? null : name(reason, 'a reason', CONNECTOR_LIMITS.reviewText);
+    if (decision !== 'approved' && decision !== 'rejected') bad('Choose approved or rejected.');
+    await initialize();
+    return transaction(async (client) => {
+      const item = (await client.query(`SELECT r.link_id, r.version FROM xio_connect_reviews r
+        JOIN xio_connect_links l ON r.link_id=l.id WHERE l.place_id=$1 AND r.id=$2`, [placeId, id])).rows[0];
+      if (!item) throw new ConnectorError(404, 'review-not-found', 'No request belongs to this building with that id.');
+      if (Number(item.version) !== version) throw new ConnectorError(409, 'stale-version', 'The request is for a different version.');
+      await lockReviewSource(client, placeId, item.link_id, version);
+      const row = (await client.query(`UPDATE xio_connect_reviews SET status=$1, decided_at=$2, decided_by=$3, reason=$4
+        WHERE id=$5 AND link_id=$6 AND version=$7 AND status='pending' RETURNING id,status,version`,
+      [decision, time(), actor, note, id, item.link_id, version])).rows[0];
+      if (!row) throw new ConnectorError(409, 'already-decided', 'This request has already been decided.');
+      return receipt(row);
+    });
   }
 
   /**
-   * Count one tool call. Arguments are never passed here: the count is the
-   * whole of what is kept about a question.
+   * Count one tool call. Arguments are never passed to the usage counter.
    * @param {{ placeId: string, linkId: string, tool: string, ok: boolean }} use
    */
   async function recordUse({ placeId, linkId, tool, ok }) {
@@ -384,6 +553,7 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     if (confirm !== id) bad(`Repeat the building id (${id}) to confirm. Deleting removes its record, every version, its links and their counts, for good.`);
     await initialize();
     return transaction(async (client) => {
+      await client.query('SELECT id FROM xio_connect_places WHERE id=$1 FOR UPDATE', [id]);
       const usageRows = (await client.query('DELETE FROM xio_connect_usage_daily WHERE place_id=$1', [id])).rowCount;
       const links = (await client.query('DELETE FROM xio_connect_links WHERE place_id=$1', [id])).rowCount;
       const versions = (await client.query('DELETE FROM xio_connect_place_versions WHERE place_id=$1', [id])).rowCount;
@@ -479,6 +649,10 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     revokeLink,
     listLinks,
     resolveLink,
+    requestReview,
+    getReview,
+    listReviews,
+    decideReview,
     recordUse,
     usage,
     gate,

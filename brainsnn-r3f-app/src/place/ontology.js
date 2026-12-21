@@ -191,7 +191,7 @@ export const RECORD_KINDS = Object.freeze(/** @type {RecordKind[]} */ ([
       { format: 'xio.packet.v0', pointer: '/$defs/approval', what: 'Approvals on a water loss.' },
       { format: 'xio.packet.v0', pointer: '/$defs/review', what: 'The estimator\'s review of the packet.' },
     ],
-    gap: 'Approvals exist only inside a packet.',
+    gap: 'The packet format holds approval records. Owner review requests and decisions on private links are stored separately.',
     standards: [
       { standard: 'W3C PROV-O', term: 'prov:Activity, with prov:wasAssociatedWith' },
     ],
@@ -208,7 +208,7 @@ export const RECORD_KINDS = Object.freeze(/** @type {RecordKind[]} */ ([
     ],
     status: 'planned',
     today: [],
-    gap: 'Not built. Every connector tool is read-only, and none can act.',
+    gap: 'Not built. A private link may allow a review request. Neither a request nor a decision dispatches a contractor, pays money, submits a claim or operates equipment.',
     standards: [
       { standard: 'schema.org', term: 'Action' },
       { standard: 'MCP', term: 'tool annotations readOnlyHint and destructiveHint' },
@@ -221,7 +221,7 @@ export const ONTOLOGY_RULES = Object.freeze([
   Object.freeze({ id: 'labels', title: 'Every fact has a label', text: 'Observed says who saw it, when, and what shows it. Estimated gives its basis. Unknown gives the next step instead of a guess.' }),
   Object.freeze({ id: 'records-not-people', title: 'Records are labelled, never people', text: 'A label or a status describes a record and the evidence behind it. It says nothing about the honesty of the people involved.' }),
   Object.freeze({ id: 'private', title: 'Private by default', text: 'A building\'s record is reached only through the private links its manager hands out. The public registry lists a record only when its owner publishes it.' }),
-  Object.freeze({ id: 'no-action', title: 'No verified context, no agent action', text: 'When actions are built, each must cite the evidence and the named approval it relies on. Until then, every tool only reads.' }),
+  Object.freeze({ id: 'no-action', title: 'No verified context, no agent action', text: 'When actions are built, each must cite the evidence and the named approval it relies on. A saved owner decision does not execute an action.' }),
 ]);
 
 /** The JSON file published at ONTOLOGY_FILE. @param {{ verificationPage: string, verificationVersion: string }} verification */

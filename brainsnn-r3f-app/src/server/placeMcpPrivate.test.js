@@ -168,7 +168,7 @@ describe('a private link opens one real building', () => {
       expect(client.getInstructions()).toBe(PRIVATE_SERVER_INSTRUCTIONS);
       expect(PRIVATE_SERVER_INSTRUCTIONS).not.toMatch(/fictional|Maple Court|Elm Street/);
       const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name)).toEqual(['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place']);
+      expect(tools.map((tool) => tool.name)).toEqual(['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_place_context', 'prepare_visit', 'compare_visits']);
       expect(tools.every((tool) => tool.annotations.readOnlyHint === true && !/Fictional/.test(tool.description))).toBe(true);
       const leak = await client.callTool({ name: 'find_shutoff', arguments: { utility: 'water', unit: '4B' } });
       expect(leak.isError).toBe(undefined);

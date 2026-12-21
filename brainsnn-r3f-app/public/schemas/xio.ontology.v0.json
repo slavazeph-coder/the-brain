@@ -368,7 +368,7 @@
           "what": "The estimator's review of the packet."
         }
       ],
-      "gap": "Approvals exist only inside a packet.",
+      "gap": "The packet format holds approval records. Owner review requests and decisions on private links are stored separately.",
       "standards": [
         {
           "standard": "W3C PROV-O",
@@ -402,7 +402,7 @@
       ],
       "status": "planned",
       "today": [],
-      "gap": "Not built. Every connector tool is read-only, and none can act.",
+      "gap": "Not built. A private link may allow a review request. Neither a request nor a decision dispatches a contractor, pays money, submits a claim or operates equipment.",
       "standards": [
         {
           "standard": "schema.org",
@@ -434,7 +434,7 @@
     {
       "id": "no-action",
       "title": "No verified context, no agent action",
-      "text": "When actions are built, each must cite the evidence and the named approval it relies on. Until then, every tool only reads."
+      "text": "When actions are built, each must cite the evidence and the named approval it relies on. A saved owner decision does not execute an action."
     }
   ],
   "verification": {

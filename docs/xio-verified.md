@@ -24,8 +24,8 @@ It is a map of what XIO records, not a new format. Each kind lists the fields of
 | Asset | live | `xio.place.v1` assets and their history |
 | Issue | partial | the packet's loss, and history events |
 | Evidence | partial | labelled facts, measures, readings and evidence lines; photos are named, not checked |
-| Approval | partial | packet approvals and the estimator review |
-| Action | planned | nothing: every connector tool reads, and none acts |
+| Approval | partial | packet approvals, internal owner decisions and the estimator review |
+| Action | planned | internal proposals only. No external execution |
 
 The mappings to IFC 4, Brick, IICRC S500, W3C PROV-O, C2PA, schema.org and MCP tool annotations are informative: each names the nearest term, and none is a claim of conformance. The Brick terms were checked against the Brick ontology; Brick has no `Domestic_Water_System`, so the mapping names `Water_System`.
 
