@@ -24,6 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
+- [Site Rehearsal](../docs/world-site-rehearsal.md) recomputes retained Phone to Room marks. [Trace review](../brainsnn-r3f-app/world-play/runner/API.md#reported-arrivals-and-final-stop) checks reported arrivals independently of path offset and keeps delivery unverified. [Engineering](../docs/world-engineering.md) compares only the supplied rectangular beam sections.
 - [Two-pass phone measurements](../docs/world-phone-measure.md) retain estimate status even after a successful scan. [Fleet history](../docs/world-fleet-history.md) compares recorded or authored shifts locally. [Grace’s fictional NOCA draft](../docs/world-noca.md) is preview-only over local MCP. No tool grants field approval or issues hardware commands.
 - [Phone to Room, calibrated views and Blender](phone-room-2026-12-20.md)
 - [Site Rehearsal, SDK and simulated process connectivity](site-rehearsal-2026-12-19.md)

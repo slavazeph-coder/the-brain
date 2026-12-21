@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { samplePhoneRoom, verifyPhoneRoom } from '../../brainsnn-r3f-app/public/world/phone-room.mjs';
+import { samplePhoneRoom, solvePhoneRoom, verifyPhoneRoom } from '../../brainsnn-r3f-app/public/world/phone-room.mjs';
+import { verifySiteRehearsal } from '../../brainsnn-r3f-app/public/world/site-rehearsal.mjs';
 import { exportPhoneRoomBlender } from '../../brainsnn-r3f-app/public/world/phone-room-blender.mjs';
 import { exportPhoneRoomScene } from '../../brainsnn-r3f-app/public/world/phone-room-studio.mjs';
 import { spatialEngineHash } from '../../brainsnn-r3f-app/public/world/spatial-engine.mjs';
@@ -225,6 +226,22 @@ async function handoff(page) {
   await page.locator('#notice').filter({ hasText: 'Recomputed the marks' }).waitFor();
   assert.match(await page.locator('#route-state').textContent(), /Review required/);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('brainsnn.phone-room.pending')), null);
+  assert.ok(await page.locator('#phone-room-evidence').isVisible());
+  assert.match(await page.locator('#phone-room-origin').textContent(), /-2\.5, -2\.5/);
+  assert.match(await page.locator('#phone-room-checks').textContent(), /within entered tolerance/);
+  const saved = await json(page, 'save');
+  assert.deepEqual(saved.input.phoneRoom.input, samplePhoneRoom());
+  assert.equal(verifySiteRehearsal(saved.report, saved.input).valid, true);
+  await page.locator('#reset').click();
+  assert.equal(await page.locator('#phone-room-evidence').isVisible(), false);
+  await page.locator('#open').setInputFiles({name:'rehearsal.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});
+  await page.locator('#notice').filter({hasText:'Verified by recomputing'}).waitFor();
+  assert.ok(await page.locator('#phone-room-evidence').isVisible());
+  assert.deepEqual(await json(page, 'save'), saved);
+  const phoneProject = {input:saved.input.phoneRoom.input,report:solvePhoneRoom(saved.input.phoneRoom.input)};
+  await page.locator('#open').setInputFiles({name:'phone-room.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(phoneProject))});
+  await page.locator('#notice').filter({hasText:'Recomputed the marks'}).waitFor();
+  assert.deepEqual((await json(page, 'save')).input.phoneRoom, saved.input.phoneRoom);
 }
 
 await new Promise(done => server.listen(0, '127.0.0.1', done));

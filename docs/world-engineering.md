@@ -2,7 +2,7 @@
 
 The shared BrainSNN World map can now be exported as a bounded engineering job,
 not as an arbitrary agent-generated Python script. The first implementation
-contains ten explicit operations across six domains, plus a roadmap for the
+contains eleven explicit operations across six domains, plus a roadmap for the
 31 libraries described in Dirk Alexander Molitor's December 7, 2026 post:
 https://www.linkedin.com/posts/dirk-molitor_python-is-becoming-the-universal-api-for-ugcPost-7535473902819430400-lzC4/
 
@@ -30,7 +30,7 @@ This is an integrity check, not a signature or attestation. The browser never
 executes Python, uploads these files, dispatches Grace, modifies the map, or
 connects to hardware. Explicit analyst/engineer sign-off stays outside the job.
 
-## Ten operations (implementation is not qualification)
+## Eleven operations (implementation is not qualification)
 
 | Operation | Actual runtime | Output |
 |---|---|---|
@@ -38,6 +38,7 @@ connects to hardware. Explicit analyst/engineer sign-off stays outside the job.
 | cad-box-step | CadQuery | One authored rectangular solid STEP with native readback |
 | world-floor-dxf | ezdxf | Closed floor/object outlines in metric DXF, audit/readback |
 | beam-study | Python stdlib | Simply supported elastic beam closed-form study |
+| beam-section-search | Python stdlib | Bounded rectangular-section comparison with an explicit baseline, mass, stress and deflection |
 | box-volume-mesh | Gmsh | Native linear tetrahedral volume mesh and count readback |
 | rc-step | Python stdlib | Ideal RC response samples |
 | rf-reflection | scikit-rf | One-port impedance/return loss/VSWR for supplied S11 |
@@ -49,6 +50,45 @@ These are intentionally narrow first adapters. A mesh is not an FEM solution;
 an authored box is not scan-to-CAD; analytic RC is not SPICE; an offline frame
 is not a verified sensor. No vendor certification, structural code compliance,
 fabrication approval, policy deployment or physical validation is claimed.
+
+## Compare rectangular beam sections
+
+Choose **Structural / compare beam sections** in the same workbench. Download
+the request, execute it through the existing CLI, and import the complete job.
+The browser shows a readable comparison and preserves the full JSON result.
+Editing any request bytes clears the old comparison and prevents its reuse.
+
+Supply one material's Young's modulus and density, a span, a uniform external
+load, explicit stress and deflection limits, source declarations, and 1–128
+candidates. Each candidate has a unique ID, width and vertical height in metres.
+The baseline ID must refer to one supplied candidate. Section area, second
+moment and section modulus are derived from those dimensions consistently.
+`includeSelfWeight` is required: when true, each candidate's own weight adds to
+the uniform load using 9.80665 m/s². The external load must exclude that weight.
+
+The operation exhaustively evaluates the finite supplied set and selects its
+lowest-mass candidate satisfying the declared limits and numerical model
+screens. Equal masses break ties by ID, independently of input order. All
+candidate results and rejection reasons remain visible. If none passes,
+`selectedId` and the baseline mass-reduction percentage are null. Baseline
+feasibility is reported separately; a mass reduction does not imply that the
+baseline itself passed.
+
+This is a simply supported, prismatic, linear elastic Euler–Bernoulli beam
+study under uniform load. The model screens require span divided by the largest
+cross-section dimension at least 10
+and deflection/span at most 0.02. These are explicit numerical screening
+assumptions, not validated engineering acceptance criteria. Source labels and
+allowable stress are declarations, not verified material certificates. No
+joint, shear-deformation, buckling, fatigue, wear, assembly interaction, FEM,
+code-compliance or physical qualification result is produced. The optimum is
+only within the supplied finite candidate set. Existing review-only receipt
+flags and the absence of hardware commands remain unchanged.
+
+Core tests include an independent analytical fixture, self-weight loading,
+infeasible and out-of-model candidates, deterministic ties and invalid input
+rejection. The browser smoke executes a real Python job, imports its result,
+checks the comparison and verifies that an edited request rejects old evidence.
 
 ## Named-library roadmap
 

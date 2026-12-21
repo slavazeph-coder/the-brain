@@ -115,6 +115,17 @@ The first command runs a new offline job. The second collects retained events fr
 
 The `pose` and `arrived` events include map coordinates in `xy`, transformed BrainSNN metres in `world_xz`, and the localization timestamp in `pose_stamp_s`. Offline timestamps are virtual seconds. Pose events are sampled approximately twice per second. The display connects samples and computes the shortest distance to any segment of the original route at each sample, without assuming that Nav2 followed the preview. It cannot detect activity between samples or certify route order. The browser accepts read-only traces of up to 5 MiB and 4,096 samples with up to 17 goals. A partial trace is labelled. The SHA-256 digest binds the mission, and does not authenticate the recorded positions. The trace viewer never imports a review or changes the current board.
 
+### Reported arrivals and final stop
+
+The review checks the reported goal numbers in order, starting at 1. Each goal needs a single `arrived: true` within 0.25 m of that goal before the next leg begins. Arrival times must advance, the last sample must be the final arrival and the job must be complete. A partial trace leaves order unknown. An issue links to the first inconsistent sample or, for a missing final event, the last available sample. A zero path offset alone cannot satisfy these checks.
+
+The exporter includes the runner's `job_id`. It does not synthesize motion or delivery evidence. Old traces still open. An external recorder may supply the following optional evidence in the same trace. The viewer treats all of it as unverified, including offline examples.
+
+- Each sample in the final dwell must include finite `speed_mps` and `heading_error_rad` values. For at least one second ending at arrival, reported position must stay within 0.10 m, absolute heading error within 0.10 rad and absolute speed within 0.05 m/s. Adjacent samples must advance by at most 0.60 s and the displacement between them must also respect the speed limit.
+- The final arrival may carry one `ack` object in the entire trace. Its `job_id` must match the 32 lowercase hexadecimal characters in the trace's job ID. Its `sha256` must match the mission digest. Its `goal` and `stamp` must match that sample. It must have `confirmed: true` and `source` equal to `station`, `recipient` or `payload`.
+
+These limits are local review settings. They do not alter controller tolerances. A matching report cannot confirm a delivery, verify parking, authenticate a recorder or authorize motion. The site report and Grace draft preserve this distinction.
+
 For a locally claimed survey, a stop counts as cancelled only when the software stop was requested and the action reports cancellation. Aborts, timeouts, unknown results and interlock faults remain failures. The recorded status cannot establish standstill. Check independent protection and the on-site logs.
 
 ## Move from a surveyed site to Nav2

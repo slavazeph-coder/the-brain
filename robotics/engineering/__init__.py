@@ -28,6 +28,7 @@ OPERATIONS = {
     "cad-box-step": ("cad", "cadquery", "Parametric solid STEP with independent readback"),
     "world-floor-dxf": ("cad", "ezdxf", "Metric floor and obstacle outlines in DXF"),
     "beam-study": ("fem", "python", "Simply supported uniform-load elastic beam study"),
+    "beam-section-search": ("fem", "python", "Bounded rectangular beam comparison against declared constraints"),
     "box-volume-mesh": ("fem", "gmsh", "Bounded tetrahedral volume mesh; not a stress solution"),
     "rc-step": ("electronics", "python", "Ideal first-order RC analytical response"),
     "rf-reflection": ("electronics", "scikit-rf", "One-port S11 impedance and return loss"),
@@ -232,11 +233,89 @@ def beam(p, out):
     i = number(p["secondMomentM4"], 1e-12, 1, "second moment m4")
     s = number(p["sectionModulusM3"], 1e-10, 1, "section modulus m3")
     q = number(p["uniformLoadNm"], 0, 1e7, "uniform load N/m")
+    return _beam_response(l, e, i, s, q)
+
+
+def _beam_response(l, e, i, s, q):
     moment = q*l*l/8
     deflection = 5*q*l**4/(384*e*i)
     return {"reactionNEach": q*l/2, "maxMomentNm": moment, "maxElasticStressPa": moment/s,
             "midspanDeflectionM": deflection, "smallDeflectionAssumptionFlag": deflection/l <= .02,
             "limitations": ["Linear elastic Euler–Bernoulli formula only; no buckling, shear deformation, joints, load factors, FEM or code-compliance certification."]}
+
+
+def beam_section_search(p, out):
+    keys(p, {"spanM", "youngsPa", "densityKgM3", "uniformLoadNm", "includeSelfWeight",
+             "allowableStressPa", "maxDeflectionM", "materialSource", "loadSource", "baselineId", "candidates"})
+    span = number(p["spanM"], .01, 100, "span m")
+    youngs = number(p["youngsPa"], 1e6, 1e12, "Young's modulus Pa")
+    density = number(p["densityKgM3"], 1, 30000, "density kg/m3")
+    external_load = number(p["uniformLoadNm"], 0, 1e7, "external uniform load N/m")
+    stress_limit = number(p["allowableStressPa"], 1, 1e12, "declared stress limit Pa")
+    deflection_limit = number(p["maxDeflectionM"], 1e-9, 10, "declared deflection limit m")
+    if type(p["includeSelfWeight"]) is not bool:
+        raise ValueError("includeSelfWeight must be an explicit boolean")
+    material_source = text(p["materialSource"], 500, "material source declaration")
+    load_source = text(p["loadSource"], 500, "load source declaration")
+    baseline_id = identifier(p["baselineId"])
+    candidates = p["candidates"]
+    if not isinstance(candidates, list) or not 1 <= len(candidates) <= 128:
+        raise ValueError("Provide 1–128 rectangular beam candidates")
+    rows, ids = [], set()
+    for candidate in candidates:
+        keys(candidate, {"id", "widthM", "heightM"})
+        cid = identifier(candidate["id"])
+        if cid in ids:
+            raise ValueError("Duplicate beam candidate ID")
+        ids.add(cid)
+        width = number(candidate["widthM"], .001, 2, "section width m")
+        height = number(candidate["heightM"], .001, 2, "vertical section height m")
+        area = width*height
+        inertia = width*height**3/12
+        modulus = width*height**2/6
+        self_weight = density*area*9.80665 if p["includeSelfWeight"] else 0.0
+        load = external_load+self_weight
+        response = _beam_response(span, youngs, inertia, modulus, load)
+        failures = []
+        if response["maxElasticStressPa"] > stress_limit:
+            failures.append("stress-limit")
+        if response["midspanDeflectionM"] > deflection_limit:
+            failures.append("deflection-limit")
+        if span/max(width, height) < 10:
+            failures.append("beam-slenderness-screen")
+        if not response["smallDeflectionAssumptionFlag"]:
+            failures.append("small-deflection-screen")
+        rows.append({"id": cid, "widthM": width, "heightM": height, "sectionAreaM2": area,
+                     "secondMomentM4": inertia, "sectionModulusM3": modulus,
+                     "massKg": density*area*span, "selfWeightNm": self_weight,
+                     "totalUniformLoadNm": load, "spanDepthRatio": span/height,
+                     "spanSectionRatio": span/max(width, height),
+                     "reactionNEach": response["reactionNEach"], "maxMomentNm": response["maxMomentNm"],
+                     "maxElasticStressPa": response["maxElasticStressPa"],
+                     "midspanDeflectionM": response["midspanDeflectionM"],
+                     "stressUtilization": response["maxElasticStressPa"]/stress_limit,
+                     "deflectionUtilization": response["midspanDeflectionM"]/deflection_limit,
+                     "feasible": not failures, "constraintFailures": failures})
+    if baseline_id not in ids:
+        raise ValueError("baselineId must identify a supplied candidate")
+    baseline = next(row for row in rows if row["id"] == baseline_id)
+    feasible = sorted((row for row in rows if row["feasible"]), key=lambda row: (row["massKg"], row["id"]))
+    selected = feasible[0] if feasible else None
+    return {"schema": "brainsnn.beam-section-search.v1", "objective": "minimum-mass-in-supplied-feasible-set",
+            "baselineId": baseline_id, "baselineFeasible": baseline["feasible"],
+            "selectedId": selected["id"] if selected else None,
+            "candidateCount": len(rows), "feasibleCount": len(feasible),
+            "massReductionVsBaselinePercent": 100*(1-selected["massKg"]/baseline["massKg"]) if selected else None,
+            "materialSource": material_source, "loadSource": load_source,
+            "includeSelfWeight": p["includeSelfWeight"], "gravityMs2": 9.80665,
+            "modelScreens": {"minimumSpanSectionRatio": 10, "maximumDeflectionSpanRatio": .02},
+            "candidates": rows,
+            "limitations": ["Simply supported, prismatic rectangular, linear elastic Euler–Bernoulli beam under uniform load only.",
+                            "Exhaustive comparison of the supplied finite set; not a global or topology optimization.",
+                            "Feasible means declared stress/deflection limits and numerical model screens pass; it is not engineering approval.",
+                            "Source labels and allowable stress are operator declarations, not independently verified material evidence.",
+                            "Self-weight is included only when explicitly requested; joints, buckling, shear deformation, fatigue and wear are not analyzed.",
+                            "No FEM, structural code compliance, fabrication approval or physical validation."]}
 
 
 def mesh(p, out):
@@ -383,7 +462,7 @@ def trace(p, out):
 
 
 HANDLERS = {"world-quantities": quantities, "cad-box-step": cad_box, "world-floor-dxf": dxf_floor,
-            "beam-study": beam, "box-volume-mesh": mesh, "rc-step": rc, "rf-reflection": rf,
+            "beam-study": beam, "beam-section-search": beam_section_search, "box-volume-mesh": mesh, "rc-step": rc, "rf-reflection": rf,
             "feedback-step": feedback, "can-decode": decode, "requirements-trace": trace}
 
 

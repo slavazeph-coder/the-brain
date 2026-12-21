@@ -66,6 +66,82 @@ class CoreTests(ExecutionMixin, unittest.TestCase):
         self.assertEqual(r["maxElasticStressPa"],20e6)
         self.assertAlmostEqual(r["midspanDeflectionM"],1/600)
 
+    def beam_candidates(self):
+        return {"spanM":2,"youngsPa":200e9,"densityKgM3":1000,"uniformLoadNm":1200,
+                "includeSelfWeight":False,"allowableStressPa":2e6,"maxDeflectionM":.001,
+                "materialSource":"Authored analytical benchmark","loadSource":"Authored 1200 N/m uniform load",
+                "baselineId":"baseline","candidates":[
+                    {"id":"baseline","widthM":.1,"heightM":.2},
+                    {"id":"narrow","widthM":.05,"heightM":.2},
+                    {"id":"short","widthM":.1,"heightM":.1}]}
+
+    def test_beam_section_search_known_solution(self):
+        _,r=self.execute("beam-section-search",self.beam_candidates())
+        self.assertEqual(r["candidateCount"],3)
+        self.assertEqual(r["feasibleCount"],2)
+        self.assertEqual(r["selectedId"],"narrow")
+        self.assertAlmostEqual(r["massReductionVsBaselinePercent"],50)
+        baseline,narrow,short=r["candidates"]
+        self.assertAlmostEqual(baseline["massKg"],40)
+        self.assertAlmostEqual(baseline["maxElasticStressPa"],900000)
+        self.assertAlmostEqual(baseline["midspanDeflectionM"],.00001875)
+        self.assertAlmostEqual(narrow["maxMomentNm"],600)
+        self.assertAlmostEqual(narrow["reactionNEach"],1200)
+        self.assertAlmostEqual(narrow["maxElasticStressPa"],1800000)
+        self.assertAlmostEqual(narrow["midspanDeflectionM"],.0000375)
+        self.assertEqual(short["constraintFailures"],["stress-limit"])
+
+    def test_beam_section_search_self_weight_and_no_feasible_candidate(self):
+        params=self.beam_candidates()
+        params["includeSelfWeight"]=True
+        _,r=self.execute("beam-section-search",params)
+        baseline=r["candidates"][0]
+        self.assertAlmostEqual(baseline["selfWeightNm"],196.133)
+        self.assertAlmostEqual(baseline["totalUniformLoadNm"],1396.133)
+        self.assertAlmostEqual(baseline["maxMomentNm"],698.0665)
+        params["allowableStressPa"]=1
+        _,r=self.execute("beam-section-search",params)
+        self.assertEqual(r["feasibleCount"],0)
+        self.assertIsNone(r["selectedId"])
+        self.assertIsNone(r["massReductionVsBaselinePercent"])
+        self.assertFalse(r["baselineFeasible"])
+
+    def test_beam_section_search_model_screens_and_deterministic_ties(self):
+        params=self.beam_candidates()
+        params["uniformLoadNm"]=0
+        params["candidates"]=[{"id":"baseline","widthM":.1,"heightM":.3},
+                              {"id":"z","widthM":.1,"heightM":.2},
+                              {"id":"a","widthM":.1,"heightM":.2}]
+        _,r=self.execute("beam-section-search",params)
+        self.assertEqual(r["selectedId"],"a")
+        self.assertEqual(r["candidates"][0]["constraintFailures"],["beam-slenderness-screen"])
+        params["candidates"].reverse()
+        _,r=self.execute("beam-section-search",params)
+        self.assertEqual(r["selectedId"],"a")
+        params["candidates"]=[{"id":"baseline","widthM":.3,"heightM":.1}]
+        _,r=self.execute("beam-section-search",params)
+        self.assertIsNone(r["selectedId"])
+        self.assertEqual(r["candidates"][0]["constraintFailures"],["beam-slenderness-screen"])
+        params=self.beam_candidates()
+        params.update(youngsPa=1e6,allowableStressPa=1e12,maxDeflectionM=10)
+        _,r=self.execute("beam-section-search",params)
+        self.assertIsNone(r["selectedId"])
+        self.assertTrue(all("small-deflection-screen" in row["constraintFailures"] for row in r["candidates"]))
+
+    def test_beam_section_search_rejects_bad_contracts_before_publication(self):
+        variations=[{"includeSelfWeight":1},{"baselineId":"missing"},{"candidates":[]},
+                    {"candidates":[{"id":"x","widthM":.1,"heightM":.2}]*129},
+                    {"candidates":[{"id":"baseline","widthM":.1,"heightM":.2}]*2},
+                    {"candidates":[{"id":"baseline","widthM":True,"heightM":.2}]},
+                    {"densityKgM3":0},{"youngsPa":float("nan")},{"materialSource":""},
+                    {"loadSource":""},{"unexpected":True}]
+        with tempfile.TemporaryDirectory() as td:
+            for i,variation in enumerate(variations):
+                path=Path(td)/str(i)
+                with self.subTest(i=i),self.assertRaises((ValueError,TypeError)):
+                    e.run(request("beam-section-search",{**self.beam_candidates(),**variation}),path)
+                self.assertFalse(path.exists())
+
     def test_ideal_rc(self):
         _,r = self.execute("rc-step",{"resistanceOhm":1000,"capacitanceF":.001,"voltageV":5,"durationS":1,"samples":11})
         self.assertEqual(r["timeConstantS"],1)
@@ -113,7 +189,7 @@ class CoreTests(ExecutionMixin, unittest.TestCase):
         c=e.catalog()
         self.assertEqual(len(c["libraryRoadmap"]),6)
         self.assertEqual(sum(len(v) for v in c["libraryRoadmap"].values()),31)
-        self.assertEqual(len(c["operations"]),10)
+        self.assertEqual(len(c["operations"]),11)
         self.assertEqual({o["domain"] for o in c["operations"]},set(c["libraryRoadmap"]))
         self.assertTrue(all(o["reviewOnly"] and not o["hardwareCommandsAllowed"] for o in c["operations"]))
 

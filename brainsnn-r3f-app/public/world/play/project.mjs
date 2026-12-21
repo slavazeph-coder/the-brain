@@ -54,6 +54,8 @@ export function summary(p){
  if(last&&!last.zone)issues.push('Last game run ended with '+last.status+'.')
  for(const t of tests)if(!t.condition_exercised||t.result!=='reached')issues.push(t.name+' · '+(t.condition_exercised===false?'condition did not trigger':t.result))
  if(r.trace?.partial)issues.push('Trace coverage is incomplete.')
+ else if(r.trace&&!r.trace.stops)issues.push('Reopen the trace to check the order of arrivals.')
+ else if(r.trace?.stops&&!r.trace.stops.exchange)issues.push(r.trace.stops.message)
  if(p.source?.needsGoal&&!p.goalConfirmed)issues.push('Confirm the destination on the map.')
  if(p.source?.needsGoal&&!p.goalConfirmed)ck.ok=false
  const robot=b.custom?.id||robots[b.bot]?.name
@@ -70,7 +72,8 @@ export function draftFor(p){
   last?'Simulation '+(last.zone?'entered the goal zone':last.status)+' in '+last.seconds+' s. Minimum gap '+(last.gap??'unknown')+' m.':null,
   tests.length?good+' of '+tests.length+' simulated scenarios reached the zone with the condition active.':null,
   r.tabletop?r.tabletop.summary:null,
-  ...issues,r.trace?'Trace '+r.trace.mode+' · '+r.trace.status+' · '+(r.trace.partial?'partial':'reported complete')+' · '+r.trace.sha256:null,
+  ...issues,r.trace?'Trace '+r.trace.mode+' · runner '+r.trace.status+' · '+(r.trace.partial?'partial':'reported complete')+' · '+r.trace.sha256:null,
+  r.trace?.stops?.exchange?r.trace.stops.message:null,
   'Simulation assessment only. Parking and handoff remain unverified. No motion authorization.']
  return {task,sourceQuote:lines.filter(Boolean).join('\n').slice(0,4000),owner:owner||null,location:null,due:null}
 }
@@ -120,7 +123,7 @@ export function compareTrace(data,record,raw,p){
  }
  const simulation=data&&{...data,source:'game',world:{...data.world,provenance:'authored'}}
  if(!data||JSON.stringify(data,null,2)!==raw.mission_json&&!(record.mode==='offline'&&JSON.stringify(simulation,null,2)===raw.mission_json))throw Error('This trace belongs to a different mission file. Return to the matching revision or replay this revision’s Mission JSON.')
- return {mode:record.mode,status:record.status,sha256:raw.sha256,partial:record.partial,peak:record.peak,count:record.samples.length,at:new Date().toISOString()}
+ return {mode:record.mode,status:record.status,sha256:raw.sha256,partial:record.partial,peak:record.peak,count:record.samples.length,stops:record.stops,at:new Date().toISOString()}
 }
 export function editor(storage=globalThis.indexedDB){
  let db

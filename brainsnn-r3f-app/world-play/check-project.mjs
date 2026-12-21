@@ -88,6 +88,10 @@ test('Portable replay for Python and Node, digest match and stale trace rejectio
  assert.equal(py.status,0,py.stderr)
  const raw=JSON.parse(readFileSync(out,'utf8')),record=await readTrace(raw)
  assert.deepEqual(raw.project,{id:p.id,revision:1})
+ assert.equal(record.stops.jobId,raw.job_id)
+ assert.equal(record.stops.ordered,true)
+ assert.equal(record.stops.parked,false)
+ assert.equal(record.stops.exchange,false)
  assert.equal(compareTrace(mission(b),record,raw,p).sha256,doc.replay.sha256)
  assert.throws(()=>compareTrace(mission(b),record,raw,createProject(b)),/another project/)
  assert.equal(compareTrace(mission(b),record,raw,restoreProject(doc)).sha256,doc.replay.sha256)
@@ -118,6 +122,7 @@ test('Complete long SDK replay returns positions from the start',async t=>{
  assert.equal(record.partial,false)
  assert(record.samples[0].stamp<.1)
  assert(record.samples.at(-1).arrived)
+ assert.deepEqual(record.stops.arrivals.map(a=>a.goal),[1,2])
 })
 test('Bound revision count preserves the starting layout and strict numbering',async()=>{
  const b=levelBoard(0),p=createProject(b)
