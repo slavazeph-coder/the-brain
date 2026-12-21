@@ -56,7 +56,9 @@ export function checkPacket(packet, place) {
   const problems = validatePacket(packet, place);
   const valid = problems.length === 0;
   const demo = valid && packet.demo === true;
-  const open = valid ? openItems(packet).filter((item) => item.id !== 'review') : [];
+  // The estimator review is its own criterion, so its open item is left out here. Match it by
+  // section: equipment, a reading, an approval or an evidence line may also have the id review.
+  const open = valid ? openItems(packet).filter((item) => item.section !== 'review') : [];
   const reviewed = valid && packet.review.status === 'reviewed';
   /** @type {Record<string, { met: boolean, detail: string }>} */
   const results = {
