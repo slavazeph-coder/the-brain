@@ -6,8 +6,11 @@ import { DEMO_PLACE } from '../place/demoPlace.js';
 import { DEMO_PACKET } from '../place/demoPacket.js';
 import { openItems } from '../place/packetRecord.js';
 import { SERVER_INSTRUCTIONS, createPlaceMcpEndpoint } from './placeMcp.js';
+import { initialGoal } from '../../public/connect/replay/workflow.mjs';
+import { runGrace } from '../../public/connect/replay/grace.mjs';
 
-const TOOL_NAMES = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
+const BUILDING_TOOLS = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
+const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -42,7 +45,7 @@ async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '
 }
 
 describe('the MCP connector', () => {
-  it('lists exactly nine tools, each titled and marked read-only', async () => {
+  it('lists exactly ten tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -163,7 +166,7 @@ describe('the MCP connector', () => {
     }
   });
 
-  it('runs every tool against the demo building without an error', async () => {
+  it('runs every building tool against the demo building without an error', async () => {
     const c = await connector();
     try {
       const answers = await Promise.all([
@@ -177,7 +180,7 @@ describe('the MCP connector', () => {
         c.call('prepare_visit', { asset_id: 'as-boiler' }),
         c.call('compare_visits', { asset_id: 'as-boiler' }),
       ]);
-      expect(answers.map((answer) => Boolean(answer.isError))).toEqual(TOOL_NAMES.map(() => false));
+      expect(answers.map((answer) => Boolean(answer.isError))).toEqual(BUILDING_TOOLS.map(() => false));
       expect(answers[0].structuredContent.place.demo).toBe(true);
       for (const answer of answers) {
         expect(answer.structuredContent.source).toEqual({ id: DEMO_PLACE.id, name: DEMO_PLACE.name,
@@ -188,6 +191,84 @@ describe('the MCP connector', () => {
       expect(answers[1].structuredContent.shutoffs[0].steps).toEqual([]);
       expect(answers[2].structuredContent.matches[0].facts.installed.status).toBe('estimated');
       expect(answers[4].structuredContent.results[0].id).toBe('as-sump-pump');
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('uses Grace for a separate simulated linen run and returns a compact reproducible comparison', async () => {
+    const c = await connector();
+    try {
+      const prompt = await c.client.getPrompt({ name: 'hotel_linen_run' });
+      expect(prompt.messages[0].content.text).toMatch(/replay_hotel.*fictional hotel/);
+      const result = await c.call('replay_hotel');
+      expect(result.isError).toBe(undefined);
+      const run = result.structuredContent;
+      expect(JSON.parse(result.content[0].text)).toEqual(run);
+      expect(run.source.demo).toBe(true);
+      expect(run.source.id).toBe('demo-hotel-linen');
+      expect(run.source.disclaimer).toMatch(/Fictional hotel simulation/);
+      expect(run.principal).toBe('Grace');
+      expect(run.simulationOnly).toBe(true);
+      expect(run.hardwareCommands).toBe(false);
+      expect(run.physicalValidated).toBe(false);
+      expect(run.executed).toBe(false);
+      expect(run.paidModelCalls).toBe(0);
+      expect(run.shiftsPerPolicy).toBe(128);
+      expect(run.wait.successfulShifts).toBe(20);
+      expect(run.detour.successfulShifts).toBe(128);
+      expect(run.wait.interventionsPer100).toBeGreaterThan(run.detour.interventionsPer100);
+      expect(run.strategy).toBe('detour');
+      expect(run.specialties).toHaveLength(5);
+      expect(run.demoUrl).toBe('https://www.brainsnn.com/connect/replay/?target=35&trips=24');
+      expect(result.content[0].text.length).toBeLessThan(8000);
+      expect(result.content[0].text).not.toMatch(/Maple Court|dispatch\.csv/);
+      expect((await c.call('replay_hotel', { trips: 24, targetMinutes: 35 })).structuredContent).toEqual(run);
+      const unexpected = await c.call('replay_hotel', { cart: 'unknown' });
+      expect(unexpected.structuredContent.status).toBe('hold');
+      expect(unexpected.structuredContent.blocked).toBe(true);
+      expect(unexpected.structuredContent.selected).toBe(null);
+      expect(unexpected.structuredContent.strategy).toBe(null);
+      expect(new URL(unexpected.structuredContent.demoUrl).searchParams.get('cart')).toBe('unknown');
+      expect(unexpected.structuredContent.decisionId).not.toBe(run.decisionId);
+      const direct = await c.call('replay_hotel', { cart: 'clear' });
+      expect(direct.structuredContent.strategy).toBe('direct');
+      expect(direct.structuredContent.detour).toBe(null);
+      expect(direct.structuredContent.wait).toBe(null);
+      expect((await c.call('replay_hotel', { targetMinutes: 30 })).structuredContent.status).toBe('hold');
+      expect((await c.call('replay_hotel', { budget: 0 })).structuredContent.status).toBe('review');
+      const custom = await c.call('replay_hotel', {
+        cart: 'clear', targetMinutes: 60, trips: 40, budget: 0, obstructionPercent: 15.5,
+        clearanceSeconds: 1.4, withoutHelp: false,
+      });
+      expect(Object.fromEntries(new URL(custom.structuredContent.demoUrl).searchParams)).toEqual({
+        target: '60', trips: '40', cart: 'clear', budget: '0', obstructionPercent: '15.5',
+        clearanceSeconds: '1.4', noHelp: '0',
+      });
+      for (const { structuredContent: answer } of [unexpected, custom]) {
+        const replayed = runGrace(initialGoal(new URL(answer.demoUrl).search));
+        expect(replayed.id).toBe(answer.decisionId);
+        expect(replayed.status).toBe(answer.status);
+      }
+      const calls = c.logs.filter((entry) => entry.evt === 'mcp_tool');
+      expect(calls.every((entry) => entry.place === run.source.id && entry.tool === 'replay_hotel')).toBe(true);
+      expect(JSON.stringify(c.logs)).not.toMatch(/targetMinutes|trips|withoutHelp/);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('rejects attempts to override the hotel fixture, add actions or exceed simulation bounds', async () => {
+    const c = await connector();
+    try {
+      for (const args of [
+        { site: {} }, { source: 'private' }, { command: 'start' }, { trips: 257 }, { trips: 1.5 },
+        { targetMinutes: 0 }, { obstructionPercent: 101 }, { clearanceSeconds: -1 }, { budget: -1 },
+        { withoutHelp: 'yes' }, { cart: 'assume-clear' },
+      ]) {
+        expect((await c.call('replay_hotel', args)).isError).toBe(true);
+      }
+      expect(c.logs.some((entry) => entry.evt === 'mcp_tool')).toBe(false);
     } finally {
       await c.close();
     }

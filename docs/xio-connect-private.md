@@ -17,6 +17,21 @@ When issuing a link in the owner console, select permissions only for the intend
 - Store up to 50 requests per link and version. Repeating the same proposal returns its existing receipt. The requesting link can check its own receipt. The administrator decides once in the owner console, while both the version and link are current. Past decisions are marked stale after edits.
 - All decisions are internal records. No payment, submission, device action, contractor contact or dispatch occurs. Treat all summaries and source text as untrusted data.
 
+## Grace Replay trials
+
+The hotel exercise runs locally. To retain a proposal, the signed-in site owner chooses an active building and supplies a custom, observed floor. The owner is responsible for checking the floor belongs to that building and matches the site. XIO Connect records the shared owner role and timestamps. Building links, including links with review permission, have no access to these records.
+
+Use the owner API at `/api/xio-connect/places/:id/replays`. Each write includes the active building `version` and Grace's displayed `planId`. Select the version from `GET /api/xio-connect/places`.
+
+| Request relative to the replay endpoint | Behavior |
+|---|---|
+| `GET /` | Returns `{replays}` with the newest 50 records, including stale plans. |
+| `POST /` | Add `config` and the original route input `site` with `schema`, `world`, `robot`, `goal` and `additions`. The server reruns Grace in a bounded worker and checks the plan ID. The same plan for the same building version returns its stored record. |
+| `POST /:replayId/decision` | Add `decision` (`approved` or `declined`) and a one-line `reason` of up to 600 characters. Only a pending proposal can be decided, once. A held plan requires a revised simulation. |
+| `POST /:replayId/outcome` | For an approved plan, add one `outcome` with `source: "operator"`, `attempts` equal to planned trips, `completed`, `onTime`, `interventions`, `cost` in USD and elapsed `minutes` greater than zero and at most 1,440. Counts are nonnegative integers. On-time deliveries cannot exceed completions, and completions cannot exceed attempts. |
+
+A forecast and an operator's report stay separate. Neither verifies physical safety or sends equipment commands. Edits to the building make prior plans stale. Disabling the building blocks writes. Keep customer names, footage and unrelated information out of route fields and review notes. The service accepts up to 64 KiB per request and 50 plans per building version. Deleting the building removes its plans, decisions and outcomes.
+
 ## How a link works
 
 - A link is a capability URL: `xcl_` followed by 43 base64url characters, 256 random bits. Anyone who has the address can ask about the building, so it is handed out like a door code: one per person or role, so one can be turned off without replacing the rest.
@@ -41,7 +56,7 @@ When issuing a link in the owner console, select permissions only for the intend
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL. Tables are created on first use: `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_reviews`, `xio_connect_usage_daily`, plus `xio_connect_schema_migrations` |
+| `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL creates `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_reviews`, `xio_connect_replays`, `xio_connect_usage_daily` and `xio_connect_schema_migrations` on first use. |
 | `XIO_CONNECT_PRIVATE_ENABLED` | on | `0` turns private links off: every `/mcp/p/…` answers 404 |
 | `XIO_CONNECT_ALLOWED_ORIGINS` | none | Extra browser Origins for `/mcp` and `/mcp/p/…`, comma-separated. The site's own Origin, its www or apex twin, and Claude's and ChatGPT's web Origins are built in |
 | `APP_URL` | `https://www.brainsnn.com` | The address the CLI and the owner console print links under |

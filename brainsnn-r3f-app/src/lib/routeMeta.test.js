@@ -65,6 +65,9 @@ describe('per-route social previews', () => {
     expect(home.body.join(' ')).toContain('not physical robot execution');
     expect(home.body.join(' ')).toContain('Access is by pilot key');
     const block = renderContentBlock(home, '/');
+    expect(home.primaryLinks[0].path).toBe('/connect/replay/');
+    expect(block).toContain('BrainSNN Replay');
+    expect(block).toContain('href="/connect/replay/"');
     expect(block).toContain('XIO Connect by BrainSNN');
     expect(block).toContain('Maple Court, a fictional building');
     expect(block).toContain('href="/connect/"');

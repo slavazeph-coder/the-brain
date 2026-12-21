@@ -2,11 +2,12 @@ import { describe, expect, it } from '../test/tinyVitest.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, PROMPTS, QUESTIONS, RESTORATION_PATH, SYSTEMS, VERIFIED_PATH, demandByPage } from './connectPages.js';
+import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, HOTEL_LINEN_PROMPT, PROMPTS, QUESTIONS, REPLAY_PATH, RESTORATION_PATH, SYSTEMS, VERIFIED_PATH, demandByPage } from './connectPages.js';
 import { ONTOLOGY_FILE, ONTOLOGY_PATH, RECORD_KINDS } from './ontology.js';
 import { VERIFICATION_CRITERIA } from './verifiedRecord.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { CONNECTOR_LIMITS } from '../server/placeConnectorStore.js';
+import { hotelReplayTool } from '../server/graceHotelReplay.js';
 import { placeTools } from '../server/placeMcp.js';
 import { DEMO_PACKET } from './demoPacket.js';
 import { DEMO_PLACE } from './demoPlace.js';
@@ -140,6 +141,10 @@ describe('XIO Connect pages', () => {
     const served = placeTools(DEMO_PLACE, { packets: [DEMO_PACKET] }).map((tool) => tool.name);
     const home = pages.find((item) => item.path === '/connect/')?.html || '';
     const restoration = pages.find((item) => item.path === RESTORATION_PATH)?.html || '';
+    expect(home).toContain(`<a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a>`);
+    expect(home).toContain(`<p class="prompt-text" id="hotel-prompt-1">${esc(HOTEL_LINEN_PROMPT)}</p>`);
+    expect(home).toContain('data-copy="hotel-prompt-1"');
+    expect(home).toContain(`<code>${hotelReplayTool.name}</code>`);
     for (const [audience, html, prefix] of [['managers', home, 'pm-prompt'], ['restoration', restoration, 'rs-prompt']]) {
       const prompts = PROMPTS[/** @type {'managers' | 'restoration'} */ (audience)];
       expect(prompts).toHaveLength(5);

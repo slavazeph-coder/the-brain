@@ -4,11 +4,11 @@ A remote MCP server that lets Claude or ChatGPT answer questions about one build
 
 - Address: `https://www.brainsnn.com/mcp`. The same demo also answers at `/mcp/claude` and `/mcp/chatgpt`, client-specific aliases for testing; the path only labels the logs (`via`), so use per app can be counted.
 - Transport: Streamable HTTP, stateless, JSON responses. `GET` and `DELETE` answer 405.
-- Sign-in: none. It serves one public demo building, Maple Court, and one water loss there, both made up. Real buildings are served only at private links, `/mcp/p/xcl_…`: see `docs/xio-connect-private.md`.
-- Version: 0.4.0.
+- Sign-in: none. It serves Maple Court, a water loss there and a separate hotel simulation. All three are fictional. Real buildings are served only at private links, `/mcp/p/xcl_…`: see `docs/xio-connect-private.md`.
+- Version: 0.5.0.
 - Public access is read-only. Private links can opt into internal proposal storage. No tool dispatches, unlocks, buys, approves or messages anyone.
 
-Every successful tool response carries the same `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records, and refuses to start with a packet that is not made up, not valid or not about the demo building.
+Every successful tool response carries an identical `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records, and refuses to start with a packet that is not made up, not valid or not about the demo building.
 
 Before parsing a request, the server checks any HTTP Origin it carries against an allowlist. The list holds the site's own Origin, its www or apex twin, Claude's and ChatGPT's web Origins (`claude.ai`, `claude.com`, `www.claude.com`, `chatgpt.com`, `chat.openai.com`), and any in `XIO_CONNECT_ALLOWED_ORIGINS`. Server clients may omit the header. A refused Origin gets a 403 and one log line, `{"evt":"mcp_origin_refused","origin","agent"}`, so a platform that changes its Origin shows up in the logs the same day.
 
@@ -24,7 +24,7 @@ Every location, date and detail in a place record carries one of three labels. T
 
 ## Tools
 
-The nine public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
+The ten public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
 
 | Tool | Answers | Arguments |
 |---|---|---|
@@ -37,8 +37,9 @@ The nine public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: f
 | `get_place_context` | Equipment IDs, evidence gaps, references, current version and permissions | optional `offset` |
 | `prepare_visit` | Draft service brief with up to three service entries and a checklist | `asset_id` |
 | `compare_visits` | Last two entries for one asset, or unknown when they cannot be compared | `asset_id` |
+| `replay_hotel` | Grace compares a detour and a wait for the fictional hotel linen run, with estimated staffing, cost and deadline results | Optional `trips`, `targetMinutes`, `cart`, `withoutHelp`, `obstructionPercent`, `clearanceSeconds`, `budget` |
 
-All connections offer five prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
+All connections offer five building prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
 
 Private links have eight reads by default. The owner can include a current-version packet and independently enable `request_approval` and `get_approval_status`. Only the request tool writes. See [private connections](xio-connect-private.md) for limits and revocation.
 
@@ -47,6 +48,15 @@ Private links have eight reads by default. The owner can include a current-versi
 The demo is uneven on purpose. The basement and unit 3B were walked; 4B was not entered. So "water is coming through the ceiling in 4B, where's the shutoff?" gets the B-stack riser valve (observed, photographed) and an honest "4B's own valves are not recorded yet".
 
 The criteria a packet must meet before it is called verified, and the public lookup that checks it, are in `docs/xio-verified.md`. No packet is verified yet.
+
+## Ask Grace to replay a hotel shift
+
+Use the same public connector in either client. Select the `hotel_linen_run` prompt or ask “For the fictional hotel, can Grace plan 24 one-way linen deliveries in 35 minutes without staff moving the cart? Compare waiting and taking the detour.” Then ask what changes if the cart is out of sight.
+
+- The public-only `replay_hotel` tool uses the [interactive replay](https://www.brainsnn.com/connect/replay/) engine. It returns the `demo-hotel-linen` source, separate from Maple Court, and no building record. It accepts only bounded settings. A private connection has neither the hotel tool nor the hotel prompt.
+- Each call runs a matched campaign of 128 simulated shifts per policy. Defaults use 24 deliveries in 35 minutes, a 35% chance of a cart per trip, a 90-second average wait and a US$10 shift budget. Costs and staff interventions are estimates. Trips include repositioning time with no separate return leg.
+- With `cart` set to `blocked`, the campaign models intermittent blockage. `clear` models the direct route. `unknown` holds the recommendation. A ready plan never operates a device or authorizes work. The response includes a decision ID, a campaign receipt ID and a demo link that preserves the requested settings.
+- The connector calls no paid model. A chat client may charge separately. No site uploads, free text, approvals or URLs are accepted by the tool.
 
 ## Connect it
 
@@ -118,6 +128,7 @@ Neither directory is needed to use the connector by URL. The submission pack, wi
 - `brainsnn-r3f-app/public/connect/packet-record.mjs`: the water-loss packet's validator, open items and blank packet. `src/place/packetRecord.js` re-exports it
 - `brainsnn-r3f-app/scripts/build-packet-schema.mjs`: writes `public/schemas/xio.packet.v0.json`
 - `brainsnn-r3f-app/src/place/demoPlace.js`: Maple Court; `src/place/demoPacket.js`: its made-up water loss
+- `brainsnn-r3f-app/src/server/graceHotelReplay.js`: public hotel schema, forecast and prompt
 - `brainsnn-r3f-app/src/server/placeMcp.js`: tools, server instructions, the HTTP handler
 - `brainsnn-r3f-app/server.ts`: `/mcp` body cap, rate limit tier and routes
 - Tests: `src/place/placeRecord.test.js`, `src/place/packetRecord.test.js`, `src/server/placeMcp.test.js` (run by `npm test`)

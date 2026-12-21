@@ -1,7 +1,8 @@
 /** Reuse Arena's measured-map and RoomPlan parsers; never fill a scan's bounding box. */
-import '../arena/site-core.js';
+import * as siteModule from '../arena/site-core.js';
 import {SCHEMA,normalizeWorld} from './core.mjs';
-const siteCore=globalThis.BrainSNNSiteCore;
+// Browser scripts publish a global. Node and the bundled server use the UMD export.
+const siteCore=siteModule.default ?? globalThis.BrainSNNSiteCore;
 
 export function importWorld(input,fileName=''){
   if(input?.schema===SCHEMA){const world=normalizeWorld(input);world.scaleReviewed=false;world.mapReviewed=false;return world;}

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BrainSNN Replay | Try a hotel delivery with Grace</title>
+<meta name="description" content="Ask Grace to test a hotel linen run. Compare waiting for a cart with a detour, see the staffing impact and review a trial in XIO Connect.">
+<meta name="theme-color" content="#06060a">
+<link rel="canonical" href="https://www.brainsnn.com/connect/replay/">
+<meta property="og:title" content="Can the robot finish without staff moving the cart?">
+<meta property="og:description" content="Test the hotel run with Grace. Compare two routes under the same conditions.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.brainsnn.com/connect/replay/">
+<link rel="stylesheet" href="./replay.css">
+<link rel="stylesheet" href="./scene.css">
+<link rel="stylesheet" href="./clip.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
+</head>
+<body>
+<a href="#goal" class="skip">Skip to Grace</a>
+<header class="top">
+  <a class="brand" href="/"><span class="brand-mark">B</span><strong>BrainSNN</strong></a>
+  <span class="division">Replay</span>
+  <nav><a href="/connect/">XIO Connect</a><a href="#record">Review trial</a><a class="outline" href="#my-site">Try my site</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <div><div class="kicker" id="title">Hotel linen run</div>
+    <h1>Can the robot finish on time?</h1>
+    <p id="mission">24 deliveries in 35 minutes. Can a detour avoid a call to staff?</p></div>
+    <button class="plain" id="reset">Reset hotel demo</button>
+  </div>
+  <noscript>This local simulation needs JavaScript. <a href="/companies/">Request a site pilot</a>.</noscript>
+  <div id="notice" role="alert"></div>
+  <div class="desk">
+    <div class="visual">
+      <div id="scene" aria-label="Simulated route"></div>
+      <div class="row view-note">
+        <span id="provenance">Fictional hotel · simulation only</span>
+        <span id="route"></span>
+      </div>
+    </div>
+    <section class="panel guide" aria-labelledby="agent-title">
+      <div class="row">
+        <h2 id="agent-title"><span class="pulse" aria-hidden="true"></span>Grace</h2>
+        <span class="tag" id="state">Planning</span>
+      </div>
+      <div aria-live="polite" aria-atomic="true"><h3 id="strategy">Checking both routes…</h3><p id="reply"></p></div>
+      <div class="kicker" id="rate">On-time shifts out of 128</div>
+      <div id="compare" aria-labelledby="rate"></div>
+      <div class="figures" id="metrics"></div>
+      <form id="ask">
+        <label for="goal">Ask Grace to change the plan</label>
+        <div class="compose">
+          <input id="goal" maxlength="300" placeholder="Try 30 minutes without help" autocomplete="off" required>
+          <button type="button" id="mic" aria-label="Dictate a goal" title="Dictate a goal" hidden>
+            <svg width="18" height="20" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="1" width="6" height="12" rx="3"/><path d="M3 10a7 7 0 0 0 14 0M10 17v4M6 21h8"/></svg>
+          </button>
+          <button class="primary" type="submit">Test</button>
+        </div>
+        <p id="command-note" role="status"></p>
+      </form>
+      <div class="choices" id="quick">
+        <button data-goal="30 minutes">30 min</button><button data-goal="35 minutes">35 min</button>
+        <button data-goal="45 minutes">45 min</button><button data-goal="60 minutes">60 min</button>
+      </div>
+      <label class="toggle"><input id="independent" type="checkbox" checked>Run without human assistance</label>
+      <div class="row"><button id="best" class="primary">Let Grace choose</button><a href="#record">Review plan ↓</a></div>
+      <small>Grace uses local planning rules. No paid AI or device control.</small>
+    </section>
+    <section class="conditions panel">
+      <div class="row"><h2>Route conditions</h2><span id="seen" class="sub"></span></div>
+      <div id="obstacle" class="choices"><button data-cart="blocked">Cart in the way</button><button data-cart="unknown">Lost sight</button><button data-cart="clear">Cart cleared</button></div>
+      <p id="assumptions"></p>
+      <details id="tune"><summary>Adjust the job, robot and budget</summary>
+        <form id="settings">
+          <div class="fields" id="inputs"></div>
+          <p id="limits"></p>
+          <button type="submit" class="primary">Recalculate</button>
+          <p class="warning" id="settings-error" role="alert"></p>
+        </form>
+      </details>
+      <details><summary>How Grace reached this decision</summary><dl id="specialties"></dl>
+        <p>Each shift uses one-way trips, 24 seconds of average handling per trip and two seconds per turn. No separate return trip. Handling varies by 25% and clearance time by 50% in either direction. Both plans face the same seeded events.</p>
+        <p>Estimated costs include robot runtime and staff time spent clearing obstacles. They exclude hardware purchases and site changes. A field trial is needed to confirm the estimates.</p>
+        <button id="csv">Export all alternatives (CSV)</button>
+      </details>
+    </section>
+  </div>
+  <section class="panel full" id="record" aria-labelledby="record-heading">
+    <div class="row"><div><div class="kicker">XIO Connect</div><h2 id="record-heading">Review the trial</h2></div><span id="decision" class="tag"></span></div>
+    <p id="bound"></p>
+    <div id="owner-panel" hidden>
+      <div class="row"><strong>Private building record</strong><button id="logout" hidden>Sign out</button></div>
+      <form id="signin" class="line-form"><label>Owner passcode<input type="password" autocomplete="current-password" id="passcode" required></label><button type="submit">Sign in</button></form>
+      <div id="owner-actions" hidden>
+        <div class="line-form"><label>Building<select id="place"></select></label><button id="refresh">Load decisions</button><button id="save-owner" class="primary">Save proposal</button></div>
+        <p>Saving sends the route, layout, robot details and planning settings to the selected building. Check that the plan matches the building. No video is attached.</p>
+        <div id="prior"></div>
+      </div>
+    </div>
+    <div id="decision-actions" hidden>
+      <label id="why-label">Decision note<input id="why" maxlength="600" placeholder="What did you check?"></label>
+      <div class="choices"><button id="approve" class="primary">Approve sample trial</button><button id="decline">Decline</button></div>
+    </div>
+    <div id="account" role="status"></div>
+    <form id="field" hidden>
+      <h3 id="result-heading">Record one shift</h3>
+      <p id="definition"></p>
+      <div class="fields" id="actual"></div>
+      <div class="choices"><button id="save-result" type="submit" class="primary">Compare results</button><button id="fill" type="button">Fill sample shift</button></div>
+    </form>
+    <div id="outcome" aria-live="polite"></div>
+    <p class="warning" id="review-error" role="alert"></p>
+    <div class="choices exports"><button id="receipt">Download XIO review</button><button id="campaign">Save simulation</button><a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Open XIO Connect ↗</a></div>
+    <small>Open the XIO review file there to continue. A file conveys no permissions. A saved simulation contains the site plan. Share it only with authorized reviewers.</small>
+    <details><summary>Decision history</summary><div id="history"></div></details>
+  </section>
+  <div class="extras">
+    <section class="panel" id="my-site">
+      <h2>Try your own site</h2>
+      <p>Record the space with <a href="/world/phone-room.html">Phone to Room</a>. Check scale and obstacles in <a href="/world/site-rehearsal.html">Site Rehearsal</a>, set the start and goal, then open the plan here.</p>
+      <div class="choices"><button id="workspace">Use workspace floor</button><button id="pick">Open site JSON</button></div>
+      <input type="file" id="site" accept=".json,application/json" hidden>
+      <p id="site-message" role="status">Local preview. A floor without a route gets a sample destination. Check it before relying on results.</p>
+      <a href="/world/api.html?request=site-pilot#waitlist">Request a site pilot →</a>
+    </section>
+    <section class="panel">
+      <h2>Ask in ChatGPT or Claude</h2>
+      <p><a href="/connect/add/">Connect the public demo</a> and try the same fictional hotel. Your own floor and trial records stay out of this tool.</p>
+      <blockquote id="prompt">Ask Grace to replay 24 linen deliveries in 35 minutes at the demo hotel. Compare waiting for a cart with taking a detour.</blockquote>
+      <button id="copy">Copy question</button>
+    </section>
+  </div>
+  <details class="panel clip" id="evidence"><summary>Track a cart in a phone video</summary><div id="clip"></div></details>
+</main>
+<footer><a href="/connect/">XIO Connect by BrainSNN</a><a href="/trust/">Security and privacy</a><a href="/world/site-rehearsal.html">Site Rehearsal</a></footer>
+<dialog id="consent">
+  <h2>Dictate a goal</h2>
+  <p>Your browser may send audio to its speech provider. Only start with permission from anyone nearby. Review the transcript before testing it.</p>
+  <form method="dialog" class="choices"><button value="no">Cancel</button><button value="yes" class="primary">Start listening</button></form>
+</dialog>
+<script type="module" src="./replay.mjs"></script>
+</body>
+</html>

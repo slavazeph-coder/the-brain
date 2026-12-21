@@ -1331,6 +1331,8 @@ export async function startServer() {
       appType: "spa",
     });
     
+    // Vite's SPA fallback would serve the React homepage for /connect/ and /connect/replay/.
+    app.use(connectPageRoutes(path.join(process.cwd(), 'public')));
     // Bind Vite's middleware
     app.use(vite.middlewares);
     console.log("Mounted Vite development middleware");

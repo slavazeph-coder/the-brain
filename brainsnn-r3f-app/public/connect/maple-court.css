@@ -81,6 +81,7 @@
   .maple-hero h1 { margin: 8px 0 12px; font-size: clamp(2.2rem,10.4vw,3.5rem); }
   .hero-actions { gap: 14px; }
   .hero-actions .row { width: 100%; }
+  .hero-actions .btn.primary { flex-basis: 100%; }
   .hero-actions .btn { padding-inline: 8px; flex: 1; font-size: .9rem; }
   .maple-heading, .maple-caption { padding: 14px 16px; }
   .maple-heading span { font-size: .68rem; }

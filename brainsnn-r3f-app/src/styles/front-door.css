@@ -66,9 +66,15 @@
 }
 
 /* Hero */
-.fd-hero { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(44px, 6vw, 84px) 0; }
-.fd-hero h1 { font-size: clamp(3rem, 5.8vw, 5.35rem); line-height: .97; text-wrap: balance; }
-.fd-hero h1 span { display: block; color: var(--fd-ink); }
+.fd-replay, .fd-hero { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(44px, 6vw, 84px) 0; }
+.fd-replay h1 { font-size: clamp(3rem, 5.8vw, 5.35rem); line-height: .97; text-wrap: balance; }
+.fd-replay h1 span { display: block; }
+.fd-replay .fd-eyebrow { color: var(--fd-band-eyebrow); }
+.fd-hotel { margin: 0; background: #091720; border: 1px solid var(--fd-line-strong); border-radius: 16px; overflow: hidden; }
+.fd-hotel-plan { display: block; width: 100%; height: auto; color: var(--fd-accent); font: 500 16px var(--fd-mono); }
+.fd-hotel figcaption { padding: 14px 20px; border-top: 1px solid var(--fd-line-strong); display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; font-size: .9rem; }
+.fd-hotel figcaption span { color: var(--fd-muted); }
+.fd-hero h2 { font-size: clamp(2.5rem, 4vw, 3.8rem); line-height: 1.02; }
 .fd-lead { max-width: 520px; margin: 26px 0 0; color: var(--fd-muted); font-size: clamp(1.02rem, 1.5vw, 1.14rem); line-height: 1.6; }
 .fd-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
 .fd-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 999px; background: var(--fd-pill); color: var(--fd-ink) !important; font-size: .9rem; font-weight: 600; transition: background .15s; }
@@ -186,8 +192,9 @@
   .fd-band { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .fd-hero, .fd-doors { grid-template-columns: 1fr; }
-  .fd-hero { gap: 24px; padding: 32px 0; }
+  .fd-replay, .fd-hero, .fd-doors { grid-template-columns: 1fr; }
+  .fd-replay, .fd-hero { gap: 24px; padding: 32px 0; }
+  .fd-replay .fd-pill-big { padding: 0 18px; font-size: 1rem; }
   .fd-steps { margin-top: 20px; }
   .fd-game-caption { padding: 13px 16px; }
 }

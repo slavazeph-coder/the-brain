@@ -41,6 +41,12 @@ describe('XIO Connect folder pages on the production server', () => {
     for (const page of STATIC_PAGES.filter((entry) => entry.startsWith('/connect/'))) expect(CONNECT_FOLDER_PAGES.includes(page)).toBe(true);
   });
 
+  it('list the public hotel replay at its canonical address', () => {
+    const page = '/connect/replay/';
+    expect(STATIC_PAGES.includes(page)).toBe(true);
+    expect(readFileSync(path.join(PUBLIC, page, 'index.html'), 'utf8')).toContain(`<link rel="canonical" href="https://www.brainsnn.com${page}">`);
+  });
+
   it('keep the tool pages out of search and out of the sitemap', () => {
     for (const page of CONNECT_TOOL_PATHS) {
       expect(STATIC_PAGES.includes(page)).toBe(false);

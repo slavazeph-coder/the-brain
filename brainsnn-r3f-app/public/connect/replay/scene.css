@@ -1,0 +1,69 @@
+.trip-view {
+  container-type: inline-size;
+  color: #e2f4ff;
+  background: radial-gradient(ellipse at 50% 40%, #142e46, #091a2b 85%);
+  font-family: Inter, Arial, sans-serif;
+  overflow: hidden;
+  border-radius: 14px;
+  font-size: .875rem;
+  min-width: 0;
+}
+.trip-view .trip-floor { display: block; width: 100%; height: auto; aspect-ratio: 1.55; }
+.trip-view .trip-bar, .trip-view .trip-controls, .trip-view .trip-cameras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.trip-view .trip-bar { padding: .75rem .9rem 0; justify-content: space-between; }
+.trip-view .trip-status { font-size: .875rem; font-weight: 600; color: #93efda; }
+.trip-view .trip-cameras { gap: 2px; background: #06131f; padding: 3px; border-radius: 10px; }
+.trip-view button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font: 600 .8125rem/1.3 Inter, Arial, sans-serif;
+  min-height: 40px;
+  min-width: 44px;
+  padding: .4rem .625rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #c2d9ed;
+  cursor: pointer;
+}
+.trip-view button[aria-pressed="true"] { background: #1f4059; color: white; }
+.trip-view .trip-toggle {
+  min-width: 4.7rem;
+  background: #72e6d0;
+  color: #081827;
+}
+.trip-view button:hover:not(:disabled) { border-color: #67e9f8; }
+.trip-view :disabled { opacity: .52; cursor: default; }
+.trip-view .trip-controls {
+  flex-wrap: nowrap;
+  gap: .75rem;
+  padding: .7rem .9rem;
+  margin-top: 3px;
+  border-top: 1px solid #274255;
+}
+.trip-view .trip-controls input[type="range"] {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  min-height: 40px;
+  min-width: 0;
+  flex: 1;
+  accent-color: #72e6d0;
+  background: transparent;
+  cursor: pointer;
+}
+.trip-view .trip-distance { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .8rem; min-width: 7rem; text-align: right; }
+@container (max-width: 390px) {
+  .trip-view .trip-status { flex: 1; min-width: 5rem; }
+  .trip-view .trip-bar, .trip-view .trip-controls { padding-inline: .55rem; gap: .4rem; }
+  .trip-view .trip-cameras button { padding-inline: .43rem; }
+  .trip-view .trip-controls { flex-wrap: wrap; }
+  .trip-view .trip-controls input[type="range"] { flex-basis: 3rem; }
+  .trip-view .trip-distance { min-width: 5.6rem; }
+}

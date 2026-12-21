@@ -166,6 +166,9 @@ describe('a private link opens one real building', () => {
     try {
       const client = await c.connect(token);
       expect(client.getInstructions()).toBe(PRIVATE_SERVER_INSTRUCTIONS);
+      expect(client.getInstructions()).not.toContain('replay_hotel');
+      expect((await client.listPrompts()).prompts.some((p) => p.name === 'hotel_linen_run')).toBe(false);
+      expect((await client.callTool({ name: 'replay_hotel', arguments: {} })).isError).toBe(true);
       expect(PRIVATE_SERVER_INSTRUCTIONS).not.toMatch(/fictional|Maple Court|Elm Street/);
       const { tools } = await client.listTools();
       expect(tools.map((tool) => tool.name)).toEqual(['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_place_context', 'prepare_visit', 'compare_visits']);

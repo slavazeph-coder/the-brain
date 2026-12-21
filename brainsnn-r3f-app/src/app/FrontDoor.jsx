@@ -97,6 +97,44 @@ function RouteLine() {
   </svg>;
 }
 
+/** Top view of the example hotel, with the two options Grace compares. */
+function HotelPlan() {
+  return <svg className="fd-hotel-plan" viewBox="0 0 460 284" role="img" aria-labelledby="fd-plan-title">
+    <title id="fd-plan-title">A cart blocks the direct route from linen pickup to drop-off. A second route goes around the office.</title>
+    <defs>
+      <pattern id="fd-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="1" r="1" fill="#24404d" />
+      </pattern>
+    </defs>
+    <rect width="460" height="284" fill="url(#fd-grid)" />
+    <g transform="translate(20 2)">
+      <g fill="#162c3a" stroke="#315264" strokeWidth="1.5">
+        <rect y="12" width="110" height="102" rx="5" />
+        <rect y="166" width="110" height="102" rx="5" />
+        <rect x="310" y="12" width="110" height="102" rx="5" />
+        <rect x="310" y="166" width="110" height="102" rx="5" />
+        <rect x="162" y="48" width="96" height="66" rx="5" />
+        <rect x="162" y="166" width="96" height="66" rx="5" />
+      </g>
+      <g fill="none" strokeLinecap="round" strokeWidth="4">
+        <path stroke="#ffbd77" strokeDasharray="4 9" d="M123 140H302" />
+        <path stroke="currentColor" d="M32 140H104Q139 140 139 105V48Q139 24 163 24H257Q281 24 281 48V105Q281 140 316 140H387" />
+        <path stroke="currentColor" d="M203 17l10 7-10 7" />
+      </g>
+      <circle cx="32" cy="140" r="13" fill="#113643" stroke="currentColor" strokeWidth="2" />
+      <circle cx="32" cy="140" r="6" fill="currentColor" />
+      <circle cx="387" cy="140" r="8" stroke="currentColor" strokeWidth="4" fill="#071a26" />
+      <rect x="199" y="122" width="22" height="36" rx="4" fill="#ffbd77" />
+      <path d="M205 130h10m-10 10h10m-10 10h10" stroke="#653911" strokeWidth="2" />
+      <g textAnchor="middle" fill="#c7e2ed">
+        <text x="55" y="91">Pickup</text><text x="365" y="91">Drop-off</text>
+        <text x="210" y="87" fill="currentColor">Detour</text>
+        <text x="210" y="206" fill="#ffbd77">Cart</text>
+      </g>
+    </g>
+  </svg>;
+}
+
 /** A crate lands in the aisle; the small robot and the cart each take their own way round. */
 function AdaptScene() {
   return <svg className="fd-scene" viewBox="0 0 480 300" role="img" aria-labelledby="fd-scene-title">
@@ -128,6 +166,20 @@ export function FrontDoor() {
       <PublicNav active="home" />
       <main id="front-door-main" className="fd-main">
         <RouteLine />
+        <section className="fd-replay" aria-labelledby="fd-title">
+          <div>
+            <p className="fd-eyebrow">BrainSNN Replay · Hotel simulation</p>
+            <h1 id="fd-title">Can the robot <span>get through?</span></h1>
+            <p className="fd-lead">A cart blocks the hall. The robot has 35 minutes to make 24 linen deliveries. Ask Grace to find a route without waiting for staff to move the cart.</p>
+            <div className="fd-actions">
+              <a className="fd-pill fd-pill-primary fd-pill-big" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>Try the hotel with Grace <ArrowRight size={18} aria-hidden="true" /></a>
+            </div>
+          </div>
+          <figure className="fd-hotel">
+            <HotelPlan />
+            <figcaption>Hotel service floor <span>Wait for staff or take a detour?</span></figcaption>
+          </figure>
+        </section>
         <a className="fd-connect" href="/connect/" onClick={() => track('front_door_opened', { door: 'connect' })}>
           <svg viewBox="0 0 104 108" aria-hidden="true" focusable="false">
             <path d="M4 101h96M16 101V23l41-16 31 12v82M57 7v94M16 23l41 9 31-13M16 43l41 7 31-10M16 63l41 5 31-7M16 83l41 3 31-4M30 26v75M43 29v72M73 25v76" />
@@ -138,12 +190,12 @@ export function FrontDoor() {
             <strong>Ask ChatGPT or Claude about your building.</strong>
             <span>When was the boiler last serviced? Check the records at Maple Court, a fictional property.</span>
           </span>
-          <span className="fd-pill fd-pill-primary">Try the demo <ArrowRight size={17} aria-hidden="true" /></span>
+          <span className="fd-pill fd-pill-primary">Try Maple Court <ArrowRight size={17} aria-hidden="true" /></span>
         </a>
-        <section className="fd-hero" aria-labelledby="fd-title">
+        <section className="fd-hero" aria-labelledby="fd-game-title">
           <div className="fd-hero-copy">
             <p className="fd-eyebrow">Free robot game</p>
-            <h1 id="fd-title">Can the robot <span>get through?</span></h1>
+            <h2 id="fd-game-title">Find a new path.</h2>
             <p className="fd-lead">Move a box. See how the robot finds a new path. Can a bigger bot fit too? Try it in the game or scan your own room with a phone.</p>
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary fd-pill-big" href="/world/game.html" onClick={() => track('front_door_opened', { door: 'game' })}>Play <ArrowRight size={18} aria-hidden="true" /></a>
