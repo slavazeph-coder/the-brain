@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-20
+> Last updated: 2026-12-21
 
 ## Purpose
 
@@ -23,6 +23,9 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+- [Robot camera and playback](../docs/robot-game.md) uses the original planner path and score. [Fleet replay](../docs/world-fleet-history.md) interpolates only continuous observations. Phone aiming uses live hold and viewpoint checks, with no camera effects or change to estimate status.
+- When matching a phone reading or reference on a scan, use the shared focus handoff after the panel redraw. A smooth scroll can leave the 3D view off-screen on touch devices.
 
 - [Site Rehearsal](../docs/world-site-rehearsal.md) recomputes retained Phone to Room marks. [Trace review](../brainsnn-r3f-app/world-play/runner/API.md#reported-arrivals-and-final-stop) checks reported arrivals independently of path offset and keeps delivery unverified. [Engineering](../docs/world-engineering.md) compares only the supplied rectangular beam sections.
 - [Two-pass phone measurements](../docs/world-phone-measure.md) retain estimate status even after a successful scan. [Fleet history](../docs/world-fleet-history.md) compares recorded or authored shifts locally. [Grace’s fictional NOCA draft](../docs/world-noca.md) is preview-only over local MCP. No tool grants field approval or issues hardware commands.

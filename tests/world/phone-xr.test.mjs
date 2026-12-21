@@ -7,7 +7,9 @@ class Element extends EventTarget {
   style = {};
   children = [];
   append(node) { this.children.push(node); }
-  setAttribute() {}
+  attributes = new Map();
+  setAttribute(name, value) { this.attributes.set(name, value); }
+  getAttribute(name) { return this.attributes.get(name); }
   remove() { this.removed = true; }
   getContext(type, options) {
     assert.equal(type, 'webgl');
@@ -55,7 +57,8 @@ function browser(t) {
     if (!root) return {};
     const [header, reticle, footer] = root.children;
     const [reset, mark, exit] = footer.children[1].children;
-    return {root, hint:header.children[1], reticle, reset, mark, exit};
+    return {root, hint:header.children[1], reticle, reset, mark, exit,
+      change:header.children[2], status:footer.children[0], meter:footer.children[2]};
   }
   function frame(x, cameraX = 0, {lost, emulated, noHit, z = -1.5} = {}) {
     const view = {transform:{inverse:{matrix:[1,0,0,0, 0,1,0,0, 0,0,1,0, -cameraX,0,0,1]}},
@@ -68,7 +71,7 @@ function browser(t) {
       }
     });
   }
-  function hold(...params) { for (let i = 0; i < 3; i++) frame(...params); }
+  function hold(...params) { for (let i = 0; i < 6; i++) frame(...params); }
   return {events, local, session, xr, start, frame, hold, delay:ms => {now += ms;}};
 }
 
@@ -162,4 +165,95 @@ test('Browser support and permission failures cleanly return control to the call
   assert.equal(root.removed,true);
   assert.deepEqual(events,[events[0],'close']);
   assert.match(events[0].message,/Allow immersive AR/);
+});
+
+test('hold meter needs six observations over 250 ms and restarts on camera or hit drift', async t => {
+  const {start, frame, hold, delay} = browser(t);
+  const {mark, meter, status, exit} = await start();
+  const percent = () => Number(meter.getAttribute('aria-valuenow'));
+  assert.equal(meter.getAttribute('role'),'progressbar');
+  assert.equal(percent(),0);
+  frame(0);
+  for (let i=1; i<=4; i++) {
+    frame(0);
+    assert.equal(percent(),i*20);
+    assert.equal(mark.disabled,true);
+  }
+  frame(0);
+  assert.equal(percent(),100);
+  assert.equal(mark.disabled,false);
+  frame(0,.021);  // Same plane hit, but phone moved.
+  assert.equal(percent(),0);
+  assert.equal(mark.disabled,true);
+  assert.match(status.textContent,/Slow down/);
+  hold(0,.021);
+  frame(.011,.021);
+  assert.equal(mark.disabled,true);
+  assert.equal(percent(),0);
+  hold(.011,.021);
+  delay(51);
+  frame(.011,.021);
+  assert.equal(percent(),0);
+  assert.equal(mark.disabled,true);
+  // Time alone cannot fill the bar at 10 frames/second.
+  for (let i=0; i<4; i++) {delay(50); frame(.011,.021);}
+  assert.equal(mark.disabled,true);
+  assert.equal(percent(),80);
+  frame(.011,.021);
+  assert.equal(percent(),100);
+  frame(.011,.021,{noHit:true});
+  assert.equal(percent(),0);
+  assert.equal(mark.disabled,true);
+  await exit.onclick();
+});
+
+test('second pass checks viewing angle at each mark before accepting a hold', async t => {
+  const {start, hold, events} = browser(t);
+  const {mark, meter, change} = await start();
+  const at = (x, cameraX) => hold(x,cameraX,{z:-2.8});
+  at(0,0);
+  mark.onclick();
+  at(1,.15);
+  mark.onclick();
+  assert.equal(change.hidden,true);
+  at(0,.21);
+  assert.equal(mark.disabled,true);
+  assert.equal(change.hidden,false);
+  assert.match(change.textContent,/21 \/ 20 cm · Angle 4.2 \/ 5°/);
+  assert.equal(meter.getAttribute('aria-valuenow'),'0');
+  at(0,.4);
+  assert.equal(mark.disabled,false);
+  mark.onclick();
+  assert.equal(change.hidden,true);
+  at(1,.35); // Check B against its own first pass, not the first observation of A.
+  assert.equal(mark.disabled,true);
+  at(1,.6);
+  assert.equal(mark.disabled,false);
+  mark.onclick();
+  await Promise.resolve();
+  const result = evaluatePhoneSpan(events[2]);
+  assert.equal(result.distanceM,1);
+  assert.equal(result.metricVerified,false);
+});
+
+test('freshness is checked at tap time and an expired second pass discards the first', async t => {
+  const {start, hold, delay, frame, events} = browser(t);
+  const {mark, hint, meter, change, exit} = await start();
+  hold(0);
+  delay(101);
+  mark.onclick();
+  assert.equal(mark.textContent,'Mark A');
+  assert.equal(meter.getAttribute('aria-valuenow'),'0');
+  hold(0); mark.onclick();
+  hold(1); mark.onclick();
+  hold(0,.4);
+  assert.equal(change.hidden,false);
+  delay(90001);
+  frame(0,.4);
+  assert.match(hint.textContent,/Time expired/);
+  assert.equal(mark.disabled,true);
+  assert.equal(change.hidden,true);
+  assert.equal(meter.getAttribute('aria-valuenow'),'0');
+  await exit.onclick();
+  assert.deepEqual(events,['cancel','end','close']);
 });

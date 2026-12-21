@@ -10,6 +10,7 @@
 import { LEVELS, TOTAL_STARS, GAME_KEY, STEP, levelById, roomFor, run, score, moveObject, movesOf, readProgress, done,
   unlocked, starsTotal, encodeChallenge, decodeChallenge, apiRecipe, robotFor } from './game-core.mjs';
 import { createRenderer } from './renderer.mjs';
+import { createRoutePlayback, drawSpeedLines } from './game-motion.mjs';
 
 const $ = id => document.getElementById(id);
 function el(tag, attrs = {}, ...children) {
@@ -53,7 +54,7 @@ function send(event, properties = {}) {
 const metres = v => `${v.toFixed(1)} m`;
 const reducedMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-let progress, index = 0, level = null, world = null, baseline = null, picked = '', last = null, frame = 0, challenge = null, view = 'iso', playedWorld = null;
+let progress, index = 0, level = null, world = null, baseline = null, picked = '', last = null, playback = null, challenge = null, view = 'iso', playedWorld = null;
 let practice = false;
 const canvas = $('game-canvas');
 let renderer;
@@ -82,7 +83,76 @@ function showStars(count, pop = false) {
   box.setAttribute('aria-label', `${count} of 3 stars`);
   if (pop) setTimeout(() => box.querySelectorAll('.pop').forEach(s => s.classList.remove('pop')), 320);
 }
-function stopAnimation() { cancelAnimationFrame(frame); frame = 0; }
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+let follow = new URLSearchParams(location.search).get('camera') === 'follow' && !motionPreference.matches;
+function refreshFollow() {
+  $('follow').hidden = !renderer.setMotion || !!level?.unscored || motionPreference.matches;
+  $('follow').setAttribute('aria-pressed', String(follow));
+}
+function stopAnimation() {
+  if (!playback) return;
+  cancelAnimationFrame(playback.frame);
+  playback = null;
+  renderer.setMotion?.(null);
+  $('route-playback').hidden = $('motion-lines').hidden = true;
+  $('hint').hidden = false;
+}
+function endPlayback() {
+  if (!playback) return;
+  const {outcome} = playback;
+  const restoreFocus = $('route-playback').contains(document.activeElement);
+  stopAnimation();
+  renderer.setCursor(1);
+  finish(outcome);
+  if (restoreFocus) $('go').focus({preventScroll: true});
+}
+function paintPlayback() {
+  const pose = playback.route.sample(playback.elapsed / playback.duration);
+  pose.follow = follow;
+  if (renderer.setMotion) renderer.setMotion(pose);
+  else renderer.setCursor(pose.cursor);
+  $('motion-lines').hidden = !follow;
+  if (follow) drawSpeedLines($('motion-lines'), pose);
+  $('route-progress').style.transform = 'scaleX(' + pose.progress + ')';
+  const reading = metres(pose.distanceM) + ' / ' + metres(playback.route.length);
+  if ($('route-distance').textContent !== reading) $('route-distance').textContent = reading;
+}
+function step(now) {
+  if (!playback || playback.paused) return;
+  playback.elapsed = Math.max(0, now - playback.began);
+  if (playback.elapsed >= playback.duration || motionPreference.matches) return endPlayback();
+  paintPlayback();
+  playback.frame = requestAnimationFrame(step);
+}
+function pausePlayback() {
+  if (!playback) return;
+  playback.paused = !playback.paused;
+  if (playback.paused) cancelAnimationFrame(playback.frame);
+  else {
+    playback.began = performance.now() - playback.elapsed;
+    playback.frame = requestAnimationFrame(step);
+  }
+  $('route-pause').textContent = playback.paused ? 'Resume' : 'Pause';
+}
+$('route-pause').onclick = pausePlayback;
+$('route-end').onclick = endPlayback;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playback && !playback.paused) pausePlayback();
+});
+motionPreference.addEventListener('change', () => {
+  if (motionPreference.matches) { follow = false; endPlayback(); }
+  refreshFollow();
+});
+function chooseFollow(value) {
+  follow = value && !motionPreference.matches && !!renderer.setMotion;
+  if (follow && view === 'top') {
+    view = 'iso'; renderer.setMode(view); $('above').setAttribute('aria-pressed', 'false');
+  }
+  refreshFollow();
+  if (playback) paintPlayback();
+  else if (!picked && !level.unscored) $('hint').textContent = follow ? 'Press Go to follow the robot.' : 'Press Go to see the whole route.';
+}
+$('follow').onclick = () => chooseFollow(!follow);
 
 // Only authored games carry moves, using the existing bounded challenge format.
 // The fragment stays in the browser. A plain link is enough for non-game pages.
@@ -95,6 +165,7 @@ function updateRoomLink() {
 function showLevel(i, { moves = {}, quiet = false } = {}) {
   stopAnimation(); drop();
   index = i; level = LEVELS[i]; last = null;
+  refreshFollow();
   $('level-count').textContent = practice ? 'Practice room' : `Level ${i + 1} of ${LEVELS.length}`;
   $('level-title').textContent = level.title;
   $('level-say').textContent = level.say;
@@ -117,7 +188,7 @@ function showLevel(i, { moves = {}, quiet = false } = {}) {
     renderer.setRobot(robotFor(level));
     renderer.setWorld(world); renderer.setMarks({ goal: level.goal }); renderer.setResult(null); renderer.setSelected('');
     showStars(progress.stars[level.id] || 0);
-    $('hint').textContent = level.movable.length ? 'Choose an object or tap it in the room.' : 'Press Go.';
+    $('hint').textContent = follow ? 'Press Go to follow the robot.' : level.movable.length ? 'Choose an object or tap it in the room.' : 'Press Go.';
     $('next').hidden = practice || !((progress.stars[level.id] || 0) > 0 && i < LEVELS.length - 1);
   }
   updateRoomLink();
@@ -128,7 +199,7 @@ function showLevel(i, { moves = {}, quiet = false } = {}) {
 
 /** Drive the robot along its route, then score. */
 function go() {
-  if (!level || level.unscored || frame) return;
+  if (!level || level.unscored || playback) return;
   drop();
   const outcome = run(level, world); last = outcome;
   if (!outcome.reached) {
@@ -141,13 +212,17 @@ function go() {
   $('object-picker').disabled = true;
   $('hint').textContent = 'Trying the route…';
   renderer.setResult(outcome.result);
-  const duration = reducedMotion() ? 0 : Math.min(4200, 700 + outcome.metres * 180), began = performance.now();
-  const step = now => {
-    const t = duration ? Math.min(1, (now - began) / duration) : 1;
-    renderer.setCursor(t);
-    if (t < 1) frame = requestAnimationFrame(step); else { frame = 0; finish(outcome); }
+  if (reducedMotion()) { renderer.setCursor(1); finish(outcome); return; }
+  playback = {
+    route: createRoutePlayback(outcome.result.route), outcome, paused: false, elapsed: 0,
+    duration: Math.min(4200, 700 + outcome.metres * 180), began: performance.now(),
   };
-  frame = requestAnimationFrame(step);
+  if (matchMedia('(max-width: 860px)').matches) canvas.parentElement.scrollIntoView({block: 'nearest', behavior: 'instant'});
+  $('route-playback').hidden = false;
+  $('hint').hidden = true;
+  $('route-pause').textContent = 'Pause';
+  paintPlayback();
+  playback.frame = requestAnimationFrame(step);
 }
 function finish(outcome) {
   $('go').disabled = false;
@@ -263,7 +338,7 @@ function syncObjectChoice() {
   }
 }
 function pick(id) {
-  if (!level?.movable?.length || frame) return;
+  if (!level?.movable?.length || playback) return;
   if (!id) { drop(); $('hint').textContent = 'Choose an object or press Go.'; return; }
   if (!level.movable.includes(id)) { $('hint').textContent = 'That object stays in place.'; return; }
   picked = id; renderer.setSelected(id);
@@ -290,12 +365,12 @@ function stepFor(direction) {
   return best;
 }
 function move(direction) {
-  if (!picked || frame) return;
+  if (!picked || playback) return;
   const [dx, dz] = stepFor(direction);
   nudge(dx, dz);
 }
 function nudge(dx, dz) {
-  if (!picked || frame) return false;
+  if (!picked || playback) return false;
   const outcome = moveObject(level, world, picked, dx, dz);
   if (!outcome.moved) {
     $('hint').textContent = outcome.reason;
@@ -331,8 +406,8 @@ window.addEventListener('keydown', event => {
 $('go').onclick = go;
 $('reset').onclick = () => { send('robot_game_reset', { level: level.id }); showLevel(index); };
 $('next').onclick = () => { if (index < LEVELS.length - 1) showLevel(index + 1); };
-$('turn').onclick = () => { const v = renderer.getView?.(); renderer.setView({ yaw: (v?.yaw ?? -0.55) + 0.6 }); };
-$('above').onclick = () => { view = view === 'top' ? 'iso' : 'top'; renderer.setMode(view); $('above').setAttribute('aria-pressed', String(view === 'top')); };
+$('turn').onclick = () => { if (follow) chooseFollow(false); const v = renderer.getView?.(); renderer.setView({ yaw: (v?.yaw ?? -0.55) + 0.6 }); };
+$('above').onclick = () => { if (follow) chooseFollow(false); view = view === 'top' ? 'iso' : 'top'; renderer.setMode(view); $('above').setAttribute('aria-pressed', String(view === 'top')); };
 document.addEventListener('click', event => { const link = event.target.closest?.('a[data-link]'); if (link) send('robot_game_link_opened', { to: link.dataset.link, level: level?.id || '' }); });
 
 // A shared challenge takes precedence over a practice link or saved level.

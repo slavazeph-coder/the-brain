@@ -22,6 +22,7 @@ struct SpanSample: Encodable {
 
 enum ScanIssue: String, Error {
     case frame = "Hold still and wait for tracking."
+    case moving = "Slow down and hold the dot on one mark."
     case expired = "Scan expired. Start again at A."
     case range = "Stand 35 cm to 3 m from this point."
     case plane = "Slowly scan a textured wall or floor until ARKit finds the surface."
@@ -35,6 +36,43 @@ enum ScanIssue: String, Error {
 
 private func magnitude(_ v: SIMD3<Double>) -> Double {
     sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+}
+
+// Aiming guidance only. Keep the first hit fixed to prevent slow drift from
+// passing a sequence of pairwise checks. Never smooth or average a saved mark.
+struct AimHold {
+    private var anchor: SpanSample?
+    private var planeID: UUID?
+    private var latestTime: Double = 0
+    private var count = 0
+
+    var progress: Double {
+        guard let first = anchor else { return 0 }
+        return min(1, min((latestTime - first.time) / 0.25, Double(count) / 6))
+    }
+
+    private func continuous(_ hit: SpanSample, plane: UUID) -> Bool {
+        guard let first = anchor, planeID == plane else { return false }
+        return (0...0.100000001).contains(hit.time - latestTime)
+            && magnitude(hit.point - first.point) <= 0.010
+            && magnitude(hit.camera - first.camera) <= 0.020
+    }
+
+    // Call only with frame-validated hits. A repeated timestamp cannot advance the ring.
+    mutating func observe(_ hit: SpanSample, plane: UUID) {
+        if !continuous(hit, plane: plane) {
+            anchor = hit
+            planeID = plane
+            count = 1
+        } else if hit.time > latestTime {
+            count += 1
+        }
+        latestTime = hit.time
+    }
+
+    func canMark(_ hit: SpanSample, plane: UUID) -> Bool {
+        progress >= 1 && continuous(hit, plane: plane)
+    }
 }
 
 struct PhoneSpan {
@@ -56,9 +94,9 @@ struct PhoneSpan {
         return Result(meanM: (first + second) / 2, spreadM: abs(first - second))
     }
 
-    // ARKit tracking state and plane membership are checked at capture.
-    // Never publish a partial result or discard a disagreeing pass selectively.
-    mutating func append(_ next: SpanSample) throws {
+    // Preview range, depth and viewpoint using exactly the capture thresholds.
+    // Do not guide the user toward the previous mark or a matching dimension.
+    func checkAim(_ next: SpanSample) throws {
         let i = samples.count
         guard i < 4, next.time.isFinite, next.time >= 0 else { throw ScanIssue.frame }
         if let last = samples.last, last.time >= next.time { throw ScanIssue.frame }
@@ -82,7 +120,16 @@ struct PhoneSpan {
             let cosine = p.x * q.x + p.y * q.y + p.z * q.z
             guard magnitude(next.camera - old.camera) >= 0.20,
                   cosine <= cos(Double.pi / 36) else { throw ScanIssue.baseline }
-            guard magnitude(next.point - old.point) <= 0.025 + 1e-9 else { throw ScanIssue.endpoint }
+        }
+    }
+
+    // ARKit tracking state and plane membership are checked at capture.
+    // Never publish a partial result or discard a disagreeing pass selectively.
+    mutating func append(_ next: SpanSample) throws {
+        try checkAim(next)
+        let i = samples.count
+        if i >= 2 {
+            guard magnitude(next.point - samples[i - 2].point) <= 0.025 + 1e-9 else { throw ScanIssue.endpoint }
         }
         if i == 1 || i == 3 {
             let span = magnitude(next.point - samples[i - 1].point)

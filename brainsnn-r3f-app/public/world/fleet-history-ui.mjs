@@ -1,3 +1,4 @@
+import {bindFleetReplay} from './fleet-replay.mjs';
 import {createFleetIndex, fleetExample, FLEET_HISTORY_LIMITS} from './fleet-history.mjs';
 
 const el = id => document.getElementById(id);
@@ -8,6 +9,7 @@ const duration = s => s < 60 ? number(s) + ' s' : number(s / 60) + ' min';
 const hour = h => String(h).padStart(2,'0') + ':00';
 const floors = new Map();
 let current, layout, zone, result, generation = 0;
+const replay = bindFleetReplay(() => { if (current && result) refresh(); });
 
 for (let i=0; i<24; i++) {
   el('start').add(new Option(hour(i),i));
@@ -62,6 +64,7 @@ function load(data, demo=false) {
 
 async function open(file) {
   const token = ++generation;
+  replay.clear();
   floors.clear();
   current = layout = result = undefined;
   el('filters').hidden = el('report').hidden = el('download').disabled = true;
@@ -107,10 +110,12 @@ function drawMap() {
     include(c.x,c.z); include(c.x+cellM,c.z+cellM);
   }
   for (const c of chargers) include(c.x,c.z);
+  replay.includeBounds(include);
   const scale = Math.min((canvas.width-48)/(maxX-minX),(canvas.height-56)/(maxZ-minZ));
   const X = x => canvas.width/2 + (x-(minX+maxX)/2)*scale;
   const Z = z => canvas.height/2 + (z-(minZ+maxZ)/2)*scale;
   const size = scale*cellM;
+  replay.project(X,Z);
   ctx.clearRect(0,0,canvas.width,canvas.height);
   for (const c of cells) {
     if (!c[metric]) continue;
@@ -229,7 +234,12 @@ function refresh() {
   if (zone) filters.zone=zone;
   if (el('compare').value) filters.compareLayout=el('compare').value;
   if (el('weekday').value) filters.weekday=+el('weekday').value;
-  result=current.index.query(filters);
+  replay.clear();
+  if (el('replay').open) {
+    const {report,intervals}=current.index.queryReplay(filters);
+    result=report;
+    replay.load(intervals,report.timeZone);
+  } else result=current.index.query(filters);
   render();
   el('status').className='';
   el('report').hidden = el('download').disabled = false;
@@ -256,7 +266,7 @@ el('filters').onchange=({target})=>{
   }
   refresh();
 };
-el('metric').onchange=drawMap;
+el('metric').onchange=()=>{ replay.pause(); drawMap(); };
 el('all').onclick=()=>filterZone(undefined);
 el('example').onclick=()=>open();
 el('file').onchange=({target})=>{

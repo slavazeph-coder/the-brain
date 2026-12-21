@@ -206,6 +206,81 @@ export function buildFurniture(o, colour, room) {
   return { group: outer, materials, kind };
 }
 
+// A translucent ribbon across the last part of the route, with two bright
+// wheel tracks and softer outer edges. Allocate one buffer per game view.
+export function createDriveWake() {
+  const rows = 64, profile = [-1.35, -.8, -.7, -.59, 0, .59, .7, .8, 1.35];
+  const alpha = [0, .18, 1, .25, .09, .25, 1, .18, 0], cols = profile.length;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(rows * cols * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const colors = new THREE.BufferAttribute(new Float32Array(rows * cols * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const indices = [];
+  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) {
+    const k = i * cols + j;
+    indices.push(k, k + 1, k + cols, k + 1, k + cols + 1, k + cols);
+  }
+  geometry.setAttribute('position', positions);
+  geometry.setAttribute('color', colors);
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, toneMapped: false,
+  }));
+  mesh.material.forceSinglePass = true;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  function update(pose, radius) {
+    const trail = pose?.trail, n = Math.min(rows, trail?.length || 0);
+    mesh.visible = n > 1 && pose.speed > .01;
+    geometry.setDrawRange(0, mesh.visible ? (n - 1) * (cols - 1) * 6 : 0);
+    if (!mesh.visible) return;
+    const brake = Math.max(0, -pose.accel), glow = Math.min(1, pose.speed + .15 * Math.max(0, pose.accel));
+    for (let i = 0; i < n; i++) {
+      const k = trail.length - n + i, p = trail[k], a = trail[k - 1] || p, b = trail[k + 1] || p;
+      const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+      const nx = len ? -dz / len : -Math.sin(pose.heading), nz = len ? dx / len : Math.cos(pose.heading);
+      const t = i / (n - 1), half = radius * (.22 + .78 * t);
+      for (let j = 0; j < cols; j++) {
+        const off = half * profile[j], v = i * cols + j;
+        positions.setXYZ(v, p.x + off * nx, .031, p.z + off * nz);
+        colors.setXYZW(v, .15 + brake * .85, .48 + .47 * t - .45 * brake, 1 - .9 * brake, alpha[j] * t * glow);
+      }
+    }
+    positions.needsUpdate = colors.needsUpdate = true;
+  }
+  return { mesh, update };
+}
+
+// Use a second lens so taking the low view never modifies the saved orbit.
+// The recent path sets the lag by distance, independent of frame cadence.
+export function aimDriveCamera(lens, pose, radius, aspect) {
+  const { x, z, heading, trail, speed, turn } = pose;
+  let hx = Math.cos(heading), hz = Math.sin(heading);
+  if (trail?.length > 1) {
+    // Interpolate the look-back point so adding a route vertex to the trail
+    // cannot make the camera jump by an entire grid step on a bend.
+    let tx = x, tz = z, remaining = .8;
+    for (let i = trail.length - 1; i >= 0 && remaining > 0; i--) {
+      const dx = trail[i].x - tx, dz = trail[i].z - tz, step = Math.hypot(dx, dz);
+      if (!step) continue;
+      const t = Math.min(1, remaining / step);
+      tx += dx * t; tz += dz * t; remaining -= step;
+    }
+    const dx = x - tx, dz = z - tz, d = Math.hypot(dx, dz);
+    if (d > .001) {
+      hx += .75 * dx / d; hz += .75 * dz / d;
+      const len = Math.hypot(hx, hz); hx /= len; hz /= len;
+    }
+  }
+  const rear = Math.max(1.18, radius * 6.5) + .29 * speed;
+  lens.position.set(x - hx * rear, rear * .65, z - hz * rear);
+  lens.aspect = aspect;
+  lens.fov = 50 + 13 * speed + Math.max(0, 1 - aspect) * 10;
+  lens.updateProjectionMatrix();
+  lens.lookAt(x + hx * rear * .54, radius * .65, z + hz * rear * .54);
+  lens.rotateZ(-turn * speed * .045);
+  lens.updateMatrixWorld();
+}
+
 export function create(canvas, { wheelZoom = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   styleRenderer(renderer, THREE);
@@ -226,6 +301,70 @@ export function create(canvas, { wheelZoom = true } = {}) {
   const robot = buildRobot();
   scene.add(robot);
 
+  let motion = null, chase = null, wake = null, scanBar = null, brakeBar = null;
+  const following = () => !!motion?.follow && mode !== 'top';
+  const lens = () => following() ? chase : camera;
+  const sight = new THREE.Ray(), hitPoint = new THREE.Vector3();
+  function setMotion(pose) {
+    if (pose && !chase) {
+      chase = new THREE.PerspectiveCamera(50, camera.aspect, .035, 500);
+      wake = createDriveWake();
+      scene.add(wake.mesh);
+      // The vacuum's drive wheels are hidden inside the shell. Animate the
+      // sensor cap and wrap the rear bumper in a small brake lamp instead.
+      scanBar = new THREE.Mesh(new THREE.BoxGeometry(.48, .024, .075),
+        new THREE.MeshBasicMaterial({ color: '#8af8ff', toneMapped: false }));
+      brakeBar = new THREE.Mesh(new THREE.TorusGeometry(1, .055, 8, 28, 1.26),
+        new THREE.MeshBasicMaterial({ color: '#68eaff', toneMapped: false }));
+      brakeBar.rotation.set(Math.PI / 2, 0, Math.PI - .63);
+      robot.add(scanBar, brakeBar);
+    }
+    if (!pose && wake) wake.mesh.visible = false;
+    motion = pose;
+    controls.enabled = !following();
+    draw();
+  }
+  function animateDrive(radius, height) {
+    if (!chase) return;
+    scanBar.visible = brakeBar.visible = !!motion;
+    wake.update(motion, radius);
+    const ring = robot.getObjectByName('ring');
+    ring.material.emissiveIntensity = motion ? .8 + motion.speed * 1.5 : .8;
+    if (!motion) return;
+    const { accel, speed, turn, distanceM } = motion;
+    robot.rotation.x = .05 * speed * turn;
+    robot.rotation.z = .035 * accel;
+    scanBar.scale.setScalar(radius);
+    scanBar.position.y = height + radius * .23;
+    scanBar.rotation.y = (distanceM || 0) / radius;
+    brakeBar.scale.setScalar(radius * 1.02);
+    brakeBar.position.y = height * .24;
+    brakeBar.material.color.set(accel < -.1 ? '#ff6450' : '#68eaff');
+    if (following()) aimDriveCamera(chase, motion, radius, camera.aspect);
+  }
+
+  // Cut away only objects between the follow camera and the robot. Restore
+  // every object before returning to the ordinary orbit or picking a part.
+  function cutaway() {
+    if (!chase) return;
+    const low = following();
+    if (low) {
+      sight.origin.set(motion.x, .12, motion.z);
+      sight.direction.subVectors(chase.position, sight.origin).normalize();
+    }
+    const distance = low ? sight.origin.distanceToSquared(chase.position) : 0;
+    for (const group of [room, things]) for (const obj of group.children) {
+      if (obj.isSprite) { obj.visible = !low; continue; }
+      const wall = obj.name === 'wall';
+      if (!wall && group === room) continue;
+      obj.visible = !wall || mode !== 'top';
+      if (!low) continue;
+      obj.userData.driveBounds ??= new THREE.Box3().setFromObject(obj);
+      if (sight.intersectBox(obj.userData.driveBounds, hitPoint) &&
+          sight.origin.distanceToSquared(hitPoint) < distance) obj.visible = false;
+    }
+  }
+
   function buildRobot() {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40), new THREE.MeshStandardMaterial({ color: '#e6edf4', roughness: 0.35, metalness: 0.2 }));
@@ -245,6 +384,7 @@ export function create(canvas, { wheelZoom = true } = {}) {
     const ring = robot.getObjectByName('ring'); ring.scale.set(r * 1.02, r * 1.02, r); ring.position.y = h * 0.55;
     const nose = robot.getObjectByName('nose'); nose.scale.setScalar(r * 0.9); nose.position.set(r * 0.95, h * 0.6, 0);
     const puck = robot.getObjectByName('puck'); puck.scale.setScalar(r * 0.9); puck.position.y = h + r * 0.11;
+    animateDrive(r, h);
   }
   function clear(group) {
     for (const child of [...group.children]) {
@@ -356,14 +496,17 @@ export function create(canvas, { wheelZoom = true } = {}) {
   }
   function placeRobot() {
     if (!world) { robot.visible = false; return; }
-    robot.visible = true; sizeRobot();
+    robot.visible = true;
     const route = result?.route, n = route?.length || 0;
-    const pos = n ? route[Math.min(n - 1, Math.floor(cursor * (n - 1)))] : world.start || { x: 1, z: 1 };
+    const progress = motion?.cursor ?? cursor;
+    const pos = motion || (n ? route[Math.min(n - 1, Math.floor(cursor * (n - 1)))] : world.start || { x: 1, z: 1 });
     let heading = 0;
     if (n > 1) { const i = Math.max(1, Math.min(n - 1, Math.floor(cursor * (n - 1)))), a = route[i - 1], b = route[i]; if (a && b && (a.x !== b.x || a.z !== b.z)) heading = Math.atan2(b.z - a.z, b.x - a.x); }
-    robot.position.set(pos.x, 0, pos.z); robot.rotation.y = -heading;
-    if (driven) driven.geometry.setDrawRange(0, Math.floor(cursor * (n - 1)) * 6);
-    const label = overlay.getObjectByName('robot-label'); if (label) label.position.set(pos.x, 1.1, pos.z);
+    robot.position.set(pos.x, 0, pos.z);
+    robot.rotation.set(0, -(motion?.heading ?? heading), 0, 'YXZ');
+    sizeRobot();
+    if (driven) driven.geometry.setDrawRange(0, Math.floor(progress * (n - 1)) * 6);
+    const label = overlay.getObjectByName('robot-label'); if (label) { label.visible = !motion; label.position.set(pos.x, 1.1, pos.z); }
   }
   function aim(tx, tz, dist, pitch) {
     camera.position.set(tx + Math.cos(pitch) * Math.sin(-yaw) * dist, Math.sin(pitch) * dist, tz + Math.cos(pitch) * Math.cos(-yaw) * dist);
@@ -424,7 +567,7 @@ export function create(canvas, { wheelZoom = true } = {}) {
     const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height);
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  function scaleSprites() {
+  function scaleSprites(camera) {
     const h = renderer.domElement.clientHeight || 400;
     for (const group of [room, overlay]) for (const s of group.children) {
       if (!s.isSprite) continue;
@@ -435,12 +578,13 @@ export function create(canvas, { wheelZoom = true } = {}) {
   function draw() {
     if (disposed) return;
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => { if (!visible) return; placeRobot(); scaleSprites(); renderer.render(scene, camera); });
+    raf = requestAnimationFrame(() => { if (!visible) return; placeRobot(); cutaway(); scaleSprites(lens()); renderer.render(scene, lens()); });
   }
   controls.addEventListener('change', () => { yaw = -Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); draw(); });
   const ro = new ResizeObserver(() => { resize(); frameCamera(); draw(); }); ro.observe(canvas);
   const stopVisible = whenVisible(canvas, on => { visible = on; if (on) draw(); });
   function key(e) {
+    if (following()) return;
     if (!['ArrowLeft', 'ArrowRight', '+', '-', '=', '0'].includes(e.key)) return;
     e.preventDefault();
     if (e.key === 'ArrowLeft') yaw -= 0.12; if (e.key === 'ArrowRight') yaw += 0.12;
@@ -454,13 +598,13 @@ export function create(canvas, { wheelZoom = true } = {}) {
     if (!world?.objects?.length) return '';
     const r = canvas.getBoundingClientRect();
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
+    raycaster.setFromCamera(ndc, lens());
     const hit = raycaster.intersectObjects(things.children, true).find(h => h.object.userData.id);
     if (hit) return hit.object.userData.id;
     // A near miss still chooses the closest object within 22 px, as the flat view does.
     let best = 22, near = '';
     for (const [id, group] of objectGroups) {
-      const o = group.userData.object, p = new THREE.Vector3(o.x + o.w / 2, o.h / 2, o.z + o.d / 2).project(camera);
+      const o = group.userData.object, p = new THREE.Vector3(o.x + o.w / 2, o.h / 2, o.z + o.d / 2).project(lens());
       const dx = (p.x + 1) / 2 * r.width - (clientX - r.left), dy = (1 - p.y) / 2 * r.height - (clientY - r.top), dist = Math.hypot(dx, dy);
       if (dist < best) { best = dist; near = id; }
     }
@@ -473,29 +617,32 @@ export function create(canvas, { wheelZoom = true } = {}) {
     /** Where a point in the room appears on the canvas, in CSS pixels (for screen-relative controls). */
     screenPoint(x, y, z) {
       if (!world) return null;
-      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(camera);
+      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(lens());
       return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height };
     },
-    setWorld(w) { world = w; buildRoom(); buildThings(); buildOverlay(); frameCamera(); draw(); },
-    setResult(r) { result = r; cursor = 0; buildOverlay(); draw(); },
+    setMotion,
+    setWorld(w) { if (motion) setMotion(null); world = w; buildRoom(); buildThings(); buildOverlay(); frameCamera(); draw(); },
+    setResult(r) { if (motion) setMotion(null); result = r; cursor = 0; buildOverlay(); draw(); },
     setGhost(g) { ghost = Array.isArray(g) && g.length > 1 ? g : null; buildOverlay(); draw(); },
     setMarks(m) { marks = m || null; buildOverlay(); draw(); },
     setCursor(c) { cursor = Math.max(0, Math.min(1, c)); draw(); },
     setSelected(id) { selected = id || ''; highlight(); buildOverlay(); draw(); },
-    setMode(m) { mode = m === 'top' ? 'top' : 'iso'; frameCamera(); draw(); },
+    setMode(m) { mode = m === 'top' ? 'top' : 'iso'; controls.enabled = !following(); frameCamera(); draw(); },
     setView(v) {
       if (Number.isFinite(v?.yaw)) yaw = v.yaw; if (Number.isFinite(v?.zoom)) zoom = Math.max(0.5, Math.min(2.3, v.zoom));
       if (v && 'focus' in v) focus = v.focus && Number.isFinite(v.focus.x) && Number.isFinite(v.focus.z) ? { x: v.focus.x, z: v.focus.z, amount: Math.max(0, Math.min(1, +v.focus.amount || 0)) } : null;
       frameCamera(); draw();
     },
     setLift(id, height = 0) { lift = id && height > 0 ? { id, height: Math.min(height, 50) } : null; buildThings(); buildOverlay(); draw(); },
-    reset() { zoom = 1; yaw = -0.55; focus = null; lift = null; buildThings(); buildOverlay(); frameCamera(); draw(); },
+    reset() { if (motion) setMotion(null); zoom = 1; yaw = -0.55; focus = null; lift = null; buildThings(); buildOverlay(); frameCamera(); draw(); },
     setRobot(r) { robotBody = r && Number.isFinite(r.width) && Number.isFinite(r.depth) ? { width: r.width, depth: r.depth } : null; buildOverlay(); draw(); },
     setLabels(on) { showNames = !!on; buildOverlay(); draw(); },
     pick,
     destroy() {
       disposed = true; cancelAnimationFrame(raf); ro.disconnect(); stopVisible(); controls.dispose(); canvas.removeEventListener('keydown', key);
-      for (const g of [room, things, overlay]) clear(g); renderer.dispose();
+      for (const g of [room, things, overlay, robot]) clear(g);
+      if (wake) { wake.mesh.geometry.dispose(); wake.mesh.material.dispose(); }
+      renderer.dispose();
     },
   };
 }
