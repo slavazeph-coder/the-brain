@@ -52,6 +52,26 @@ def main():
                                 page.locator("#bundle").set_input_files([str(f) for f in root.iterdir()])
                                 expect(page.locator("#review-status")).to_contain_text("Receipt rejected")
                                 expect(page.locator("#result")).to_be_hidden()
+                            page.locator("#operation").select_option("beam-section-search")
+                            with page.expect_download() as download:
+                                page.locator("#download").click()
+                            raw=download.value.path().read_bytes()
+                            with tempfile.TemporaryDirectory() as tmp:
+                                root=Path(tmp)/"job"
+                                run(raw,root)
+                                page.locator("#bundle").set_input_files([str(f) for f in root.iterdir()])
+                                expect(page.locator("#review-status")).to_contain_text("Integrity checked",timeout=15000)
+                                expect(page.locator("#comparison")).to_be_visible()
+                                expect(page.locator("#comparison")).to_contain_text("lighter · selected")
+                                expect(page.locator("#comparison")).to_contain_text("stress-limit")
+                                expect(page.locator("#comparison")).to_contain_text("not engineering approval")
+                                edited=page.locator("#request").input_value()+" "
+                                page.locator("#request").fill(edited)
+                                expect(page.locator("#comparison")).to_be_hidden()
+                                expect(page.locator("#result")).to_be_hidden()
+                                page.locator("#bundle").set_input_files([str(f) for f in root.iterdir()])
+                                expect(page.locator("#review-status")).to_contain_text("Receipt rejected")
+                                expect(page.locator("#comparison")).to_be_hidden()
                             page.locator("#operation").select_option("beam-study")
                             expect(page.locator("#request")).to_have_value(page.locator("#request").input_value())
                             assert json.loads(page.locator("#request").input_value())["operation"]=="beam-study"

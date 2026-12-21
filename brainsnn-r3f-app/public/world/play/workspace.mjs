@@ -293,7 +293,8 @@ export function workspace(ui){
      (r.proposal?item('Proposal from R'+r.proposal.from,fmt(r.proposal.seconds,' s to goal zone',1)+' · '+fmt(r.proposal.gap,' m min gap',3)):'')+
      (last?item('Final sample',fmt(last.offset,' m from destination',3)+' · '+fmt(last.speed,' m/s',3)):'')+
      (r.tabletop?item('Robot Lab',tabletopLabel(r)):'')+
-     (r.trace?item('Attached trace',r.trace.mode+' · '+r.trace.status+' · '+r.trace.count+' positions · '+(r.trace.partial?'partial':'reported complete')):'')+
+     (r.trace?item('Attached trace',r.trace.mode+' · runner '+r.trace.status+' · '+r.trace.count+' positions · '+(r.trace.partial?'partial':'reported complete')):'')+
+     (r.trace?.stops?item('Stop review',r.trace.partial?'Order unknown':r.trace.stops.arrivals.length+' of '+r.trace.stops.goals+' ordered arrivals · '+r.trace.stops.message):'')+
      (tests.length?'<h3>Scenario evidence</h3>'+tests.map(t=>item(t.name,(t.condition_exercised===false?'No trigger':t.result==='reached'?'Zone reached':t.result)+' · '+fmt(t.elapsed_s,' s',1)+' · '+fmt(t.min_clearance_m,' m min gap'))).join(''):'')+
      (issues.length?'<div class="problem">'+issues.map(x=>esc(x)).join('<br>')+'</div>':'')+
      '<h3>Next check</h3><p>'+esc(draft.task)+'</p>'+item('Owner',draft.owner||'Unassigned')+(draft.due?item('Due',draft.due):'')+

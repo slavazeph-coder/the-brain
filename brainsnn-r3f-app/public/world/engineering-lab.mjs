@@ -10,6 +10,7 @@ const ops={
   'cad-box-step':['CAD / parametric STEP','cadquery',{width:20,depth:30,height:40},'part.step'],
   'world-floor-dxf':['CAD / map DXF','ezdxf',{world:authored},'floor.dxf'],
   'beam-study':['Structural / elastic beam study','python',{spanM:4,youngsPa:200e9,secondMomentM4:.00001,sectionModulusM3:.0001,uniformLoadNm:1000}],
+  'beam-section-search':['Structural / compare beam sections','python',{spanM:1,youngsPa:200e9,densityKgM3:7850,uniformLoadNm:700,includeSelfWeight:true,allowableStressPa:1e7,maxDeflectionM:.002,materialSource:'Authored illustrative values; confirm against material and design evidence.',loadSource:'Authored uniform-load example; no measured assembly loads.',baselineId:'baseline',candidates:[{id:'baseline',widthM:.04,heightM:.06},{id:'lighter',widthM:.03,heightM:.05},{id:'too-small',widthM:.03,heightM:.04}]}],
   'box-volume-mesh':['FEM / tetrahedral mesh','gmsh',{widthM:.3,depthM:.2,heightM:.1,targetSizeM:.05},'volume.msh'],
   'rc-step':['Electronics / ideal RC response','python',{resistanceOhm:1000,capacitanceF:.001,voltageV:5,durationS:1,samples:101}],
   'rf-reflection':['RF / one-port reflection','scikit-rf',{frequencyHz:1e9,referenceOhm:50,s11Real:.2,s11Imag:0}],
@@ -25,7 +26,28 @@ function insist(ok,msg){if(!ok)throw Error(msg);}
 function parse(bytes){return JSON.parse(decoder.decode(bytes));}
 function resetReview(){
   generation++;$('result').hidden=true;$('result').textContent='';$('bundle').value='';
+  $('comparison').hidden=true;$('comparison').replaceChildren();
   $('review-status').textContent='No receipt checked for this request.';
+}
+function showBeamComparison(result){
+  const box=$('comparison');box.hidden=true;box.replaceChildren();
+  if(result?.schema!=='brainsnn.beam-section-search.v1'||!Array.isArray(result.candidates)||result.candidates.length>128)return;
+  const number=value=>typeof value==='number'&&Number.isFinite(value)?value.toPrecision(5):'unknown';
+  const heading=document.createElement('h3');heading.textContent='Beam section comparison';box.append(heading);
+  const note=document.createElement('p');
+  note.textContent=result.selectedId==null?'No supplied candidate meets the declared limits and model screens.':'Lowest mass among passing supplied candidates: '+result.selectedId+'. Mass reduction versus '+result.baselineId+': '+number(result.massReductionVsBaselinePercent)+'%.';
+  note.textContent+=' Baseline '+result.baselineId+(result.baselineFeasible===true?' passes':' does not pass')+' the declared limits and model screens.';
+  box.append(note);
+  const limits=document.createElement('p');limits.className='note';limits.textContent='Analytical comparison only. Passing declared constraints is not engineering approval. Fatigue, wear, joints and buckling are not analyzed. Imported results are integrity checked, not authenticated execution.';box.append(limits);
+  const list=document.createElement('dl');
+  for(const row of result.candidates){
+    if(!row||typeof row.id!=='string')continue;
+    const title=document.createElement('dt');title.textContent=row.id+(row.id===result.baselineId?' · baseline':'')+(row.id===result.selectedId?' · selected':'');
+    const detail=document.createElement('dd');
+    detail.textContent='Mass '+number(row.massKg)+' kg · stress '+number(row.maxElasticStressPa)+' Pa · deflection '+number(row.midspanDeflectionM)+' m · '+(row.feasible===true?'passes declared limits and model screens':(Array.isArray(row.constraintFailures)?row.constraintFailures.join(', '):'unclassified'));
+    list.append(title,detail);
+  }
+  box.append(list);box.hidden=false;
 }
 function setRequest(op,params){
   $('operation').value=op;
@@ -80,6 +102,7 @@ $('download').onclick=async()=>{
 $('bundle').onchange=async()=>{
   const ticket=++generation;
   $('result').hidden=true;$('result').textContent='';$('review-status').textContent='Checking file hashes…';
+  $('comparison').hidden=true;$('comparison').replaceChildren();
   try{
     const {raw,request}=readRequest(), files=[...$('bundle').files];
     insist(files.length===3||files.length===4,'Select all files from a single job directory.');
@@ -112,6 +135,7 @@ $('bundle').onchange=async()=>{
     const receiptHash=await sha(receiptBytes);
     if(ticket!==generation)return;
     $('result').textContent=JSON.stringify(result,null,2);$('result').hidden=false;
+    if(request.operation==='beam-section-search')showBeamComparison(result);
     $('review-status').textContent='Integrity checked — human review required. Receipt SHA-256 '+receiptHash+'. Execution and physical validity are not authenticated.';
   }catch(e){if(ticket===generation)$('review-status').textContent='Receipt rejected: '+e.message;}
 };

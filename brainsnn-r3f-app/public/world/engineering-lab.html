@@ -35,6 +35,7 @@ python -m robotics.engineering verify job</pre>
     <label for="bundle">Select every file in the completed job directory (including request.json, receipt.json, result.json and any native artifact)</label>
     <input id="bundle" type="file" multiple>
     <p id="review-status" role="status">No receipt checked.</p>
+    <section id="comparison" aria-label="Beam section comparison" hidden></section>
     <pre id="result" hidden></pre>
     <p class="note">Matching hashes establish file consistency, not authorship, solver execution, physical safety or engineering sign-off. Retain an independently trusted receipt hash for provenance.</p>
   </section>

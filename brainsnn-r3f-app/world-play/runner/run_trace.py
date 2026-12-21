@@ -36,7 +36,7 @@ def capture(api, job_id, data):
         cursor = page["next"]
     if not positions:
         raise ValueError("No location samples were reported")
-    return dict(schema="brainsnn.robot-trace.v1", mission_json=data.decode("utf-8"),
+    return dict(schema="brainsnn.robot-trace.v1", job_id=job_id, mission_json=data.decode("utf-8"),
                 sha256=status["sha256"], status=status["status"], partial=partial,
                 mode="offline" if status["kind"]=="replay" else "nav2", positions=positions)
 

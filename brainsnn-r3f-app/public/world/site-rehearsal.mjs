@@ -4,6 +4,7 @@ import { spatialEngineHash as hash, spatialEngineCanonical as canonical, verifyS
 import { analyzeProcessNetwork, sampleProcessNetwork } from './process-network.mjs';
 import { sampleSiteSensors, analyzeSiteSensors } from './site-sensors.mjs';
 import { hasRectangularSiteFloor, siteAssets } from './site-assets.mjs';
+import { solvePhoneRoom } from './phone-room.mjs';
 
 const assert = (v, message) => { if (!v) throw Error(message); };
 const clone = x => JSON.parse(canonical(x));
@@ -32,6 +33,24 @@ export function rehearsalFromWorld(source, goal) {
   const world = floorMap(source);
   return {schema, world, goal:goal || {x:world.width * .83, z:world.depth * .8},
     robot, additions:[], attributes:{}};
+}
+/** Retain the marked observations, not decoded video pixels or a trusted geometry claim. */
+export function rehearsalFromPhoneRoom(input, report, goal) {
+  const actual = solvePhoneRoom(input);
+  assert(report === undefined || hash(report) === hash(actual), 'Recomputed phone room differs from this report.');
+  return {...rehearsalFromWorld(actual.world, goal),
+    phoneRoom:{input:clone(input), reportSha256:actual.reportSha256}};
+}
+function phoneRoomEvidence(source, world) {
+  fields(source, ['input','reportSha256'], 'phone room source');
+  const room = solvePhoneRoom(source.input);
+  assert(source.reportSha256 === room.reportSha256, 'Recomputed phone room differs from the retained source.');
+  assert(hash(world) === hash(room.world), 'The rehearsal floor differs from its retained phone room. Send a new room or open a separate map.');
+  return {source:room.source, sourceSha256:room.sourceSha256, reportSha256:room.reportSha256,
+    worldOrigin:room.worldOrigin, reference:clone(source.input.reference),
+    viewCount:room.cameras.length, landmarkCount:room.landmarks.length,
+    checks:room.checks, dimensions:room.dimensions, warnings:room.warnings,
+    simulationOnly:true, physicalValidated:false};
 }
 export function sampleSiteRehearsal() {
   const network = sampleProcessNetwork();
@@ -112,10 +131,11 @@ export function runSiteRehearsal(value) {
   const bytes=canonical(value);
   assert(new TextEncoder().encode(bytes).length<=1024*1024,'Use a rehearsal input up to 1 MiB.');
   const input=JSON.parse(bytes);
-  fields(input,['schema','world','goal','robot','additions','network','closed','selected','sensors','attributes','registration'],'scenario');
+  fields(input,['schema','world','goal','robot','additions','network','closed','selected','sensors','attributes','registration','phoneRoom'],'scenario');
   assert(input.schema===schema,'Open a BrainSNN site rehearsal.');
   const {world:rawWorld,robot,goal,additions,network,selected,closed}=input;
   const world=floorMap(rawWorld);
+  const phoneRoom=input.phoneRoom===undefined?undefined:phoneRoomEvidence(input.phoneRoom,world);
   fields(robot,['name','width','depth','speed','margin'],'robot');
   fields(goal,['x','z'],'goal');
   for(const [n,lo,hi] of [[goal.x,0,world.width],[goal.z,0,world.depth],[robot.width,.1,5],[robot.depth,.1,5],[robot.speed,.01,3],[robot.margin,0,2]])
@@ -135,6 +155,7 @@ export function runSiteRehearsal(value) {
     assets:!planningGate(branch) && hasRectangularSiteFloor(branch) && branch.objects.length ? siteAssets(branch,input.attributes??{}) : null,
     sensors:input.sensors?analyzeSiteSensors(input.sensors):null,
     registration:input.registration?registerSiteAnchors(input.registration):null,
+    ...(phoneRoom===undefined?{}:{phoneRoom}),
     limitations:['Planar route against supplied floor obstacles only. Pipe centerlines are illustrative.',
       'Source declarations and approximate colliders cannot grant physical approval.'],
     simulationOnly:true,hardwareCommands:false,paidModelCalls:0};

@@ -102,6 +102,7 @@ class API(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture(self.api,j,raw+b' ')
         result=capture(self.api,j,raw)
+        self.assertEqual(result['job_id'],j)
         self.assertFalse(result['partial'])
         self.assertEqual(result['mode'],'offline')
         self.assertEqual(result['mission_json'].encode(),raw)

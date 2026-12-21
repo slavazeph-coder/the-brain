@@ -1,6 +1,6 @@
 import { attachSiteLab } from './site-lab-ui.mjs';
 import { readSpace, USE_SPACE_EVENT } from './space.mjs';
-import { runSiteRehearsal, sampleSiteRehearsal, rehearsalFromWorld, verifySiteRehearsal,
+import { runSiteRehearsal, sampleSiteRehearsal, rehearsalFromWorld, rehearsalFromPhoneRoom, verifySiteRehearsal,
   registerSiteAnchors, alignSitePoints, compareSiteMaps } from './site-rehearsal.mjs';
 import { processDiagramSVG } from './process-network.mjs';
 import { segmentSitePoints, exportSiteMJCF, sweepSiteTilt } from './site-assets.mjs';
@@ -124,6 +124,19 @@ function capture() {
 function landmarkText(r) {
   return r?'Planar scale ×'+r.scale.toFixed(4)+' · check RMSE '+(r.checkCount?(1000*r.checkRMSE).toFixed(1)+' mm ('+r.checkCount+' held out)':'unavailable')+'.':'No control landmarks supplied.';
 }
+function phoneRoomEvidence() {
+  const room=report.phoneRoom;
+  $('phone-room-evidence').hidden=!room;
+  for(const id of ['phone-room-source','phone-room-origin','phone-room-checks','phone-room-dimensions','phone-room-warnings'])$(id).replaceChildren();
+  if(!room)return;
+  const label=room.source.kind==='authored'?'Authored example':room.source.kind==='video'?'Marked video':'Marked observations';
+  put('phone-room-source',label+' · '+room.viewCount+' solved views · '+room.landmarkCount+' floor labels. Active marks are retained in this run; video pixels remain in the original recording.');
+  put('phone-room-origin','World X/Z = room X/Z minus ('+room.worldOrigin.x+', '+room.worldOrigin.z+') m. The supplied reference still defines scale.');
+  if(!room.checks.length)write('phone-room-checks','No independent length supplied.');
+  for(const c of room.checks)write('phone-room-checks',c.from+' → '+c.to+' · estimate '+c.estimatedM.toFixed(3)+' m · supplied '+c.distanceM+' m · difference '+(c.errorM*1000).toFixed(1)+' mm · '+(c.withinTolerance?'within entered tolerance':'outside entered tolerance'));
+  for(const d of room.dimensions)write('phone-room-dimensions',d.id+' · '+d.valueM.toFixed(3)+' m · '+d.basis+' · '+d.frames.length+' views'+(d.spreadM==null?'':' · spread '+(d.spreadM*1000).toFixed(1)+' mm'));
+  put('phone-room-warnings',room.warnings.join(' '));
+}
 function assets() {
   const a=report.assets;
   $('scene').disabled=$('xml').disabled=!a;
@@ -166,7 +179,7 @@ function run(next,message,reset=false,choice) {
   put('alignment',landmarkText(report.registration));
   $('request').value=JSON.stringify(input,null,2);
   put('digest','Result SHA-256 · '+report.reportSha256+' · Verification checks reproducibility only.');
-  equipment();capture();assets();changeView(reset);lab.bind(input,report,reset);notify(message);
+  equipment();capture();assets();phoneRoomEvidence();changeView(reset);lab.bind(input,report,reset);notify(message);
 }
 function select(id) {
   const isTag=input.network?.nodes.some(n=>n.tag===id);
@@ -176,7 +189,9 @@ function example() {
   run(sampleSiteRehearsal(),'Authored example · Close V-101, open bypass V-102, then add a delivery pallet to test the route.',true);
 }
 function open(value) {
-  if(value?.input||value?.report) {
+  if(value?.input?.schema==='brainsnn.phone-room.v1'||value?.schema==='brainsnn.phone-room.v1') {
+    run(rehearsalFromPhoneRoom(value.input??value,value.report),'Phone to Room · Recomputed the marks and retained their dimension evidence. The floor remains unreviewed.',true);
+  }else if(value?.input||value?.report) {
     verifySiteRehearsal(value.report,value.input);
     run(value.input,'Verified by recomputing the full saved run. The author is unverified.',true);
   }else if(value?.schema==='brainsnn.site-rehearsal.v1')run(value,'Rehearsal loaded locally.',true);
@@ -259,9 +274,7 @@ if(location.hash==='#phone-room'){
     const saved=JSON.parse(sessionStorage.getItem(key));
     sessionStorage.removeItem(key);
     if(!saved?.input||!saved.report)throw Error('Reopen the project in Phone to Room to send a new map.');
-    const {verifyPhoneRoom}=await import('./phone-room.mjs');
-    verifyPhoneRoom(saved.report,saved.input);
-    run(rehearsalFromWorld(saved.report.world),'Phone to Room · Recomputed the marks. Check dimensions, obstacles and goal before relying on the floor plan.',true);
+    run(rehearsalFromPhoneRoom(saved.input,saved.report),'Phone to Room · Recomputed the marks and retained their dimension evidence. Check dimensions, obstacles and goal before relying on the floor plan.',true);
   }catch(error){
     example();
     notify('Showing the example. Phone room could not load. '+error.message,true);
