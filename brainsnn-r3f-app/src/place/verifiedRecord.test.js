@@ -62,6 +62,16 @@ describe('XIO Verified criteria v0.1', () => {
     expect(check.gaps).toEqual(['complete', 'credentials']);
   });
 
+  it('counts an open item whose id happens to be review', () => {
+    const packet = testPacket();
+    const dehumidifier = packet.equipment.find((/** @type {any} */ item) => item.id === 'eq-dehumidifier');
+    Object.assign(dehumidifier, { id: 'review', removed: null });
+    expect(validatePacket(packet, testBuilding())).toEqual([]);
+    const check = checkPacket(packet, testBuilding());
+    expect(detail(check, 'complete')).toBe('1 item is open.');
+    expect(check.gaps).toEqual(['complete', 'credentials']);
+  });
+
   it('runs the building checks when given the building, and says when it was not', () => {
     const wrongBuilding = checkPacket(testPacket(), DEMO_PLACE);
     expect(wrongBuilding.status).toBe('unverified');
