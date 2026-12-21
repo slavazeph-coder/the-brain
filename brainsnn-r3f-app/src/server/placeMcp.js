@@ -1,5 +1,5 @@
 import { cardTools, cardUri, registerPlaceCard } from './placeCard.js';
-import { workflowTools, registerPlaceResources } from './placeWorkflows.js';
+import { workflowTools, registerPlaceResources, nullableText } from './placeWorkflows.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
@@ -206,7 +206,7 @@ function isServable(place) {
 }
 
 const Fact = z.object({
-  value: z.string().nullable(),
+  value: nullableText,
   status: z.enum(FACT_STATUSES),
   by: z.string().optional(),
   at: z.string().optional(),
@@ -222,7 +222,7 @@ const PlaceOutput = z.object({
     kind: z.string(),
     address: z.string(),
     demo: z.boolean(),
-    disclaimer: z.string().nullable(),
+    disclaimer: nullableText,
     floors: z.number().int(),
     units: z.array(z.string()),
   }),
@@ -242,9 +242,9 @@ const PlaceOutput = z.object({
 
 const ShutoffOutput = z.object({
   utility: z.enum(UTILITIES),
-  unit: z.string().nullable(),
-  safety: z.string().nullable(),
-  recommended: z.string().nullable(),
+  unit: nullableText,
+  safety: nullableText,
+  recommended: nullableText,
   shutoffs: z.array(z.object({
     id: z.string(),
     label: z.string(),
@@ -259,31 +259,31 @@ const ShutoffOutput = z.object({
 
 const AssetOutput = z.object({
   query: z.string(),
-  unit: z.string().nullable(),
+  unit: nullableText,
   matches: z.array(z.object({
     id: z.string(),
     type: z.string(),
     name: z.string(),
-    unit: z.string().nullable(),
+    unit: nullableText,
     location: Fact,
     facts: z.record(z.string(), Fact),
     lastService: z.object({ at: z.string(), what: z.string(), status: z.string() }).nullable(),
   })),
-  note: z.string().nullable(),
+  note: nullableText,
 });
 
 const HistoryOutput = z.object({
-  assetId: z.string().nullable(),
-  unit: z.string().nullable(),
+  assetId: nullableText,
+  unit: nullableText,
   total: z.number().int(),
   events: z.array(z.object({
     id: z.string(),
     at: z.string(),
     what: z.string(),
     by: z.string(),
-    assetId: z.string().nullable(),
-    unit: z.string().nullable(),
-    cost: z.string().nullable(),
+    assetId: nullableText,
+    unit: nullableText,
+    cost: nullableText,
     status: z.enum(['observed', 'estimated']),
     evidence: z.string().optional(),
     basis: z.string().optional(),
@@ -301,10 +301,10 @@ const PacketOutput = z.object({
     placeId: z.string(),
     units: z.array(z.string()),
     demo: z.boolean(),
-    disclaimer: z.string().nullable(),
-    timezone: z.string().nullable(),
+    disclaimer: nullableText,
+    timezone: nullableText,
   }),
-  loss: z.object({ reported: Fact, source: Fact, category: Fact, class: Fact, stopped: Fact, shutoffId: z.string().nullable() }),
+  loss: z.object({ reported: Fact, source: Fact, category: Fact, class: Fact, stopped: Fact, shutoffId: nullableText }),
   rooms: z.array(z.object({
     id: z.string(),
     unit: z.string(),
@@ -318,7 +318,7 @@ const PacketOutput = z.object({
     value: z.number(), dryStandard: z.number(), at: z.string(), by: z.string(), ...Logged,
   })),
   equipment: z.array(z.object({
-    id: z.string(), type: z.string(), count: z.number().int(), roomId: z.string(), placed: z.string(), removed: z.string().nullable(), ...Logged,
+    id: z.string(), type: z.string(), count: z.number().int(), roomId: z.string(), placed: z.string(), removed: nullableText, ...Logged,
   })),
   timeline: z.array(z.object({ id: z.string(), at: z.string(), what: z.string(), by: z.string(), ...Logged })),
   approvals: z.array(z.object({
@@ -347,7 +347,7 @@ const SearchOutput = z.object({
     kind: z.enum(['unit', 'shutoff', 'asset', 'event']),
     id: z.string(),
     title: z.string(),
-    status: z.string().nullable(),
+    status: nullableText,
     snippet: z.string(),
   })),
 });

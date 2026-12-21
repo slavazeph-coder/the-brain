@@ -55,6 +55,7 @@ describe('the MCP connector', () => {
         expect(tool.annotations.destructiveHint).toBe(false);
         expect(tool.annotations.openWorldHint).toBe(false);
         expect(tool.outputSchema.type).toBe('object');
+        expect(JSON.stringify(tool.outputSchema).includes('"type":[')).toBe(false);
       }
     } finally {
       await c.close();

@@ -1,15 +1,19 @@
 import { z } from 'zod';
 import { coverage, getHistory, listFacts, PlaceQueryError } from '../place/placeRecord.js';
 
+// Preserve explicit nulls while producing anyOf branches for clients that
+// support a single JSON Schema type per branch.
+export const nullableText = z.string().or(z.null().describe('No value returned.'));
+
 const statuses = z.enum(['observed', 'estimated', 'unknown']);
 const field = z.object({
-  path: z.string(), status: statuses, value: z.string().nullable(),
+  path: z.string(), status: statuses, value: nullableText,
   by: z.string().optional(), at: z.string().optional(), evidence: z.string().optional(),
   basis: z.string().optional(), next: z.string().optional(),
 });
 const event = z.object({
   id: z.string(), at: z.string(), what: z.string(), by: z.string(),
-  status: z.enum(['observed', 'estimated']), cost: z.string().nullable(),
+  status: z.enum(['observed', 'estimated']), cost: nullableText,
   evidence: z.string().optional(), basis: z.string().optional(),
 });
 const assetId = z.string().trim().min(1).max(200).describe('Exact asset id returned by get_place_context or find_asset.');
@@ -20,7 +24,7 @@ const receipt = z.object({
   version, stale: z.boolean(), executed: z.literal(false),
 });
 const line = z.string().trim().min(1).max(600).regex(/^[^\x00-\x1f\x7f]+$/);
-const assetLabel = z.object({ id: z.string(), name: z.string(), unit: z.string().nullable() });
+const assetLabel = z.object({ id: z.string(), name: z.string(), unit: nullableText });
 const prepared = z.object({
   asset: assetLabel, version: version.nullable(), draft: z.literal(true),
   facts: z.array(field), checks: z.array(z.string()), recent: z.array(event),
