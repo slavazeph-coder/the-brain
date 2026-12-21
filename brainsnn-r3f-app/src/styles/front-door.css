@@ -36,7 +36,7 @@
 .fd-eyebrow { margin: 0 0 16px; font: 500 .82rem/1.4 var(--fd-mono); color: var(--fd-faint); }
 
 /* The route line */
-.fd-route { position: absolute; z-index: 0; top: -20px; right: -40px; width: min(46%, 560px); height: auto; pointer-events: none; }
+.fd-route { position: absolute; z-index: 0; top: -20px; right: 0; width: min(46%, 560px); height: auto; pointer-events: none; }
 .fd-route path { fill: none; stroke-linecap: round; }
 .fd-route-ghost { stroke: var(--fd-line); stroke-width: 1.4; }
 .fd-route-path { stroke: var(--fd-line-strong); stroke-width: 1.6; }
@@ -44,6 +44,26 @@
 .fd-route-robot { fill: var(--fd-accent); offset-rotate: 0deg; animation: fd-travel 26s linear infinite; }
 @keyframes fd-travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 .fd-calm main > section { position: relative; z-index: 1; }
+
+/* Building record pilot */
+.fd-connect {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: clamp(20px, 2.5vw, 36px);
+  margin-top: 24px; padding: 24px clamp(18px, 3vw, 40px); border-radius: 16px;
+  background: linear-gradient(110deg, #12333d, var(--fd-band) 48%); border: 1px solid var(--fd-line-strong);
+}
+.fd-connect > svg { width: 96px; flex: none; fill: none; stroke: #79bcca; stroke-width: 1.25; stroke-linejoin: round; }
+.fd-connect-unit { fill: var(--fd-accent); stroke: var(--fd-accent); }
+.fd-connect-copy { display: grid; gap: 8px; color: var(--fd-band-muted); font-size: .92rem; line-height: 1.5; }
+.fd-connect-copy .fd-eyebrow { margin: 0; color: var(--fd-band-eyebrow); }
+.fd-connect-copy strong { font: 400 clamp(1.65rem, 2.65vw, 2.2rem)/1.1 var(--fd-serif); color: var(--fd-band-text); text-wrap: balance; }
+.fd-connect .fd-pill { margin-left: auto; flex-shrink: 0; }
+.fd-connect:hover { border-color: var(--fd-accent); }
+.fd-connect:hover .fd-pill { background: var(--fd-accent-hover); }
+@media (max-width: 900px) { .fd-connect > svg { display: none; } }
+@media (max-width: 680px) {
+  .fd-connect { flex-direction: column; align-items: flex-start; margin-top: 16px; }
+  .fd-connect .fd-pill { margin-left: 0; }
+}
 
 /* Hero */
 .fd-hero { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(44px, 6vw, 84px) 0; }

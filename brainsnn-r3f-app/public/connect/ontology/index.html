@@ -38,7 +38,7 @@
 </section>
 <section aria-labelledby="rules-title">
 <h2 id="rules-title">Rules for every record</h2>
-<div class="grid"><div class="card"><h3>Every fact has a label</h3><p class="muted small">Observed says who saw it, when, and what shows it. Estimated gives its basis. Unknown gives the next step instead of a guess.</p></div><div class="card"><h3>Records are labelled, never people</h3><p class="muted small">A label or a status describes a record and the evidence behind it. It says nothing about the honesty of the people involved.</p></div><div class="card"><h3>Private by default</h3><p class="muted small">A building&#39;s record is reached only through the private links its manager hands out. The public registry lists a record only when its owner publishes it.</p></div><div class="card"><h3>No verified context, no agent action</h3><p class="muted small">When actions are built, each must cite the evidence and the named approval it relies on. Until then, every tool only reads.</p></div></div>
+<div class="grid"><div class="card"><h3>Every fact has a label</h3><p class="muted small">Observed says who saw it, when, and what shows it. Estimated gives its basis. Unknown gives the next step instead of a guess.</p></div><div class="card"><h3>Records are labelled, never people</h3><p class="muted small">A label or a status describes a record and the evidence behind it. It says nothing about the honesty of the people involved.</p></div><div class="card"><h3>Private by default</h3><p class="muted small">A building&#39;s record is reached only through the private links its manager hands out. The public registry lists a record only when its owner publishes it.</p></div><div class="card"><h3>No verified context, no agent action</h3><p class="muted small">When actions are built, each must cite the evidence and the named approval it relies on. A saved owner decision does not execute an action.</p></div></div>
 </section>
 <section aria-labelledby="kinds-title">
 <h2 id="kinds-title">The eight kinds</h2>
@@ -109,7 +109,7 @@
 <p class="small"><strong>Connects:</strong> rests on <a href="#kind-evidence">Evidence</a> · is about <a href="#kind-issue">Issue</a> · allows <a href="#kind-action">Action</a>.</p>
 <p class="small"><strong>Lives in today:</strong></p>
 <ul class="homes"><li><a href="/schemas/xio.packet.v0.json"><code>xio.packet.v0</code></a> <code>/$defs/approval</code><span class="source">Approvals on a water loss.</span></li><li><a href="/schemas/xio.packet.v0.json"><code>xio.packet.v0</code></a> <code>/$defs/review</code><span class="source">The estimator&#39;s review of the packet.</span></li></ul>
-<p class="small"><strong>Missing:</strong> Approvals exist only inside a packet.</p>
+<p class="small"><strong>Missing:</strong> The packet format holds approval records. Owner review requests and decisions on private links are stored separately.</p>
 <p class="muted small"><strong>Nearest terms elsewhere:</strong> W3C PROV-O, prov:Activity, with prov:wasAssociatedWith</p>
 </article>
 <article class="card kind" id="kind-action" aria-labelledby="kind-action-name">
@@ -119,7 +119,7 @@
 <p class="small"><strong>Connects:</strong> needs <a href="#kind-approval">Approval</a> · cites <a href="#kind-evidence">Evidence</a> · changes <a href="#kind-issue">Issue</a>.</p>
 <p class="small"><strong>Lives in today:</strong></p>
 <p class="small">No format holds it yet.</p>
-<p class="small"><strong>Missing:</strong> Not built. Every connector tool is read-only, and none can act.</p>
+<p class="small"><strong>Missing:</strong> Not built. A private link may allow a review request. Neither a request nor a decision dispatches a contractor, pays money, submits a claim or operates equipment.</p>
 <p class="muted small"><strong>Nearest terms elsewhere:</strong> schema.org, Action · MCP, tool annotations readOnlyHint and destructiveHint</p>
 </article>
 </section>

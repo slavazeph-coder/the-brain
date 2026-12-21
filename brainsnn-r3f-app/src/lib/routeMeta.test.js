@@ -65,6 +65,9 @@ describe('per-route social previews', () => {
     expect(home.body.join(' ')).toContain('not physical robot execution');
     expect(home.body.join(' ')).toContain('Access is by pilot key');
     const block = renderContentBlock(home, '/');
+    expect(block).toContain('XIO Connect by BrainSNN');
+    expect(block).toContain('Maple Court, a fictional building');
+    expect(block).toContain('href="/connect/"');
     for (const href of ['/world/game.html', '/world/game.html?practice=make-room', '/world/?open=add-photos-or-a-walkthrough', '/companies/', '/walk/', '/world/', '/platform/', '/world/api.html', '/arena/', '/office', '/lab']) {
       expect(block).toContain(`href="${href}"`);
     }

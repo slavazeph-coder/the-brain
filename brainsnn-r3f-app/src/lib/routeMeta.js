@@ -90,12 +90,14 @@ const HOME = {
   description: 'Move a box and try a robot route in a practice room. Bring photos or a phone walkthrough into World Builder to check scale, plan a renovation or simulate a route.',
   heading: 'Can the robot get through?',
   body: [
+    'XIO Connect by BrainSNN helps property managers ask ChatGPT or Claude about equipment and service history. Try Maple Court, a fictional building with observed, estimated and unknown details.',
     'Game: move things in a room and send a robot through it. Short routes win stars. Routes are worked out by the BrainSNN planner; it is a game about planning, not a test of a real robot.',
     'Walk: walk a space with your phone and tap features as you pass them. Export GeoPackage, GPX or CSV. Map position comes from the phone’s own GPS accuracy; shapes and distances are not measured.',
     'World Builder: turn a walk video, photos or a scan into an editable 3D world, move objects and try a robot route. Scale stays unverified until you check a known length, and robot routes are planning previews, not physical robot execution.',
     'API: try every call of the World Projects API in a browser sandbox, then call it from your own code: projects, evidence, client review, keys and usage, plus processing for captures. Access is by pilot key.',
   ],
   primaryLinks: [
+    { path: '/connect/', label: 'Try XIO Connect by BrainSNN' },
     { path: '/world/game.html', label: 'Play the robot game' },
     { path: '/world/play/index.html', label: 'Run robot missions' },
     { path: '/world/game.html?practice=make-room', label: 'Drop a box in the planner' },

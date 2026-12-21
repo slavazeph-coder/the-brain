@@ -34,8 +34,10 @@
 <h2 id="collect-title">What we collect</h2>
 <ul>
 <li><strong>Building records.</strong> What a building's manager records: the building's name and address, its units, who to call (a role, a phone number and hours), where its shutoffs and equipment are, equipment details and service history, and names of the photos taken on a walk. The photos themselves stay with the manager unless they send them to us. Every saved version is kept, so a change can be traced.</li>
-<li><strong>Questions, only for the moment of answering.</strong> When an assistant uses the connector, it sends the tool's inputs, such as “water” and “4B”. We use them to answer and do not store or log them.</li>
-<li><strong>A record of each call.</strong> Our server logs the building, the link's id (never the link itself), the tool, whether it answered, how long it took and the name the calling software gives. The database keeps a daily count per building, link and tool.</li>
+<li><strong>Read-only questions.</strong> When an assistant uses the connector, it sends the tool's inputs, such as “water” and “4B”. We use them to answer and do not store or log them.</li>
+<li><strong>Private packets.</strong> An owner may attach a water-loss packet, including room details, measurements, evidence references, notes and approvals, to a version of the building record.</li>
+<li><strong>Requests for human review.</strong> These are saved separately from questions. We keep the summary, evidence reference, amount and currency, link ID, building version, timestamps, owner decision and reason. Include only information needed for that decision.</li>
+<li><strong>A record of each call.</strong> Our connector logs the building, the link ID, the tool, whether it answered, how long it took and the name the calling software gives. The database keeps a daily count per building, link and tool.</li>
 <li><strong>Refused pages.</strong> If a web page on a site we do not allow tries to call the connector, we log that site's address and the browser's name.</li>
 <li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, and which page you used.</li>
 </ul>
@@ -44,15 +46,15 @@
 </section>
 <section aria-labelledby="use-title" class="narrow">
 <h2 id="use-title">How it is used and stored</h2>
-<p>To answer questions about the building, to show its manager and us how much each link is used, and to decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
+<p>To answer questions, show authorized users the attached packet, record human review decisions, show its manager and us how much each link is used, and to decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
 <p>Everything is stored in the United States, on Railway, our host, in a PostgreSQL database. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
 </section>
 <section aria-labelledby="share-title" class="narrow">
 <h2 id="share-title">Who receives it</h2>
 <ul>
-<li><strong>Whoever holds a building's link</strong> can have their assistant read that building's record. That is the purpose of a link, and the building's manager decides who gets one. A link can be turned off at any time.</li>
+<li><strong>Whoever holds a building's link</strong> can have their assistant read that building's record. New links may also allow reading an attached packet or requesting human review, if the owner enables these permissions. Keep the link private. The signed-in owner can see and decide review requests. A link can be turned off at any time.</li>
 <li><strong>The assistant you connect</strong>, Claude (Anthropic) or ChatGPT (OpenAI), receives the answers to the calls it makes.</li>
-<li><strong>Railway</strong> hosts the site and the database, and keeps request logs for its own retention period.</li>
+<li><strong>Railway</strong> hosts the site and the database, and keeps request logs for its own retention period. Those logs may contain a private address in the request path.</li>
 </ul>
 <p>We do not sell or rent any of it.</p>
 </section>
@@ -60,6 +62,7 @@
 <h2 id="keep-title">How long it is kept</h2>
 <ul>
 <li>Building records and their versions: until the building is deleted. Deleting removes the record, every version, its links and their counts at once, for good.</li>
+<li>Attached packets and review requests, including decisions, are retained until the building is deleted.</li>
 <li>Daily usage counts: 400 days, then deleted.</li>
 <li>Server logs: for our host's log retention period.</li>
 <li>Sign-ups: until you ask us to remove yours.</li>

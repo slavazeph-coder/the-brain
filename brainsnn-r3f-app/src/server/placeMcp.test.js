@@ -7,7 +7,7 @@ import { DEMO_PACKET } from '../place/demoPacket.js';
 import { openItems } from '../place/packetRecord.js';
 import { SERVER_INSTRUCTIONS, createPlaceMcpEndpoint } from './placeMcp.js';
 
-const TOOL_NAMES = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet'];
+const TOOL_NAMES = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -42,7 +42,7 @@ async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '
 }
 
 describe('the MCP connector', () => {
-  it('lists exactly six tools, each titled and marked read-only', async () => {
+  it('lists exactly nine tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -172,6 +172,9 @@ describe('the MCP connector', () => {
         c.call('get_history', { unit: '4B' }),
         c.call('search_place', { query: 'sump pump' }),
         c.call('get_claim_packet'),
+        c.call('get_place_context'),
+        c.call('prepare_visit', { asset_id: 'as-boiler' }),
+        c.call('compare_visits', { asset_id: 'as-boiler' }),
       ]);
       expect(answers.map((answer) => Boolean(answer.isError))).toEqual(TOOL_NAMES.map(() => false));
       expect(answers[0].structuredContent.place.demo).toBe(true);

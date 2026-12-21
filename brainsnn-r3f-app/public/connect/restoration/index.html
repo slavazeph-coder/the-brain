@@ -11,7 +11,11 @@
 <meta property="og:title" content="Water-loss packets in Claude and ChatGPT · XIO Connect">
 <meta property="og:description" content="A water-loss packet holds the evidence behind a restoration estimate: the source, how each wet area was measured, moisture readings against the dry standard, equipment, approvals and what is still missing. Claude and ChatGPT can read the made-up demo packet through XIO Connect today. The format and the prompts are free.">
 <meta property="og:url" content="https://www.brainsnn.com/connect/restoration/">
-<meta property="og:image" content="https://www.brainsnn.com/og-image.png">
+<meta property="og:image" content="https://www.brainsnn.com/connect/xio-connect.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Illustration of Maple Court, the fictional building in the XIO Connect demo">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/connect/connect.css">
 <link rel="stylesheet" href="/brand/brand.css">
@@ -59,12 +63,12 @@
 <p class="muted small">The Free plan allows one custom connector. On Team and Enterprise plans an Owner adds it under Organization settings, then everyone connects.</p></div>
 <div class="card"><h3>ChatGPT</h3><label for="demo-url-chatgpt">Address for ChatGPT</label>
 <div class="copybox"><input id="demo-url-chatgpt" type="text" readonly value="https://www.brainsnn.com/mcp/chatgpt" data-origin-path="/mcp/chatgpt"><button class="btn primary" type="button" data-copy="demo-url-chatgpt">Copy</button></div><ol class="steps-list">
-<li>Turn on <strong>Developer mode</strong> in Settings, under Security and login.</li>
-<li>In a chat, choose <strong>+</strong>, then <strong>Add custom MCP server</strong>. Some accounts call it a connector or a plugin.</li>
-<li>Paste the address, name it after the building, choose no authentication, and create it.</li>
-<li>Start a new chat, pick it from the <strong>+</strong> menu, and ask.</li>
+<li>Open <strong>Plugins</strong> on ChatGPT web. Choose <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
+<li>Name the connection, paste the address under <strong>Connection</strong> and choose no authentication.</li>
+<li>Read the risk notice. If you agree, confirm and select <strong>Create as a plugin</strong>.</li>
+<li>Review the tools, install the plugin and type <strong>@</strong> in a new chat to select it.</li>
 </ol>
-<p class="muted small">Developer mode is not offered on every plan. A workspace admin may need to allow it.</p></div>
+<p class="muted small">Availability depends on your account and workspace. An admin may need to enable access. <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" rel="noopener noreferrer" target="_blank">ChatGPT setup guide</a>.</p></div>
 </div>
 </section>
 <section id="prompts" aria-labelledby="prompts-title">
@@ -97,7 +101,8 @@
 <ul class="status-list">
 <li><span class="label observed">Works today</span> The packet format, its JSON Schema and the full check, free to download and use.</li>
 <li><span class="label observed">Works today</span> <code>get_claim_packet</code> on the demo connector, in Claude and ChatGPT, on the made-up Maple Court packet.</li>
-<li><span class="label unknown">Not built yet</span> Serving your own packets through a private link, beside the building's record.</li>
+<li><span class="label observed">Works today for pilots</span> The owner can attach one water-loss packet to the current building version and enable access on a new private link.</li>
+<li><span class="label observed">Works today for pilots</span> Owners can separately allow requests for review. Only the signed-in owner can record a decision. Nothing gets filed or paid.</li>
 <li><span class="label unknown">Not built yet</span> Filling a packet in on a phone at the job. Today a packet is a JSON file.</li>
 <li><span class="label unknown">Not built yet</span> An <a href="/connect/verified/">XIO Verified</a> status for a packet. The criteria are drafted and the lookup works; checking that photos were signed when they were taken is not built.</li>
 </ul>

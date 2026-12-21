@@ -39,6 +39,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [Nav2 package and site hygiene](nav2-package-and-site-hygiene-2026-12-15.md) — Dec 15: Workspace exports a SHA-checked Nav2 site package (map, poses, stock Humble/Jazzy trees, dry-run runner); real 404s, llms.txt, sitemap order, pilot questions.
 
+→ [XIO Connect pilot](../docs/mcp-connector.md) — Dec 20: one MCP server, nine demo reads, optional link-scoped packet and human review. Owner decisions never execute work.
 → [XIO Connect MCP connector](xio-connect-mcp-2026-12-19.md) — Dec 19: read-only remote MCP at /mcp for Claude and ChatGPT; provenance-labeled place record (observed/estimated/unknown) and the Maple Court demo building.
 
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.

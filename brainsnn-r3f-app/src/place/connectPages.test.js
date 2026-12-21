@@ -15,6 +15,7 @@ import { packetAnswer, registryAnswer, renderConnectDownloads, renderConnectPage
 import { createApiWaitlist, validateWaitlistEntry, WAITLIST_SOURCES, WAITLIST_USE_CASES } from '../server/apiWaitlist.js';
 import { STATIC_PAGES } from '../lib/sitemap.js';
 import { joinBody, joinDetails } from '../../public/connect/connect-page.mjs';
+import { WALKTHROUGH, readDemo } from '../../public/connect/maple-court.mjs';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 const pages = renderConnectPages();
@@ -89,6 +90,49 @@ describe('XIO Connect pages', () => {
     for (const page of pages) {
       expect(page.html).toContain(`<a href="${VERIFIED_PATH}">Verified</a>`);
       expect(page.html).toContain(`<a href="${ONTOLOGY_PATH}">Open formats</a>`);
+    }
+  });
+
+  it('render each saved walkthrough answer from the public tool and flag the brief as a draft', async () => {
+    const tools = placeTools(DEMO_PLACE, { packets: [DEMO_PACKET] });
+    const home = pages.find((item) => item.path === '/connect/')?.html || '';
+    expect(home).toContain('Fictional demo');
+    expect(home).toContain('data-copy="copy-brief"');
+    expect(home).toContain('No work authorized or message sent.');
+    expect(home).toContain('/connect/xio-connect.jpg');
+    for (const example of WALKTHROUGH) {
+      const rows = await readDemo(example, async (url, init) => {
+        expect(url).toBe('/mcp');
+        expect(init?.credentials).toBe('omit');
+        expect(init?.redirect).toBe('error');
+        const call = JSON.parse(String(init?.body));
+        expect(call.method).toBe('tools/call');
+        const tool = tools.find((item) => item.name === call.params.name);
+        if (!tool) throw new Error('Missing public demo tool');
+        const structuredContent = await tool.run(call.params.arguments);
+        return Response.json({ jsonrpc: '2.0', id: call.id, result: { structuredContent } });
+      });
+      const panel = home.split(`<article id="example-${example.id}"`)[1]?.split('</article>')[0] || '';
+      expect(panel).toContain(`data-check-demo="${example.id}"`);
+      expect(panel).toContain(esc(example.question));
+      expect(rows.length > 0).toBe(true);
+      for (const fact of rows) {
+        for (const value of [fact.status, fact.title, fact.text, fact.proof]) {
+          expect(panel).toContain(`data-value>${esc(value)}<`);
+        }
+      }
+    }
+  });
+
+  it('reject private and unrelated public results when checking Maple Court', async () => {
+    const service = placeTools(DEMO_PLACE).find((item) => item.name === 'get_history');
+    if (!service) throw new Error('Missing history');
+    for (const source of [{ demo: false, id: DEMO_PLACE.id }, { demo: true, id: 'some-other-building' }]) {
+      const structuredContent = { ...await service.run(WALKTHROUGH[0].args), source };
+      const result = await readDemo(WALKTHROUGH[0], async () =>
+        Response.json({ jsonrpc: '2.0', id: 1, result: { structuredContent } })
+      ).catch(() => null);
+      expect(result).toBe(null);
     }
   });
 
@@ -192,6 +236,9 @@ describe('XIO Connect pages', () => {
     expect(privacy).toContain(`Daily usage counts: ${CONNECTOR_RETENTION.usageDays} days, then deleted.`);
     expect(privacy).toContain('We use them to answer and do not store or log them.');
     expect(privacy.includes('data-connect-join')).toBe(false);
+    expect(privacy).toContain('Requests for human review.');
+    expect(privacy).toContain('amount and currency, link ID, building version, timestamps, owner decision and reason');
+    expect(privacy).toContain('The signed-in owner can see and decide review requests.');
     for (const page of pages) expect(page.html).toContain('<a href="/connect/privacy/">Privacy</a>');
   });
 
