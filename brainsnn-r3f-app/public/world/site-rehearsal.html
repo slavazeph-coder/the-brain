@@ -84,10 +84,11 @@
               <table><thead><tr><th>Plan</th><th>Margin</th><th>Speed</th><th>On time</th><th>Blocked</th><th>95th percentile</th></tr></thead><tbody id="policies"></tbody></table>
             </div>
             <p class="fine" id="dispatch-assumptions"></p>
+            <p class="fine" id="dispatch-evidence" hidden></p>
             <div class="tools"><button id="campaign-csv">Table ↓</button><button id="campaign-request">SDK input ↓</button><button id="campaign-report">Receipt ↓</button></div>
             <details id="project-panel">
               <summary>Save a metered run for Grace</summary>
-              <p>Send the route, full floor and settings to this project. This retains a source and uses one engine job. It does not start a paid model review. Use a scoped project key. The key stays in this tab until success or cancellation.</p>
+              <p>Send the route, full floor and settings to this project. For a Phone Room, this also includes its marked observations and reference measurements, without video pixels. This retains a source and uses one engine job. It does not start a paid model review. Use a scoped project key. The key stays in this tab until success or cancellation.</p>
               <div class="fields"><label>Project ID<input id="lab-project" type="text" autocomplete="off"></label><label>API key<input id="lab-key" type="password" autocomplete="off"></label></div>
               <div class="tools"><button id="lab-host">Save in project</button><button id="lab-forget">Clear key</button><a href="./projects.html">Projects &amp; Grace ↗</a></div>
               <p id="lab-saved" role="status"></p>

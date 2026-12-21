@@ -83,7 +83,11 @@ export async function readTrace(d){
    return {...p,gap:gap(p,m.route),elapsed:p.stamp-d.positions[0].stamp}
  })
  const stops=reviewStops(d,m.goals,samples)
- return {b,samples,route:m.route,peak:Math.max(...samples.map(p=>p.gap)),mode:d.mode,status:d.status,partial:d.partial,stops}
+ // Two runs may share the exact same mission. Identify the parsed telemetry
+ // separately, without treating either digest as a recorder signature.
+ const traceBytes=new TextEncoder().encode(JSON.stringify(d))
+ const traceSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',traceBytes)),n=>n.toString(16).padStart(2,'0')).join('')
+ return {b,samples,route:m.route,peak:Math.max(...samples.map(p=>p.gap)),mode:d.mode,status:d.status,partial:d.partial,stops,traceSha256}
 }
 export function traceView({$,show,btn},r){
  const {b,samples,route,peak,mode,status,partial,stops}=r,w=b.world
