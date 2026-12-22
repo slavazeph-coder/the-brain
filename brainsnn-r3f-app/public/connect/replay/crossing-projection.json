@@ -1,0 +1,312 @@
+{
+  "schema": "brainsnn.human-projection.v1",
+  "singleSubject": true,
+  "simulationOnly": true,
+  "motionSha256": "549655767b56bcfe76c9a8ec8a890482a13ae8651dd44ff8a15139ed13433be8",
+  "motionStartFrame": 0,
+  "sourceSha256": "9c182812ce0fb52d0a1af499fda7af9b541e653e9a787d482881f8cbc5285443",
+  "projectionPx": [
+    [
+      609.406005859375,
+      -27.641559600830078,
+      403.64825439453125,
+      1264.51318359375
+    ],
+    [
+      105.4232177734375,
+      -670.8675537109375,
+      -62.40425109863281,
+      1474.75048828125
+    ],
+    [
+      0.8573214411735535,
+      -0.08637970685958862,
+      -0.5074825286865234,
+      5.012933254241943
+    ]
+  ],
+  "width": 640,
+  "height": 360,
+  "rateHz": 30.0,
+  "frames": [
+    {
+      "index": 0,
+      "videoTimeS": 0.0,
+      "personScalePx": 230.96391644558503,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "visible"
+      }
+    },
+    {
+      "index": 1,
+      "videoTimeS": 0.03333333333333333,
+      "personScalePx": 231.91055144603067,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "visible"
+      }
+    },
+    {
+      "index": 2,
+      "videoTimeS": 0.06666666666666667,
+      "personScalePx": 232.8649422843756,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "visible"
+      }
+    },
+    {
+      "index": 3,
+      "videoTimeS": 0.1,
+      "personScalePx": 233.82722490608063,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "visible"
+      }
+    },
+    {
+      "index": 4,
+      "videoTimeS": 0.13333333333333333,
+      "personScalePx": 234.79749875422573,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 5,
+      "videoTimeS": 0.16666666666666666,
+      "personScalePx": 235.7758602497849,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 6,
+      "videoTimeS": 0.2,
+      "personScalePx": 236.76243575792125,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 7,
+      "videoTimeS": 0.23333333333333334,
+      "personScalePx": 237.75724298171573,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 8,
+      "videoTimeS": 0.26666666666666666,
+      "personScalePx": 238.76048278410707,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 9,
+      "videoTimeS": 0.3,
+      "personScalePx": 239.77225224414445,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 10,
+      "videoTimeS": 0.3333333333333333,
+      "personScalePx": 240.79257284573598,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 11,
+      "videoTimeS": 0.36666666666666664,
+      "personScalePx": 241.8216845440967,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 12,
+      "videoTimeS": 0.4,
+      "personScalePx": 242.8595936262767,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 13,
+      "videoTimeS": 0.43333333333333335,
+      "personScalePx": 243.90645916533418,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 14,
+      "videoTimeS": 0.4666666666666667,
+      "personScalePx": 244.96237931580578,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 15,
+      "videoTimeS": 0.5,
+      "personScalePx": 246.02750156274243,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 16,
+      "videoTimeS": 0.5333333333333333,
+      "personScalePx": 247.10191573797675,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 17,
+      "videoTimeS": 0.5666666666666667,
+      "personScalePx": 248.18575875754314,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 18,
+      "videoTimeS": 0.6,
+      "personScalePx": 249.27915886125092,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 19,
+      "videoTimeS": 0.6333333333333333,
+      "personScalePx": 250.38226356776747,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 20,
+      "videoTimeS": 0.6666666666666666,
+      "personScalePx": 251.49514372733867,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 21,
+      "videoTimeS": 0.7,
+      "personScalePx": 252.61793785739786,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 22,
+      "videoTimeS": 0.7333333333333333,
+      "personScalePx": 253.75086662348778,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 23,
+      "videoTimeS": 0.7666666666666667,
+      "personScalePx": 254.89397193306908,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 24,
+      "videoTimeS": 0.8,
+      "personScalePx": 256.04739230255154,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 25,
+      "videoTimeS": 0.8333333333333334,
+      "personScalePx": 257.2113616474709,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 26,
+      "videoTimeS": 0.8666666666666667,
+      "personScalePx": 258.38594312035224,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 27,
+      "videoTimeS": 0.9,
+      "personScalePx": 259.5712977834129,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 28,
+      "videoTimeS": 0.9333333333333333,
+      "personScalePx": 260.7675744564839,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 29,
+      "videoTimeS": 0.9666666666666667,
+      "personScalePx": 261.9749439122789,
+      "joints": {
+        "LeftHand": "visible",
+        "RightHand": "occluded"
+      }
+    },
+    {
+      "index": 30,
+      "videoTimeS": 1.0,
+      "personScalePx": 263.1935699642089,
+      "joints": {
+        "LeftHand": "occluded",
+        "RightHand": "visible"
+      }
+    }
+  ]
+}

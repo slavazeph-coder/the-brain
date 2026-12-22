@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-21
+> Last updated: 2026-12-22
 
 ## Purpose
 
@@ -23,6 +23,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+- [Shift simulation](../docs/grace-replay.md#compare-a-shift-with-return-trips) uses the current route with reversibility assumed. Keep both copies of continuity/workforce.mjs identical in BrainSNN and XIO Connect. Only the public demo exports staffing CRUMBs. [Synthetic joints](../docs/world-human-native.md) and [RTMW diagnostics](../docs/world-pose-benchmark.md) cannot grant physical approval.
 
 - [Robot camera and playback](../docs/robot-game.md) uses the original planner path and score. [Fleet replay](../docs/world-fleet-history.md) interpolates only continuous observations. Phone aiming uses live hold and viewpoint checks, with no camera effects or change to estimate status.
 - When matching a phone reading or reference on a scan, use the shared focus handoff after the panel redraw. A smooth scroll can leave the 3D view off-screen on touch devices.

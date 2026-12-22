@@ -23,6 +23,48 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 
 The three provider adapters consume synthetic JSON responses. All robot names label fictional profiles for testing. The dimensions and capabilities are invented for this exercise. A successful check is limited to the proposal under review. The exercise has no effect on the trial, billing or hardware. Private floors and changed goals cannot produce this demo handoff.
 
+## Compare a shift with return trips
+
+Select **Compare staffing** in [Replay](https://www.brainsnn.com/connect/replay/#workforce). Try the suggested fleet, then switch between **Staff only** and **With robots**. Drag the clock or jump to the first queue. Change the staff count, guest traffic, robot count, station, traffic seed or walking speed. A site from Phone to Room can enter through Site Rehearsal after its floor and route are reviewed. A route hold, lost observation, signal failure or route requiring cart removal prevents playback. A missed one-way deadline can still be examined without clearing that hold.
+
+### The example
+
+Two staff, 10 guest crossings a minute, 1.2 m/s walking, 0.5 m/s robot travel, traffic seed 7. The same 28.97 m detour stays in use throughout. The shift requires 24 deliveries by minute 35. In this example the manual team finishes fastest. The benefit to check on site is time released for other work.
+
+| Scenario | By deadline | Final drop | Active staff time | Active cost |
+| --- | ---: | ---: | ---: | ---: |
+| Two staff, manual | 24 | 14.4 min | 29.35 min | US$14.67 |
+| One robot at pickup | 15 | 55.1 min | 4.8 min | US$13.61 |
+| Two robots at pickup | 24 | 27.2 min | 4.8 min | US$13.62 |
+
+The two-robot shift frees about 24.6 active staff minutes relative to manual delivery. Active costs exceed the original US$10 budget even though the deadline is met. The difference in cost uses unrounded totals and excludes hardware, taxes, fixed wages, charging, infrastructure, standby and training. It does not establish savings on payroll.
+
+### How Grace schedules the comparison
+
+- The entire active path must be reversible by assumption. The original forecast remains a separate one-way study of 128 shifts with occasional obstruction and turn delays. This comparison uses one fixed path, constant speed, 12 seconds for loading and 12 seconds per drop. No turn delay or intervention is assumed. The deadline counts handoffs. Costs include each return, even after the final delivery.
+- Staff load at pickup. For a service relay, a worker carries the bundle 20% of the route and returns to the start. Robot drop-off is assumed unattended. The first available worker serves each load, with a minimum four seconds between starts. Manual workers carry and return themselves. Labour sums busy seconds across workers. Robot cost covers loading through return. Staff and robot time use the plan's hourly rates.
+- A repeatable minute of guest arrivals reserves a 1.8 m crossing at 76% of path length. Guests arrive during the first 52 seconds. Units wait for a free window of up to two seconds. Delays count legs that queue, including waits behind other units. The crossing is an assumed scheduling constraint. The planner does not establish reciprocal clearance, multi-agent collision avoidance, passing room or feasible staffing on a real floor.
+- Grace tests one to six robots at both stations. The recommendation prioritizes the fewest robots meeting the deadline, then the lowest active cost. It makes no approval, purchasing or dispatch decision. Staff time for normal handling is separate from a request for staff to clear an obstruction.
+
+### Motion, review and model handoffs
+
+**Try a synthetic walk** opens the supplied 31-frame [Blender crossing](world-human-render.md). Play it at quarter speed or move the slider to compare the rendered wrists with the joint track. The labels are geometric visibility references, not model detections. Use [the offline bridge](world-human-native.md) for local BREATH, SCORE and MOTOR files. Scrub the joints and explicitly apply an available walking speed in the 0.5–2.5 m/s range. In-place clips keep the manual setting. The [pose benchmark](world-pose-benchmark.md) separately evaluates synthetic labels, visibility and recovery. The OpenSim worker described in [movement analysis](world-biomechanics.md) remains independent. No muscle estimate controls a staffing decision.
+
+The public MCP tool `replay_hotel` accepts an optional `workforce` object, for example `{"workforce":{"robots":2,"staff":2,"guests":10,"station":"pickup","walkSpeed":1.2,"seed":7}}`. It returns the round-trip comparison separately from the original one-way status and any successor check. It accepts no motion, site data or commands.
+
+**Save XIO workforce review** exports a 15-minute JSON file only for the original hotel route and goal. In XIO Connect, use **Review a Replay file**. The browser recomputes the shift and both CRUMBs before checking the replacement. One CRUMB fixes the hotel route and the other includes the workforce settings and timing verdict. The demo does not authenticate the author. Replacing a simulated profile checks capability and continuity, without recalculating brand-specific physical performance. No source floor, clip, joints, activation data, credentials or approval enter this file.
+
+Keep the shared `workforce.mjs` module in sync with XIO Connect. Tests from the repository root follow.
+
+```sh
+node --test tests/world/hotel-workforce.test.mjs tests/world/hotel-continuity.test.mjs
+python3 scripts/world_human_bridge_test.py
+python3 scripts/world_pose_benchmark_test.py
+cd brainsnn-r3f-app
+npm run test:run
+npx playwright test tests/e2e/grace-workforce.spec.ts tests/e2e/grace-continuity.spec.ts
+```
+
 ## Use reported outcomes for the next decision
 
 An approved report can show a missed delivery target, a budget overrun, extra staff interventions or higher cost per completion. Grace prompts for evidence before the next trial. An unexpected staff intervention offers an explicit missing-observation test; it holds the simulation without asserting that a real cart actually disappeared. A time or cost discrepancy prompts review of the delivery timestamps, handoff delays, staff time and cost entries before choosing updated assumptions. Aggregate totals alone do not identify the cause or measure an obstacle probability, speed or waiting time. Matching forecasts prompt another condition and review before expansion.
