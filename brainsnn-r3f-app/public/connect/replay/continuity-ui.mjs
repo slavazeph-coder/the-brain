@@ -58,7 +58,7 @@ export function attachContinuity(host) {
   const find = selector => host.querySelector(selector);
   const form = find('[data-transfer]');
   const { model, robot } = form.elements;
-  let active, receipt, timeout;
+  let active, trackingFeedback, receipt, timeout;
   function show(status, heading, explanation) {
     find('[role=status]').dataset.verdict = status;
     find('[data-result]').textContent = heading;
@@ -85,7 +85,7 @@ export function attachContinuity(host) {
     invalidate();
     if (!active) return;
     try {
-      const result = rehearseHandoff({ plan: active, model: model.value, robot: robot.value, shortcut });
+      const result = rehearseHandoff({ plan: active, model: model.value, robot: robot.value, trackingFeedback, shortcut });
       if (!result.verdict.ok) {
         const reasons = result.verdict.reasons;
         const issues = [];
@@ -109,7 +109,7 @@ export function attachContinuity(host) {
   form.onsubmit = event => { event.preventDefault(); check(false); };
   find('[data-shortcut]').onclick = () => check(true);
   find('[data-download]').onclick = () => {
-    if (!receipt?.handoff || !canRehearse(active) || receipt.expiresAt <= Date.now() ||
+    if (!receipt?.handoff || !canRehearse(active, trackingFeedback) || receipt.expiresAt <= Date.now() ||
         receipt.profile.model !== model.value || receipt.profile.robot !== robot.value) return expire();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([receipt.handoff], { type: 'text/plain;charset=utf-8' }));
@@ -128,11 +128,12 @@ export function attachContinuity(host) {
       prepare();
       check(route === 'direct');
     },
-    update(plan, site, reset) {
+    update(plan, site, reset, reference) {
       invalidate();
+      trackingFeedback = reference;
       if (reset) form.reset();
       host.hidden = !!site;
-      active = !site && canRehearse(plan) ? plan : null;
+      active = !site && canRehearse(plan, trackingFeedback) ? plan : null;
       find('[data-hold]').hidden = !!active;
       find('[data-exercise]').hidden = !active;
       if (!active) return;

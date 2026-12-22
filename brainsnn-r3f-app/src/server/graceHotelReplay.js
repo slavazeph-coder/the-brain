@@ -3,6 +3,13 @@ import { z } from 'zod';
 import { HOTEL_LINEN_PROMPT, REPLAY_PATH } from '../place/connectPages.js';
 import { faults } from '../../public/connect/replay/signals.mjs';
 import { defaults, runGrace } from '../../public/connect/replay/grace.mjs';
+import { runHotelMulticamTrial } from '../../public/connect/replay/multicam-trial.mjs';
+import { warehouseValidation } from '../../public/connect/replay/multicam-benchmark-summary.mjs';
+import { runContinuityTrial } from '../../public/connect/replay/model-robot-continuity.mjs';
+import { continuityModelEvidence } from '../../public/connect/replay/continuity-model-evidence.mjs';
+import { continuityModelEvidence as continuityCameraModelEvidence } from '../../public/connect/replay/continuity-camera-model-evidence.mjs';
+import { trackingFeedbackFromReport } from '../../public/connect/replay/tracking-feedback.mjs';
+import { reviewFile } from '../../public/connect/replay/workflow.mjs';
 
 // This fixture is separate from the building and its evidence. Neither the
 // caller nor a connector record can supply a site, a command or a model.
@@ -55,13 +62,27 @@ const output = z.object({
     replacementPlan: z.string().or(absent), simulationOnly: z.literal(true),
   }).optional(),
   settings: settings.required().extend({
-    fault: input.shape.fault,
+    fault: settings.shape.fault,
     speed: z.number(), margin: z.number(), hourlyCost: z.number(), robotHourlyCost: z.number(),
   }),
   wait: forecast, detour: forecast, selected: forecast,
   specialties: z.array(z.object({ name: z.string(), detail: z.string() })),
   demoUrl: z.string().describe('Opens the interactive sample with the same simulation settings.'),
 });
+
+function hotelDemoUrl(config, anchor = '', successor) {
+  const query = new URLSearchParams({target:String(config.targetMinutes),trips:String(config.trips)});
+  for (const key of ['fault','cart','budget','obstructionPercent','clearanceSeconds']) {
+    if (config[key] !== defaults[key]) query.set(key,String(config[key]));
+  }
+  if (config.withoutHelp !== defaults.withoutHelp) query.set('noHelp',config.withoutHelp?'1':'0');
+  if (successor) {
+    query.set('format', successor.model);
+    query.set('profile', successor.robot);
+    query.set('proposal', successor.route);
+  }
+  return `https://www.brainsnn.com${REPLAY_PATH}?${query}${anchor}`;
+}
 
 // One fixed hotel and one matched campaign per request. Zod projects just
 // the comparison from the result, excluding geometry and full trial artifacts.
@@ -90,16 +111,6 @@ export const hotelReplayTool = {
     const { config, receipt } = result;
     const { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
       speed, margin, hourlyCost, robotHourlyCost } = config;
-    const query = new URLSearchParams({ target: String(targetMinutes), trips: String(trips) });
-    for (const key of ['fault', 'cart', 'budget', 'obstructionPercent', 'clearanceSeconds']) {
-      if (config[key] !== defaults[key]) query.set(key, String(config[key]));
-    }
-    if (withoutHelp !== defaults.withoutHelp) query.set('noHelp', withoutHelp ? '1' : '0');
-    if (successor) {
-      query.set('format', successor.model);
-      query.set('profile', successor.robot);
-      query.set('proposal', successor.route);
-    }
     return output.parse({
       source: HOTEL_SOURCE, principal: result.principal, decisionId: result.id, receiptId: receipt.receiptId,
       ...(continuity ? { continuity } : {}),
@@ -115,10 +126,69 @@ export const hotelReplayTool = {
       wait: result.blocked ? null : result.wait, detour: result.blocked ? null : result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
       simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
       paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
-      demoUrl: `https://www.brainsnn.com${REPLAY_PATH}?${query}${successor ? '#continuity' : ''}`,
+      demoUrl: hotelDemoUrl(config, successor ? '#continuity' : '', successor),
     });
   },
 };
+
+const cameraTrialInput = settings.extend({scenario:z.enum(['handoff','dropout']).optional()});
+const trackingMetrics = z.object({idf1:z.number(),idSwitches:z.number().int(),positionRmseM:metric,precision:z.number(),recall:z.number(),
+  truthSamples:z.number().int(),matchedSamples:z.number().int(),missedSamples:z.number().int(),falsePositiveSamples:z.number().int(),idTruePositiveSamples:z.number().int()});
+const cameraReport = z.object({reportId:z.string(),cameraCount:z.number().int(),metrics:trackingMetrics,
+  continuity:z.object({crossCameraHandoffs:z.number().int(),ambiguousTicks:z.number().int(),missingTicks:z.number().int(),maxGapSeconds:z.number()}),
+  outcome:z.object({status:z.enum(['complete','hold']),findings:z.array(z.string()),delivery:z.object({pickupConfirmed:z.boolean(),handoffConfirmed:z.boolean(),elapsedSeconds:metric,confirmedTraversals:z.number().int()})})});
+const trialHeader = z.object({source:output.shape.source,principal:z.literal('Grace'),simulationOnly:z.literal(true),hardwareCommands:z.literal(false),
+  physicalValidated:z.literal(false),executed:z.literal(false),paidModelCalls:z.literal(0),planId:z.string(),receiptId:z.string(),forecastStatus:z.enum(['ready','hold','review']),demoUrl:z.string()});
+const headerFor = (plan,anchor) => ({source:HOTEL_SOURCE,principal:'Grace',simulationOnly:true,hardwareCommands:false,physicalValidated:false,
+  executed:false,paidModelCalls:0,planId:plan.id,receiptId:plan.receipt.receiptId,forecastStatus:plan.status,demoUrl:hotelDemoUrl(plan.config,anchor)});
+
+const warehouseReport=z.object({source:z.string(),dataset:z.string(),release:z.string(),periodSeconds:z.number(),hz:z.number(),cameras:z.array(z.string()),
+  overallIdf1:z.number(),idSwitches:z.number().int(),positionRmseM:z.number(),minimumIdf1:z.number(),maximumIdSwitches:z.number().int(),status:z.literal('hold')});
+const cameraOutput = trialHeader.extend({scenario:z.enum(['handoff','dropout']),status:z.enum(['complete','hold']),reason:z.string(),report:cameraReport.nullable(),warehouseValidation:warehouseReport});
+export const hotelMulticamTool = {
+  name:'test_hotel_multicam',title:'Grace · Test hotel multi-camera tracking',
+  description:'Run a repeatable three-camera fictional hotel tracking experiment, either a handoff or dropout. It measures synthetic asset identity, position and one traversal. A complete traversal is not a completed shift or approval. No video, live cameras, person identities, physical commands or paid inference.',
+  inputSchema:cameraTrialInput,outputSchema:cameraOutput,
+  run(args) {
+    const {scenario='handoff',...config}=cameraTrialInput.parse(args);
+    const plan=runGrace(config);
+    const header=headerFor(plan,'#multicam-trial');
+    if (plan.blocked) return cameraOutput.parse({...header,scenario,status:'hold',reason:plan.reason,report:null,warehouseValidation});
+    const report=runHotelMulticamTrial(plan,{scenario});
+    return cameraOutput.parse({...header,scenario,status:report.outcome.status,reason:report.outcome.status==='hold'
+      ? 'Hold the next simulation and review the missing or uncertain observation.' : 'One simulated traversal was confirmed. Record a whole shift separately.',report,warehouseValidation});
+  },
+};
+
+const continuityTrialInput = settings.extend({scenario:z.enum(['standard','tight-passage']).optional(),
+  cameraDropout:z.boolean().optional().describe('Simulate reviewing a missing camera handoff before comparing the models and robot brands.')});
+const modelRun=z.object({model:z.string(),provider:z.string(),execution:z.enum(['recorded-local','adapter-fixture']),contextSha256:z.string(),accepted:z.boolean(),
+  mutationRejected:z.boolean(),action:z.string(),responseSha256:z.string()});
+const robotRun=z.object({brand:z.string(),model:z.string(),planId:z.string(),receiptId:z.string(),widthM:z.number(),depthM:z.number(),speedMps:z.number(),
+  marginM:z.number(),status:z.enum(['ready','hold','review']),strategy:z.string(),onTimeShifts:metric,totalShifts:z.number().int(),distanceM:metric,shiftCostUsd:metric,approval:z.string()});
+const continuityOutput=trialHeader.extend({scenario:z.enum(['standard','tight-passage']),mission:z.object({trips:z.number().int(),targetMinutes:z.number(),budget:z.number(),withoutHelp:z.boolean()}),
+  missionSha256:z.string(),contextSha256:z.string(),historySha256:z.string(),reviewedDecision:z.string(),approval:z.string(),passageWidthM:metric,
+  modelQualification:z.enum(['staff-intervention','camera-dropout']),
+  trackingReference:z.object({planId:z.string(),receiptId:z.string(),reportId:z.string(),outcome:z.enum(['complete','hold'])}).nullable(),
+  modelRuns:z.array(modelRun),robotRuns:z.array(robotRun),reportSha256:z.string(),note:z.string()});
+export const hotelContinuityTool={
+  name:'test_hotel_continuity',title:'Grace · Compare model and robot continuity',
+  description:'Compare two robot-brand planning envelopes on the same fictional hotel mission. Shows two earlier recorded local AI model checks and current deterministic adapter checks; does not call those models live or reuse approval. A private outcome or live device cannot be supplied to this public simulation.',
+  inputSchema:continuityTrialInput,outputSchema:continuityOutput,
+  run(args) {
+    const {scenario='standard',cameraDropout=false,...config}=continuityTrialInput.parse(args);
+    let plan=runGrace(config),review=null;
+    if (cameraDropout && !plan.blocked) {
+      const trackingFeedback=trackingFeedbackFromReport(plan,runHotelMulticamTrial(plan,{scenario:'dropout'}));
+      plan=runGrace({...plan.config,cart:'unknown'});
+      review=reviewFile(plan,null,{source:null,trackingFeedback});
+    }
+    const report=runContinuityTrial(plan,{review,recorded:continuityModelEvidence,recordedCamera:continuityCameraModelEvidence,scenario});
+    return continuityOutput.parse({...report,...headerFor(plan,'#continuity-panel'),note:'Recorded model executions use their original qualification context. Current adapter checks and robot simulations use this request. Every robot trial requires fresh review.'});
+  },
+};
+
+export const hotelTools=Object.freeze([hotelReplayTool,hotelMulticamTool,hotelContinuityTool]);
 
 export function registerHotelPrompt(server) {
   server.registerPrompt('hotel_linen_run', { title: 'Compare hotel linen routes', description: HOTEL_LINEN_PROMPT }, () => ({

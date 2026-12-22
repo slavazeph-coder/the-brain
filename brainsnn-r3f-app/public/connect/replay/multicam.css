@@ -1,0 +1,22 @@
+.multicam-controls,.multicam-actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.multicam-controls label{min-width:min(15rem,100%);flex:1;max-width:340px}
+.multicam-figure{display:grid;gap:8px;min-width:0}
+.multicam-figure canvas{display:block;width:100%;max-width:840px;height:auto;border:1px solid var(--line);border-radius:12px}
+.multicam-figure label{max-width:840px}
+.multicam-camera-grid,.multicam-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.multicam-camera,.multicam-metrics>div{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px}
+.multicam-camera strong,.multicam-camera span,.multicam-metrics dt,.multicam-metrics dd{display:block}
+.multicam-camera span,.multicam-metrics dt{color:var(--muted);font-size:.8rem}
+.multicam-camera[data-support=true]{border-color:#5ac3b7;background:#143a3a}
+.multicam-metrics{margin-bottom:10px}
+.multicam-metrics dd{margin:0;font-weight:600;font-size:1.05rem;color:var(--ink)}
+[data-multicam-result]> * + *{margin-top:12px}
+[data-multicam-findings]:empty{display:none}
+[data-multicam-findings]{padding-inline-start:20px;color:var(--amber)}
+[data-multicam-status]{padding:7px 9px;border-radius:8px}
+[data-multicam-status][data-state=complete]{background:#153b38;color:var(--mint)}
+@media(max-width:560px){.multicam-camera-grid,.multicam-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.multicam-controls label{min-width:100%}.multicam-actions button{width:100%}}
+.multicam-benchmark{padding:12px;border:1px solid var(--line);border-radius:10px}
+.multicam-benchmark summary{color:var(--amber);font-weight:600;cursor:pointer}
+.multicam-benchmark [data-multicam-benchmark]{display:grid;gap:8px;margin-top:10px}
+.multicam-benchmark a{color:var(--mint)}

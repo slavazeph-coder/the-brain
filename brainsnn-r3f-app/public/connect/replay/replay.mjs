@@ -2,11 +2,15 @@ import { runGrace, hotelSite, parseGoal } from './grace.mjs';
 import { createScene } from './scene.mjs';
 import { attachClip } from './clip.mjs';
 import { readSpace, USE_SPACE_EVENT } from '../../world/space.mjs';
-import { initialGoal, readPlan } from './workflow.mjs';
+import { initialGoal, readPlan, sameFeedbackGoal } from './workflow.mjs';
 import { attachReview } from './review.mjs';
 import { attachSensorTrial } from './sensor-trial-ui.mjs';
-import { attachContinuity } from './continuity-ui.mjs';
+import { attachContinuity as attachCrumbHandoff } from './continuity-ui.mjs';
+import { attachContinuity } from './model-robot-continuity-ui.mjs';
 import { attachCartLock } from './cart-lock.mjs';
+import { attachMulticamTrial } from './multicam-ui.mjs';
+import { verifyHotelMulticamReport } from './multicam-trial.mjs';
+import { nextTrackingReview, trackingFeedbackFromReport, validTrackingFeedback } from './tracking-feedback.mjs';
 import { $, set, element, fields, numbers, minutes, usd, download } from './ui.mjs';
 
 const inputs = fields('inputs',[
@@ -20,14 +24,82 @@ const inputs = fields('inputs',[
 const scene = createScene($('scene'));
 const sensorTrial = attachSensorTrial($('sensor-trial'));
 const cartLock = attachCartLock($('cart-lock'));
-const continuity = attachContinuity($('continuity'));
-const review = attachReview((config,site,row,id,feedback) => display(config,site,row,id,true,feedback));
+const crumbHandoff = attachCrumbHandoff($('continuity'));
+const review = attachReview((config,site,row,id,feedback) => display(config,site,row,id,true,feedback),
+  () => continuity.update(plan,source,true));
+const multicamTrial = attachMulticamTrial($('multicam-trial'), reviewTracking);
+const continuity = attachContinuity($('continuity-panel'), {getReview: () => review.export()});
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
   if (next) set('site-message',next.reason);
 });
-let plan, source = null;
+let plan, source = null, trackingContext = null;
+const trackingHistoryKey = 'brainsnn.replay.hotel.tracking.v1';
+const trackingHistory = readTrackingHistory();
 const labels = {wait:'Wait for clearance',detour:'Take the detour',direct:'Take the direct route'};
+
+function readTrackingHistory() {
+  try {
+    const raw = sessionStorage.getItem(trackingHistoryKey);
+    if (raw && raw.length <= 16384) {
+      const rows = JSON.parse(raw);
+      if (Array.isArray(rows)) return rows.filter(validTrackingFeedback).slice(0,12);
+    }
+  } catch { /* Review works in memory when browser storage is unavailable. */ }
+  return [];
+}
+
+function rememberTracking(reference) {
+  const prior = trackingHistory.findIndex(row => row.reportId === reference.reportId);
+  if (prior !== -1) trackingHistory.splice(prior,1);
+  trackingHistory.unshift(reference);
+  trackingHistory.splice(12);
+  try { sessionStorage.setItem(trackingHistoryKey,JSON.stringify(trackingHistory)); } catch { /* optional */ }
+}
+
+function renderTrackingReview() {
+  const host = $('tracking-review');
+  host.replaceChildren();
+  if (source) return;
+  const active = trackingContext?.reference;
+  const reference = active || trackingHistory.find(row => row.fromPlanId === plan.id);
+  if (!reference) return;
+  const next = nextTrackingReview(reference);
+  const title = active ? 'Grace · Camera evidence reviewed' : 'Previous camera review · recheck required';
+  host.append(element('strong',title), element('p',reference.confirmedTraversals
+    ? 'One simulated traversal confirmed in ' + reference.elapsedSeconds.toFixed(1) + ' seconds.'
+    : 'The camera evidence could not confirm a complete traversal.'), element('p',next.message));
+  if (active && active.fromPlanId !== plan.id) {
+    host.append(element('p','This evidence belongs to the earlier plan. The delivery goal and budget are retained; review the revised conditions separately.'));
+  }
+  if (reference.findings.length) host.append(element('p','Checks: ' + reference.findings.join(', ').replaceAll('-',' ')));
+  host.append(element('small','Tracking report ' + reference.reportId));
+  if (active && trackingContext.report) {
+    const exportButton = element('button','Download reviewed camera evidence');
+    exportButton.type = 'button';
+    exportButton.onclick = () => download('BrainSNN-hotel-multicam.json',trackingContext.report);
+    host.append(exportButton);
+  }
+}
+
+function reviewTracking(report) {
+  if (source) throw Error('Open the fictional hotel before reviewing this camera experiment.');
+  if (!verifyHotelMulticamReport(report,plan)) throw Error('The camera report does not reproduce the current hotel simulation.');
+  const reference = trackingFeedbackFromReport(plan,report);
+  const next = nextTrackingReview(reference);
+  trackingContext = {reference,config:plan.config,report};
+  rememberTracking(reference);
+  if (next.patch) {
+    display({...plan.config,...next.patch},null);
+  } else {
+    review.setTrackingFeedback(reference);
+    crumbHandoff.update(plan,source,false,reference);
+    renderTrackingReview();
+    continuity.update(plan,source,true);
+  }
+  $('record').scrollIntoView({block:'start',behavior:'auto'});
+  return reference;
+}
 function comparison(next) {
   const rows = $('compare'), metrics = $('metrics');
   const focused = document.activeElement?.dataset.route;
@@ -62,6 +134,7 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   const next = runGrace(config,origin);
   if (expected && expected !== next.id) throw Error('The saved plan has changed. Recheck the source and settings.');
   if (changeSite) clip.reset();
+  if (trackingContext && (site || (changeSite && !feedback) || !sameFeedbackGoal(next.config,trackingContext.config))) trackingContext = null;
   source = site; plan = next;
   const c = next.config;
   for (const id of ['notice','settings-error','command-note']) set(id,'');
@@ -87,7 +160,6 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   scene.update(next);
   sensorTrial.update(next,site,changeSite);
   $('demo-links').hidden=$('cart-lock-panel').hidden=!!site;
-  continuity.update(next, site, changeSite);
   if (changeSite) cartLock.reset();
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));
@@ -110,7 +182,11 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   const list=$('specialties');
   list.replaceChildren();
   for (const item of next.specialties) list.append(element('dt',item.name),element('dd',item.detail));
-  review.update(next,site,row,{changeSite,feedback});
+  review.update(next,site,row,{changeSite,feedback,trackingFeedback:trackingContext?.reference});
+  renderTrackingReview();
+  multicamTrial.update(next,site,changeSite);
+  continuity.update(next,site,changeSite);
+  crumbHandoff.update(next,site,changeSite,trackingContext?.reference);
 }
 function apply(patch, target='notice') {
   try {display({...plan.config,...patch},source);return plan;}
@@ -222,7 +298,7 @@ try {
     openSite(JSON.parse(raw));
   } else {
     display(initialGoal(location.search),null);
-    continuity.preview(location.search);
+    crumbHandoff.preview(location.search);
   }
 } catch(e) {
   display({cart:'unknown'},null);

@@ -12,14 +12,14 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 4. Select **Test missing evidence** from Grace’s follow-up. A new simulation holds while obstruction evidence is unconfirmed, keeping the original delivery goal, deadline, budget and staff constraint. The earlier result remains in history. Choose another reviewed condition and get a fresh approval for that scenario.
 5. Download the XIO review. Open it in XIO Connect for a read-only comparison. To test a real location, check its floor, robot, start and destination in Site Rehearsal and select **Test this route with Grace**. A site pilot is the next step before acting on an estimate.
 
-## Switch the model and robot with Grace
+## Transfer a CRUMB session with Grace
 
 [Open the handoff exercise](https://www.brainsnn.com/connect/replay/#continuity) with the original 24 deliveries in 35 minutes. A fictional OpenAI and Pudu pairing sees a clear corridor in revision 12. A cart appears during an interruption. Grace checks the saved CRUMB against the revision 13 floor record, rejects the old route and replans with the selected robot width.
 
 1. Pick **Anthropic** and **Keenon** and select **Try the old shortcut**. Even a proposal that echoes the new evidence fails if it follows the old direct route.
 2. Choose **Test handoff**. Grace compares the ordered steps, identity, scope, evidence, decision rule and reason with the current scenario. The replacement must support the task and stay within a fictional 650 mm width limit. The hotel planner separately checks geometry and the shift forecast.
 3. Choose **Save .crumb** and recheck the file in [XIO Connect](https://www.xioai.co/#hotel-replay). The file carries the current task facts and restrictions for 15 minutes. It carries no approval, model credentials or robot commands.
-4. Switch to **Gausium**. That fixture is too wide and lacks the linen handoff capability. Try a stop signal or lose sight of the cart to withhold the exercise. A new check is required after restoring the demo.
+4. Switch to **Gausium**. That fixture is too wide and lacks the linen handoff capability. Try a stop signal or lose sight of the cart to withhold the exercise. A retained camera hold also prevents CRUMB generation. A new check is required after restoring the demo.
 
 The three provider adapters consume synthetic JSON responses. All robot names label fictional profiles for testing. The dimensions and capabilities are invented for this exercise. A successful check is limited to the proposal under review. The exercise has no effect on the trial, billing or hardware. Private floors and changed goals cannot produce this demo handoff.
 
@@ -46,6 +46,14 @@ Both measured trajectories, outcomes, clearance, replans and crate events are sh
 ## Test identity when two carts look alike
 
 Select **Test cart identity** and step through seven authored detection frames. A simulated pan camera predicts the next position of the marked cart, limits its pan change, and ranks candidates by position and two appearance features. Per-frame labels change. The matcher retains the marked cart beside a similar one, holds on occlusion, and declines to choose between ambiguous matches. Two consecutive unique sightings and an explicit confirmation are required to restore identity after loss. This exercise uses authored detections and simulated camera angles. The separate sensor trial measures robot motion on the hotel floor. Neither exercise changes the shift forecast or sample approval.
+
+## Review camera evidence and continue across models and robot brands
+
+Open **Test multi-camera tracking**. Three overlapping virtual cameras observe two crossing assets with synchronized timestamps and calibrated floor contacts. The controlled handoff records one traversal in 57.96 simulated seconds, with 122 of 122 reference samples matched and no identity switches. The dropout test loses the original identity and cannot establish a handoff. Select **Review camera evidence with Grace** to retain the source plan and campaign receipt. An unresolved handoff holds a revised simulation with the same delivery goal, deadline, budget and assistance constraint. A confirmed single traversal is separate from the operator-entered whole-shift result. Trial approval is always reviewed independently. Download the original camera report and the XIO review together to compare the reported lineage in XIO Connect.
+
+The external warehouse benchmark uses archived camera contacts from the published synthetic dataset and an independent causal tracker. The final two-view run achieved 69.79% identity F1, 28 identity switches and 0.258 m matched position RMSE. It remains on hold against the 80% identity gate. The [validation evidence and reproducible commands](grace-multicam-validation.md) describe the different conditions and limitations.
+
+Open **Test model and robot continuity**. The same immutable mission, prior reviewed outcome and camera evidence pass through model-independent checks. The recorded local Qwen3 and Gemma3 evaluations preserve both the staff-intervention and camera-dropout review contexts and reject attempts to change the evidence, goal or approval. The browser also compares current JSON and tool-call adapters. Compare actual planning envelopes for KEENON W3 and PUDU FlashBot Max, including an authored tight passage that holds the PUDU profile while the KEENON profile remains viable. Each brand scenario has its own plan and receipt and requires fresh review. See [continuity tests and sources](grace-continuity.md). The public MCP tools `test_hotel_multicam` and `test_hotel_continuity` return the same bounded evidence to the ChatGPT and Claude connector addresses.
 
 ## How Grace makes the decision
 
@@ -95,7 +103,7 @@ Run from `brainsnn-r3f-app` with dependencies and Playwright Chromium available.
 npm run build
 npm test
 npm run test:world
-npx playwright test tests/e2e/grace-continuity.spec.ts tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/grace-cart-lock.spec.ts tests/e2e/replay-entry.spec.ts --workers=1
+npx playwright test tests/e2e/grace-continuity.spec.ts tests/e2e/grace-model-robot-continuity.spec.ts tests/e2e/grace-multicam-feedback.spec.ts tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/grace-cart-lock.spec.ts tests/e2e/replay-entry.spec.ts --workers=1
 cd ..
 python tests/world/grace_replay_clip_browser_smoke.py
 ```

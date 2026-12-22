@@ -15,7 +15,9 @@
 <link rel="stylesheet" href="./scene.css">
 <link rel="stylesheet" href="./clip.css">
 <link rel="stylesheet" href="./cart-lock.css">
+<link rel="stylesheet" href="./multicam.css">
 <link rel="stylesheet" href="./continuity.css">
+<link rel="stylesheet" href="./model-robot-continuity.css">
 <link rel="stylesheet" href="/brand/brand.css">
 <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
@@ -43,7 +45,7 @@
         <span id="provenance">Fictional hotel · simulation only</span>
         <span id="route"></span>
       </div>
-      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#continuity">Switch model and robot ↓</a></div>
+      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#multicam-trial">Test multi-camera tracking ↓</a><a href="#continuity-panel">Test model and robot continuity ↓</a><a href="#continuity">Test a CRUMB session handoff ↓</a></div>
       <section id="faults" aria-labelledby="test-title" hidden>
         <div class="row"><h3 id="test-title">Will Grace stop?</h3><span class="kicker">Simulation</span></div>
         <div class="choices" id="inject">
@@ -109,7 +111,7 @@
       <span class="tag">Simulation only</span>
     </div>
     <p>OpenAI and Pudu planned a direct run. While the session was offline, a cart blocked the corridor. Grace must reject the old route and check the replacement against the new floor record.</p>
-    <p class="warning" data-hold hidden>Use Reset hotel demo to restore the original 24 deliveries in 35 minutes. Changed goals, uncertain observations and stop signals prevent a handoff.</p>
+    <p class="warning" data-hold hidden>Use Reset hotel demo to restore the original 24 deliveries in 35 minutes. Changed goals, uncertain observations, unresolved camera evidence and stop signals prevent a handoff.</p>
     <div class="handover" data-exercise hidden>
       <figure class="floor">
         <canvas width="840" height="560" role="img" aria-label="Simulated hotel floor. The old direct path crosses a cart. The new route detours around the service office."></canvas>
@@ -160,6 +162,7 @@
     </form>
     <div id="outcome" aria-live="polite"></div>
     <div id="feedback" aria-live="polite"></div>
+    <div id="tracking-review" aria-live="polite"></div>
     <p class="warning" id="review-error" role="alert"></p>
     <div class="choices exports"><button id="receipt">Download XIO review</button><button id="campaign">Save simulation</button><a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Open XIO Connect ↗</a></div>
     <small>Open the XIO review file there to continue. A file conveys no permissions. A saved simulation contains the site plan. Share it only with authorized reviewers.</small>
@@ -183,6 +186,8 @@
     <h2 id="cart-lock-heading">Can Grace keep sight of the same cart?</h2>
     <div id="cart-lock"></div>
   </section>
+  <section class="panel full" id="multicam-trial" aria-label="Multi-camera tracking"></section>
+  <section class="panel full" id="continuity-panel" aria-label="Model and robot continuity"></section>
   <div class="extras">
     <section class="panel" id="my-site">
       <h2>Try your own site</h2>

@@ -5,15 +5,15 @@ import { simulatedCandidate } from '../../continuity/hotel-adapters.mjs';
 
 // A fixed public exercise. Never translate a custom floor or a modified
 // operating envelope into a standard hotel handoff.
-export function canRehearse(plan) {
-  return plan?.principal === 'Grace' && plan.simulationOnly === true &&
+export function canRehearse(plan, trackingFeedback) {
+  return trackingFeedback?.outcome !== 'hold' && plan?.principal === 'Grace' && plan.simulationOnly === true &&
     !plan.blocked && !plan.signal?.hold && !plan.config?.fault &&
     plan.status === 'ready' && plan.strategy === 'detour' &&
     Object.entries(defaults).every(([key, value]) => plan.config?.[key] === value);
 }
 
-export function rehearseHandoff({ plan, model, robot, shortcut = false, now = Date.now() }) {
-  if (!canRehearse(plan) || plan.id !== runGrace().id)
+export function rehearseHandoff({ plan, model, robot, trackingFeedback, shortcut = false, now = Date.now() }) {
+  if (!canRehearse(plan, trackingFeedback) || plan.id !== runGrace().id)
     throw new Error('Restore the original 35-minute hotel exercise before testing a handoff.');
   const from = hotelProfile('openai', 'pudu');
   const to = hotelProfile(model, robot);

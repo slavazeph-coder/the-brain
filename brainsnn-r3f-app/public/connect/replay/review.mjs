@@ -42,9 +42,9 @@ const readHistory = () => {
   return [];
 };
 
-export function attachReview(restore) {
+export function attachReview(restore, onChanged = () => {}) {
   let plan, source, record, places = [], replays = [], history = readHistory();
-  let epoch = 0, pending = false, followup = null;
+  let epoch = 0, pending = false, followup = null, trackingReference = null;
   const inputs = fields('actual',[
     ['completed','Completed trips',0,256,1],['onTime','On-time trips',0,256,1],
     ['interventions','Staff interventions',0,1000000,1],['cost','Shift cost (USD)',0,1000000,.01],
@@ -179,7 +179,7 @@ export function attachReview(restore) {
     renderFeedback(record?.outcome ? record : previous);
   }
 
-  function update(next, site, fromOwner = null, {changeSite = false, feedback = null} = {}) {
+  function update(next, site, fromOwner = null, {changeSite = false, feedback = null, trackingFeedback = null} = {}) {
     const entering = site?.world.provenance === 'observed' && source?.world.provenance !== 'observed';
     ++epoch;
     if (changeSite) followup = feedback;
@@ -188,6 +188,7 @@ export function attachReview(restore) {
     plan = next;
     source = site;
     record = fromOwner;
+    trackingReference = !site ? trackingFeedback : null;
     $('field').reset(); $('why').value = '';
     if (!site || site.world.provenance !== 'observed') clearPrivate();
     error('');
@@ -208,6 +209,7 @@ export function attachReview(restore) {
     }
     record = row;
     render();
+    onChanged();
   }
 
   // A late response cannot authorize the next route, another building or a new session.
@@ -315,9 +317,12 @@ export function attachReview(restore) {
     const outcome={...numbers(inputs),attempts:plan.config.trips,source:source?'operator':'sample'};
     try {compareOutcome(plan,outcome);submit('outcome',{outcome});} catch (e) {error(e.message);}
   };
-  $('receipt').onclick = () => download('XIO-Grace-review.json',reviewFile(plan,record,{source,basedOn:currentFeedbackReference()}));
+  function exportReview() {
+    return reviewFile(plan,record,{source,basedOn:currentFeedbackReference(),trackingFeedback:trackingReference});
+  }
+  $('receipt').onclick = () => download('XIO-Grace-review.json',exportReview());
   $('campaign').onclick = () => download('BrainSNN-simulation.json',{
     request:plan.request,receipt:plan.receipt,replay:{config:plan.config,id:plan.id,source},
   });
-  return {update};
+  return {update, export:exportReview, setTrackingFeedback(reference) {trackingReference = !source ? reference : null;}};
 }
