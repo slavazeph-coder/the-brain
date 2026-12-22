@@ -2,9 +2,12 @@
 
 # BrainSNN
 
-**Film a space. Get its digital twin and plans.** A phone walkthrough becomes a measured 3D site that robots,
-plans and renovations can use: scaled from one tape measurement, checked against held-back measurements, and
-exported to the formats robot and building teams already run.
+**Ask the building. Get an answer you can check.** BrainSNN keeps one checked record of a building: what is there, how
+we know, and what is still missing.
+
+A phone walkthrough becomes a measured 3D site that robots, plans and renovations can use: scaled from one tape
+measurement, checked against held-back measurements, and exported to the formats robot and building teams already run.
+[What we steer by](docs/north-star.md).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](#license)
 [![React 19](https://img.shields.io/badge/react-19-149eca.svg)](https://react.dev)

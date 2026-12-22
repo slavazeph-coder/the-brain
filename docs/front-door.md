@@ -1,5 +1,7 @@
 # Front door (Nov 23, 2026)
 
+> Since 22 December 2026 the homepage opens with the [north star](north-star.md) and three questions. See the last section.
+
 brainsnn.com leads with three products. Nothing was removed; everything else is one click away.
 
 ## Routes
@@ -128,3 +130,25 @@ Checked on the production build:
 - the front-door test;
 - axe WCAG A/AA: 0 violations;
 - 1,128 app unit tests.
+
+## Dec 22: the north star
+
+The homepage headline changed three times between 28 and 30 November ("Map a space. Build its world. Test a robot in it.",
+"Film a room. See it in 3D.", "Can the robot get through?"), and other places kept older lines. The picture on a shared
+link still read "Affective Intelligence for Online Content".
+
+| Place | Before | Now |
+| --- | --- | --- |
+| First screen | Can the robot get through? | The [north star](north-star.md) line, with the robot question as the first of three |
+| Launch promise (added earlier that day) | "See what happens before you commit." opens the first paragraph | The same words, on the hotel card |
+| Under it | One strip for XIO Connect | Two cards: the claim question and the boiler question |
+| Tab title and search description | The hotel detour | The north star line |
+| Picture on a shared link | Affective Intelligence for Online Content | The north star line and the hotel plan |
+| Footer | Make the real world digital. No link to XIO Connect | The north star line, and a link to XIO Connect |
+| Installed-app card | Robot-policy test packs | The north star promise |
+| Last section's main button | Join the API beta | See the site pilot; the API beta is second |
+
+![The homepage and the shared-link picture, before and after](screenshots/north-star-before-after.jpg)
+
+Unchanged: the first button ("Try the hotel with Grace"), the menus, the robot game, the three doors and everything below
+them. The `front_door_opened` event has two new values for `door`: `restoration` and `pilot`.

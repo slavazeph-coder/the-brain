@@ -1,6 +1,6 @@
 # BrainSNN
 
-> BrainSNN turns a phone walkthrough of a real building into a checked 3D site that robots, plans and renovations can use. One platform, one private API beta, and a fixed-fee site pilot for robot makers, integrators and renovation teams.
+> BrainSNN keeps one checked record of a building: what is there, how we know, and what is still missing. A phone walkthrough becomes a checked 3D site that robots, plans and renovations can use. One platform, one private API beta, and a fixed-fee site pilot for robot makers, integrators and renovation teams.
 
 BrainSNN is one spatial platform with two applications, Robotics and Renovation, built on the same captured site. Everything below is live on www.brainsnn.com. BrainSNN is built by XIO AI Solutions, a member of NVIDIA Inception. Each page states what it does not do; the short version is at the end of this file.
 

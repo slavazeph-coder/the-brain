@@ -354,3 +354,78 @@ an actually settled payment recorded by the operator, the owner's current
 project delegation and privacy acceptance, and valid production provider keys
 with access to the selected models. Source code, fixtures and a green CI run do
 not establish those production conditions or demonstrate a physical robot result.
+
+## CRUMB continuity in delegated reviews
+
+The project service remains authoritative. For each model-backed review,
+Grace builds one CRUMB v1.4 handoff from the project ID, record version,
+evidence and goal digest, ordered pending change IDs, policy version and expiry.
+The server stores the handoff with the reservation before sending any model
+request. It uses the same record across the bounded fallback sequence, and
+includes the added input and schema when calculating the reservation.
+
+Each reply must return the handoff's principal, scope, mission, revision, rule
+and reason. The service takes model identity from the verified provider
+adapter, the evidence digest from the response, and steps from its actual
+change decisions. It evaluates those values against the saved handoff and
+current delegation, then checks the individual decisions and their supporting
+evidence. An incompatible attempt is billed for its real usage and cannot apply
+changes. Further attempts remain subject to the original policy and budget.
+An unresolved result escalates. The review receipt and project UI show each
+returned proposal's continuity result separately from final application.
+
+A match alone grants no authority. The transaction rechecks the stored handoff,
+project version, key, policy, account and provider before applying a review.
+After an interruption, retrieve the existing receipt by its original request
+key. Never recover paid work by replaying an old command. Interrupted billing
+still requires reconciliation. The public hotel file cannot initiate a paid
+review or authorize a task.
+
+### Hotel exercise and local models
+
+In the fictional public MCP replay, call `replay_hotel` with
+`{"successor":{"model":"anthropic","robot":"keenon","route":"detour"}}`.
+The conventional plan status describes the original plan. Inspect
+`continuity.acceptedForReview` separately. A shortcut, an incompatible
+profile, a fault or a changed exercise returns no handoff. Only the original
+hotel exercise is supported. The named provider replies and robot profiles in
+the browser and MCP are simulated. There is no new tool on a private link.
+
+For the optional CPU test, install `node-llama-cpp@3.22.4` in a separate
+working folder, supply at least two different local GGUF files and run from
+that folder. No new application dependency or hosted account is needed.
+
+```sh
+node /path/to/the-brain/tests/world/hotel-model-continuity.mjs *.gguf > results.json
+```
+
+Each model gets a fresh context and a single delegated choice, the middle
+step of the decoded route. Output grammar allows direct, detour or hold.
+Grace independently checks each proposal on the simulated floor. The script
+compares model and profile transfers using the recorded outputs. It fails
+on an incorrect gate result or fewer than two qualifying models. The exercise
+tests route retention only. It cannot establish general reasoning, real
+manufacturer capabilities, clearance, field readiness or safety.
+
+The shared module in `public/continuity/successor.mjs` is a byte-identical
+copy of XioAISolutions/crumb-format's `continuity/successor.mjs` at
+`66be2cb5ad782723fb5849af9aa902bb0dcf2ea4`. Keep the MIT license alongside
+it. Refresh the matching XIO Connect module and hotel fixtures together.
+
+[Recorded hotel trial, December 22](grace-hotel-model-results.json) used these
+Q4_K_M GGUF files on CPU. Full file fingerprints and individual checks are in
+the receipt. Each input was tested once per model in an independent context.
+The small examples in the prompt and route grammar constrain this task.
+
+| File | Model | Clear | After closure |
+| --- | --- | --- | --- |
+| qwen.gguf | Qwen2.5 0.5B Instruct | direct | direct, rejected |
+| smol.gguf | SmolLM2 360M Instruct | direct | direct, rejected |
+| qwen15.gguf | Qwen2.5 1.5B Instruct | direct | detour |
+| smol17.gguf | SmolLM2 1.7B Instruct | direct | detour |
+
+Across 12 directional model pairs and three simulated profile switches, the
+36 combinations reused eight model responses. All old handoffs failed after
+the cart arrived. With the new handoff, 12 combinations qualified for review,
+12 failed the simulated equipment limits, and another 12 retained the closed
+route on an otherwise compatible profile. No external action was taken.

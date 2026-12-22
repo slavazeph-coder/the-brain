@@ -16,7 +16,7 @@ test('Grace links a successful camera traversal and holds a missing handoff with
   const transfer=page.locator('#receipt');
   const feedback=page.locator('#tracking-review');
   await panel.getByText('Public warehouse validation · hold').click();
-  await expect(panel.locator('[data-multicam-benchmark]')).toContainText('53.6%');
+  await expect(panel.locator('[data-multicam-benchmark]')).toContainText('69.8%');
   await expect(panel.locator('[data-multicam-benchmark]')).toContainText('HOLD');
   const before=await downloadJson(page,transfer);
 
@@ -58,11 +58,20 @@ test('Grace links a successful camera traversal and holds a missing handoff with
   expect(handoff.modelRuns.every((row:{action:string;contextSha256:string;accepted:boolean;mutationRejected:boolean})=>
     row.action==='hold-and-review' && row.contextSha256===handoff.contextSha256 && row.accepted && row.mutationRejected)).toBe(true);
 
+  const crumb=page.locator('#continuity');
+  await expect(crumb.getByRole('button',{name:'Test handoff'})).toBeHidden();
+  await page.locator('[data-cart=blocked]').click();
+  await expect(page.locator('#state')).toHaveText('Meets target');
+  await expect(crumb.getByRole('button',{name:'Test handoff'})).toBeHidden();
+  await expect(crumb.getByRole('button',{name:'Save .crumb'})).toBeHidden();
   await page.locator('[data-cart=clear]').click();
   await expect(page.locator('#decision')).toContainText('pending');
   expect(await downloadJson(page,transfer)).toMatchObject({decision:'pending',outcome:null,trackingFeedback:{reportId:lost.reportId}});
   await page.locator('[data-goal="45 minutes"]').click();
   expect(await downloadJson(page,transfer)).not.toHaveProperty('trackingFeedback');
+  await page.locator('#reset').click();
+  await expect(crumb.getByRole('button',{name:'Test handoff'})).toBeVisible();
+  await expect(crumb.getByRole('button',{name:'Save .crumb'})).toBeHidden();
 });
 
 test('camera history survives a same-tab refresh as prior evidence, never as a fresh approval', async ({ page }) => {

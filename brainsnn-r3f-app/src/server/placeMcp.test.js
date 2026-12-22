@@ -258,6 +258,32 @@ describe('the MCP connector', () => {
     }
   });
 
+  it('rechecks hotel successor proposals without access to a live model, policy or robot', async () => {
+    const c = await connector();
+    try {
+      const successor = { model: 'anthropic', robot: 'keenon', route: 'detour' };
+      const { structuredContent: run } = await c.call('replay_hotel', { successor });
+      expect(run.continuity.acceptedForReview).toBe(true);
+      expect(run.continuity.previousRouteRejected).toBe(true);
+      expect(run.continuity.handoff).toMatch(/BEGIN CRUMB[\s\S]+cart-blocked-13/);
+      expect(run.continuity.executionAllowed).toBe(false);
+      expect(run.paidModelCalls).toBe(0);
+      for (const args of [{ successor: {...successor, robot:'gausium'} },
+        { successor: {...successor, route:'direct'} }, { successor, fault:'stop' },
+        { successor, cart:'unknown' }, { successor, targetMinutes:60 }]) {
+        const { structuredContent: held } = await c.call('replay_hotel', args);
+        expect(held.continuity.acceptedForReview).toBe(false);
+        expect(held.continuity.handoff).toBe(null);
+        expect(held.continuity.executionAllowed).toBe(false);
+      }
+      expect((await c.call('replay_hotel', { successor: {...successor, widthMm:1} })).isError).toBe(true);
+      for (const tool of ['test_hotel_multicam', 'test_hotel_continuity']) {
+        expect((await c.call(tool, { successor })).isError).toBe(true);
+      }
+      expect(JSON.stringify(c.logs)).not.toMatch(/cart-blocked-13|BEGIN CRUMB/);
+    } finally { await c.close(); }
+  });
+
   it('each simulated fault holds a clear hotel route, including links opened from MCP', async () => {
     const c = await connector();
     try {

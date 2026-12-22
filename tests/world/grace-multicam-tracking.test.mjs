@@ -44,6 +44,28 @@ test('Ambiguous cross-view candidates do not merge identities or invent contacts
   assert.ok(r.ticks[1].ambiguous>0);assert.equal(r.ticks[1].samples.length,0);
 });
 
+test('Declared contact tolerance widens the metric fusion gate and weights the more stable view',()=>{
+  const west=camera('west'),east=camera('east');
+  west.calibration.h=[.01,0,0,0,.01,0,0,0];
+  east.calibration.h=[.1,0,0,0,.1,0,0,0];
+  const frames=[frame(west,0,[contact(100,100)]),frame(east,0,[contact(18,10)])];
+  const input={cameras:[west,east],frames,tickCount:2,periodMs:1000,windowMs:80};
+  assert.equal(trackMulticam(input).ticks[0].samples.length,2);
+  const revised=trackMulticam({...input,projectionTolerancePx:4});
+  assert.equal(revised.ticks[0].samples.length,1);
+  const sample=revised.ticks[0].samples[0];
+  assert.deepEqual(sample.cameras,['east','west']);
+  assert.ok(sample.x>1&&sample.x<1.1);
+  assert.equal(revised.ticks[1].samples.length,0);
+  assert.throws(()=>trackMulticam({...input,projectionTolerancePx:21}),/Invalid bounded/);
+  const far=[frames[0],frame(east,0,[contact(24,10)])];
+  assert.equal(trackMulticam({...input,frames:far,projectionTolerancePx:20}).ticks[0].samples.length,2);
+  const ambiguous=[frames[0],frame(east,0,[contact(9.6,10),contact(10.4,10)])];
+  const held=trackMulticam({...input,frames:ambiguous,projectionTolerancePx:4});
+  assert.ok(held.ticks[0].ambiguous>0);
+  assert.equal(held.ticks[0].samples.length,0);
+});
+
 test('IDF1 uses global identity assignment and matches distinct positions, including after gaps',()=>{
   const ref=(t)=>({tMs:t,samples:[{id:'a',kind:'robot',x:1,z:1},{id:'b',kind:'robot',x:2,z:1}]});
   const pred=(t,reverse=false)=>({tMs:t,samples:[{id:reverse?'v':'u',kind:'robot',x:1,z:1},{id:reverse?'u':'v',kind:'robot',x:2,z:1}]});
@@ -60,6 +82,8 @@ test('IDF1 uses global identity assignment and matches distinct positions, inclu
 
 test('Hotel camera handoff retains single traversal and dropout cannot reacquire an unverified asset',()=>{
   const p=runGrace(),good=runHotelMulticamTrial(p),bad=runHotelMulticamTrial(p,{scenario:'dropout'});
+  assert.equal(good.reportId,'multicam_7e707c2038dd40695a0370c9cbaffffe91c7bedc038e84154e6354b6aa4afb4f');
+  assert.equal(bad.reportId,'multicam_b62394aec7a31231b3c8f26e72c9cdf6fb7ef434a2320c5e468fa76f26f66e3f');
   assert.equal(good.outcome.status,'complete');assert.equal(good.metrics.idf1,1);assert.equal(good.metrics.idSwitches,0);
   assert.equal(good.cameraCount,3);assert.equal(good.continuity.missingTicks,0);assert.ok(good.continuity.crossCameraHandoffs>=2);
   assert.equal(good.outcome.delivery.confirmedTraversals,1);assert.equal(good.trackEvidence.length,61);assert.equal(good.synchronization.acceptedFrames,183);

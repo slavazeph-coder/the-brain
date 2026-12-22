@@ -56,7 +56,8 @@ Each level opens when the one before is done. Progress stays in the browser (loc
 
 - **Homepage:** "Can the robot get through?" with **Play** and **For companies**. Three picture steps: Move things,
   Send the robot, Win stars. The rest of the homepage is unchanged. The title and description changed to match
-  (`routeMeta.js`, `index.html`).
+  (`routeMeta.js`, `index.html`). Since 22 December 2026 the homepage opens with the [north star](north-star.md) and
+  the game is its second section.
 - **For companies** (`/companies/`, and `/business` redirects to it): one page covering:
   - one site and its five outputs;
   - a recipe for each industry (robotics, renovation, real estate);

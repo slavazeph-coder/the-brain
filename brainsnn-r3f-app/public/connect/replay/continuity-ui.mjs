@@ -1,94 +1,144 @@
-import { runContinuityTrial, continuityProfiles } from './continuity.mjs';
-import { continuityModelEvidence } from './continuity-model-evidence.mjs';
-import { continuityModelEvidence as continuityCameraModelEvidence } from './continuity-camera-model-evidence.mjs';
-import { element, download, usd } from './ui.mjs';
+import { canRehearse, rehearseHandoff } from './continuity.mjs';
+import { hotelProfile, hotelSnapshot, HOTEL_MODELS, HOTEL_ROBOTS } from '../../continuity/hotel.mjs';
 
-function button(text, attribute) {
-  const control=element('button',text);
-  control.type='button'; control.className='primary'; control.setAttribute(attribute,'');
-  return control;
-}
-
-function modelCard(row,report) {
-  const card=element('div',''); card.className='continuity-card';
-  const recorded=row.execution==='recorded-local';
-  if (recorded) card.append(element('span','Recorded local Ollama execution'));
-  else card.append(element('span','Current-plan adapter fixture'));
-  card.append(element('h3',row.model),element('p',row.accepted?'Proposal matched the immutable context.':'Proposal withheld by Grace.'),
-    element('p',row.action==='hold-and-review'?'Hold and review.':'Review the next trial.'),
-    element('p',row.mutationRejected?'Guard rejected changes to the mission, history, receipt, action and approval.':'Mutation checks unavailable.'),
-    element('small',row.contextSha256===report.contextSha256?'Matches this review context.':'Fixed recorded sample context, different from this review.'));
-  return card;
-}
-function robotCard(row) {
-  const card=element('div',''); card.className='continuity-card';
-  const profile=continuityProfiles.find(item=>item.brand===row.brand);
-  const source=element('a','Manufacturer dimensions'); source.href=profile.source; source.target='_blank'; source.rel='noreferrer';
-  card.append(element('span','Separate modeled robot campaign'),element('h3',row.brand+' '+row.model),
-    element('p',`${row.widthM} × ${row.depthM} m · ${row.speedMps} m/s · ${row.marginM} m margin`),
-    element('strong',row.status==='hold'?'Held':row.status==='review'?'Owner review':'Meets target'),
-    element('p',row.onTimeShifts===null?'No supported movement forecast for this review.':
-      `${row.onTimeShifts} / ${row.totalShifts} shifts on time · ${row.distanceM.toFixed(2)} m per trip · ${usd(row.shiftCostUsd)} per shift`),
-    element('p','Fresh approval required.'),source);
-  return card;
-}
-
-/** Panel-local comparison and download. Changing the active plan or reviewing
- * new evidence discards the old comparison rather than silently rebinding it. */
-export function attachContinuity(host,{getReview=()=>null}={}) {
-  const title=element('h2','Keep the mission across model and robot changes');
-  title.id='continuity-title';host.setAttribute('aria-labelledby',title.id);
-  const description=element('p','Grace keeps the delivery goal, budget, staff constraints and reviewed evidence. Compare different advisor transports and two manufacturer footprints without transferring approval.');
-  const note=element('p','Qwen3 and Gemma3 were run locally on two fixed fictional hold cases: a staff intervention and camera dropout. No cloud calls here. Current-plan adapter fixtures test the review gate. Robot results are authored flat-floor simulations; speed, margins, costs and handling times remain assumptions.');
-  const actions=element('div','');actions.className='continuity-actions';
-  const label=element('label','Hotel scenario');const select=document.createElement('select');select.setAttribute('data-continuity-scenario','');
-  for (const [value,text] of [['standard','Current hotel route'],['tight-passage','Authored 1.37 m narrow opening']]) {const option=element('option',text);option.value=value;select.append(option);}
-  label.append(select);
-  const run=button('Run continuity trial','data-continuity-run');
-  const save=button('Download XIO continuity report','data-continuity-download');save.disabled=true;
-  actions.append(label,run,save);
-  const status=element('p','');status.setAttribute('role','status');status.setAttribute('data-continuity-status','');
-  const result=element('div','');result.setAttribute('data-continuity-results','');result.hidden=true;
-  host.append(title,description,note,actions,status,result);
-  let plan=null,source=null,report=null;
-  function clear() {report=null;save.disabled=true;result.hidden=true;result.replaceChildren();}
-  function readyMessage() {status.textContent='Run the comparison for the current hotel mission and latest review.';}
-  function show(data) {
-    result.replaceChildren();
-    const {trips,targetMinutes,budget,withoutHelp}=data.mission;
-    result.append(element('p',`${trips} deliveries in ${targetMinutes} minutes · ${usd(budget)} budget · ${withoutHelp?'No staff help':'Staff help allowed'}. Original review: ${data.reviewedDecision}.`),
-      element('p',data.outcomeSha256?'The original reviewed outcome remains linked.':'No completed shift is carried into this review.'),
-      element('p',data.trackingReference?`Reviewed camera evidence: ${data.trackingReference.outcome}. Its original reference is retained.`:'No camera review imported into this comparison.'),
-      element('h3','Advisor evidence and current contract checks'),
-      element('p',data.modelQualification==='camera-dropout'?'Recorded camera-dropout qualification selected.':'Recorded staff-intervention qualification selected.'));
-    const modelGrid=element('div','');modelGrid.className='continuity-grid';modelGrid.append(...data.modelRuns.map(row=>modelCard(row,data)));result.append(modelGrid);
-    result.append(element('h3','Robot profile comparisons'));
-    if (data.passageWidthM!==null) result.append(element('p','Authored '+data.passageWidthM+' m opening. The conservative planning grid may reject a footprint; this does not establish a manufacturer’s actual minimum usable passage.'));
-    const robotGrid=element('div','');robotGrid.className='continuity-grid';robotGrid.append(...data.robotRuns.map(robotCard));result.append(robotGrid);
-    result.hidden=false;save.disabled=false;
-    status.textContent='Reviewed two recorded model executions, checked two current-plan transports and compared two robot profiles. All new trials require fresh review.';
+// Draw the planner's actual polylines and authored obstacles, never an
+// imported floor. Coordinates use the same X/Z frame as Site Rehearsal.
+function drawFloor(canvas, plan) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { world, additions } = plan.site;
+  ctx.save();
+  ctx.scale(canvas.width / world.width, canvas.height / world.depth);
+  ctx.fillStyle = '#08151e';
+  ctx.fillRect(0, 0, world.width, world.depth);
+  ctx.lineWidth = .025;
+  ctx.strokeStyle = '#152b38';
+  for (let x = 0; x < world.width; x++)
+    for (let z = 0; z < world.depth; z++) ctx.strokeRect(x, z, 1, 1);
+  const labels = { laundry: 'Laundry', staff: 'Staff', dining: 'Pantry',
+    east: 'Lifts', office: 'Office', stock: 'Storage' };
+  ctx.font = '600 .74px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const { id, x, z, w, d } of world.objects) {
+    ctx.fillStyle = id === 'hazard' ? '#3e3029' : '#173140';
+    ctx.fillRect(x, z, w, d);
+    ctx.strokeStyle = '#32617a';
+    ctx.strokeRect(x, z, w, d);
+    ctx.fillStyle = '#abc1ca';
+    if (labels[id]) ctx.fillText(labels[id], x + w / 2, z + d / 2);
   }
-  run.onclick=()=>{
-    if (!plan || source) return;
-    clear();run.disabled=true;
-    try {report=runContinuityTrial(plan,{review:getReview()??null,recorded:continuityModelEvidence,recordedCamera:continuityCameraModelEvidence,scenario:select.value});show(report);}
-    catch (error) {status.textContent=error.message;}
-    finally {run.disabled=false;}
-  };
-  save.onclick=()=>{
-    if (!report) return;
+  function route(path, color, dash) {
+    ctx.lineWidth = .17;
+    ctx.setLineDash(dash);
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (const point of path) ctx.lineTo(point.x, point.z);
+    ctx.stroke();
+  }
+  route(plan.baseline.route, '#ffbe84', [.38, .25]);
+  route(plan.current.route, '#73ebd3', []);
+  for (const { x, z, w, d } of additions) {
+    ctx.fillStyle = '#ffbe84';
+    ctx.fillRect(x, z, w, d);
+    ctx.fillStyle = '#28180a';
+    ctx.fillText('×', x + w / 2, z + d / 2);
+  }
+  for (const [point, label] of [[world.start, 'Pickup'], [plan.site.goal, 'Drop']]) {
+    ctx.fillStyle = '#73ebd3';
+    ctx.beginPath();
+    ctx.arc(point.x, point.z, .30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillText(label, point.x, point.z + .9);
+  }
+  ctx.restore();
+}
+
+export function attachContinuity(host) {
+  const find = selector => host.querySelector(selector);
+  const form = find('[data-transfer]');
+  const { model, robot } = form.elements;
+  let active, trackingFeedback, receipt, timeout;
+  function show(status, heading, explanation) {
+    find('[role=status]').dataset.verdict = status;
+    find('[data-result]').textContent = heading;
+    find('[data-explanation]').textContent = explanation;
+  }
+  function invalidate() {
+    clearTimeout(timeout);
+    receipt = null;
+    find('[data-export]').hidden = true;
+  }
+  function prepare() {
+    invalidate();
+    const profile = hotelProfile(model.value, robot.value);
+    const limit = hotelSnapshot({ expiresAt: 1 }).clearanceMm;
+    find('[data-profile]').textContent = profile.widthMm + ' mm wide · ' + limit +
+      ' mm scenario limit · ' + (profile.capabilities.includes('handoff') ? 'Linen handoff available' : 'No linen handoff');
+    show('idle', 'Revision 12 → 13', 'Try the updated route or see what happens if the replacement ignores the cart.');
+  }
+  function expire() {
+    invalidate();
+    show('hold', 'Handoff expired', 'Test again to check the latest conditions.');
+  }
+  function check(shortcut) {
+    invalidate();
+    if (!active) return;
     try {
-      // A review can change without display() running, for example after
-      // saving an outcome. Recompute the context before exporting any report.
-      const current=runContinuityTrial(plan,{review:getReview()??null,recorded:continuityModelEvidence,recordedCamera:continuityCameraModelEvidence,scenario:select.value});
-      if (current.reportSha256!==report.reportSha256) {clear();status.textContent='The review changed. Run the continuity trial again.';return;}
-      download('BrainSNN-hotel-continuity.json',report);
-    } catch (error) {clear();status.textContent=error.message;}
+      const result = rehearseHandoff({ plan: active, model: model.value, robot: robot.value, trackingFeedback, shortcut });
+      if (!result.verdict.ok) {
+        const reasons = result.verdict.reasons;
+        const issues = [];
+        if (reasons.includes('forbidden-step')) issues.push('The direct route still crosses the cart.');
+        if (reasons.includes('insufficient-clearance')) issues.push('This robot exceeds the width limit.');
+        if (reasons.includes('missing-capability')) issues.push('It cannot complete the linen handoff.');
+        show('hold', 'Grace held the replacement', issues.join(' ') || 'The proposal conflicts with the floor record.');
+        return;
+      }
+      receipt = result;
+      show('review', 'Old route rejected · detour ready for review',
+        'Grace replaced the ' + result.direct.toFixed(1) + ' m shortcut with a ' + result.detour.toFixed(1) +
+        ' m detour. ' + result.onTime + ' of ' + result.shifts + ' simulated shifts met the deadline. Open the saved CRUMB in XIO Connect to recheck it.');
+      find('[data-export]').hidden = false;
+      timeout = setTimeout(expire, Math.max(0, result.expiresAt - Date.now()));
+    } catch (error) {
+      show('hold', 'Check the hotel plan', error.message);
+    }
+  }
+  form.onchange = prepare;
+  form.onsubmit = event => { event.preventDefault(); check(false); };
+  find('[data-shortcut]').onclick = () => check(true);
+  find('[data-download]').onclick = () => {
+    if (!receipt?.handoff || !canRehearse(active, trackingFeedback) || receipt.expiresAt <= Date.now() ||
+        receipt.profile.model !== model.value || receipt.profile.robot !== robot.value) return expire();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([receipt.handoff], { type: 'text/plain;charset=utf-8' }));
+    link.download = 'BrainSNN-hotel.crumb';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   };
-  select.onchange=()=>{clear();readyMessage();};
-  return {update(next,site,reset=false) {
-    if (!reset && plan?.id===next.id && source===site) return;
-    plan=next;source=site;host.hidden=!!source;
-    clear();run.disabled=!!source;if (reset) select.value='standard';readyMessage();
-  }};
+  return {
+    preview(query) {
+      const params = new URLSearchParams(query);
+      if (!active || !['format','profile','proposal'].every(key => params.getAll(key).length === 1)) return;
+      const format = params.get('format'), profile = params.get('profile'), route = params.get('proposal');
+      if (!HOTEL_MODELS.includes(format) || !HOTEL_ROBOTS.includes(profile) || !['direct','detour'].includes(route)) return;
+      model.value = format;
+      robot.value = profile;
+      prepare();
+      check(route === 'direct');
+    },
+    update(plan, site, reset, reference) {
+      invalidate();
+      trackingFeedback = reference;
+      if (reset) form.reset();
+      host.hidden = !!site;
+      active = !site && canRehearse(plan, trackingFeedback) ? plan : null;
+      find('[data-hold]').hidden = !!active;
+      find('[data-exercise]').hidden = !active;
+      if (!active) return;
+      drawFloor(find('canvas'), active);
+      prepare();
+    }
+  };
 }

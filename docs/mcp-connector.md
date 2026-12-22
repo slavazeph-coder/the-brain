@@ -37,9 +37,9 @@ The twelve public tools carry a `title`, `readOnlyHint: true`, `destructiveHint:
 | `get_place_context` | Equipment IDs, evidence gaps, references, current version and permissions | optional `offset` |
 | `prepare_visit` | Draft service brief with up to three service entries and a checklist | `asset_id` |
 | `compare_visits` | Last two entries for one asset, or unknown when they cannot be compared | `asset_id` |
-| `replay_hotel` | Grace compares a detour and a wait for the fictional hotel linen run, with estimated staffing, cost and deadline results | Optional `trips`, `targetMinutes`, `cart`, `fault`, `withoutHelp`, `obstructionPercent`, `clearanceSeconds`, `budget` |
-| `test_hotel_multicam` | Tests a three-camera simulated handoff or dropout, returns bounded tracking metrics and one traversal outcome | Same hotel goal plus optional `scenario` (`handoff`, `dropout`) |
-| `test_hotel_continuity` | Compares two robot planning profiles, two recorded local AI executions and current adapter checks with fresh review required | Same hotel goal plus optional `scenario` (`standard`, `tight-passage`) and `cameraDropout` (simulate a reviewed missing handoff first) |
+| `replay_hotel` | Grace compares a detour and a wait for the fictional hotel linen run, with estimated staffing, cost and deadline results, plus a distinct CRUMB successor review exercise | Optional `trips`, `targetMinutes`, `cart`, `fault`, `withoutHelp`, `obstructionPercent`, `clearanceSeconds`, `budget`; optional `successor` with fixture `model`, `robot` and `route` |
+| `test_hotel_multicam` | Tests a three-camera simulated handoff or dropout, returns bounded tracking metrics and one traversal outcome | Same hotel settings excluding `successor`, plus optional `scenario` (`handoff`, `dropout`) |
+| `test_hotel_continuity` | Compares two robot planning profiles, two recorded local AI executions and current adapter checks with fresh review required | Same hotel settings excluding `successor`, plus optional `scenario` (`standard`, `tight-passage`) and `cameraDropout` (simulate a reviewed missing handoff first) |
 
 All connections offer five building prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
 

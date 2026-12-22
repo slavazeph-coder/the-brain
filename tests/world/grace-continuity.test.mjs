@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runGrace } from '../../brainsnn-r3f-app/public/connect/replay/grace.mjs';
 import { continuityContext, proposalFor, validateContinuation, adaptContinuation, blockedMutations,
-  localQualificationContext, verifyRecordedModels, runContinuityTrial } from '../../brainsnn-r3f-app/public/connect/replay/continuity.mjs';
+  localQualificationContext, verifyRecordedModels, runContinuityTrial } from '../../brainsnn-r3f-app/public/connect/replay/model-robot-continuity.mjs';
 import { continuityModelEvidence } from '../../brainsnn-r3f-app/public/connect/replay/continuity-model-evidence.mjs';
 import { continuityModelEvidence as cameraEvidence } from '../../brainsnn-r3f-app/public/connect/replay/continuity-camera-model-evidence.mjs';
 import { runHotelMulticamTrial } from '../../brainsnn-r3f-app/public/connect/replay/multicam-trial.mjs';

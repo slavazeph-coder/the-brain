@@ -5,7 +5,7 @@ The hotel adds a three-camera exercise to [Replay](https://www.brainsnn.com/conn
 ## Implementation and evidence boundaries
 
 - The tracker fits a pixel-to-metric-floor homography from input control pairs and evaluates independent held-out controls. A separate equidistant fisheye adapter inverts the lens, rotates camera rays and intersects the floor. Known metric scale, pose and timing must be supplied.
-- Timestamp offsets and a bounded arrival window select only one source frame per camera per tick. Detections arriving too late are rejected. Same-class floor contacts are fused through mutual nearest candidates, one per camera, with geometric and optional appearance checks. Near-tied associations are marked ambiguous. Temporal one-to-one assignment uses causal motion, velocity smoothing and an elapsed-track penalty. It never assigns earlier missing data or makes a future observation available in the past.
+- Timestamp offsets and a bounded arrival window select only one source frame per camera per tick. Detections arriving too late are rejected. Same-class floor contacts are fused through mutual nearest candidates, one per camera, with geometric and optional appearance checks. For declared image-contact tolerance, projected offsets provide a bounded estimate of floor-position sensitivity. Fusion weights favor more stable views and the pairwise distance gate expands by at most 0.55 m. Near-tied associations remain suppressed and marked ambiguous. Temporal one-to-one assignment uses causal motion, velocity smoothing and an elapsed-track penalty. It never assigns earlier missing data or makes a future observation available in the past.
 - Identity F1 is evaluated separately from tracking using global one-to-one identity matching. Position RMSE uses per-timestamp matched samples. Counts include identity switches after an observation gap, missing reference samples and extra predicted samples. The warehouse evaluation uses anonymous synthetic class tracks and does not recognize any real individual.
 - Hotel inputs are authored image contacts derived from a planned path with known geometry, per-camera clock offsets, bounded pixel noise, two crossing assets, overlapping fields of view and a scripted dropout. There is no real-camera feed or detector inference in this hotel exercise. The actual public warehouse run below consumes archived detector contacts and independent benchmark ground truth.
 
@@ -31,12 +31,15 @@ Use the full continuous 120-second Shift 03, every tenth 30 Hz source frame (3 H
 | Configuration | Overall IDF1 | ID switches | Matched RMSE | Forklift IDF1 | Gate |
 | --- | ---: | ---: | ---: | ---: | --- |
 | F19/F35 initial geometry-only development snapshot | 55.20% | 81 | 0.262 m | 34.55% | Hold |
-| F19/F35 final (elapsed-track penalty, smoothed velocity) | 53.59% | 64 | 0.261 m | 39.74% | Hold |
-| F19/F35 optional synthetic appearance ablation | 48.86% | 90 | 0.261 m | 39.74% | Hold |
-| F31/F15 separate overlap, final geometry-only settings | 50.64% | 81 | 0.318 m | 38.29% | Hold |
-| F19/F35/F31/F15 four-view stress, final geometry-only settings | 30.16% | 237 | 0.225 m | 18.20% | Hold |
+| F19/F35 constant gate (elapsed-track penalty, smoothed velocity) | 53.59% | 64 | 0.261 m | 39.74% | Hold |
+| F31/F15 separate overlap, constant gate | 50.64% | 81 | 0.318 m | 38.29% | Hold |
+| F19/F35/F31/F15 four-view stress, constant gate | 30.16% | 237 | 0.225 m | 18.20% | Hold |
+| F19/F35 final projection-sensitive geometry | 69.79% | 28 | 0.258 m | 59.97% | Hold |
+| F31/F15 separate overlap, final geometry | 60.90% | 15 | 0.325 m | 56.40% | Hold |
+| F19/F35/F31/F15 four-view stress, final geometry | 61.90% | 42 | 0.218 m | 33.58% | Hold |
+| F19/F35 optional synthetic appearance ablation, final geometry | 55.73% | 65 | 0.259 m | 59.97% | Hold |
 
-The final two-view run matched 3,762 of 4,161 reference positions, with 399 missed and 608 extra predictions: precision 86.09%, recall 90.41%. It recorded 122 cross-camera handoffs and 33 ambiguous ticks. The revised motion logic reduced switches and improved forklift identity F1 while overall identity F1 declined. Optional archived descriptors on synthetic people and the four-camera stress increased identity errors. All external runs fail the identity review gate. Coverage and projection can be useful while identity continuity still needs more work; no autonomous field outcome inference is qualified by these measurements. Time outside the camera union can cause legitimate track termination, multiple detections can correspond to one asset, and geometric overlap alone cannot establish identity.
+The final configuration uses a declared 4-pixel contact tolerance. The tracker projects four axis-offset contacts, takes the largest valid offset on each axis, and caps their root-mean-square floor distance at 0.6 m. The added fusion gate is capped at 0.55 m; confidence-weighted fusion also favors lower floor sensitivity. This geometric heuristic does not estimate measured covariance. Matching remains causal and ambiguous associations remain suppressed. The final two-view run matched 3,788 of 4,161 reference positions, with 373 missed and 488 extra predictions. Precision was 88.59% and recall 91.04%. It recorded 72 cross-camera handoffs and 3 ambiguous ticks. Identity F1 improved and switches decreased in every view selection. Position RMSE increased slightly in the separate overlap. Optional archived synthetic descriptors increased identity errors again. All external runs remain on hold against the 80% identity F1 and zero-switch gate. Time outside the camera union can cause legitimate track termination, multiple detections can correspond to one asset, and geometric overlap alone cannot establish identity.
 
 Evidence is in [`multicam-warehouse-validation-2026-12-22.json`](evidence/multicam-warehouse-validation-2026-12-22.json). Archive SHA-256:
 
@@ -49,6 +52,8 @@ Reproduce the final geometry-only runs from the repository root with the two arc
 node scripts/world-multicam-warehouse-benchmark.mjs /path/camera-lab-30hz.zip /path/labbenchmark.zip
 node scripts/world-multicam-warehouse-benchmark.mjs /path/camera-lab-30hz.zip /path/labbenchmark.zip --cameras=31,15
 node scripts/world-multicam-warehouse-benchmark.mjs /path/camera-lab-30hz.zip /path/labbenchmark.zip --cameras=19,35,31,15
+# Reproduce the earlier fixed-gate run (also accepts --cameras=...).
+node scripts/world-multicam-warehouse-benchmark.mjs /path/camera-lab-30hz.zip /path/labbenchmark.zip --projection-tolerance-px=0
 # Optional synthetic-only descriptor ablation; Python with NumPy required.
 node scripts/world-multicam-warehouse-benchmark.mjs /path/camera-lab-30hz.zip /path/labbenchmark.zip --synthetic-appearance
 ```
@@ -57,7 +62,7 @@ The optional synthetic descriptor ablation reads the archive's feature vectors l
 
 ## Operator-local contacts adapter
 
-`node scripts/world-multicam-track.mjs reviewed-contacts.json > tracks.json` accepts a bounded JSON file with `schema: "brainsnn.multicam.contacts.v1"`, `source: "operator-reported"` or `"simulation"`, `units: "m"`, `frame: "right-handed-y-up-local-m"`, `metricScaleReviewed: true` and `trial` containing `cameras`, `frames`, `tickCount`, `periodMs`, and optional numeric tracking settings. Camera definitions include `id`, `clockOffsetMs`, and `calibration`; frames contain `camera`, `timestampMs`, `arrivedAtMs` and `detections` of `kind`, `uv`, `confidence`, optionally non-person appearance descriptors. The operator calibrates the camera and produces contacts using their authorized detector; this tool processes evidence without camera access or external calls. It refuses person appearance vectors on operator-reported data. `trackMulticam` validates bounded camera and frame counts and rejects out-of-window frames.
+`node scripts/world-multicam-track.mjs reviewed-contacts.json > tracks.json` accepts a bounded JSON file with `schema: "brainsnn.multicam.contacts.v1"`, `source: "operator-reported"` or `"simulation"`, `units: "m"`, `frame: "right-handed-y-up-local-m"`, `metricScaleReviewed: true` and `trial` containing `cameras`, `frames`, `tickCount`, `periodMs`, and optional numeric tracking settings. `projectionTolerancePx` accepts 0–20 pixels and defaults to zero; declare a nonzero value only when image-contact uncertainty warrants it. The archived benchmark declares 4 pixels, while the existing authored hotel trial uses zero. Camera definitions include `id`, `clockOffsetMs`, and `calibration`; frames contain `camera`, `timestampMs`, `arrivedAtMs` and `detections` of `kind`, `uv`, `confidence`, optionally non-person appearance descriptors. The operator calibrates the camera and produces contacts using their authorized detector; this tool processes evidence without camera access or external calls. It refuses person appearance vectors on operator-reported data. `trackMulticam` validates bounded camera and frame counts and rejects out-of-window frames.
 
 Output `brainsnn.multicam.tracks.v1` holds common-floor contact trajectories, contributing camera IDs, per-tick gaps and ambiguities, input integrity hash and calibration source declarations. It is explicitly unverified. Additional measured object dimensions, pose and ego trajectory are needed for `brainsnn.registered-replay-input.v1` in World Replay; the adapter does not invent them. Connect real observations to the corresponding project review only after confirming measurement quality, permissions and site context.
 

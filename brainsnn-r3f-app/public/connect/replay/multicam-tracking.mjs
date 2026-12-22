@@ -102,11 +102,12 @@ function matchCosts(cost,limit){
 }
 const featureDistance=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.length>0?
   Math.sqrt(a.reduce((sum,x,i)=>sum+(x-b[i])**2,0)):null;
-const compatible=(a,b,gate,featureGate)=>a.kind===b.kind&&distance(a,b)<=gate&&(featureDistance(a.appearance,b.appearance)??0)<=featureGate;
+const uncertainty=(a,b)=>Math.hypot(a.uncertainty??0,b.uncertainty??0);
+const compatible=(a,b,gate,featureGate)=>a.kind===b.kind&&distance(a,b)<=gate+Math.min(.55,uncertainty(a,b))&&(featureDistance(a.appearance,b.appearance)??0)<=featureGate;
 
 /** Fuse mutually supported contacts, at most one detection per camera per
  * cluster. Ambiguous same-class nearest contacts are suppressed, not merged. */
-function fuse(contacts,{fusionGateM,ambiguityM,featureGate}){
+function fuse(contacts,{fusionGateM,ambiguityM,featureGate,projectionTolerancePx}){
   const clusters=contacts.map((p,i)=>({members:[p],indices:[i]}));
   const edges=[],ambiguous=new Set();
   const best=contacts.map((a,i)=>{
@@ -129,8 +130,9 @@ function fuse(contacts,{fusionGateM,ambiguityM,featureGate}){
     a.members.push(...b.members);a.indices.push(...b.indices);clusters.splice(clusters.indexOf(b),1);
   }
   const fused=clusters.filter(c=>c.indices.every(i=>!ambiguous.has(i))).map(({members})=>{
-    const mass=members.reduce((sum,p)=>sum+p.confidence,0);
-    const mean=key=>members.reduce((sum,p)=>sum+p[key]*p.confidence,0)/mass;
+    const weight=p=>projectionTolerancePx?p.confidence/(.1**2+(p.uncertainty??.1)**2):p.confidence;
+    const mass=members.reduce((sum,p)=>sum+weight(p),0);
+    const mean=key=>members.reduce((sum,p)=>sum+p[key]*weight(p),0)/mass;
     const known=members.filter(p=>p.appearance);const features=known.filter(p=>p.appearance.length===known[0]?.appearance.length);
     const featureMass=features.reduce((sum,p)=>sum+p.confidence,0);
     const meanFeature=features.length?features[0].appearance.map((_,i)=>features.reduce((sum,p)=>sum+p.appearance[i]*p.confidence,0)/featureMass):null;
@@ -143,12 +145,12 @@ function fuse(contacts,{fusionGateM,ambiguityM,featureGate}){
 
 /** Process only frames arriving by the tick's bounded deadline. Correct
  * known clock offsets before grouping. Source frames are never reused. */
-export function trackMulticam({cameras,frames,tickCount,periodMs,windowMs=80,fusionGateM=.65,ambiguityM=.08,featureGate=.35,maxGapMs=2500,maxSpeedMps=2.4,minConfidence=.4}){
+export function trackMulticam({cameras,frames,tickCount,periodMs,windowMs=80,fusionGateM=.65,ambiguityM=.08,featureGate=.35,maxGapMs=2500,maxSpeedMps=2.4,minConfidence=.4,projectionTolerancePx=0}){
   if(!Array.isArray(cameras)||cameras.length<2||cameras.length>8||new Set(cameras.map(c=>c.id)).size!==cameras.length||
       cameras.some(c=>typeof c.id!=='string'||!/^[-\w]{1,24}$/.test(c.id)||!finite(c.clockOffsetMs)||Math.abs(c.clockOffsetMs)>60000)||
       !Number.isSafeInteger(tickCount)||tickCount<2||tickCount>3600||!finite(periodMs)||periodMs<100||periodMs>600000||
       !finite(windowMs)||windowMs<=0||windowMs>=periodMs/2||!Array.isArray(frames)||frames.length>tickCount*cameras.length*2||
-      ![fusionGateM,ambiguityM,featureGate,maxGapMs,maxSpeedMps,minConfidence].every(finite)||fusionGateM<=0||ambiguityM<0||featureGate<0||maxGapMs<periodMs||maxSpeedMps<=0||minConfidence<=0||minConfidence>1) reject('Invalid bounded multi-camera trial settings.');
+      ![fusionGateM,ambiguityM,featureGate,maxGapMs,maxSpeedMps,minConfidence,projectionTolerancePx].every(finite)||fusionGateM<=0||ambiguityM<0||featureGate<0||maxGapMs<periodMs||maxSpeedMps<=0||minConfidence<=0||minConfidence>1||projectionTolerancePx<0||projectionTolerancePx>20) reject('Invalid bounded multi-camera trial settings.');
   const mapping=new Map(cameras.map(c=>[c.id,c]));const bins=Array.from({length:tickCount},()=>new Map());
   let droppedFrames=0,maxSkewMs=0,acceptedFrames=0;
   for(const frame of [...frames].sort((a,b)=>a.arrivedAtMs-b.arrivedAtMs)){
@@ -167,11 +169,24 @@ export function trackMulticam({cameras,frames,tickCount,periodMs,windowMs=80,fus
     const contacts=[];
     for(const [id,frame] of [...framesAtTick].sort(([a],[b])=>a.localeCompare(b)))for(const detection of frame.detections){
       if(detection.confidence<minConfidence)continue;
-      const point=projectFloorContact(mapping.get(id).calibration,detection.uv);
-      if(point)contacts.push({...point,kind:detection.kind,appearance:detection.appearance??null,confidence:detection.confidence,camera:id});
+      const model=mapping.get(id).calibration;
+      const point=projectFloorContact(model,detection.uv);
+      if(point){
+        // Propagate a caller-declared image-contact tolerance into metric floor sensitivity;
+        // this is a bounded geometric estimate, not a measured statistical covariance.
+        let uncertainty=0;
+        if(projectionTolerancePx){
+          const [u,v]=detection.uv, delta=projectionTolerancePx;
+          const du=[projectFloorContact(model,[u+delta,v]),projectFloorContact(model,[u-delta,v])].filter(Boolean).map(p=>distance(point,p));
+          const dv=[projectFloorContact(model,[u,v+delta]),projectFloorContact(model,[u,v-delta])].filter(Boolean).map(p=>distance(point,p));
+          const dx=du.length?Math.max(...du):.6,dz=dv.length?Math.max(...dv):.6;
+          uncertainty=Math.min(.6,Math.hypot(dx,dz)/Math.SQRT2);
+        }
+        contacts.push({...point,uncertainty,kind:detection.kind,appearance:detection.appearance??null,confidence:detection.confidence,camera:id});
+      }
     }
     if(contacts.length>256)reject('Too many floor contacts in one synchronized tick.');
-    const combined=fuse(contacts,{fusionGateM,ambiguityM,featureGate});
+    const combined=fuse(contacts,{fusionGateM,ambiguityM,featureGate,projectionTolerancePx});
     const observations=combined.contacts;tracks=tracks.filter(t=>tMs-t.tMs<=maxGapMs);
     const cost=tracks.map(t=>observations.map(p=>{
       if(t.kind!==p.kind)return Infinity;

@@ -47,7 +47,7 @@ From `brainsnn-r3f-app`, with dependencies installed:
 
 ```sh
 node --test ../tests/world/grace-continuity.test.mjs
-npx playwright test tests/e2e/grace-continuity.spec.ts --workers=1
+npx playwright test tests/e2e/grace-model-robot-continuity.spec.ts --workers=1
 ```
 
 The automated tests cover model transport validation, tamper rejection, real recorded model evidence, original goal and prior outcome carry-forward, camera and stop holds, narrow-passage brand differences, retained limits, current review rebind and fresh approval.

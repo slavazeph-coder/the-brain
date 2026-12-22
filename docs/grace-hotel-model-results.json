@@ -1,0 +1,798 @@
+{
+  "simulationOnly": true,
+  "paidCalls": 0,
+  "hardwareCommands": false,
+  "task": "Extract the middle step of a CRUMB route",
+  "results": [
+    {
+      "id": "qwen.gguf",
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "routes": [
+        "direct",
+        "direct"
+      ],
+      "trials": [
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch",
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "smol.gguf",
+      "sha256": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+      "routes": [
+        "direct",
+        "direct"
+      ],
+      "trials": [
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 13,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "forbidden-step",
+            "sequence-mismatch",
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "qwen15.gguf",
+      "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "routes": [
+        "direct",
+        "detour"
+      ],
+      "trials": [
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        }
+      ]
+    },
+    {
+      "id": "smol17.gguf",
+      "sha256": "77665ea4815999596525c636fbeb56ba8b080b46ae85efef4f0d986a139834d7",
+      "routes": [
+        "direct",
+        "detour"
+      ],
+      "trials": [
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "pudu",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "keenon",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": true,
+          "reasons": [],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 12,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 12,
+          "current": 13,
+          "route": "direct",
+          "ok": false,
+          "reasons": [
+            "stale-handoff"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        },
+        {
+          "robot": "gausium",
+          "revision": 13,
+          "current": 13,
+          "route": "detour",
+          "ok": false,
+          "reasons": [
+            "missing-capability",
+            "insufficient-clearance"
+          ],
+          "principal": "Grace",
+          "executionAllowed": false
+        }
+      ]
+    }
+  ],
+  "transfers": [
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol17.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "smol17.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "qwen.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol17.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "qwen15.gguf",
+      "toModel": "smol17.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "smol.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "smol.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "keenon",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "keenon",
+      "to": "pudu",
+      "staleRejected": true,
+      "acceptedForReview": true,
+      "executionAllowed": false
+    },
+    {
+      "fromModel": "smol17.gguf",
+      "toModel": "qwen15.gguf",
+      "from": "pudu",
+      "to": "gausium",
+      "staleRejected": true,
+      "acceptedForReview": false,
+      "executionAllowed": false
+    }
+  ]
+}

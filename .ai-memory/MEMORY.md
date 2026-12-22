@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-21
+> Last updated: 2026-12-22
 
 ## Purpose
 
@@ -23,6 +23,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The front page, link picture, footer, README and llms.txt open with the same line, and `src/lib/northStar.test.js` fails if one drifts. New tools and demos go below the three questions.
 
 - [Robot camera and playback](../docs/robot-game.md) uses the original planner path and score. [Fleet replay](../docs/world-fleet-history.md) interpolates only continuous observations. Phone aiming uses live hold and viewpoint checks, with no camera effects or change to estimate status.
 - When matching a phone reading or reference on a scan, use the shared focus handoff after the panel redraw. A smooth scroll can leave the 3D view off-screen on touch devices.
@@ -46,7 +48,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [Grace hotel replay](../docs/grace-replay.md) — Dec 21. One deterministic goal and route comparison at /connect/replay/, failure holds, paired closed-loop hotel sensor trials with reviewed obstacle map or no obstacle-map prior, and a synthetic cart identity exercise. Sensor and identity tests are simulation-only and do not alter approval. XIO Connect stores owner-reviewed trials by building version. Explicit feedback scenarios retain the original plan/receipt and outcome digest, keep the business goal and require separate review; aggregate reports prompt evidence checks rather than inventing new physics. Sample results stay in the tab.
 
-→ [Grace multi-camera validation](../docs/grace-multicam-validation.md) and [model/robot continuity](../docs/grace-continuity.md) — Dec 22. Three modeled hotel cameras produce one review-bound traversal or a missing-identity hold; external synthetic warehouse contacts score 53.59% IDF1 (below the gate) and 0.261 m matched RMSE. Four real local Ollama model calls preserve two review contexts; two manufacturer footprint simulations have distinct receipts and fresh-review requirements. No field qualification. Public MCP supplies bounded demo evidence only.
+→ [Grace multi-camera validation](../docs/grace-multicam-validation.md) and [model/robot continuity](../docs/grace-continuity.md) — Dec 22. Three modeled hotel cameras produce one review-bound traversal or a missing-identity hold; external synthetic warehouse contacts score 69.79% IDF1, 28 identity switches and 0.258 m matched RMSE (below the gate). Four real local Ollama model calls preserve two review contexts; two manufacturer footprint simulations have distinct receipts and fresh-review requirements. No field qualification. Public MCP supplies bounded demo evidence only.
 → [XIO Connect pilot](../docs/mcp-connector.md) — Dec 20: one MCP server, nine building reads and a hotel replay, optional link-scoped packet and human review. Owner decisions never execute work.
 → [XIO Connect MCP connector](xio-connect-mcp-2026-12-19.md) — Dec 19: read-only remote MCP at /mcp for Claude and ChatGPT; provenance-labeled place record (observed/estimated/unknown) and the Maple Court demo building.
 

@@ -111,8 +111,8 @@ const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 } 
 await check('homepage: title, headline, doors, font, axe', async () => {
   const p = await desk.newPage(); watch(p, 'home');
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  assert.equal(await p.title(), 'BrainSNN | Can the robot get through?');
-  assert.match(await p.locator('#fd-title').innerText(), /Can the robot\s+get through\?/);
+  assert.equal(await p.title(), 'BrainSNN | Ask the building. Get an answer you can check.');
+  assert.match(await p.locator('#fd-title').innerText(), /Ask the building\.\s+Get an answer you can check\./);
   // Every door leads into the workspace, opening its tool there.
   const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
   assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);

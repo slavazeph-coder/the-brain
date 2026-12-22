@@ -164,7 +164,8 @@ One map is shared across the game, the Workspace and every tool page: see `docs/
    pilot), matching the existing pilot offer.
 3. ~~**Homepage headline**~~ Decided 30 Nov 2026: the owner set the core promise as rapid video capture to a digital
    twin and plans, used by companies in any industry through the API. The headline is now "Film a space. Get its
-   digital twin and plans." and names renovation, real estate and robotics.
+   digital twin and plans." and names renovation, real estate and robotics. Replaced 22 Dec 2026 by the
+   [north star](north-star.md): video capture is how a building gets its record, not the promise itself.
 4. **Real estate as a third application area?** It is named in the copy, but the Workspace bar still has two
    application areas. Adding one moves tested layout (seven areas fit one row at 1440 px).
 

@@ -9,9 +9,12 @@ import { trackMulticam, scoreMulticam } from '../brainsnn-r3f-app/public/connect
 
 const [observationsZip,referenceZip,...flags]=process.argv.slice(2);
 const appearance=flags.includes('--synthetic-appearance');
+const projectionFlag=flags.find(flag=>flag.startsWith('--projection-tolerance-px='));
+const projectionTolerancePx=projectionFlag?Number(projectionFlag.slice('--projection-tolerance-px='.length)):4;
 const cameraFlag=flags.find(flag=>flag.startsWith('--cameras='));
 const selected=cameraFlag?cameraFlag.slice(10).split(',').map(Number):[19,35];
-if(selected.length<2||selected.length>8||new Set(selected).size!==selected.length||selected.some(i=>!Number.isInteger(i)||i<0||i>35)||flags.some(f=>f!=='--synthetic-appearance'&&f!==cameraFlag))throw Error('Use 2–8 archived camera indices; optional --synthetic-appearance requires Python NumPy.');
+if(selected.length<2||selected.length>8||new Set(selected).size!==selected.length||selected.some(i=>!Number.isInteger(i)||i<0||i>35)||flags.some(f=>f!=='--synthetic-appearance'&&f!==cameraFlag&&f!==projectionFlag))throw Error('Use 2–8 archived camera indices, --projection-tolerance-px=0..20 and optional --synthetic-appearance (Python NumPy).');
+if(!Number.isFinite(projectionTolerancePx)||projectionTolerancePx<0||projectionTolerancePx>20)throw Error('Projection tolerance must be between 0 and 20 pixels.');
 if(!observationsZip||!referenceZip)throw Error('Pass camera-lab-30hz.zip and labbenchmark.zip (v3.0.0).');
 const json=(archive,name)=>JSON.parse(execFileSync('unzip',['-p',archive,name],{maxBuffer:32*1024*1024,encoding:'utf8'}));
 const sha=async path=>{const hash=createHash('sha256');for await(const part of createReadStream(path))hash.update(part);return hash.digest('hex');};
@@ -53,7 +56,7 @@ if(reference.length!==720)throw Error('Expected 720 independent ground truth fra
 const truth=Array.from({length:tickCount},(_,i)=>({tMs:i*periodMs,samples:reference[i*2].map(([id,x,z,kind])=>({id:String(id),x,z,kind})).filter(p=>['person','forklift'].includes(p.kind)&&cameras.some(camera=>inside(p,camera)))}));
 const started=performance.now();
 const result=trackMulticam({cameras,frames,tickCount,periodMs,windowMs:80,maxGapMs:2500,maxSpeedMps:3.5,
-  fusionGateM:.65,ambiguityM:.08,featureGate:appearance ? .8 : .35,minConfidence:.4});
+  fusionGateM:.65,ambiguityM:.08,featureGate:appearance ? .8 : .35,minConfidence:.4,projectionTolerancePx});
 const elapsedMs=performance.now()-started;
 function score(kind){
   const filter=ticks=>ticks.map(t=>({...t,samples:t.samples.filter(p=>!kind||p.kind===kind)}));
@@ -66,7 +69,7 @@ const cameraMountResidualM=cameras.map((camera,index)=>{
 const output={schema:'brainsnn.multicam.warehouse-validation.v1',source:'public archived synthetic contact observations',site:'Shift 03',
   attribution:{repository:'https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0',dataset:'https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360',
     release:'v3.0.0',observationsSha256:await sha(observationsZip),referenceSha256:await sha(referenceZip)},
-  configuration:{cameraIds:cameras.map(c=>c.id),durationSeconds:120,sampleHz:3,tickCount,radiusLimitPx,confidenceCutoff:.4,fusionGateM:.65,ambiguityM:.08,maxGapMs:2500,maxSpeedMps:3.5,metricGateM:1,appearance,featureGate:appearance ? .8 : .35},
+  configuration:{cameraIds:cameras.map(c=>c.id),durationSeconds:120,sampleHz:3,tickCount,radiusLimitPx,confidenceCutoff:.4,fusionGateM:.65,ambiguityM:.08,maxGapMs:2500,maxSpeedMps:3.5,metricGateM:1,appearance,featureGate:appearance ? .8 : .35,projectionTolerancePx},
   cameraMountResidualM,metrics:{all:score(null),person:score('person'),forklift:score('forklift')},
   tracking:{synchronization:result.synchronization,crossCameraHandoffs:result.crossCameraHandoffs,ambiguousTicks:result.ticks.filter(t=>t.ambiguous).length,localTrackingElapsedMs:Math.round(elapsedMs)},
   limitations:['Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.','Truth restricted to geometric union of selected views within calibrated radius; occluded reference actors still count as missed.',appearance?'Optional archived synthetic-only appearance descriptors, no model execution or real biometric identity.':'Appearance-free causal association only; anonymous asset/class tracks, no biometric identity.','Timing excludes detection inference, transport, rendering and decode.','Synthetic same-site validation only, no physical camera or robot qualification.']};

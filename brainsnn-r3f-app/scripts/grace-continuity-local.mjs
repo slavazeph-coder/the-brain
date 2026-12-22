@@ -1,7 +1,7 @@
 /** Run a bounded, no-cloud, two-model handoff against the local Ollama service.
  * Usage: node scripts/grace-continuity-local.mjs > public/connect/replay/continuity-model-evidence.mjs
  * Install qwen3:4b and gemma3:1b in the operator's local Ollama first. */
-import { localQualificationContext, validateContinuation, blockedMutations } from '../public/connect/replay/continuity.mjs';
+import { localQualificationContext, validateContinuation, blockedMutations } from '../public/connect/replay/model-robot-continuity.mjs';
 
 const endpoint='http://127.0.0.1:11434';
 const qualification=process.argv[2]??'staff-intervention';

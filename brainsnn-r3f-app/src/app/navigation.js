@@ -1,5 +1,5 @@
 import { Activity, Bot, Briefcase, Camera, Code2, Footprints, Gamepad2, Layers, Building2, ShieldCheck } from 'lucide-react';
-// The site leads with the robot game and one page for companies (docs/robot-game.md). The workspace and its two
+// The main button is the robot game and companies get one page (docs/robot-game.md). The workspace and its two
 // commercial applications stay in the bar. Labs (research and the content engine) is out of the menus: its pages keep
 // their addresses and the footer links to it as Research.
 export const NAV_ITEMS = [

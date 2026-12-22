@@ -1,10 +1,11 @@
+import { canRehearse, rehearseHandoff } from '../../public/connect/replay/continuity.mjs';
 import { z } from 'zod';
 import { HOTEL_LINEN_PROMPT, REPLAY_PATH } from '../place/connectPages.js';
 import { faults } from '../../public/connect/replay/signals.mjs';
 import { defaults, runGrace } from '../../public/connect/replay/grace.mjs';
 import { runHotelMulticamTrial } from '../../public/connect/replay/multicam-trial.mjs';
 import { warehouseValidation } from '../../public/connect/replay/multicam-benchmark-summary.mjs';
-import { runContinuityTrial } from '../../public/connect/replay/continuity.mjs';
+import { runContinuityTrial } from '../../public/connect/replay/model-robot-continuity.mjs';
 import { continuityModelEvidence } from '../../public/connect/replay/continuity-model-evidence.mjs';
 import { continuityModelEvidence as continuityCameraModelEvidence } from '../../public/connect/replay/continuity-camera-model-evidence.mjs';
 import { trackingFeedbackFromReport } from '../../public/connect/replay/tracking-feedback.mjs';
@@ -19,7 +20,7 @@ export const HOTEL_SOURCE = Object.freeze({
   disclaimer: 'Fictional hotel simulation. Costs and interventions are estimates. No field trial, authorization, robot command or payment.',
 });
 
-const input = z.strictObject({
+const settings = z.strictObject({
   trips: z.number().int().min(1).max(256).optional().describe('One-way linen deliveries per shift. Default 24.'),
   targetMinutes: z.number().int().min(1).max(1440).optional().describe('Deadline in minutes for the whole shift. Default 35.'),
   fault: z.enum(faults).optional().describe('Simulate a camera blackout, position drift, stop signal, timeout without handoff or route mismatch. Each holds the plan.'),
@@ -28,6 +29,14 @@ const input = z.strictObject({
   obstructionPercent: z.number().min(0).max(100).optional().describe('Chance of encountering the cart per trip. Default 35 percent.'),
   clearanceSeconds: z.number().min(0).max(3600).optional().describe('Assumed average wait for staff clearance in seconds. Default 90.'),
   budget: z.number().min(0).max(1000000).optional().describe('Illustrative US dollars available per shift. Default 10.'),
+});
+
+const input = settings.extend({
+  successor: z.strictObject({
+    model: z.enum(['openai','anthropic','gemini']),
+    robot: z.enum(['pudu','keenon','gausium']),
+    route: z.enum(['detour','direct']),
+  }).optional().describe('Optional CRUMB simulation of a replacement on the default hotel run. Use a response format, robot profile and proposed route. No inference or equipment access.'),
 });
 
 const absent = z.null().describe('Not available for this scenario.');
@@ -46,8 +55,14 @@ const output = z.object({
   decisionId: z.string(), receiptId: z.string(), status: z.enum(['ready', 'hold', 'review']),
   reason: z.string(), summary: z.string(), strategy: strategy.or(absent), blocked: z.boolean(),
   assumptions: z.array(z.string()), shiftsPerPolicy: z.number().int(),
-  settings: input.required().extend({
-    fault: input.shape.fault,
+  continuity: z.object({
+    model: z.string(), robot: z.string(), route: z.string(), acceptedForReview: z.boolean(),
+    reasons: z.array(z.string()), executionAllowed: z.literal(false),
+    previousRouteRejected: z.boolean(), handoff: z.string().or(absent),
+    replacementPlan: z.string().or(absent), simulationOnly: z.literal(true),
+  }).optional(),
+  settings: settings.required().extend({
+    fault: settings.shape.fault,
     speed: z.number(), margin: z.number(), hourlyCost: z.number(), robotHourlyCost: z.number(),
   }),
   wait: forecast, detour: forecast, selected: forecast,
@@ -55,12 +70,17 @@ const output = z.object({
   demoUrl: z.string().describe('Opens the interactive sample with the same simulation settings.'),
 });
 
-function hotelDemoUrl(config, anchor = '') {
+function hotelDemoUrl(config, anchor = '', successor) {
   const query = new URLSearchParams({target:String(config.targetMinutes),trips:String(config.trips)});
   for (const key of ['fault','cart','budget','obstructionPercent','clearanceSeconds']) {
     if (config[key] !== defaults[key]) query.set(key,String(config[key]));
   }
   if (config.withoutHelp !== defaults.withoutHelp) query.set('noHelp',config.withoutHelp?'1':'0');
+  if (successor) {
+    query.set('format', successor.model);
+    query.set('profile', successor.robot);
+    query.set('proposal', successor.route);
+  }
   return `https://www.brainsnn.com${REPLAY_PATH}?${query}${anchor}`;
 }
 
@@ -69,17 +89,35 @@ function hotelDemoUrl(config, anchor = '') {
 export const hotelReplayTool = {
   name: 'replay_hotel',
   title: 'Grace · Replay the hotel linen run',
-  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls.',
+  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls. With successor, report continuity.acceptedForReview separately from the original plan status.',
   inputSchema: input,
   outputSchema: output,
   run(args) {
-    const result = runGrace(input.parse(args));
+    const { successor, ...options } = input.parse(args);
+    const result = runGrace(options);
+    let continuity;
+    if (successor) {
+      const replay = canRehearse(result) ? rehearseHandoff({
+        plan: result, model: successor.model, robot: successor.robot, shortcut: successor.route === 'direct',
+      }) : null;
+      continuity = {
+        ...successor, acceptedForReview: replay?.verdict.ok ?? false,
+        reasons: replay?.verdict.reasons ?? ['requires-default-hotel-run'],
+        previousRouteRejected: replay?.stale.ok === false,
+        handoff: replay?.handoff ?? null, replacementPlan: replay?.replacementPlan ?? null,
+        executionAllowed: false, simulationOnly: true,
+      };
+    }
     const { config, receipt } = result;
     const { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
       speed, margin, hourlyCost, robotHourlyCost } = config;
     return output.parse({
       source: HOTEL_SOURCE, principal: result.principal, decisionId: result.id, receiptId: receipt.receiptId,
-      status: result.status, reason: result.reason, summary: result.summary,
+      ...(continuity ? { continuity } : {}),
+      status: result.status, reason: result.reason,
+      summary: continuity ? result.summary + (continuity.acceptedForReview
+        ? ' Grace accepted the simulated replacement for review only.'
+        : ' Grace held the simulated replacement. Do not use it.') : result.summary,
       strategy: result.blocked ? null : result.strategy, blocked: result.blocked,
       settings: { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
         ...(config.fault ? {fault: config.fault} : {}),
@@ -88,12 +126,12 @@ export const hotelReplayTool = {
       wait: result.blocked ? null : result.wait, detour: result.blocked ? null : result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
       simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
       paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
-      demoUrl: hotelDemoUrl(config),
+      demoUrl: hotelDemoUrl(config, successor ? '#continuity' : '', successor),
     });
   },
 };
 
-const cameraTrialInput = input.extend({scenario:z.enum(['handoff','dropout']).optional()});
+const cameraTrialInput = settings.extend({scenario:z.enum(['handoff','dropout']).optional()});
 const trackingMetrics = z.object({idf1:z.number(),idSwitches:z.number().int(),positionRmseM:metric,precision:z.number(),recall:z.number(),
   truthSamples:z.number().int(),matchedSamples:z.number().int(),missedSamples:z.number().int(),falsePositiveSamples:z.number().int(),idTruePositiveSamples:z.number().int()});
 const cameraReport = z.object({reportId:z.string(),cameraCount:z.number().int(),metrics:trackingMetrics,
@@ -122,7 +160,7 @@ export const hotelMulticamTool = {
   },
 };
 
-const continuityTrialInput = input.extend({scenario:z.enum(['standard','tight-passage']).optional(),
+const continuityTrialInput = settings.extend({scenario:z.enum(['standard','tight-passage']).optional(),
   cameraDropout:z.boolean().optional().describe('Simulate reviewing a missing camera handoff before comparing the models and robot brands.')});
 const modelRun=z.object({model:z.string(),provider:z.string(),execution:z.enum(['recorded-local','adapter-fixture']),contextSha256:z.string(),accepted:z.boolean(),
   mutationRejected:z.boolean(),action:z.string(),responseSha256:z.string()});
