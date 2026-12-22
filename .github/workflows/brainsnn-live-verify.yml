@@ -128,7 +128,7 @@ jobs:
             arena="$(curl -L -s -o /tmp/brainsnn-arena.html -w '%{http_code}' "$ARENA_URL" || true)"
             analysis="$(curl -L -s -o /tmp/brainsnn-analysis.json -w '%{http_code}' "$ANALYSIS_CAPABILITIES_URL" || true)"
             analysis_asset="$(curl -L -s -o /tmp/brainsnn-analysis.js -w '%{http_code}' "$ANALYSIS_ASSET_URL" || true)"
-            if [ "$home" = "200" ] && grep -Fq "BrainSNN | Can the robot get through?" /tmp/brainsnn-home.html && grep -Fq "robot-game-v1" /tmp/brainsnn-home.html && [ "$world" = "200" ] && grep -Fq "BrainSNN | Workspace" /tmp/brainsnn-world.html && grep -Fq "world-builder-v1" /tmp/brainsnn-world.html; then
+            if [ "$home" = "200" ] && grep -Fq "BrainSNN | Ask the building. Get an answer you can check." /tmp/brainsnn-home.html && grep -Fq "building-record-v1" /tmp/brainsnn-home.html && [ "$world" = "200" ] && grep -Fq "BrainSNN | Workspace" /tmp/brainsnn-world.html && grep -Fq "world-builder-v1" /tmp/brainsnn-world.html; then
               home_marker="ok"
             else
               home_marker="missing"

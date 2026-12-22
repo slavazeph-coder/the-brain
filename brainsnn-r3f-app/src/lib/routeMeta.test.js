@@ -55,11 +55,13 @@ describe('per-route social previews', () => {
     expect(play.body.join(' ')).toContain('not a recording of anyone’s brain');
   });
 
-  it('publishes the three doors at the root with each door\'s limitation', () => {
+  it('opens the root with the north star, then each door with its limitation', () => {
     const home = resolveRouteMeta('/');
     expect(home.title).toContain('BrainSNN');
-    expect(home.heading).toBe('Can the robot get through?');
-    expect(home.positioning).toBe('robot-game-v1');
+    expect(home.heading).toBe('Ask the building. Get an answer you can check.');
+    expect(home.positioning).toBe('building-record-v1');
+    expect(home.body[0]).toContain('what is there, how we know, and what is still missing');
+    expect(home.body.join(' ')).toContain('evidence, not a coverage decision');
     expect(home.body.join(' ')).toContain('not a test of a real robot');
     expect(home.body.join(' ')).toContain('shapes and distances are not measured');
     expect(home.body.join(' ')).toContain('not physical robot execution');
@@ -71,12 +73,13 @@ describe('per-route social previews', () => {
     expect(block).toContain('XIO Connect by BrainSNN');
     expect(block).toContain('Maple Court, a fictional building');
     expect(block).toContain('href="/connect/"');
+    expect(block).toContain('href="/connect/restoration/"');
     for (const href of ['/world/game.html', '/world/game.html?practice=make-room', '/world/?open=add-photos-or-a-walkthrough', '/companies/', '/walk/', '/world/', '/platform/', '/world/api.html', '/arena/', '/office', '/lab']) {
       expect(block).toContain(`href="${href}"`);
     }
     expect(resolveRouteMeta('/').canonicalPath).toBe('/');
     // A path nobody claimed still gets the homepage copy, under its own canonical URL.
-    expect(resolveRouteMeta('/not-a-page').positioning).toBe('robot-game-v1');
+    expect(resolveRouteMeta('/not-a-page').positioning).toBe('building-record-v1');
   });
 
   it('publishes World Builder at /world with source limitations', () => {
@@ -93,7 +96,7 @@ describe('per-route social previews', () => {
     expect(resolveRouteMeta('/', '?classic=1').canonicalPath).toBe('/?classic=1');
     expect(resolveRouteMeta('/world', '?classic=1').title).toBe('BrainSNN | Workspace');
     expect(applyRouteMeta(HTML, '/world')).toContain('name="brainsnn-positioning" content="world-builder-v1"');
-    expect(applyRouteMeta(HTML, '/')).toContain('name="brainsnn-positioning" content="robot-game-v1"');
+    expect(applyRouteMeta(HTML, '/')).toContain('name="brainsnn-positioning" content="building-record-v1"');
     expect(applyRouteMeta(HTML, '/', '?classic=1')).toContain('name="brainsnn-positioning" content="robot-pricing-transparent-v1"');
   });
 

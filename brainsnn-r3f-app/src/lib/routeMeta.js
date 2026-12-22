@@ -2,6 +2,7 @@
 // The server rewrites these before serving the SPA because most social scrapers
 // do not execute JavaScript.
 
+import { NORTH_STAR } from './northStar.js';
 import { buildHoldoutReport } from './holdoutReport.js';
 import { DEFAULT_RUNTIME_ESTIMATE, formatUSD } from './arenaPricing.js';
 
@@ -83,15 +84,17 @@ const AGENT_LAB = {
   links: [{ path: '/app', label: 'Creative Engine' }, { path: '/evidence', label: 'Evidence' }],
 };
 
-// The homepage opens with the hotel simulation. Keep the robot game and each original door discoverable.
+// The homepage opens with the north star (docs/north-star.md). Keep the robot game and each original door discoverable.
 const HOME = {
-  positioning: 'robot-game-v1',
-  title: 'BrainSNN | Can the robot get through?',
-  description: 'Ask Grace to test a hotel detour in BrainSNN Replay. Can the robot deliver on time? Try a practice room or check scale and plan a route in your own space.',
-  heading: 'Can the robot get through?',
+  positioning: NORTH_STAR.positioning,
+  title: `BrainSNN | ${NORTH_STAR.line}`,
+  description: NORTH_STAR.description,
+  heading: NORTH_STAR.line,
   body: [
+    `${NORTH_STAR.promise} Three questions to start with: can the robot get through, what is this claim still missing, and when was the boiler last serviced.`,
     'In BrainSNN Replay, Grace is the principal agent. Test a hotel robot on 24 linen deliveries in 35 minutes. Compare waiting for staff to move a cart with taking a detour in a simulation.',
     'XIO Connect by BrainSNN helps property managers ask ChatGPT or Claude about equipment and service history. Try Maple Court, a fictional building with observed, estimated and unknown details.',
+    'Water-damage packets, for restoration companies: a packet lists the photos, readings and sign-offs behind an estimate and what is still missing. The sample job is made up, and a packet is evidence, not a coverage decision.',
     'Game: move things in a room and send a robot through it. Short routes win stars. Routes are worked out by the BrainSNN planner; it is a game about planning, not a test of a real robot.',
     'Walk: walk a space with your phone and tap features as you pass them. Export GeoPackage, GPX or CSV. Map position comes from the phone’s own GPS accuracy; shapes and distances are not measured.',
     'World Builder: turn a walk video, photos or a scan into an editable 3D world, move objects and try a robot route. Scale stays unverified until you check a known length, and robot routes are planning previews, not physical robot execution.',
@@ -99,6 +102,7 @@ const HOME = {
   ],
   primaryLinks: [
     { path: '/connect/replay/', label: 'Try the hotel with Grace' },
+    { path: '/connect/restoration/', label: 'See a made-up water job' },
     { path: '/connect/', label: 'Try XIO Connect by BrainSNN' },
     { path: '/world/game.html', label: 'Play the robot game' },
     { path: '/world/play/index.html', label: 'Run robot missions' },
