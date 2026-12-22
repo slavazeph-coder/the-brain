@@ -1,6 +1,7 @@
 /**
  * BrainSNN's north star (docs/north-star.md): the words every front door opens with. The homepage, index.html, the
- * README and llms.txt are written out by hand, so src/lib/northStar.test.js fails when one of them says something else.
+ * README and llms.txt are written out by hand. src/lib/northStar.test.js and tests/world/north-star.test.mjs fail when one
+ * of them says something else.
  */
 export const NORTH_STAR = Object.freeze({
   line: 'Ask the building. Get an answer you can check.',

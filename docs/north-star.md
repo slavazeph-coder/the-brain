@@ -56,9 +56,11 @@ It is not one file yet. Robot routes are planned on a World map, while equipment
 | Installed-app card | `public/site.webmanifest`, `metadata.json` |
 | README and llms.txt | `README.md`, `brainsnn-r3f-app/public/llms.txt` |
 
-The words live in `src/lib/northStar.js`. `src/lib/northStar.test.js` fails when one of these places says something else,
-except for the picture: run `node scripts/build-og.mjs` after changing the words. The deploy check and the live check look
-for the page title and the marker `building-record-v1`, so change those two workflows in the same pull request.
+The words live in `src/lib/northStar.js`. A test fails when one of these places says something else:
+`src/lib/northStar.test.js` for the app, and `tests/world/north-star.test.mjs` for the README, this file and the two
+workflows, because production tests the app folder on its own. No test reads the picture: run
+`node scripts/build-og.mjs` after changing the words. The deploy check and the live check look for the page title and the
+marker `building-record-v1`, so change those two workflows in the same pull request.
 
 Still telling an older story: the headline on `/companies/` ("Real spaces. One spatial intelligence API.") and the main
 button in the menu ("Play the robot game").

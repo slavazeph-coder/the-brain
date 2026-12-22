@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The front page, link picture, footer, README and llms.txt open with the same line, and `src/lib/northStar.test.js` fails if one drifts. New tools and demos go below the three questions.
+→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The front page, link picture, footer, README and llms.txt open with the same line, and tests fail if one drifts. The production image holds only `brainsnn-r3f-app` and runs its `npm test`, so a test in there must not read the README, docs or workflows: put those checks in `tests/world`. New tools and demos go below the three questions.
 
 - [Robot camera and playback](../docs/robot-game.md) uses the original planner path and score. [Fleet replay](../docs/world-fleet-history.md) interpolates only continuous observations. Phone aiming uses live hold and viewpoint checks, with no camera effects or change to estimate status.
 - When matching a phone reading or reference on a scan, use the shared focus handoff after the panel redraw. A smooth scroll can leave the 3D view off-screen on touch devices.
