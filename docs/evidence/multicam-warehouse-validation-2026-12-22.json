@@ -1,0 +1,505 @@
+{
+  "schema": "brainsnn.multicam.warehouse-validation-receipt.v1",
+  "source": "Public synthetic warehouse archived contacts and independent reference",
+  "notes": [
+    "The development baseline preceded elapsed-track cost and velocity smoothing. Current defaults reproduce geometryOnlyFinal.",
+    "The later ablations deliberately retain the same gates and are exploratory tests on Shift 03, not a new physical site.",
+    "The operational identity review threshold is IDF1 >= 0.8 and zero switches; all external configurations remain on hold."
+  ],
+  "runs": {
+    "developmentBaseline": {
+      "schema": "brainsnn.multicam.warehouse-validation.v1",
+      "source": "public archived synthetic contact observations",
+      "site": "Shift 03",
+      "attribution": {
+        "repository": "https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0",
+        "dataset": "https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360",
+        "release": "v3.0.0",
+        "observationsSha256": "e23978a4a3808e8f70da0498f90ea0a404928dcd551c3916725cd2dbb9bd2550",
+        "referenceSha256": "51d34be1af7be210a80b53210779d5a4e7f6702e038892b7c1179fb24fb248a8"
+      },
+      "configuration": {
+        "cameraIds": [
+          "F19",
+          "F35"
+        ],
+        "durationSeconds": 120,
+        "sampleHz": 3,
+        "tickCount": 360,
+        "radiusLimitPx": 400,
+        "confidenceCutoff": 0.4,
+        "fusionGateM": 0.65,
+        "ambiguityM": 0.08,
+        "maxGapMs": 2500,
+        "maxSpeedMps": 3.5,
+        "metricGateM": 1,
+        "appearance": false
+      },
+      "cameraMountResidualM": [
+        {
+          "id": "F19",
+          "errorM": 0.0003932412866572849
+        },
+        {
+          "id": "F35",
+          "errorM": 0.0003989322534259547
+        }
+      ],
+      "metrics": {
+        "all": {
+          "idf1": 0.5520478817040253,
+          "idSwitches": 81,
+          "positionRmseM": 0.26172991725100236,
+          "precision": 0.8607798165137615,
+          "recall": 0.9019466474405191,
+          "truthSamples": 4161,
+          "matchedSamples": 3753,
+          "missedSamples": 408,
+          "falsePositiveSamples": 607,
+          "idTruePositiveSamples": 2352
+        },
+        "person": {
+          "idf1": 0.5973951624445398,
+          "idSwitches": 53,
+          "positionRmseM": 0.2602056877325773,
+          "precision": 0.8844621513944223,
+          "recall": 0.8949035416066801,
+          "truthSamples": 3473,
+          "matchedSamples": 3108,
+          "missedSamples": 365,
+          "falsePositiveSamples": 406,
+          "idTruePositiveSamples": 2087
+        },
+        "forklift": {
+          "idf1": 0.3455019556714472,
+          "idSwitches": 28,
+          "positionRmseM": 0.26895350686697717,
+          "precision": 0.7624113475177305,
+          "recall": 0.9375,
+          "truthSamples": 688,
+          "matchedSamples": 645,
+          "missedSamples": 43,
+          "falsePositiveSamples": 201,
+          "idTruePositiveSamples": 265
+        }
+      },
+      "tracking": {
+        "synchronization": {
+          "windowMs": 80,
+          "maxSkewMs": 0,
+          "acceptedFrames": 720,
+          "droppedFrames": 0,
+          "missingCameraFrames": 0
+        },
+        "crossCameraHandoffs": 124,
+        "ambiguousTicks": 42,
+        "localTrackingElapsedMs": 36
+      },
+      "limitations": [
+        "Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.",
+        "Truth restricted to geometric union of two views within calibrated radius; occluded reference actors still count as missed.",
+        "Appearance-free causal association only; anonymous asset/class tracks, no biometric identity.",
+        "Timing excludes detection inference, transport, rendering and decode.",
+        "Synthetic same-site validation only, no physical camera or robot qualification."
+      ]
+    },
+    "geometryOnlyFinal": {
+      "schema": "brainsnn.multicam.warehouse-validation.v1",
+      "source": "public archived synthetic contact observations",
+      "site": "Shift 03",
+      "attribution": {
+        "repository": "https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0",
+        "dataset": "https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360",
+        "release": "v3.0.0",
+        "observationsSha256": "e23978a4a3808e8f70da0498f90ea0a404928dcd551c3916725cd2dbb9bd2550",
+        "referenceSha256": "51d34be1af7be210a80b53210779d5a4e7f6702e038892b7c1179fb24fb248a8"
+      },
+      "configuration": {
+        "cameraIds": [
+          "F19",
+          "F35"
+        ],
+        "durationSeconds": 120,
+        "sampleHz": 3,
+        "tickCount": 360,
+        "radiusLimitPx": 400,
+        "confidenceCutoff": 0.4,
+        "fusionGateM": 0.65,
+        "ambiguityM": 0.08,
+        "maxGapMs": 2500,
+        "maxSpeedMps": 3.5,
+        "metricGateM": 1,
+        "appearance": false,
+        "featureGate": 0.35
+      },
+      "cameraMountResidualM": [
+        {
+          "id": "F19",
+          "errorM": 0.0003932412866572849
+        },
+        {
+          "id": "F35",
+          "errorM": 0.0003989322534259547
+        }
+      ],
+      "metrics": {
+        "all": {
+          "idf1": 0.5359277927558317,
+          "idSwitches": 64,
+          "positionRmseM": 0.2607934455177557,
+          "precision": 0.8608695652173913,
+          "recall": 0.9041095890410958,
+          "truthSamples": 4161,
+          "matchedSamples": 3762,
+          "missedSamples": 399,
+          "falsePositiveSamples": 608,
+          "idTruePositiveSamples": 2286
+        },
+        "person": {
+          "idf1": 0.5663236134934249,
+          "idSwitches": 46,
+          "positionRmseM": 0.25969098659975054,
+          "precision": 0.8844734601192166,
+          "recall": 0.8972070256262598,
+          "truthSamples": 3473,
+          "matchedSamples": 3116,
+          "missedSamples": 357,
+          "falsePositiveSamples": 407,
+          "idTruePositiveSamples": 1981
+        },
+        "forklift": {
+          "idf1": 0.3973941368078176,
+          "idSwitches": 18,
+          "positionRmseM": 0.2660470328325203,
+          "precision": 0.7626918536009445,
+          "recall": 0.938953488372093,
+          "truthSamples": 688,
+          "matchedSamples": 646,
+          "missedSamples": 42,
+          "falsePositiveSamples": 201,
+          "idTruePositiveSamples": 305
+        }
+      },
+      "tracking": {
+        "synchronization": {
+          "windowMs": 80,
+          "maxSkewMs": 0,
+          "acceptedFrames": 720,
+          "droppedFrames": 0,
+          "missingCameraFrames": 0
+        },
+        "crossCameraHandoffs": 122,
+        "ambiguousTicks": 33,
+        "localTrackingElapsedMs": 38
+      },
+      "limitations": [
+        "Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.",
+        "Truth restricted to geometric union of selected views within calibrated radius; occluded reference actors still count as missed.",
+        "Appearance-free causal association only; anonymous asset/class tracks, no biometric identity.",
+        "Timing excludes detection inference, transport, rendering and decode.",
+        "Synthetic same-site validation only, no physical camera or robot qualification."
+      ]
+    },
+    "syntheticAppearanceAblation": {
+      "schema": "brainsnn.multicam.warehouse-validation.v1",
+      "source": "public archived synthetic contact observations",
+      "site": "Shift 03",
+      "attribution": {
+        "repository": "https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0",
+        "dataset": "https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360",
+        "release": "v3.0.0",
+        "observationsSha256": "e23978a4a3808e8f70da0498f90ea0a404928dcd551c3916725cd2dbb9bd2550",
+        "referenceSha256": "51d34be1af7be210a80b53210779d5a4e7f6702e038892b7c1179fb24fb248a8"
+      },
+      "configuration": {
+        "cameraIds": [
+          "F19",
+          "F35"
+        ],
+        "durationSeconds": 120,
+        "sampleHz": 3,
+        "tickCount": 360,
+        "radiusLimitPx": 400,
+        "confidenceCutoff": 0.4,
+        "fusionGateM": 0.65,
+        "ambiguityM": 0.08,
+        "maxGapMs": 2500,
+        "maxSpeedMps": 3.5,
+        "metricGateM": 1,
+        "appearance": true,
+        "featureGate": 0.8
+      },
+      "cameraMountResidualM": [
+        {
+          "id": "F19",
+          "errorM": 0.0003932412866572849
+        },
+        {
+          "id": "F35",
+          "errorM": 0.0003989322534259547
+        }
+      ],
+      "metrics": {
+        "all": {
+          "idf1": 0.4885871473721175,
+          "idSwitches": 90,
+          "positionRmseM": 0.2608687114481481,
+          "precision": 0.8525787311729803,
+          "recall": 0.897861091083874,
+          "truthSamples": 4161,
+          "matchedSamples": 3736,
+          "missedSamples": 425,
+          "falsePositiveSamples": 646,
+          "idTruePositiveSamples": 2087
+        },
+        "person": {
+          "idf1": 0.5085616438356164,
+          "idSwitches": 72,
+          "positionRmseM": 0.2597730782307876,
+          "precision": 0.8741159830268741,
+          "recall": 0.8897207025626259,
+          "truthSamples": 3473,
+          "matchedSamples": 3090,
+          "missedSamples": 383,
+          "falsePositiveSamples": 445,
+          "idTruePositiveSamples": 1782
+        },
+        "forklift": {
+          "idf1": 0.3973941368078176,
+          "idSwitches": 18,
+          "positionRmseM": 0.2660470328325203,
+          "precision": 0.7626918536009445,
+          "recall": 0.938953488372093,
+          "truthSamples": 688,
+          "matchedSamples": 646,
+          "missedSamples": 42,
+          "falsePositiveSamples": 201,
+          "idTruePositiveSamples": 305
+        }
+      },
+      "tracking": {
+        "synchronization": {
+          "windowMs": 80,
+          "maxSkewMs": 0,
+          "acceptedFrames": 720,
+          "droppedFrames": 0,
+          "missingCameraFrames": 0
+        },
+        "crossCameraHandoffs": 134,
+        "ambiguousTicks": 56,
+        "localTrackingElapsedMs": 193
+      },
+      "limitations": [
+        "Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.",
+        "Truth restricted to geometric union of two views within calibrated radius; occluded reference actors still count as missed.",
+        "Optional archived synthetic-only appearance descriptors, no model execution or real biometric identity.",
+        "Timing excludes detection inference, transport, rendering and decode.",
+        "Synthetic same-site validation only, no physical camera or robot qualification."
+      ]
+    },
+    "separateOverlap": {
+      "schema": "brainsnn.multicam.warehouse-validation.v1",
+      "source": "public archived synthetic contact observations",
+      "site": "Shift 03",
+      "attribution": {
+        "repository": "https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0",
+        "dataset": "https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360",
+        "release": "v3.0.0",
+        "observationsSha256": "e23978a4a3808e8f70da0498f90ea0a404928dcd551c3916725cd2dbb9bd2550",
+        "referenceSha256": "51d34be1af7be210a80b53210779d5a4e7f6702e038892b7c1179fb24fb248a8"
+      },
+      "configuration": {
+        "cameraIds": [
+          "F31",
+          "F15"
+        ],
+        "durationSeconds": 120,
+        "sampleHz": 3,
+        "tickCount": 360,
+        "radiusLimitPx": 400,
+        "confidenceCutoff": 0.4,
+        "fusionGateM": 0.65,
+        "ambiguityM": 0.08,
+        "maxGapMs": 2500,
+        "maxSpeedMps": 3.5,
+        "metricGateM": 1,
+        "appearance": false,
+        "featureGate": 0.35
+      },
+      "cameraMountResidualM": [
+        {
+          "id": "F31",
+          "errorM": 0.0008092556061231274
+        },
+        {
+          "id": "F15",
+          "errorM": 0.0010878453899201505
+        }
+      ],
+      "metrics": {
+        "all": {
+          "idf1": 0.5064020486555698,
+          "idSwitches": 81,
+          "positionRmseM": 0.31796358291608545,
+          "precision": 0.8717285945072698,
+          "recall": 0.8556929908024105,
+          "truthSamples": 3153,
+          "matchedSamples": 2698,
+          "missedSamples": 455,
+          "falsePositiveSamples": 397,
+          "idTruePositiveSamples": 1582
+        },
+        "person": {
+          "idf1": 0.5354953529760728,
+          "idSwitches": 52,
+          "positionRmseM": 0.31900049299523897,
+          "precision": 0.8681229773462783,
+          "recall": 0.830174081237911,
+          "truthSamples": 2585,
+          "matchedSamples": 2146,
+          "missedSamples": 439,
+          "falsePositiveSamples": 326,
+          "idTruePositiveSamples": 1354
+        },
+        "forklift": {
+          "idf1": 0.38287153652392947,
+          "idSwitches": 29,
+          "positionRmseM": 0.31389986604981784,
+          "precision": 0.8860353130016051,
+          "recall": 0.971830985915493,
+          "truthSamples": 568,
+          "matchedSamples": 552,
+          "missedSamples": 16,
+          "falsePositiveSamples": 71,
+          "idTruePositiveSamples": 228
+        }
+      },
+      "tracking": {
+        "synchronization": {
+          "windowMs": 80,
+          "maxSkewMs": 0,
+          "acceptedFrames": 720,
+          "droppedFrames": 0,
+          "missingCameraFrames": 0
+        },
+        "crossCameraHandoffs": 119,
+        "ambiguousTicks": 54,
+        "localTrackingElapsedMs": 29
+      },
+      "limitations": [
+        "Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.",
+        "Truth restricted to geometric union of two views within calibrated radius; occluded reference actors still count as missed.",
+        "Appearance-free causal association only; anonymous asset/class tracks, no biometric identity.",
+        "Timing excludes detection inference, transport, rendering and decode.",
+        "Synthetic same-site validation only, no physical camera or robot qualification."
+      ]
+    },
+    "fourCameraStress": {
+      "schema": "brainsnn.multicam.warehouse-validation.v1",
+      "source": "public archived synthetic contact observations",
+      "site": "Shift 03",
+      "attribution": {
+        "repository": "https://github.com/Erol444/warehouse-digital-twin/releases/tag/v3.0.0",
+        "dataset": "https://huggingface.co/datasets/erik-kokalj/warehouse-fisheye-360",
+        "release": "v3.0.0",
+        "observationsSha256": "e23978a4a3808e8f70da0498f90ea0a404928dcd551c3916725cd2dbb9bd2550",
+        "referenceSha256": "51d34be1af7be210a80b53210779d5a4e7f6702e038892b7c1179fb24fb248a8"
+      },
+      "configuration": {
+        "cameraIds": [
+          "F19",
+          "F35",
+          "F31",
+          "F15"
+        ],
+        "durationSeconds": 120,
+        "sampleHz": 3,
+        "tickCount": 360,
+        "radiusLimitPx": 400,
+        "confidenceCutoff": 0.4,
+        "fusionGateM": 0.65,
+        "ambiguityM": 0.08,
+        "maxGapMs": 2500,
+        "maxSpeedMps": 3.5,
+        "metricGateM": 1,
+        "appearance": false,
+        "featureGate": 0.35
+      },
+      "cameraMountResidualM": [
+        {
+          "id": "F19",
+          "errorM": 0.0003932412866572849
+        },
+        {
+          "id": "F35",
+          "errorM": 0.0003989322534259547
+        },
+        {
+          "id": "F31",
+          "errorM": 0.0008092556061231274
+        },
+        {
+          "id": "F15",
+          "errorM": 0.0010878453899201505
+        }
+      ],
+      "metrics": {
+        "all": {
+          "idf1": 0.30164319248826293,
+          "idSwitches": 237,
+          "positionRmseM": 0.22517491554764815,
+          "precision": 0.7442854488013381,
+          "recall": 0.8269667561428866,
+          "truthSamples": 4843,
+          "matchedSamples": 4005,
+          "missedSamples": 838,
+          "falsePositiveSamples": 1376,
+          "idTruePositiveSamples": 1542
+        },
+        "person": {
+          "idf1": 0.32610744580584355,
+          "idSwitches": 173,
+          "positionRmseM": 0.22960018701367443,
+          "precision": 0.7621993127147766,
+          "recall": 0.8069366965801601,
+          "truthSamples": 4123,
+          "matchedSamples": 3327,
+          "missedSamples": 796,
+          "falsePositiveSamples": 1038,
+          "idTruePositiveSamples": 1384
+        },
+        "forklift": {
+          "idf1": 0.18202764976958524,
+          "idSwitches": 64,
+          "positionRmseM": 0.20205996309360205,
+          "precision": 0.6673228346456693,
+          "recall": 0.9416666666666667,
+          "truthSamples": 720,
+          "matchedSamples": 678,
+          "missedSamples": 42,
+          "falsePositiveSamples": 338,
+          "idTruePositiveSamples": 158
+        }
+      },
+      "tracking": {
+        "synchronization": {
+          "windowMs": 80,
+          "maxSkewMs": 0,
+          "acceptedFrames": 1440,
+          "droppedFrames": 0,
+          "missingCameraFrames": 0
+        },
+        "crossCameraHandoffs": 460,
+        "ambiguousTicks": 181,
+        "localTrackingElapsedMs": 58
+      },
+      "limitations": [
+        "Archived estimated calibration registered to the benchmark metric rig using static mounts; no calibration fit or detector re-run.",
+        "Truth restricted to geometric union of selected views within calibrated radius; occluded reference actors still count as missed.",
+        "Appearance-free causal association only; anonymous asset/class tracks, no biometric identity.",
+        "Timing excludes detection inference, transport, rendering and decode.",
+        "Synthetic same-site validation only, no physical camera or robot qualification."
+      ]
+    }
+  }
+}

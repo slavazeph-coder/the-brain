@@ -5,6 +5,7 @@ import { faults } from './signals.mjs';
 import { runGrace } from './grace.mjs';
 import { verifySiteCampaign } from '../../world/site-campaign.mjs';
 import { spatialEngineHash } from '../../world/spatial-engine.mjs';
+import { validTrackingFeedback } from './tracking-feedback.mjs';
 
 export function initialGoal(query) {
   const args = new URLSearchParams(query), config = {};
@@ -146,7 +147,7 @@ export function sameFeedbackGoal(a,b) {
   return ['trips','targetMinutes','budget','withoutHelp'].every(key => a[key] === b[key]);
 }
 
-export function reviewFile(plan, record, {source, basedOn} = {}) {
+export function reviewFile(plan, record, {source, basedOn, trackingFeedback} = {}) {
   const bound = plan.status !== 'hold' && record && record.planId === plan.id && !record.stale;
   const feedback = outcomeFeedback(plan,record);
   return {
@@ -156,5 +157,6 @@ export function reviewFile(plan, record, {source, basedOn} = {}) {
     decision:plan.status === 'hold' ? 'held' : bound ? record.decision : 'pending',
     outcome:feedback ? record.outcome : null,
     ...(feedback ? {feedback} : {}), ...(validFeedbackReference(basedOn,plan.id,source === null ? 'sample' : 'operator') ? {basedOn} : {}),
+    ...(source === null && validTrackingFeedback(trackingFeedback) ? {trackingFeedback} : {}),
   };
 }

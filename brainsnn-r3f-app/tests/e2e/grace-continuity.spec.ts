@@ -1,0 +1,31 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+test('hotel keeps mission and evidence across model and brand trials; switching retains no approval', async ({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('/connect/replay/');
+  const panel=page.locator('#continuity-panel');
+  await expect(panel).toBeVisible();
+  await panel.locator('[data-continuity-scenario]').selectOption('tight-passage');
+  await panel.locator('[data-continuity-run]').click();
+  await expect(panel.locator('[data-continuity-status]')).toContainText('require fresh review');
+  await expect(panel).toContainText('qwen3:4b');await expect(panel).toContainText('gemma3:1b');
+  await expect(panel).toContainText('128 / 128 shifts on time');await expect(panel).toContainText('No supported movement forecast');
+  const first=page.waitForEvent('download');await panel.locator('[data-continuity-download]').click();
+  const report=JSON.parse(await readFile(await (await first).path(),'utf8'));
+  expect(report).toMatchObject({schema:'brainsnn.grace.continuity.v1',scenario:'tight-passage',approval:'fresh-review-required',physicalValidated:false,hardwareCommands:false});
+  expect(report.robotRuns.map(row=>row.status)).toEqual(['ready','hold']);
+  await page.locator('#approve').click();await page.locator('#fill').click();await page.locator('#save-result').click();
+  await panel.locator('[data-continuity-run]').click();
+  await expect(panel).toContainText('Original review: approved');
+  const next=page.waitForEvent('download');await panel.locator('[data-continuity-download]').click();
+  const held=JSON.parse(await readFile(await (await next).path(),'utf8'));
+  expect(held.mission).toEqual(report.mission);expect(held.outcomeSha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(held.robotRuns.map(row=>row.status)).toEqual(['hold','hold']);
+  expect(held.robotRuns.every(row=>row.approval==='fresh-review-required')).toBe(true);
+  await page.locator('[data-goal="45 minutes"]').click();
+  await expect(panel.locator('[data-continuity-download]')).toBeDisabled();
+  await expect(page.locator('#decision')).toContainText('pending');
+  expect(errors).toEqual([]);
+});

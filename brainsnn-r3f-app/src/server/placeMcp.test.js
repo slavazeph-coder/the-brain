@@ -10,7 +10,7 @@ import { initialGoal } from '../../public/connect/replay/workflow.mjs';
 import { runGrace } from '../../public/connect/replay/grace.mjs';
 
 const BUILDING_TOOLS = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
-const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel'];
+const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel', 'test_hotel_multicam', 'test_hotel_continuity'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -45,7 +45,7 @@ async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '
 }
 
 describe('the MCP connector', () => {
-  it('lists exactly ten tools, each titled and marked read-only', async () => {
+  it('lists twelve public tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -276,6 +276,51 @@ describe('the MCP connector', () => {
       }
     } finally {
       await c.close();
+    }
+  });
+
+  it('keeps the same camera and robot/model evidence across the ChatGPT and Claude connector transports', async () => {
+    let prior;
+    for (const path of ['/mcp','/mcp/chatgpt','/mcp/claude']) {
+      const c = await connector(DEMO_PLACE,{path});
+      try {
+        const before=(await c.call('replay_hotel')).structuredContent;
+        const camera=(await c.call('test_hotel_multicam')).structuredContent;
+        const lost=(await c.call('test_hotel_multicam',{scenario:'dropout'})).structuredContent;
+        const modes=(await c.call('test_hotel_continuity',{scenario:'tight-passage'})).structuredContent;
+        const stopped=(await c.call('test_hotel_continuity',{fault:'stop'})).structuredContent;
+        const dropout=(await c.call('test_hotel_continuity',{cameraDropout:true})).structuredContent;
+        expect(camera.principal).toBe('Grace');
+        expect(camera.planId).toBe(before.decisionId);
+        expect(camera.receiptId).toBe(before.receiptId);
+        expect(camera.status).toBe('complete');
+        expect(camera.report.metrics.idf1).toBe(1);
+        expect(camera.report.metrics.idSwitches).toBe(0);
+        expect(camera.report.outcome.delivery.confirmedTraversals).toBe(1);
+        expect(camera.report.trackEvidence).toBe(undefined);
+        expect(camera.warehouseValidation.status).toBe('hold');
+        expect(camera.warehouseValidation.overallIdf1).toBeLessThan(camera.warehouseValidation.minimumIdf1);
+        expect(lost.report.outcome.status).toBe('hold');
+        expect(lost.report.outcome.delivery.confirmedTraversals).toBe(0);
+        expect(modes.planId).toBe(before.decisionId);
+        expect(modes.robotRuns.map(row=>row.status)).toEqual(['ready','hold']);
+        expect(modes.robotRuns[0].receiptId).not.toBe(modes.robotRuns[1].receiptId);
+        expect(modes.modelRuns.filter(row=>row.execution==='recorded-local').map(row=>row.model)).toEqual(['qwen3:4b','gemma3:1b']);
+        expect(modes.modelRuns.every(row=>row.accepted && row.mutationRejected)).toBe(true);
+        expect(stopped.robotRuns.every(row=>row.status==='hold')).toBe(true);
+        expect(dropout.modelQualification).toBe('camera-dropout');
+        expect(dropout.trackingReference.reportId).toBe(lost.report.reportId);
+        expect(dropout.mission).toEqual(modes.mission);
+        expect(dropout.robotRuns.every(row=>row.status==='hold')).toBe(true);
+        expect(dropout.modelRuns.every(row=>row.action==='hold-and-review' && row.contextSha256===dropout.contextSha256 && row.accepted && row.mutationRejected)).toBe(true);
+        expect(modes.paidModelCalls).toBe(0);
+        expect(modes.executed).toBe(false);
+        expect(modes.hardwareCommands).toBe(false);
+        expect((await c.call('test_hotel_continuity',{approval:'approved'})).isError).toBe(true);
+        const values={camera,lost,modes,stopped,dropout};
+        if (prior) expect(values).toEqual(prior); else prior=values;
+        expect(c.logs.filter(row=>row.evt==='mcp_tool').every(row=>row.place===before.source.id)).toBe(true);
+      } finally { await c.close(); }
     }
   });
 

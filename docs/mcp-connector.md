@@ -24,7 +24,7 @@ Every location, date and detail in a place record carries one of three labels. T
 
 ## Tools
 
-The ten public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
+The twelve public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
 
 | Tool | Answers | Arguments |
 |---|---|---|
@@ -38,6 +38,8 @@ The ten public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: fa
 | `prepare_visit` | Draft service brief with up to three service entries and a checklist | `asset_id` |
 | `compare_visits` | Last two entries for one asset, or unknown when they cannot be compared | `asset_id` |
 | `replay_hotel` | Grace compares a detour and a wait for the fictional hotel linen run, with estimated staffing, cost and deadline results | Optional `trips`, `targetMinutes`, `cart`, `fault`, `withoutHelp`, `obstructionPercent`, `clearanceSeconds`, `budget` |
+| `test_hotel_multicam` | Tests a three-camera simulated handoff or dropout, returns bounded tracking metrics and one traversal outcome | Same hotel goal plus optional `scenario` (`handoff`, `dropout`) |
+| `test_hotel_continuity` | Compares two robot planning profiles, two recorded local AI executions and current adapter checks with fresh review required | Same hotel goal plus optional `scenario` (`standard`, `tight-passage`) and `cameraDropout` (simulate a reviewed missing handoff first) |
 
 All connections offer five building prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
 
@@ -53,7 +55,7 @@ The criteria a packet must meet before it is called verified, and the public loo
 
 Use the same public connector in either client. Select the `hotel_linen_run` prompt or ask “For the fictional hotel, can Grace plan 24 one-way linen deliveries in 35 minutes without staff moving the cart? Compare waiting and taking the detour.” Then ask what changes if the cart is out of sight.
 
-- The public-only `replay_hotel` tool uses the [interactive replay](https://www.brainsnn.com/connect/replay/) engine. It returns the `demo-hotel-linen` source, separate from Maple Court, and no building record. It accepts only bounded settings. A private connection has neither the hotel tool nor the hotel prompt.
+- The public-only hotel tools use the [interactive replay](https://www.brainsnn.com/connect/replay/) engine. They return the `demo-hotel-linen` source, separate from Maple Court, and no building record. They accept only bounded settings. A private connection has neither the hotel tools nor the hotel prompt. The camera and continuity panels retain reviewed sample evidence in the browser; public MCP calls do not access it or invoke paid models. The newer tools expose compact, reproducible results through the same ChatGPT and Claude connector addresses.
 - Test a single failure with `fault` set to `blackout`, `drift`, `stop`, `timeout` or `mismatch`. Grace withholds the route even if the cart is clear. The demo URL preserves this condition.
 - Each call runs a matched campaign of 128 simulated shifts per policy. Defaults use 24 deliveries in 35 minutes, a 35% chance of a cart per trip, a 90-second average wait and a US$10 shift budget. Costs and staff interventions are estimates. Trips include repositioning time with no separate return leg.
 - With `cart` set to `blocked`, the campaign models intermittent blockage. `clear` models the direct route. `unknown` holds the recommendation. A ready plan never operates a device or authorizes work. The response includes a decision ID, a campaign receipt ID and a demo link that preserves the requested settings.

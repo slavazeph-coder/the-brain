@@ -28,6 +28,8 @@ test('Site Rehearsal passes only the selected route to Replay in this tab', asyn
   await expect(page.locator('#sensor-trial')).toBeHidden();
   await expect(page.locator('#sensor-link')).toBeHidden();
   await expect(page.locator('#cart-lock-panel')).toBeHidden();
+  await expect(page.locator('#multicam-trial')).toBeHidden();
+  await expect(page.locator('#continuity-panel')).toBeHidden();
   await expect(page.locator('[data-cart="blocked"]')).toHaveAttribute('aria-pressed', 'true');
   const transfer = await page.evaluate(() => window['routeInput']);
   expect(Object.keys(transfer).sort()).toEqual(['additions', 'goal', 'robot', 'schema', 'world']);
