@@ -170,7 +170,7 @@ export function FrontDoor() {
           <div>
             <p className="fd-eyebrow">BrainSNN Replay · Hotel simulation</p>
             <h1 id="fd-title">Can the robot <span>get through?</span></h1>
-            <p className="fd-lead">A cart blocks the hall. The robot has 35 minutes to make 24 linen deliveries. Ask Grace to find a route without waiting for staff to move the cart.</p>
+            <p className="fd-lead"><strong>See what happens before you commit.</strong> Ask Grace to test 24 linen deliveries in 35 minutes. BrainSNN compares routes around a cart blocking the hall. XIO Connect records the reviewed decision and shift results.</p>
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary fd-pill-big" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>Try the hotel with Grace <ArrowRight size={18} aria-hidden="true" /></a>
             </div>

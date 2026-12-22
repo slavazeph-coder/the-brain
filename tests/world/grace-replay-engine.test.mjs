@@ -45,6 +45,10 @@ test('spoken and typed requests change only the named settings', () => {
     'Twenty-four one-way linen deliveries in under thirty five minutes without human assistance',
     'Can we do 24 trips in 35 min without staff?',
   ]) assert.deepEqual(parseGoal(text), expected);
+  assert.deepEqual(parseGoal('Can I automate linen delivery across my hotel, reduce labour costs and maintain service quality?'), { strategy: 'auto' });
+  assert.deepEqual(parseGoal('Could I automate laundry deliveries in my hotel?'), { strategy: 'auto' });
+  assert.throws(() => parseGoal('Can I automate work and reduce costs?'));
+  assert.throws(() => parseGoal('Can I automate linen orders at my hotel?'));
   assert.deepEqual(parseGoal('try waiting'), { strategy: 'wait' });
   assert.deepEqual(parseGoal('take the detour'), { strategy: 'detour' });
   assert.deepEqual(parseGoal('Compare the detour and waiting with staff help'), { strategy: 'auto', withoutHelp: false });

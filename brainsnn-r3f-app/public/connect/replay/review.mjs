@@ -1,6 +1,6 @@
 import { $, set, element, fields, numbers, usd, download } from './ui.mjs';
 import { ownerApi, ownerToken, signIn, signOut, OwnerRequired } from '../connect-owner.mjs';
-import { compareOutcome, reviewFile } from './workflow.mjs';
+import { compareOutcome, feedbackMessages, feedbackReference, outcomeFeedback, reviewFile, sameFeedbackGoal, validFeedbackReference } from './workflow.mjs';
 import { defaults, runGrace } from './grace.mjs';
 
 const sessionKey = 'brainsnn.replay.hotel.history.v1';
@@ -25,14 +25,26 @@ const readHistory = () => {
     const raw = sessionStorage.getItem(sessionKey);
     if (!raw || raw.length > 65536) return [];
     const list = JSON.parse(raw);
-    if (Array.isArray(list)) return list.slice(0,12).filter(validSample);
+    if (Array.isArray(list)) {
+      const rows = list.slice(0,12).filter(validSample);
+      return rows.map(row => {
+        const {basedOn,...rest} = row;
+        if (!validFeedbackReference(basedOn,row.planId,'sample')) return rest;
+        const matched = rows.some(original => {
+          if (original.planId !== basedOn.planId || !original.outcome || !sameFeedbackGoal(original.config,row.config)) return false;
+          const ref = feedbackReference(runGrace(original.config),original);
+          return ref.receiptId === basedOn.receiptId && ref.outcomeSha256 === basedOn.outcomeSha256;
+        });
+        return matched ? row : rest;
+      });
+    }
   } catch { /* The sample also works in memory only. */ }
   return [];
 };
 
 export function attachReview(restore) {
   let plan, source, record, places = [], replays = [], history = readHistory();
-  let epoch = 0, pending = false;
+  let epoch = 0, pending = false, followup = null;
   const inputs = fields('actual',[
     ['completed','Completed trips',0,256,1],['onTime','On-time trips',0,256,1],
     ['interventions','Staff interventions',0,1000000,1],['cost','Shift cost (USD)',0,1000000,.01],
@@ -60,6 +72,50 @@ export function attachReview(restore) {
       element('div', result.interventionsPer100.toFixed(1) + ' interventions per 100 attempts vs ' +
         plan.selected.interventionsPer100 + ' expected. ' + usd(result.costPerJob) + ' per completion vs ' + usd(plan.selected.costPerJob) + ' forecast.'),
       element('p','Grace · ' + result.advice));
+  }
+
+  function currentFeedbackReference() {
+    const reference = followup && plan.id !== followup.reference.planId ? followup.reference : record?.basedOn;
+    return validFeedbackReference(reference,plan.id,source ? 'operator' : 'sample') ? reference : null;
+  }
+
+  function renderFeedback(row) {
+    const host = $('feedback');
+    host.replaceChildren();
+    const active = currentFeedbackReference();
+    const historical = !source && history.find(item => item.planId === plan.id && item.basedOn)?.basedOn;
+    const from = active || historical;
+    if (from) {
+      host.append(element('strong',active ? 'Feedback trial · original evidence retained' : 'Previous feedback trial · new review required'),
+        element('p','Previous plan ' + from.planId.slice(0,20) + '… · ' +
+          (from.reportedSource === 'sample' ? 'fictional shift' : 'operator report') +
+          '. The original delivery goal, deadline, budget and staff constraint are kept. Review this scenario separately.'));
+    }
+    const feedback = outcomeFeedback(plan,row);
+    if (!feedback) return;
+    host.append(element('strong','Grace’s next review'),element('p',feedbackMessages[feedback.next.reason]));
+    const button = element('button', feedback.next.patch ? 'Test missing evidence' : 'Review next scenario');
+    button.id = 'next-feedback';
+    button.type = 'button';
+    button.disabled = pending;
+    button.onclick = () => {
+      try {
+        if (source && (row.placeId !== selectedPlace()?.id || row.version !== selectedPlace()?.version || row.stale))
+          throw Error('Reload the operator report from this building version before a feedback trial.');
+        const context = {reference:feedbackReference(plan,row),config:plan.config,source,row};
+        if (feedback.next.patch) {
+          // Deliberately test missing evidence, without claiming the original cart was lost.
+          restore({...plan.config,...feedback.next.patch},source,null,null,context);
+        } else {
+          followup = context;
+          $('tune').open = true;
+          $('tune').scrollIntoView({block:'nearest'});
+        }
+      } catch (e) {error(e.message);}
+    };
+    host.append(button);
+    if (feedback.next.patch) host.append(element('p','This creates a simulation hold. Confirm the obstacle evidence before another plan can be approved.'));
+    else host.append(element('p','Check the evidence and choose a changed scenario. The same plan cannot start a new owner trial.'));
   }
 
   function showHistory(id, rows, privateList) {
@@ -108,7 +164,9 @@ export function attachReview(restore) {
     set('result-heading',sample ? 'Try a fictional shift' : 'Enter the operator’s shift');
     set('definition', 'Use all ' + plan.config.trips + ' attempts, including incomplete trips. Count each time staff had to unblock a delivery.');
     for (const k of ['completed','onTime']) inputs[k].max = plan.config.trips;
-    const previous = (sample ? history : replays).find(r => r.planId === plan.id && !r.stale && r.outcome);
+    const previous = (sample ? history : replays).find(r => r.planId === plan.id && !r.stale && r.outcome &&
+      (!followup || r.planId === followup.reference.planId || (sample
+        ? r.basedOn?.planId === followup.reference.planId : r.basedOnReplayId === followup.row.id)));
     let message = decision === 'held' ? plan.reason : record?.reason || '';
     if (!record && previous) {
       message += ' Previous ' + (sample ? 'fictional' : 'operator-reported') + ' shift for this plan had ' +
@@ -118,11 +176,15 @@ export function attachReview(restore) {
     showHistory('history',sample ? history : replays,!sample);
     if (eligible) showHistory('prior',replays,true);
     renderOutcome();
+    renderFeedback(record?.outcome ? record : previous);
   }
 
-  function update(next, site, fromOwner = null) {
+  function update(next, site, fromOwner = null, {changeSite = false, feedback = null} = {}) {
     const entering = site?.world.provenance === 'observed' && source?.world.provenance !== 'observed';
     ++epoch;
+    if (changeSite) followup = feedback;
+    const changedGoal = followup && !sameFeedbackGoal(next.config,followup.config);
+    if (followup && (site !== followup.source || changedGoal)) followup = null;
     plan = next;
     source = site;
     record = fromOwner;
@@ -130,6 +192,7 @@ export function attachReview(restore) {
     if (!site || site.world.provenance !== 'observed') clearPrivate();
     error('');
     render();
+    if (changedGoal) error('The business goal changed. This is a separate plan; the original feedback stays with its original goal.');
     // Keep the fictional hotel entirely local. An existing owner session
     // only needs a building list when an observed route opens.
     const token = entering && ownerToken();
@@ -139,6 +202,7 @@ export function attachReview(restore) {
   function remember(row) {
     if (source) replays = [row,...replays.filter(r=>r.id!==row.id)].slice(0,50);
     else {
+      if (followup && plan.id !== followup.reference.planId) row = {...row,basedOn:followup.reference};
       history = [row,...history.filter(r=>r !== record)].slice(0,12);
       try { sessionStorage.setItem(sessionKey,JSON.stringify(history)); } catch { /* optional */ }
     }
@@ -158,7 +222,7 @@ export function attachReview(restore) {
       if (lease === epoch) accept(data);
       else error('The plan changed. Reload decisions to check the saved building record.');
     } catch (e) {
-      if (e instanceof OwnerRequired) {clearPrivate(); render();}
+      if (e instanceof OwnerRequired) {followup=null;clearPrivate(); render();}
       error(e.message);
     } finally {
       pending = false; $('record').inert = false; render();
@@ -166,7 +230,7 @@ export function attachReview(restore) {
   }
 
   function listPlaces(data, keepId) {
-    clearPrivate();
+    followup=null;clearPrivate();
     places = data.places.filter(p=>!p.disabled_at);
     $('place').replaceChildren(new Option('Choose a building',''),...places.map(p=>new Option(p.name + ' · v' + p.version,p.id)));
     if (!places.length) error('Add an active building in XIO Connect before saving a trial.');
@@ -187,23 +251,39 @@ export function attachReview(restore) {
       if (lease === epoch) await loadPlaces(token);
     } catch (e) {error(e.message);}
   };
-  $('logout').onclick = () => {++epoch;signOut();clearPrivate();render();};
-  $('place').onchange = () => {++epoch;record=null;replays=[];$('why').value='';$('field').reset();render();};
+  $('logout').onclick = () => {++epoch;followup=null;signOut();clearPrivate();render();};
+  $('place').onchange = () => {++epoch;followup=null;record=null;replays=[];$('why').value='';$('field').reset();render();};
   $('refresh').onclick = () => {
     const selected = selectedPlace();
     if (!selected) return error('Choose a building.');
+    const context = followup;
     ownerWork(() => Promise.all([ownerApi('GET','/places'), ownerApi('GET',prefix())]), ([data, trials]) => {
       const active = listPlaces(data, selected.id);
       if (!active) return;
       replays=trials.replays.map(row => row.version === active.version ? row : {...row, stale:true});
-      record=replays.find(r=>!r.stale && r.planId===plan.id) || null;
+      const found = replays.find(r=>!r.stale && r.planId===plan.id) || null;
+      if (context && active.version === selected.version && replays.some(r=>!r.stale && r.id===context.row.id && r.outcome)) {
+        followup=context;
+        if (found && found.id !== context.row.id && found.basedOnReplayId !== context.row.id) {
+          error('This scenario already has an unrelated review. Choose another scenario for a new feedback trial.');
+          return;
+        }
+      }
+      record=found;
       if (active.version !== selected.version) error('The building changed. Check that this floor still matches before saving a new proposal.');
     });
   };
   $('save-owner').onclick = () => {
     const place = selectedPlace();
     if (!place || !source) return;
-    ownerWork(() => ownerApi('POST',prefix(),{version:place.version,config:plan.config,site:source,planId:plan.id}),remember);
+    if (followup && plan.id === followup.reference.planId) return error('Choose a changed scenario before saving a new feedback trial.');
+    const basedOnReplayId = followup?.row.id;
+    ownerWork(() => ownerApi('POST',prefix(),{version:place.version,config:plan.config,site:source,planId:plan.id,
+      ...(basedOnReplayId ? {basedOnReplayId} : {})}),row => {
+        remember(row);
+        if (basedOnReplayId && ['approved','declined'].includes(row.decision))
+          error('This feedback scenario already has a recorded decision. Choose another scenario for a new trial.');
+      });
   };
   function submit(action, values) {
     error('');
@@ -235,7 +315,7 @@ export function attachReview(restore) {
     const outcome={...numbers(inputs),attempts:plan.config.trips,source:source?'operator':'sample'};
     try {compareOutcome(plan,outcome);submit('outcome',{outcome});} catch (e) {error(e.message);}
   };
-  $('receipt').onclick = () => download('XIO-Grace-review.json',reviewFile(plan,record));
+  $('receipt').onclick = () => download('XIO-Grace-review.json',reviewFile(plan,record,{source,basedOn:currentFeedbackReference()}));
   $('campaign').onclick = () => download('BrainSNN-simulation.json',{
     request:plan.request,receipt:plan.receipt,replay:{config:plan.config,id:plan.id,source},
   });

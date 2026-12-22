@@ -149,3 +149,41 @@ test('Grace runs paired sensor-driven trips and clears the result when the plan 
   await expect(run).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+test('a fictional shift feeds a missing-evidence test and a fresh review with the original goal', async ({page}) => {
+  await page.goto('/connect/replay/');
+  await page.locator('#approve').click();
+  await page.locator('#fill').click();
+  await page.locator('#save-result').click();
+  await expect(page.locator('#feedback')).toContainText('Check the staff intervention log');
+  const download = async () => {
+    const pending = page.waitForEvent('download');
+    await page.locator('#receipt').click();
+    return JSON.parse(await readFile(await (await pending).path(),'utf8'));
+  };
+  const original=await download();
+  expect(original.feedback).toMatchObject({fromPlanId:original.id,fromReceiptId:original.receiptId,next:{patch:{cart:'unknown'}}});
+  await page.locator('#next-feedback').click();
+  await expect(page.locator('#state')).toHaveText('On hold');
+  await expect(page.locator('#approve')).toBeHidden();
+  await expect(page.locator('#outcome')).toBeEmpty();
+  const held=await download();
+  expect(held).toMatchObject({decision:'held',outcome:null,basedOn:{planId:original.id,receiptId:original.receiptId,reportedSource:'sample'}});
+  expect(held.config).toMatchObject({...original.config,cart:'unknown'});
+  expect(held.id).not.toBe(original.id);
+  await page.locator('[data-cart=clear]').click();
+  await expect(page.locator('#decision')).toContainText('pending');
+  await page.locator('#approve').click();
+  await page.locator('#fill').click();
+  await page.locator('#save-result').click();
+  const successor=await download();
+  expect(successor.basedOn).toEqual(held.basedOn);
+  expect(successor.outcome.source).toBe('sample');
+  await page.reload();
+  await expect(page.locator('#history button')).toHaveCount(2);
+  await page.locator('#record details summary').click();
+  await page.locator('#history button').first().click();
+  await expect(page.locator('#feedback')).toContainText('Previous feedback trial');
+  await expect(page.locator('#decision')).toContainText('pending');
+  await expect(page.locator('#outcome')).toBeEmpty();
+});

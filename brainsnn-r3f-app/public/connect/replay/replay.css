@@ -81,17 +81,18 @@ dl{margin:0}dt{font-weight:600;margin-top:10px}dd{margin:4px 0;color:var(--muted
 #record-heading{margin-top:6px;font-size:1.6rem}
 #record h3{margin-bottom:10px}
 #definition{margin-bottom:15px}
-#owner-panel,.exports,#outcome,#field{border-top:1px solid var(--line);padding-top:16px}
+#owner-panel,.exports,#outcome,#feedback,#field{border-top:1px solid var(--line);padding-top:16px}
 #why-label,.line-form label{max-width:36rem}
 .line-form{align-items:flex-end;margin-top:15px}
 .line-form label{flex:auto;min-width:0}
 .exports a{margin-left:auto;padding:8px 0}
 #prior button,#history button{display:block;text-align:left;margin-top:10px;white-space:normal;overflow-wrap:anywhere}
 #prior,#history{max-height:320px;overflow:auto}
-#account,#bound,#prior,#history{overflow-wrap:anywhere}
+#account,#bound,#prior,#history,#feedback{overflow-wrap:anywhere}
 #outcome p,.warning,#command-note,#notice{color:var(--amber)}
 #notice{margin-bottom:12px}
-#outcome strong{color:var(--mint)}
+#outcome strong,#feedback strong{color:var(--mint)}
+#feedback>*+*{margin-top:8px}
 .extras{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
 .extras a{display:inline-block}
 .clip summary{padding:0}
@@ -99,7 +100,7 @@ footer{justify-content:space-between;flex-wrap:wrap;margin-block:28px;font-size:
 dialog{width:min(440px,94%);border:1px solid var(--line);background:var(--surface);border-radius:16px;color:var(--ink);padding:25px}
 dialog::backdrop{background:#000a}
 dialog p{margin-block:16px}
-[hidden],p:empty,#account:empty,#notice:empty,#outcome:empty{display:none!important}
+[hidden],p:empty,#account:empty,#notice:empty,#outcome:empty,#feedback:empty{display:none!important}
 :target{scroll-margin-top:20px}
 @media(max-width:910px){
   .desk,.extras{grid-template-columns:minmax(0,1fr)}

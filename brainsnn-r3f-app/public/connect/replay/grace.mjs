@@ -102,7 +102,8 @@ export function parseGoal(text) {
     'Use a delivery count, a deadline in minutes and an optional shift budget in dollars.');
   if (/\b(?:without (?:any )?(?:(?:staff|human) )?(?:help|assistance|intervention|support)|without staff|no (?:staff|help|assistance)|unassisted|independently)\b/.test(phrase)) assign('withoutHelp', true);
   if (/\b(?:with|allow) (?:staff |human )?(?:help|assistance|intervention|support)\b/.test(phrase)) assign('withoutHelp', false);
-  if (/\b(?:auto|automatic|best (?:plan|route)|compare|recommend)\b/.test(phrase)) assign('strategy', 'auto');
+  const hotelQuestion = /^(?:can i|could i|would it work to) automate (?:linen|laundry) deliver(?:y|ies) (?:across|in|at) (?:my|the|a) hotel(?:,? reduce labou?r costs and maintain service quality)?\??$/.test(phrase);
+  if (hotelQuestion || /\b(?:auto|automatic|best (?:plan|route)|compare|recommend)\b/.test(phrase)) assign('strategy', 'auto');
   else {
     if (/\b(?:wait|waiting)\b/.test(phrase)) assign('strategy', 'wait');
     if (/\b(?:detour|reroute|go around|take the longer route)\b/.test(phrase)) assign('strategy', 'detour');

@@ -9,7 +9,14 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 1. Start in the fictional hotel. Select **Wait for clearance** and watch what the cart does to the direct route. Pick **Let Grace choose**. Follow the detour in 3D or plan view.
 2. Try **30 min**. Only 69 of 128 simulated shifts on the detour meet that deadline. The sample trial goes on hold. Restore **35 min** and select **Lost sight**. Grace waits for a confirmed condition even if the earlier plan met its target.
 3. Choose **Cart in the way**. Approve the sample trial, fill a fictional shift and compare the result. One intervention on 24 attempts is 4.17 per 100, above the detour forecast of zero. Grace flags the gap when that plan is revisited.
-4. Download the XIO review. Open it in XIO Connect for a read-only comparison. To test a real location, check its floor, robot, start and destination in Site Rehearsal and select **Test this route with Grace**. A site pilot is the next step before acting on an estimate.
+4. Select **Test missing evidence** from Grace’s follow-up. A new simulation holds while obstruction evidence is unconfirmed, keeping the original delivery goal, deadline, budget and staff constraint. The earlier result remains in history. Choose another reviewed condition and get a fresh approval for that scenario.
+5. Download the XIO review. Open it in XIO Connect for a read-only comparison. To test a real location, check its floor, robot, start and destination in Site Rehearsal and select **Test this route with Grace**. A site pilot is the next step before acting on an estimate.
+
+## Use reported outcomes for the next decision
+
+An approved report can show a missed delivery target, a budget overrun, extra staff interventions or higher cost per completion. Grace prompts for evidence before the next trial. An unexpected staff intervention offers an explicit missing-observation test; it holds the simulation without asserting that a real cart actually disappeared. A time or cost discrepancy prompts review of the delivery timestamps, handoff delays, staff time and cost entries before choosing updated assumptions. Aggregate totals alone do not identify the cause or measure an obstacle probability, speed or waiting time. Matching forecasts prompt another condition and review before expansion.
+
+The original decision, outcome and campaign remain intact. A feedback scenario carries the original plan ID, campaign receipt ID, report source and outcome hash. The delivery count, deadline, budget and staff constraint remain the same for linked feedback scenarios. Changing the business goal starts a separate plan. Each changed scenario requires its own review. An older sample history entry can restore inputs and reported lineage, with a new sample decision required. A sample hold stays in the current tab until exported. Private feedback proposals are accepted only from an approved operator report on the same active building version and source floor; duplicate and conflicting plan IDs cannot create a second approval. The server checks the source report and computes the lineage itself. These checks support a bounded business feedback loop using explicit reports and repeat simulations; the platform does not learn new physical parameters from aggregate totals or automatically operate a device.
 
 ## Test what stops the robot
 
@@ -48,7 +55,7 @@ flowchart TD
     D -->|Approve| A["Record one operator shift"]
     A --> C["Compare forecast and outcome"]
     C --> M
-    M -. Prior result for this plan .-> G
+    M -. Reported outcome and next review .-> G
 ```
 
 The five functions share a single plan. Grace is the principal agent and applies deterministic local rules. The site campaign provides the route geometry, time distribution and receipt. The planner prioritizes a feasible, independent detour, checks the 95th percentile against the deadline and flags spending above the budget for owner review. The cost model counts robot time and expected staff clearance time. Each setting, source floor and receipt contributes to the plan ID. A changed plan needs its own review.
@@ -66,7 +73,7 @@ These are repeatable simulations. The hotel assumes a cart on 35% of trips, a 90
 - The website is the full planner. XIO Connect offers four saved campaign examples and links to matching goals. The [public connector](mcp-connector.md) runs the same fictional scenario with bounded inputs. Use the tool `replay_hotel` or prompt `hotel_linen_run`. It cannot access private trials.
 - Typed goals and optional browser dictation support delivery counts, deadlines, budgets, help, route and cart status. Review a transcript before testing. A browser speech provider may process audio. A local clip can track a manually selected cart in a fixed view. A person checks the result before applying it. Losing sight triggers a hold. A clip does not produce metric clearance or control a device.
 - Sample decisions stay in the current tab. The XIO review omits layout and notes. A saved simulation includes geometry and can reopen the plan, never its approval. Keep that file private.
-- [Private reviews](xio-connect-private.md) require a configured database and owner session. The owner selects a building and checks the observed source. The server recalculates the forecast and checks the building version at every write. Editing the building makes old records stale. The shared owner role does not verify an individual operator. A field result is self-reported. It informs the next review without retraining a model.
+- [Private reviews](xio-connect-private.md) require a configured database and owner session. The owner selects a building and checks the observed source. The server recalculates the forecast and checks the building version at every write. Editing the building makes old records stale. The shared owner role does not verify an individual operator. A field result is self-reported. A follow-up proposal can cite its approved source report on the same building version and original goal, with a separately computed simulation and decision.
 - Replay does not purchase equipment, dispatch work, issue robot commands or invoke metered inference. Run a supervised trial with a site operator to measure staff interventions, completions, time and cost. Keep the observed result separate from the fictional hotel.
 
 ## Regression checks

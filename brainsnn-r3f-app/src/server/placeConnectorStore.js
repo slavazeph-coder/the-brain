@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spatialEngineCanonical } from '../../public/world/spatial-engine.mjs';
+import { feedbackReference, sameFeedbackGoal } from '../../public/connect/replay/workflow.mjs';
 import { executeSpatialEngine } from './worldEngineService.js';
 import { ProjectError } from './worldProjectStore.js';
 import { Pool } from 'pg';
@@ -717,7 +718,11 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
   async function proposeReplay(placeId, input, { by }) {
     placeIdOf(placeId);
     const actor = name(by, 'the proposer', CONNECTOR_LIMITS.actor);
-    const { version, planId, config, site } = checkReplayRequest(input, ['config', 'site']);
+    const fields = ['config', 'site'];
+    if (input && Object.hasOwn(input, 'basedOnReplayId')) fields.push('basedOnReplayId');
+    const { version, planId, config, site, basedOnReplayId } = checkReplayRequest(input, fields);
+    if (fields.length === 3 && (typeof basedOnReplayId !== 'string' || !/^rpl_[a-f0-9]{24}$/.test(basedOnReplayId)))
+      bad('Use the original saved replay id for a feedback trial.');
     if (site?.world?.provenance !== 'observed' || !exactKeys(site, ['schema', 'world', 'robot', 'goal', 'additions'])) {
       bad('Use the route fields of an observed site. Demo geometry, sensors and recordings cannot be attached.');
     }
@@ -736,9 +741,26 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     if (forecast.planId !== planId) throw new ConnectorError(409, 'stale-plan', 'Run the current plan again before saving.');
     return transaction(async (client) => {
       await lockReplayPlace(client, placeId, version);
+      let lineage = {};
+      if (basedOnReplayId) {
+        const original = (await client.query('SELECT * FROM xio_connect_replays WHERE place_id=$1 AND id=$2 FOR UPDATE',
+          [placeId, basedOnReplayId])).rows[0];
+        if (!original || Number(original.version) !== version || original.decision !== 'approved' || !original.outcome)
+          throw new ConnectorError(409, 'feedback-unavailable', 'Reload an approved operator report from this building version.');
+        const from = replayRecord(original);
+        const basedOn = feedbackReference({ ...from, id:from.planId, receipt:{receiptId:from.receiptId} }, from);
+        if (!basedOn || from.outcome.source !== 'operator' || from.planId === planId ||
+            !sameFeedbackGoal(from.config,forecast.config) || spatialEngineCanonical(from.site) !== spatialEngineCanonical(site))
+          throw new ConnectorError(409, 'feedback-mismatch', 'Keep the original reviewed site and business goal, and test a different scenario.');
+        lineage = {basedOnReplayId,basedOn};
+      }
       const previous = (await client.query('SELECT * FROM xio_connect_replays WHERE place_id=$1 AND version=$2 AND plan_id=$3',
         [placeId, version, planId])).rows[0];
-      if (previous) return replayRecord(previous);
+      if (previous) {
+        if (basedOnReplayId && json(previous.proposal).basedOnReplayId !== basedOnReplayId)
+          throw new ConnectorError(409, 'feedback-existing', 'This plan already has a review. Select another scenario for a fresh feedback trial.');
+        return replayRecord(previous);
+      }
       const total = (await client.query('SELECT count(*) AS n FROM xio_connect_replays WHERE place_id=$1 AND version=$2',
         [placeId, version])).rows[0];
       if (Number(total.n) >= CONNECTOR_LIMITS.replaysPerVersion) throw new ConnectorError(429, 'replay-limit', 'This building version has reached its replay limit.');
@@ -747,7 +769,7 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
       const row = (await client.query(`INSERT INTO xio_connect_replays
         (id, place_id, version, plan_id, proposal, decision, created_at, created_by)
         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8) RETURNING *`,
-      [id, placeId, version, planId, JSON.stringify({ ...forecast, site }), decision, time(), actor])).rows[0];
+      [id, placeId, version, planId, JSON.stringify({ ...forecast, site, ...lineage }), decision, time(), actor])).rows[0];
       return replayRecord(row);
     });
   }
