@@ -74,6 +74,14 @@ test('Grace keeps field trials bound to the chosen building, version and decisio
     const [saved] = await store.listReplays(id);
     expect(saved).toMatchObject({ site, config: { width: 0.62, depth: 0.79 }, decision: 'approved',
       outcome: { interventions: 28, source: 'operator' }, physicalValidated: false, hardwareCommands: false });
+    await page.click('#next-feedback');
+    await expect(page.locator('#state')).toHaveText('On hold');
+    await expect(page.locator('#approve')).toBeHidden();
+    await page.click('#save-owner');
+    await expect(page.locator('#decision')).toContainText('held');
+    const records = await store.listReplays(id);
+    const feedback = records.find(row => row.basedOnReplayId === saved.id);
+    expect(feedback).toMatchObject({decision:'held',outcome:null,basedOn:{planId:saved.planId,receiptId:saved.receiptId,reportedSource:'operator'}});
     await page.selectOption('#place', other.id);
     await page.click('#refresh');
     await expect(page.locator('#prior')).toContainText('No trials');
@@ -82,7 +90,7 @@ test('Grace keeps field trials bound to the chosen building, version and decisio
     await loadSite();
     await page.selectOption('#place', id);
     await page.click('#refresh');
-    await page.click('#prior button');
+    await page.locator('#prior button').filter({hasText:'approved'}).click();
     await expect(page.locator('#outcome')).toContainText('23/24 completed');
     await page.click('[data-goal="45 minutes"]');
     await page.click('#save-owner');

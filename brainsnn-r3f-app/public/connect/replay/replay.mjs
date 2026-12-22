@@ -19,7 +19,7 @@ const inputs = fields('inputs',[
 const scene = createScene($('scene'));
 const sensorTrial = attachSensorTrial($('sensor-trial'));
 const cartLock = attachCartLock($('cart-lock'));
-const review = attachReview((config,site,row,id) => display(config,site,row,id,true));
+const review = attachReview((config,site,row,id,feedback) => display(config,site,row,id,true,feedback));
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
   if (next) set('site-message',next.reason);
@@ -55,7 +55,7 @@ function comparison(next) {
     metrics.append(el);
   }
 }
-function display(config, site, row = null, expected = null, changeSite = false) {
+function display(config, site, row = null, expected = null, changeSite = false, feedback = null) {
   const origin = site || hotelSite();
   const next = runGrace(config,origin);
   if (expected && expected !== next.id) throw Error('The saved plan has changed. Recheck the source and settings.');
@@ -107,7 +107,7 @@ function display(config, site, row = null, expected = null, changeSite = false) 
   const list=$('specialties');
   list.replaceChildren();
   for (const item of next.specialties) list.append(element('dt',item.name),element('dd',item.detail));
-  review.update(next,site,row);
+  review.update(next,site,row,{changeSite,feedback});
 }
 function apply(patch, target='notice') {
   try {display({...plan.config,...patch},source);return plan;}

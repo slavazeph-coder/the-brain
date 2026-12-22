@@ -30,6 +30,8 @@ Use the owner API at `/api/xio-connect/places/:id/replays`. Each write includes 
 | `POST /:replayId/decision` | Add `decision` (`approved` or `declined`) and a one-line `reason` of up to 600 characters. Only a pending proposal can be decided, once. A held plan requires a revised simulation. |
 | `POST /:replayId/outcome` | For an approved plan, add one `outcome` with `source: "operator"`, `attempts` equal to planned trips, `completed`, `onTime`, `interventions`, `cost` in USD and elapsed `minutes` greater than zero and at most 1,440. Counts are nonnegative integers. On-time deliveries cannot exceed completions, and completions cannot exceed attempts. |
 
+An optional `basedOnReplayId` on a proposal cites an approved replay with an operator outcome from the same active building version. The server checks the same source floor, delivery count, deadline, budget and staff constraint, and requires a different plan ID. It stores the predecessor plan and campaign receipt IDs, report source and outcome digest in the proposal JSON. Other reviews cannot establish the provenance of a new feedback trial. The new scenario has its own pending or held decision; identical submissions are idempotent. Earlier proposals without lineage remain readable.
+
 A forecast and an operator's report stay separate. Neither verifies physical safety or sends equipment commands. Edits to the building make prior plans stale. Disabling the building blocks writes. Keep customer names, footage and unrelated information out of route fields and review notes. The service accepts up to 64 KiB per request and 50 plans per building version. Deleting the building removes its plans, decisions and outcomes.
 
 ## How a link works

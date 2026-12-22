@@ -157,3 +157,42 @@ test('Grace rejects holds, stale versions, cross-building writes and duplicate o
   await assert.rejects(recordShift(draft, { version: 2 }), { code: 'stale-plan' });
   await assert.rejects(create({}), { code: 'stale-version' });
 });
+
+test('feedback trials bind an approved report to a different plan at the same building version and goal', async t => {
+  const {store,pool}=await setup(t);
+  const save = async (config, extra={}, target=placeId, floor=site) => {
+    const plan=runGrace(config,floor);
+    return store.proposeReplay(target,{version:1,planId:plan.id,site:floor,config:plan.config,...extra},{by});
+  };
+  const original=await save({});
+  const approve = row=>store.decideReplay(placeId,row.id,{version:1,planId:row.planId,decision:'approved',reason:'Review'},{by});
+  await assert.rejects(save({cart:'unknown'},{basedOnReplayId:original.id}),{code:'feedback-unavailable'});
+  await approve(original);
+  await store.recordReplayOutcome(placeId,original.id,{version:1,planId:original.planId,outcome},{by});
+  await assert.rejects(save({cart:'unknown'},{basedOnReplayId:original.id},otherId),{code:'feedback-unavailable'});
+  await assert.rejects(save({cart:'unknown',targetMinutes:45},{basedOnReplayId:original.id}),{code:'feedback-mismatch'});
+  await assert.rejects(save({cart:'unknown'},{basedOnReplayId:original.id},placeId,{...site,goal:{x:10,z:5}}),{code:'feedback-mismatch'});
+  await assert.rejects(save({},{basedOnReplayId:original.id}),{code:'feedback-mismatch'});
+  await save({speed:.4});
+  await assert.rejects(save({speed:.4},{basedOnReplayId:original.id}),{code:'feedback-existing'});
+  const hold=await save({cart:'unknown'},{basedOnReplayId:original.id});
+  assert.equal(hold.decision,'held');
+  assert.equal(hold.outcome,null);
+  assert.equal(hold.basedOn.planId,original.planId);
+  assert.equal(hold.basedOn.receiptId,original.receiptId);
+  assert.match(hold.basedOn.outcomeSha256,/^[a-f0-9]{64}$/);
+  assert.equal(hold.basedOn.reportedSource,'operator');
+  assert.equal(hold.basedOnReplayId,original.id);
+  assert.deepEqual(await save({cart:'unknown'},{basedOnReplayId:original.id}),hold);
+  const next=await save({speed:.45},{basedOnReplayId:original.id});
+  assert.equal(next.decision,'pending');
+  assert.equal(next.outcome,null);
+  assert.deepEqual(next.basedOn,hold.basedOn);
+  const restarted = createPlaceConnectorStore({pool,env:{}});
+  const rows=await restarted.listReplays(placeId);
+  assert.deepEqual(rows.find(row=>row.id===original.id).outcome,outcome);
+  assert.deepEqual(rows.find(row=>row.id===next.id).basedOn,hold.basedOn);
+  await store.putPlace(testBuilding({name:'Revised site'}),{by});
+  const plan=runGrace({speed:.49},site);
+  await assert.rejects(store.proposeReplay(placeId,{version:2,site,config:plan.config,planId:plan.id,basedOnReplayId:original.id},{by}),{code:'feedback-unavailable'});
+});

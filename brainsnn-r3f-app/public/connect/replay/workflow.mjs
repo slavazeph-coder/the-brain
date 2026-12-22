@@ -4,6 +4,7 @@ import { rehearsalFromWorld, verifySiteRehearsal } from '../../world/site-rehear
 import { faults } from './signals.mjs';
 import { runGrace } from './grace.mjs';
 import { verifySiteCampaign } from '../../world/site-campaign.mjs';
+import { spatialEngineHash } from '../../world/spatial-engine.mjs';
 
 export function initialGoal(query) {
   const args = new URLSearchParams(query), config = {};
@@ -98,13 +99,62 @@ export function compareOutcome(plan, outcome) {
   return {met, interventionsPer100, costPerJob, advice:findings.join(' ')};
 }
 
-export function reviewFile(plan, record) {
+// A report can explain a gap, but the aggregate counts do not identify its
+// cause or establish a new speed, clearance time or obstruction probability.
+// Keep every business constraint and ask for evidence before another trial.
+export function outcomeFeedback(plan, record) {
+  if (plan.status === 'hold' || record?.decision !== 'approved' || record.stale ||
+      record.planId !== plan.id || !record.outcome) return null;
+  const outcome = record.outcome;
+  const result = compareOutcome(plan, outcome);
+  const findings = [];
+  if (!result.met) findings.push('target-missed');
+  if (outcome.cost > plan.config.budget) findings.push('budget-exceeded');
+  if (result.interventionsPer100 > plan.selected.interventionsPer100 ||
+      (plan.config.withoutHelp && outcome.interventions > 0)) findings.push('staff-above-forecast');
+  if (result.costPerJob !== null && result.costPerJob > plan.selected.costPerJob) findings.push('cost-per-completion-above-forecast');
+  let next = {kind:'repeat',reason:'repeat'};
+  if (findings.includes('staff-above-forecast')) next = {kind:'inspect',reason:'inspect-staff',patch:{cart:'unknown'}};
+  else if (findings.includes('target-missed')) next = {kind:'inspect',reason:'inspect-target'};
+  else if (findings.includes('budget-exceeded') || findings.includes('cost-per-completion-above-forecast')) next = {kind:'inspect',reason:'inspect-cost'};
+  return {schema:'brainsnn.grace.feedback.v1',fromPlanId:plan.id,fromReceiptId:plan.receipt.receiptId,
+    reportedSource:outcome.source,findings,next};
+}
+
+export const feedbackMessages = Object.freeze({
+  'inspect-staff':'Hold the next trial. Check the staff intervention log and route evidence. Test the missing-observation hold without assuming the cart actually disappeared.',
+  'inspect-target':'Hold the next trial. Check delivery timestamps, handoff and route delays against the original deadline; a shift total cannot identify the bottleneck.',
+  'inspect-cost':'Hold the next trial. Check paid staff time, robot runtime and other cost entries against the original budget; a total cost cannot identify the cause.',
+  repeat:'Review another operating condition and repeat the trial before expanding.',
+});
+
+export function feedbackReference(plan, record) {
+  const feedback = outcomeFeedback(plan, record);
+  if (!feedback) return null;
+  return {planId:feedback.fromPlanId,receiptId:feedback.fromReceiptId,reportedSource:feedback.reportedSource,
+    outcomeSha256:spatialEngineHash(record.outcome)};
+}
+
+export function validFeedbackReference(value, id, reportedSource) {
+  return !!value && typeof value === 'object' && Object.keys(value).length === 4 &&
+    /^replay_[a-f0-9]{64}$/.test(value.planId) && value.planId !== id &&
+    /^campaign_[a-f0-9]{32}$/.test(value.receiptId) && value.reportedSource === reportedSource &&
+    /^[a-f0-9]{64}$/.test(value.outcomeSha256);
+}
+
+export function sameFeedbackGoal(a,b) {
+  return ['trips','targetMinutes','budget','withoutHelp'].every(key => a[key] === b[key]);
+}
+
+export function reviewFile(plan, record, {source, basedOn} = {}) {
   const bound = plan.status !== 'hold' && record && record.planId === plan.id && !record.stale;
+  const feedback = outcomeFeedback(plan,record);
   return {
-    schema:'brainsnn.grace.replay.v1', id:plan.id, simulationOnly:true, hardwareCommands:false,
+    schema:'brainsnn.grace.replay.v1', planSource:source === null ? 'hotel' : 'site', id:plan.id, simulationOnly:true, hardwareCommands:false,
     physicalValidated:false, blocked:plan.blocked, config:plan.config, status:plan.status, strategy:plan.strategy,
     selected:plan.blocked ? null : plan.selected, receiptId:plan.receipt.receiptId,
     decision:plan.status === 'hold' ? 'held' : bound ? record.decision : 'pending',
-    outcome:bound && record.decision === 'approved' ? record.outcome : null,
+    outcome:feedback ? record.outcome : null,
+    ...(feedback ? {feedback} : {}), ...(validFeedbackReference(basedOn,plan.id,source === null ? 'sample' : 'operator') ? {basedOn} : {}),
   };
 }
