@@ -12,7 +12,7 @@ import { CONNECT_PATHS, REPLAY_PATH } from '../place/connectPages.js';
  */
 
 /** Tool pages: no sitemap entry, and each carries noindex. */
-export const CONNECT_TOOL_PATHS = Object.freeze(['/connect/record/', '/connect/add/', '/connect/door-card/', '/connect/admin/']);
+export const CONNECT_TOOL_PATHS = Object.freeze(['/connect/record/', '/connect/add/', '/connect/door-card/', '/connect/admin/', '/connect/installation/']);
 
 /** Every folder page under /connect/, in the order they are routed. */
 export const CONNECT_FOLDER_PAGES = Object.freeze([...CONNECT_PATHS, REPLAY_PATH, ...CONNECT_TOOL_PATHS]);
