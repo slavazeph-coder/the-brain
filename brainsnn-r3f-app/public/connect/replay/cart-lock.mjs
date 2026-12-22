@@ -112,7 +112,7 @@ const template = `
   <div class="cart-lock-legend"><span class="last">Last confirmed cart</span><span class="candidate">Candidate for review</span><span>Detection labels change per frame</span></div>
   <p data-lock-reason></p>
   <div class="cart-lock-metrics"><div><strong data-lock-pan></strong><span>Camera pan</span></div><div><strong data-lock-streak></strong><span>Recovery sightings</span></div></div>
-  <div class="cart-lock-table"><table><thead><tr><th>Detection</th><th>Motion error</th><th>Appearance error</th><th>Check</th></tr></thead><tbody></tbody></table></div>
+  <div class="cart-lock-table"><table><thead><tr><th>Detection</th><th>Motion error</th><th>Feature error</th><th>Check</th></tr></thead><tbody></tbody></table></div>
   <div class="choices"><button type="button" class="primary" data-lock-next>Next observation</button><button type="button" data-lock-confirm disabled>Confirm same cart</button><button type="button" class="plain" data-lock-reset>Restart cart test</button></div>
   <small>Authored detections with a simulated camera angle and one-second steps. No video, object detector, live camera or physical control. This exercise does not modify the linen forecast or trial decision.</small>`;
 
