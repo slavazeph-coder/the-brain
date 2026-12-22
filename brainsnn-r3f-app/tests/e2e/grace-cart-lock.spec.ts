@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+
+test('Grace holds an uncertain cart identity and restores it only on confirmation', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/connect/replay/#cart-lock-panel');
+  const panel=page.locator('#cart-lock');
+  const status=panel.locator('[data-lock-status]');
+  const next=panel.getByRole('button',{name:'Next observation'});
+  const confirm=panel.getByRole('button',{name:'Confirm same cart'});
+  await expect(status).toHaveText('Grace · Locked');
+  await expect(panel.locator('tbody')).toContainText('Confirmed');
+  await expect(page.locator('#state')).toHaveText('Meets target');
+  await expect(page.locator('#decision')).toContainText('pending');
+
+  await next.click();
+  await expect(status).toHaveText('Grace · Locked');
+  await expect(panel.locator('tbody tr').filter({hasText:'Confirmed'})).toContainText('B');
+  await next.click();
+  await expect(status).toHaveText('Grace · Hold · Lost sight');
+  await expect(confirm).toBeDisabled();
+  await next.click();
+  await expect(status).toHaveText('Grace · Hold · Ambiguous');
+  await expect(panel.locator('td').filter({hasText:'Plausible'})).toHaveCount(2);
+  await expect(confirm).toBeDisabled();
+  await next.click();
+  await expect(status).toHaveText('Grace · Hold · Identity review');
+  await expect(panel.locator('[data-lock-streak]')).toHaveText('1 / 2');
+  await expect(confirm).toBeDisabled();
+  await next.click();
+  await expect(panel.locator('[data-lock-streak]')).toHaveText('2 / 2');
+  await expect(confirm).toBeEnabled();
+  await expect(status).toHaveText('Grace · Hold · Identity review');
+  await confirm.click();
+  await expect(status).toHaveText('Grace · Locked');
+  await expect(confirm).toBeDisabled();
+  await next.click();
+  await expect(status).toHaveText('Grace · Locked');
+  await expect(next).toBeDisabled();
+  await expect(page.locator('#decision')).toContainText('pending');
+  await expect(page.locator('#state')).toHaveText('Meets target');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await panel.getByRole('button',{name:'Restart cart test'}).click();
+  await expect(panel.locator('[data-frame]')).toHaveText('1/7 · Reference mark');
+  // Skipping confirmation cannot silently resume a held identity.
+  for(let step=0;step<6;step++) await next.click();
+  await expect(status).toHaveText('Grace · Hold · Identity review');
+  await expect(confirm).toBeEnabled();
+  await page.locator('#reset').click();
+  await expect(panel.locator('[data-frame]')).toHaveText('1/7 · Reference mark');
+  expect(errors).toEqual([]);
+});

@@ -17,6 +17,18 @@ Choose **Cart cleared**, start the replay, then select **Stop signal** while the
 
 Download the held XIO review to see the reason in XIO Connect. To try again, select **Restore signals and recheck**. Grace evaluates the original goal again. The animation waits at pickup until you press Play. A missing cart location or an unachievable deadline still holds the trial. These are simulated conditions on the fictional floor. No vehicle model, camera array or physical stop controller is connected.
 
+## Test sensor-driven navigation on the hotel floor
+
+Select **Test the route with simulated sensors** and then **Run both sensor trials**. The engineering check uses the selected hotel body, starting pose, destination, margin and cart condition. It runs two seeded closed-loop trips on the same fictional floor using the [World autonomy loop](world-autonomy-trial.md). One run begins with the reviewed obstacle map; the other begins with known floor limits and keep-outs and acquires its obstacle map from simulated rays. Both use a known start pose and goal, a roof lidar, front and rear depth cameras, A* route updates and an MPPI planar controller. The temporary cart is present in ground-truth geometry but initially absent from either robot's obstacle map.
+
+On the default hotel (seed 7, 10 cm occupancy cells, 48 controller samples), the reviewed-map run reached the handoff in 59.0 simulated seconds with 0.376 m minimum clearance and one blocked-path replan. The run without a prior obstacle map reached in 58.5 s with 0.447 m minimum clearance and 33 blocked-path replans. Select **Drop a new crate during each trip** to add an obstacle ahead at 4.2 simulated seconds: both received the first front-depth return at 4.2 s and replanned at 4.3 s; the reviewed-map run stopped with no route, while the other reached the handoff in 61.8 s. The results are specific to the illustrated floor and seeded simulation.
+
+Both measured trajectories, outcomes, clearance, replans and crate events are shown and downloadable as `brainsnn.grace.hotel-sensor-trial.v1`, tied to the current Grace plan and campaign receipt. Changing the plan or injecting a held signal discards the result and stops the background worker. These are single-trip engineering simulations, independent of shift forecasts and sample approval. Sensor mounting height, ray noise, planar motion and initial pose are assumptions. This exercise does not perform visual identity recognition, GNSS-free localization or real vehicle qualification.
+
+## Test identity when two carts look alike
+
+Select **Test cart identity** and step through seven authored detection frames. A simulated pan camera predicts the next position of the marked cart, limits its pan change, and ranks candidates by position and two appearance features. Per-frame labels change. The matcher retains the marked cart beside a similar one, holds on occlusion, and declines to choose between ambiguous matches. Two consecutive unique sightings and an explicit confirmation are required to restore identity after loss. This exercise uses authored detections and simulated camera angles. The separate sensor trial measures robot motion on the hotel floor. Neither exercise changes the shift forecast or sample approval.
+
 ## How Grace makes the decision
 
 ```mermaid
@@ -65,7 +77,7 @@ Run from `brainsnn-r3f-app` with dependencies and Playwright Chromium available.
 npm run build
 npm test
 npm run test:world
-npx playwright test tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/replay-entry.spec.ts --workers=1
+npx playwright test tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/grace-cart-lock.spec.ts tests/e2e/replay-entry.spec.ts --workers=1
 cd ..
 python tests/world/grace_replay_clip_browser_smoke.py
 ```

@@ -44,7 +44,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 → [Nav2 package and site hygiene](nav2-package-and-site-hygiene-2026-12-15.md) — Dec 15: Workspace exports a SHA-checked Nav2 site package (map, poses, stock Humble/Jazzy trees, dry-run runner); real 404s, llms.txt, sitemap order, pilot questions.
 
-→ [Grace hotel replay](../docs/grace-replay.md) — Dec 21. One deterministic goal and route comparison at /connect/replay/. XIO Connect stores owner-reviewed trials by building version. Sample results stay in the tab.
+→ [Grace hotel replay](../docs/grace-replay.md) — Dec 21. One deterministic goal and route comparison at /connect/replay/, failure holds, paired closed-loop hotel sensor trials with reviewed obstacle map or no obstacle-map prior, and a synthetic cart identity exercise. Sensor and identity tests are simulation-only and do not alter approval. XIO Connect stores owner-reviewed trials by building version. Sample results stay in the tab.
 → [XIO Connect pilot](../docs/mcp-connector.md) — Dec 20: one MCP server, nine building reads and a hotel replay, optional link-scoped packet and human review. Owner decisions never execute work.
 → [XIO Connect MCP connector](xio-connect-mcp-2026-12-19.md) — Dec 19: read-only remote MCP at /mcp for Claude and ChatGPT; provenance-labeled place record (observed/estimated/unknown) and the Maple Court demo building.
 
