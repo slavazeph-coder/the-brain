@@ -40,6 +40,16 @@
         <span id="provenance">Fictional hotel · simulation only</span>
         <span id="route"></span>
       </div>
+      <section id="faults" aria-labelledby="test-title" hidden>
+        <div class="row"><h3 id="test-title">Will Grace stop?</h3><span class="kicker">Simulation</span></div>
+        <div class="choices" id="inject">
+          <button data-fault="blackout">Camera off</button><button data-fault="drift">Position drift</button>
+          <button data-fault="stop">Stop signal</button><button data-fault="timeout">Wait expires</button>
+          <button data-fault="mismatch">Wrong path</button>
+        </div>
+        <p id="signal-reason" role="status"></p>
+        <button class="primary" id="recover" hidden>Restore signals and recheck</button>
+      </section>
     </div>
     <section class="panel guide" aria-labelledby="agent-title">
       <div class="row">

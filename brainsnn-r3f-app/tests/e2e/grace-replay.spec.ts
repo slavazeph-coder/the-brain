@@ -72,3 +72,43 @@ test('a goal deep link, budget review and saved hold survive a round trip withou
   await expect(page.locator('#notice')).toContainText('Could not open that plan');
   await expect(page.locator('#approve')).toBeHidden();
 });
+
+test('a clear corridor never overrides a stop, a bad route or a missing observation', async ({ page }) => {
+  await page.goto('/connect/replay/?cart=clear');
+  const play = page.locator('.trip-toggle');
+  const seek = page.locator('.trip-position');
+  await expect(page.locator('#strategy')).toHaveText('Take the direct route');
+  await page.locator('#approve').click();
+  await expect(page.locator('#decision')).toContainText('approved');
+  await seek.evaluate((el: HTMLInputElement) => {
+    el.value = '475';
+    el.dispatchEvent(new Event('input'));
+  });
+  for (const mode of ['stop','blackout','timeout','mismatch','drift']) {
+    await page.locator('[data-fault="'+mode+'"]').click();
+    await expect(page.locator('#state')).toHaveText('On hold');
+    await expect(page.locator('#decision')).toContainText('held');
+    await expect(page.locator('#approve')).toBeHidden();
+    await expect(page.locator('#field')).toBeHidden();
+    await expect(page.locator('.trip-status')).toHaveText('Stopped in place');
+    await expect(play).toBeDisabled();
+    await expect(seek).toHaveValue('475');
+    await expect(seek).toBeDisabled();
+    const saved = page.waitForEvent('download');
+    await page.locator('#receipt').click();
+    const file = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
+    expect(file).toMatchObject({config:{fault:mode},status:'hold',decision:'held',blocked:true,selected:null,outcome:null});
+  }
+  await page.locator('[data-goal="30 minutes"]').click();
+  await expect(seek).toHaveValue('475');
+  await page.locator('#recover').click();
+  await expect(page.locator('#decision')).toContainText('pending');
+  await expect(play).toHaveText('Play');
+  await expect(seek).toHaveValue('0');
+  await page.goto('/connect/replay/?fault=timeout&cart=unknown');
+  await expect(page.locator('#signal-reason')).toContainText('handoff');
+  await page.locator('#recover').click();
+  await expect(page.locator('#state')).toHaveText('On hold');
+  await expect(play).toBeDisabled();
+  await expect(page.locator('#approve')).toBeHidden();
+});

@@ -11,6 +11,12 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 3. Choose **Cart in the way**. Approve the sample trial, fill a fictional shift and compare the result. One intervention on 24 attempts is 4.17 per 100, above the detour forecast of zero. Grace flags the gap when that plan is revisited.
 4. Download the XIO review. Open it in XIO Connect for a read-only comparison. To test a real location, check its floor, robot, start and destination in Site Rehearsal and select **Test this route with Grace**. A site pilot is the next step before acting on an estimate.
 
+## Test what stops the robot
+
+Choose **Cart cleared**, start the replay, then select **Stop signal** while the robot is moving. The animation freezes at the last displayed position, the planner withholds the route and the trial cannot be approved. Try the other buttons to simulate losing every camera, disagreement between two position readings, a timeout without handoff or a path that omits the last point of the chosen route. Each test injects one simulated failure. The check compares the proposed coordinates with the route in the campaign receipt.
+
+Download the held XIO review to see the reason in XIO Connect. To try again, select **Restore signals and recheck**. Grace evaluates the original goal again. The animation waits at pickup until you press Play. A missing cart location or an unachievable deadline still holds the trial. These are simulated conditions on the fictional floor. No vehicle model, camera array or physical stop controller is connected.
+
 ## How Grace makes the decision
 
 ```mermaid

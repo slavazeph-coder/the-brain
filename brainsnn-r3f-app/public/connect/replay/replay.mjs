@@ -26,7 +26,7 @@ function comparison(next) {
   const rows = $('compare'), metrics = $('metrics');
   const focused = document.activeElement?.dataset.route;
   rows.replaceChildren(); metrics.replaceChildren();
-  const available = next.config.cart !== 'unknown';
+  const available = next.config.cart !== 'unknown' && !next.signal?.hold;
   for (const row of [next.wait, next.detour, next.direct]) {
     if (!row) continue;
     const button = element('button',''), line = element('span','');
@@ -70,6 +70,14 @@ function display(config, site, row = null, expected = null, changeSite = false) 
   const selected = next.strategy === 'wait' ? next.baseline : next.current;
   set('route',next.blocked ? 'Route on hold' : selected.distance.toFixed(2) + ' m · one trip');
   comparison(next);
+  $('faults').hidden = !!site;
+  $('faults').dataset.held = String(!!next.signal?.hold);
+  for (const button of $('inject').children) {
+    button.setAttribute('aria-pressed', String(c.fault === button.dataset.fault));
+  }
+  $('recover').hidden = !c.fault;
+  set('signal-reason',next.signal?.hold ? ['Stopped.', next.signal.evidence, next.reason].filter(Boolean).join(' ') :
+    next.blocked ? next.reason : 'Choose a failure to test what happens to the route and the trial decision.');
   scene.update(next);
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));
@@ -116,6 +124,16 @@ $('settings').onsubmit=e=>{
 };
 $('quick').onclick=e=>{if(e.target.dataset.goal) apply(parseGoal(e.target.dataset.goal));};
 $('obstacle').onclick=e=>{if(e.target.dataset.cart) apply({cart:e.target.dataset.cart});};
+$('inject').onclick=e=>{
+  const fault = e.target.dataset.fault;
+  if (fault && !source) apply({fault});
+};
+$('recover').onclick=()=>{
+  if (source || !plan.config.fault) return;
+  const {fault, ...restored} = plan.config;
+  display(restored,null);
+  set('signal-reason', 'Simulation rechecked. ' + plan.reason + (plan.blocked ? '' : ' Press Play to preview from pickup.'));
+};
 $('independent').onchange=e=>apply({withoutHelp:e.target.checked,strategy:'auto'});
 $('best').onclick=()=>apply({strategy:'auto'});
 $('reset').onclick=()=>{

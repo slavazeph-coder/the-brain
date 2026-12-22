@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HOTEL_LINEN_PROMPT, REPLAY_PATH } from '../place/connectPages.js';
+import { faults } from '../../public/connect/replay/signals.mjs';
 import { defaults, runGrace } from '../../public/connect/replay/grace.mjs';
 
 // This fixture is separate from the building and its evidence. Neither the
@@ -14,6 +15,7 @@ export const HOTEL_SOURCE = Object.freeze({
 const input = z.strictObject({
   trips: z.number().int().min(1).max(256).optional().describe('One-way linen deliveries per shift. Default 24.'),
   targetMinutes: z.number().int().min(1).max(1440).optional().describe('Deadline in minutes for the whole shift. Default 35.'),
+  fault: z.enum(faults).optional().describe('Simulate a camera blackout, position drift, stop signal, timeout without handoff or route mismatch. Each holds the plan.'),
   cart: z.enum(['blocked', 'clear', 'unknown']).optional().describe('Blocked models a recurring cart. Use unknown when the cart is out of sight.'),
   withoutHelp: z.boolean().optional().describe('Require a route independent of staff clearance. Default true.'),
   obstructionPercent: z.number().min(0).max(100).optional().describe('Chance of encountering the cart per trip. Default 35 percent.'),
@@ -38,6 +40,7 @@ const output = z.object({
   reason: z.string(), summary: z.string(), strategy: strategy.or(absent), blocked: z.boolean(),
   assumptions: z.array(z.string()), shiftsPerPolicy: z.number().int(),
   settings: input.required().extend({
+    fault: input.shape.fault,
     speed: z.number(), margin: z.number(), hourlyCost: z.number(), robotHourlyCost: z.number(),
   }),
   wait: forecast, detour: forecast, selected: forecast,
@@ -59,7 +62,7 @@ export const hotelReplayTool = {
     const { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
       speed, margin, hourlyCost, robotHourlyCost } = config;
     const query = new URLSearchParams({ target: String(targetMinutes), trips: String(trips) });
-    for (const key of ['cart', 'budget', 'obstructionPercent', 'clearanceSeconds']) {
+    for (const key of ['fault', 'cart', 'budget', 'obstructionPercent', 'clearanceSeconds']) {
       if (config[key] !== defaults[key]) query.set(key, String(config[key]));
     }
     if (withoutHelp !== defaults.withoutHelp) query.set('noHelp', withoutHelp ? '1' : '0');
@@ -68,9 +71,10 @@ export const hotelReplayTool = {
       status: result.status, reason: result.reason, summary: result.summary,
       strategy: result.blocked ? null : result.strategy, blocked: result.blocked,
       settings: { trips, targetMinutes, cart, withoutHelp, obstructionPercent, clearanceSeconds, budget,
+        ...(config.fault ? {fault: config.fault} : {}),
         speed, margin, hourlyCost, robotHourlyCost },
       assumptions: receipt.assumptions, shiftsPerPolicy: receipt.shiftsPerPolicy,
-      wait: result.wait, detour: result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
+      wait: result.blocked ? null : result.wait, detour: result.blocked ? null : result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
       simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
       paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
       demoUrl: `https://www.brainsnn.com${REPLAY_PATH}?${query}`,

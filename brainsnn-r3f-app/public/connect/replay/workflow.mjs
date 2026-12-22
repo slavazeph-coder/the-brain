@@ -1,6 +1,7 @@
 // Only public scenario controls may cross sites in a link. No free text,
 // site geometry, decision or authorization is accepted from the query.
 import { rehearsalFromWorld, verifySiteRehearsal } from '../../world/site-rehearsal.mjs';
+import { faults } from './signals.mjs';
 import { runGrace } from './grace.mjs';
 import { verifySiteCampaign } from '../../world/site-campaign.mjs';
 
@@ -24,6 +25,11 @@ export function initialGoal(query) {
   if (noHelp !== null) {
     if (!['1','0'].includes(noHelp)) throw Error('Check the staff setting in this link.');
     config.withoutHelp = noHelp === '1';
+  }
+  const fault = one('fault');
+  if (fault !== null) {
+    if (!faults.includes(fault)) throw Error('Unknown hotel failure test.');
+    config.fault = fault;
   }
   const cart = one('cart');
   if (cart !== null) {
@@ -96,7 +102,7 @@ export function reviewFile(plan, record) {
   const bound = plan.status !== 'hold' && record && record.planId === plan.id && !record.stale;
   return {
     schema:'brainsnn.grace.replay.v1', id:plan.id, simulationOnly:true, hardwareCommands:false,
-    physicalValidated:false, config:plan.config, status:plan.status, strategy:plan.strategy,
+    physicalValidated:false, blocked:plan.blocked, config:plan.config, status:plan.status, strategy:plan.strategy,
     selected:plan.blocked ? null : plan.selected, receiptId:plan.receipt.receiptId,
     decision:plan.status === 'hold' ? 'held' : bound ? record.decision : 'pending',
     outcome:bound && record.decision === 'approved' ? record.outcome : null,

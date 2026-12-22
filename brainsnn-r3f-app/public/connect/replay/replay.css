@@ -130,3 +130,11 @@ dialog p{margin-block:16px}
   .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .choices button{padding-inline:10px}
 }
+
+#faults{padding:18px;border-top:1px solid #264155;background:#0e191f}
+#faults>*+*{margin-top:12px}
+#faults h3{font-size:1.02rem}
+#inject button{font-size:.83rem;flex:auto;padding:8px 10px}
+#inject button[aria-pressed=true]{background:#39281c;color:#ffd0a3;border-color:var(--amber)}
+#signal-reason{font-size:.92rem}
+#faults[data-held=true] #signal-reason{color:var(--amber)}
