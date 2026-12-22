@@ -49,7 +49,7 @@ A forecast and an operator's report stay separate. Neither verifies physical saf
 ### What is logged and stored
 
 - Server logs: one line per tool call, `{"evt":"mcp_tool","place","link","tool","ok","ms","agent"}`. `link` is the link's id (`lnk_…`), never the secret. Application logs omit arguments. Internal proposals persist in the database with their summary, evidence reference, cents, currency, version, link, timestamps and decision. Attachments and proposals remain until building deletion.
-- Database: a count per building, link, day and tool (`xio_connect_usage_daily`), and the link's last use, updated at most every five minutes. Counts older than 400 days are deleted, as `/connect/privacy/` says.
+- Database: a count per building, link, day and tool (`xio_connect_usage_daily`), and the link's last use, updated at most every five minutes. Counts older than 400 days are deleted once a day (`keepUsageTrimmed`, started in `server.ts`), whether or not an assistant calls, as `/connect/privacy/` says.
 - Where the secret can still appear: the assistant's connector settings, anything it was pasted into, and our host's HTTP request logs, which record request paths. The add page and the door card carry the secret after `#`, which browsers do not send to the server, so opening them leaves no trace in those logs. The connector's own calls do go to `/mcp/p/<secret>`.
 
 ## Set it up
@@ -58,7 +58,7 @@ A forecast and an operator's report stay separate. Neither verifies physical saf
 |---|---|---|
 | `XIO_CONNECT_DATABASE_URL` | `WORLD_PROJECT_DATABASE_URL`, then `DATABASE_URL` | PostgreSQL creates `xio_connect_places`, `xio_connect_place_versions`, `xio_connect_links`, `xio_connect_reviews`, `xio_connect_replays`, `xio_connect_usage_daily` and `xio_connect_schema_migrations` on first use. |
 | `XIO_CONNECT_PRIVATE_ENABLED` | on | `0` turns private links off: every `/mcp/p/…` answers 404 |
-| `XIO_CONNECT_ALLOWED_ORIGINS` | none | Extra browser Origins for `/mcp` and `/mcp/p/…`, comma-separated. The site's own Origin, its www or apex twin, and Claude's and ChatGPT's web Origins are built in |
+| `XIO_CONNECT_ALLOWED_ORIGINS` | none | Extra browser Origins for `/mcp` and `/mcp/p/…`, comma-separated. The site's own Origin, its www or apex twin, `https://connect.xioai.co`, and Claude's and ChatGPT's web Origins are built in |
 | `APP_URL` | `https://www.brainsnn.com` | The address the CLI and the owner console print links under |
 
 Limits: records of at most 256 KiB, 500 buildings, 50 active links per building, links of 1 to 366 days or no end date.
@@ -71,7 +71,7 @@ Limits: records of at most 256 KiB, 500 buildings, 50 active links per building,
 4. **Make links.** One per person or role: `npm run xio:connect:admin -- link elm-street-12 --label "Night crew" --by "Your name" --days 90`. The address is printed once. Give a contractor a short one: `--days 7`.
 5. **Hand over.** Send `https://www.brainsnn.com/connect/add/#xcl_…`: it shows the address, checks the link works, and gives the Claude and ChatGPT steps. For the utility room, print a door card from `/connect/door-card/#link=xcl_…&name=Elm%20Street%2012`. Its QR code opens the add page. Put the card inside the utility room or the office, not on a public door: anyone who scans it can ask about the building.
 6. **Watch.** `usage --days 28` and `gate`. The owner console shows both, plus sign-ups per XIO Connect page.
-7. **Stop.** `revoke LNK_ID --by "Your name"` ends one link. `disable elm-street-12` stops every link to the building until `enable`. `delete elm-street-12 --confirm elm-street-12` removes the record, every version, its links and their counts, for good.
+7. **Stop.** `revoke LNK_ID --by "Your name"` ends one link. `disable elm-street-12` stops every link to the building until `enable`. `delete elm-street-12 --confirm elm-street-12` removes the record, every version, its links and their counts, and with them any attached packet, review request and saved robot plan. It cannot be undone from here. Daily database backups keep a copy for 6 days (`src/place/connectRetention.js`), and one made by hand keeps it until that backup is deleted.
 
 ## The pilot gate
 

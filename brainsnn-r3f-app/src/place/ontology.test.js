@@ -6,6 +6,7 @@ import { ONTOLOGY_FILE, ONTOLOGY_ID, ONTOLOGY_PATH, ONTOLOGY_RULES, ONTOLOGY_SIT
 import { SITE, renderOntologyFile } from './renderConnectPages.js';
 import { VERIFIED_PATH } from './connectPages.js';
 import { VERIFICATION_VERSION } from './verifiedRecord.js';
+import { LICENCES, LICENCE_CREDIT } from './connectLicences.js';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 /** @param {string} file */
@@ -75,6 +76,12 @@ describe('Physical context ontology v0.1', () => {
     expect(published.page).toBe(`${SITE}${ONTOLOGY_PATH}`);
     expect(published.rules.map((/** @type {any} */ rule) => rule.id)).toEqual(ONTOLOGY_RULES.map((rule) => rule.id));
     expect(published.mappings).toMatch(/^Informative/);
+  });
+
+  it('carries its licence in the file, and keeps the names out of it', () => {
+    const published = readJson(renderOntologyFile().file);
+    expect(published.license).toEqual({ name: LICENCES.text.name, spdx: 'CC-BY-4.0', url: LICENCES.text.url, credit: LICENCE_CREDIT });
+    expect(published.terms).toContain('The names XIO and XIO Verified are not included.');
   });
 
   it('names the site the pages are built for', () => {

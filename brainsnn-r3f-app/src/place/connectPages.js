@@ -16,6 +16,14 @@
 
 import { ONTOLOGY_PATH } from './ontology.js';
 
+/**
+ * XIO Connect's own address. It serves this same site with /connect/ as its
+ * front page, and /mcp answers there too (connectHostHome in
+ * src/server/connectStatic.js, and the Origin allowlist in server.ts). Pages
+ * keep www.brainsnn.com as their canonical address.
+ */
+export const CONNECT_HOST = 'connect.xioai.co';
+
 /** Where a feature stands. Shown on its page in these words. */
 export const STATUS = Object.freeze({
   live: 'Works today',

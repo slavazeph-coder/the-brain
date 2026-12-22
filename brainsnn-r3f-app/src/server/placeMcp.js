@@ -632,6 +632,23 @@ async function serve(req, res, { place, packets = [], revision = null, review = 
   }
 }
 
+/**
+ * Express error handler for a request body that cannot be read, mounted right
+ * after the body parser. Without it Express answers with an HTML page and
+ * prints the parser's message to the server log, and that message can quote
+ * the start of the body. /connect/privacy/ promises what an assistant sends is
+ * never logged, so this answers in JSON-RPC and logs nothing.
+ * @param {any} error @param {any} _req @param {any} res @param {(error?: unknown) => void} next
+ */
+export function unreadableBody(error, _req, res, next) {
+  const status = Number(error?.status);
+  if (!(status >= 400 && status < 500) || res.headersSent) return next(error);
+  const reply = error.type === 'entity.parse.failed'
+    ? { code: -32700, message: 'The request body is not valid JSON.' }
+    : { code: -32600, message: status === 413 ? 'The request is larger than this endpoint accepts.' : 'The request body could not be read.' };
+  return res.status(status).json({ jsonrpc: '2.0', error: reply, id: null });
+}
+
 /** @param {any} _req @param {any} res */
 function methodNotAllowed(_req, res) {
   res.set('Allow', 'POST');

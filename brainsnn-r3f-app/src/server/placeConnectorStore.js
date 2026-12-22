@@ -596,11 +596,18 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     // One write every few minutes per link is enough to show a link is alive.
     await pool.query(`UPDATE xio_connect_links SET last_used_at=$2
       WHERE id=$1 AND (last_used_at IS NULL OR last_used_at < $3)`, [linkId, new Date(at).toISOString(), new Date(at - 5 * 60000).toISOString()]);
-    // Counts are kept for usageKeepDays and no longer; checked at most once a day per process.
-    if (at - lastPurge >= DAY) {
-      lastPurge = at;
-      await pool.query('DELETE FROM xio_connect_usage_daily WHERE day < $1::date', [dayOf(at - CONNECTOR_LIMITS.usageKeepDays * DAY)]);
-    }
+    // Checked at most once a day per process here; keepUsageTrimmed covers the days nobody asks anything.
+    if (at - lastPurge >= DAY) await purgeUsage();
+  }
+
+  /** Deletes daily counts older than usageKeepDays. @returns {Promise<number>} how many rows went */
+  async function purgeUsage() {
+    const at = now();
+    // Set before anything waits, so two calls at once cannot both start a run.
+    lastPurge = at;
+    await initialize();
+    const { rowCount } = await pool.query('DELETE FROM xio_connect_usage_daily WHERE day < $1::date', [dayOf(at - CONNECTOR_LIMITS.usageKeepDays * DAY)]);
+    return Number(rowCount) || 0;
   }
 
   /**
@@ -818,9 +825,30 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
     decideReplay: (placeId, id, input, actor) => updateReplay(placeId, id, input, actor, 'decision'),
     recordReplayOutcome: (placeId, id, input, actor) => updateReplay(placeId, id, input, actor, 'outcome'),
     recordUse,
+    purgeUsage,
     usage,
     gate,
     status,
     close,
   };
+}
+
+/**
+ * Deletes old usage counts shortly after the server starts and then once a day.
+ * Without it they went only when someone used a link, so the counts of a
+ * building nobody asks about any more could outlive what /connect/privacy/
+ * promises. A failed run is logged without details and tried again a day later.
+ * @param {{ enabled: boolean, purgeUsage: () => Promise<number> }} store
+ * @param {{ firstMs?: number, everyMs?: number, warn?: (message: string) => void }} [options]
+ * @returns {() => void} stops it
+ */
+export function keepUsageTrimmed(store, { firstMs = 60000, everyMs = DAY, warn = console.warn } = {}) {
+  if (!store.enabled) return () => {};
+  const run = () => { store.purgeUsage().catch(() => warn('XIO Connect could not delete old usage counts. It will try again in a day.')); };
+  const first = setTimeout(run, firstMs);
+  const daily = setInterval(run, everyMs);
+  // Neither timer may hold the process open by itself.
+  first.unref();
+  daily.unref();
+  return () => { clearTimeout(first); clearInterval(daily); };
 }

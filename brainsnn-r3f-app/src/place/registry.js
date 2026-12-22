@@ -21,10 +21,14 @@ import { NOT_LISTED, VERIFICATION_STATUSES, VERIFICATION_VERSION, checkPacket } 
 
 export const REGISTRY_ROUTE = '/api/registry/:id';
 
-/** Letters, digits, dots, dashes and underscores; every place and packet id fits. */
-const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+/**
+ * Letters, digits, dots, dashes and underscores; every place and packet id fits.
+ * The lookup form checks the same rule before it sends (connect-page.mjs);
+ * registry.test.js holds the two together.
+ */
+export const RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-export const BAD_ID = 'An id is 1 to 100 letters, digits, dots, dashes or underscores.';
+export const BAD_ID = 'An id is 1 to 100 letters, digits, dots, dashes or underscores, and starts with a letter or digit.';
 
 /** @param {any} packet @param {any} place */
 function packetEntry(packet, place) {
@@ -79,7 +83,7 @@ export function createRegistry({ places = [], packets = [] } = {}) {
   const entries = new Map();
   /** @param {string} id @param {() => Record<string, unknown>} entry */
   const list = (id, entry) => {
-    if (!ID.test(String(id))) throw new Error(`Registry id "${id}" does not fit the id rule.`);
+    if (!RECORD_ID.test(String(id))) throw new Error(`Registry id "${id}" does not fit the id rule.`);
     if (entries.has(id)) throw new Error(`Registry id "${id}" is listed twice.`);
     entries.set(id, entry);
   };
@@ -103,7 +107,7 @@ export function createRegistry({ places = [], packets = [] } = {}) {
    */
   function lookup(rawId) {
     const id = String(rawId ?? '');
-    if (!ID.test(id)) return { code: 400, body: { error: BAD_ID } };
+    if (!RECORD_ID.test(id)) return { code: 400, body: { error: BAD_ID } };
     const entry = entries.get(id);
     if (!entry) return { code: 404, body: { id, listed: false, status: 'not-listed', name: NOT_LISTED.name, text: NOT_LISTED.text } };
     return { code: 200, body: structuredClone(entry()) };

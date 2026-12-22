@@ -7,6 +7,7 @@ import {
   canonicalJson,
   checkConnectorRecord,
   createPlaceConnectorStore,
+  keepUsageTrimmed,
 } from '../../brainsnn-r3f-app/src/server/placeConnectorStore.js';
 import { createPrivatePlaceMcpEndpoint } from '../../brainsnn-r3f-app/src/server/placeMcp.js';
 import { createPlaceConnectorAdmin } from '../../brainsnn-r3f-app/src/server/placeConnectorAdmin.js';
@@ -205,6 +206,52 @@ test('xio connect store: usage counts older than the retention window are delete
   } finally {
     await f.close();
   }
+});
+
+test('xio connect store: old usage counts are deleted on a timer, even when no assistant calls', async () => {
+  const f = await fixture();
+  try {
+    await f.store.putPlace(testBuilding(), BY);
+    const { link } = await f.store.mintLink('elm-street-12', { label: 'Front desk', by: 'Owner (test)' });
+    const use = () => f.store.recordUse({ placeId: 'elm-street-12', linkId: link.id, tool: 'get_place', ok: true });
+    const days = async () => (await f.pool.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day FROM xio_connect_usage_daily ORDER BY day`)).rows.map((row) => row.day);
+    f.at('2025-10-01T12:00:00Z');
+    await use();
+    f.at('2025-12-01T12:00:00Z');
+    await use();
+    // The first count is 400 days old today, which is still kept; a day later it goes, with no call to prompt it.
+    f.at('2026-11-05T12:00:00Z');
+    assert.equal(await f.store.purgeUsage(), 0);
+    f.at('2026-11-06T12:00:00Z');
+    assert.equal(await f.store.purgeUsage(), 1);
+    assert.deepEqual(await days(), ['2025-12-01']);
+  } finally {
+    await f.close();
+  }
+});
+
+test('xio connect store: the timer runs soon after start and then daily, and a failure is reported and tried again', async () => {
+  const runs = [];
+  const warned = [];
+  let failing = true;
+  const store = { enabled: true, purgeUsage: async () => { runs.push(1); if (failing) { failing = false; throw new Error('elm-street-12 is private'); } return 0; } };
+  const stop = keepUsageTrimmed(store, { firstMs: 5, everyMs: 10, warn: (text) => warned.push(text) });
+  // The timers are unref'd, so this one keeps the test's process alive until they have run.
+  for (let i = 0; i < 200 && runs.length < 3; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  stop();
+  assert.ok(runs.length >= 3, `ran ${runs.length} times`);
+  assert.deepEqual(warned, ['XIO Connect could not delete old usage counts. It will try again in a day.']);
+  const after = runs.length;
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(runs.length, after);
+});
+
+test('xio connect store: with no database there is nothing to trim', async () => {
+  let ran = false;
+  const stop = keepUsageTrimmed({ enabled: false, purgeUsage: async () => { ran = true; return 0; } }, { firstMs: 1, everyMs: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  stop();
+  assert.equal(ran, false);
 });
 
 test('xio connect store: deleting a building removes its record, versions, links and counts, and needs the id twice', async () => {
