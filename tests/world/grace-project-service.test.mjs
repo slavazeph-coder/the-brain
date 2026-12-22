@@ -1,3 +1,4 @@
+import { decodeHandoff } from '../../brainsnn-r3f-app/public/continuity/successor.mjs';
 import { fileURLToPath } from 'node:url';
 import { createWorldEngineService } from '../../brainsnn-r3f-app/src/server/worldEngineService.js';
 import { createSiteCampaign, sampleSiteCampaign } from '../../brainsnn-r3f-app/public/world/site-campaign.mjs';
@@ -15,8 +16,9 @@ const MODELS=['gemini-4-neon','gpt-6.3-astra','claude-fable-5-2'];
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 function response(args, decision='approve') {
   const input=JSON.parse(args.input);
+  const { principal, scope, mission, revision, rule, reason }=decodeHandoff(input.handoff);
   return {provider:args.provider,model:args.model,responseId:'test-receipt',usage:{inputTokens:10,outputTokens:10},costMicrousd:100,priceVersion:'authored-test',
-    decision:{input_sha256:input.input_sha256,summary:'Authored provider response; no live inference.',decisions:input.changes.map(item=>({change_id:item.id,decision,reason:'Reviewed the retained fixture record.',evidence_ids:item.evidence_ids}))}};
+    decision:{continuity:{principal, scope, mission, revision, rule, reason},input_sha256:input.input_sha256,summary:'Authored provider response; no live inference.',decisions:input.changes.map(item=>({change_id:item.id,decision,reason:'Reviewed the retained fixture record.',evidence_ids:item.evidence_ids}))}};
 }
 async function fixture({generate,automatic=false,models=MODELS,maxConcurrent}={}) {
   const pool=await createProjectTestPool();let clock=STAMP;
@@ -116,7 +118,11 @@ test('known billed failure falls back only within the paid provider delegation',
   }});try{
     const {project}=await pending(f);await f.credit(2000000,MODELS.slice(0,2));await f.policy(project);
     const r=await f.run(project);assert.equal(r.data.run.status,'complete');assert.equal(r.data.run.charged_microusd,150);
-    assert.deepEqual(f.calls.map(item=>item.provider),['gemini','openai']);assert.equal(r.data.run.uncertain_microusd,0);
+    assert.deepEqual(f.calls.map(item=>item.provider),['gemini','openai']);
+    assert.equal(JSON.parse(f.calls[0].input).handoff,JSON.parse(f.calls[1].input).handoff);
+    assert.equal(r.data.run.receipt.handoff,JSON.parse(f.calls[1].input).handoff);
+    const proof = r.data.run.receipt.attempts.at(-1).continuity;
+    assert.deepEqual(proof,{ok:true,principal:'Grace',reasons:[],executionAllowed:false});assert.equal(r.data.run.uncertain_microusd,0);
     assert.equal(r.data.run.receipt.human_required,false);
   }finally{await f.close();}
 });
@@ -336,4 +342,48 @@ test('delegated Grace automatically checks the hosted campaign for the proposed 
     assert.equal(state.runs[0].receipt.dispatch_simulations[0].scenarios,4096);
     assert.equal((await f.call(`/projects/${project.id}`)).data.project.changes[0].status,'approved');
   }finally{await f.close();}
+});
+
+test('Grace rejects a successor that loses the rule, identity or action and retains its bill',async()=>{
+  for (const fault of ['rule','provider','model','step','absent']) {
+    const f=await fixture({generate:async(args,index)=>{
+      if(index===1) return response(args,'defer');
+      const result=response(args);
+      if(fault==='rule') result.decision.continuity.rule='superseded';
+      if(fault==='provider') result.provider='gemini';
+      if(fault==='model') result.model=MODELS[2];
+      if(fault==='step') result.decision.decisions[0].change_id='dispatch';
+      if(fault==='absent') delete result.decision.continuity;
+      return result;
+    }});
+    try {
+      const {project}=await pending(f);await f.credit();await f.policy(project);
+      const key=randomUUID(), {data:{run}}=await f.run(project,{key});
+      assert.equal(run.status,'escalated',fault);
+      assert.equal(run.charged_microusd,200);
+      assert.equal(run.receipt.escalation_code,'grace-continuity-rejected');
+      assert.equal(run.receipt.attempts.at(-1).continuity.ok,false);
+      assert.equal((await f.run(project,{key})).data.run.receipt.handoff,run.receipt.handoff);
+      assert.equal(f.calls.length,2);
+      assert.equal((await f.call('/projects/'+project.id)).data.project.changes[0].status,'pending');
+    } finally { await f.close(); }
+  }
+});
+
+test('a replaced durable handoff cannot be applied even after a valid response',async()=>{
+  const entered=deferred(),release=deferred();
+  const f=await fixture({generate:async args=>{ entered.resolve();await release.promise;return response(args); }});
+  try {
+    const {project}=await pending(f);await f.credit();await f.policy(project);
+    const pendingRun=f.run(project);await entered.promise;
+    const state=(await f.call('/grace/projects/'+project.id)).data;
+    const run=state.runs[0];
+    assert.equal(decodeHandoff(run.receipt.handoff).revision,project.version);
+    await f.pool.query("UPDATE brainsnn_grace_runs SET payload=payload - 'handoff' WHERE id=$1",[run.id]);
+    release.resolve();
+    const result=(await pendingRun).data.run;
+    assert.equal(result.receipt.escalation_code,'grace-handoff-changed');
+    assert.equal(result.charged_microusd,100);
+    assert.equal((await f.call('/projects/'+project.id)).data.project.changes[0].status,'pending');
+  } finally {release.resolve();await f.close();}
 });

@@ -1,0 +1,26 @@
+#continuity { scroll-margin-top: 20px }
+#continuity h2 { margin-top: 5px; font-size: clamp(1.25rem, 2.6vw, 1.75rem) }
+#continuity .handover { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(18px, 3vw, 36px); align-items: center }
+#continuity .floor { background: #08151e; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0 }
+#continuity canvas { width: 100%; height: auto; display: block }
+#continuity figcaption { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px; font-size: .82rem; border-top: 1px solid var(--line); justify-content: center }
+#continuity figcaption span { display: flex; align-items: center; gap: 7px }
+#continuity figcaption span::before { content: ''; border-top: 3px dashed var(--amber); width: 24px }
+#continuity figcaption span + span::before { border-top: 3px solid var(--mint) }
+#continuity .handover form { display: grid; gap: 14px; min-width: 0 }
+#continuity .handover .fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+#continuity .handover .fields select { font-size: 1rem; padding-inline: 8px }
+#continuity .handover .choices button { flex: 1 1 140px }
+#continuity [role=status] { padding: 12px 16px; border-radius: 10px; background: #0a141b; border-left: 3px solid var(--line) }
+#continuity [role=status] p { margin-top: 4px }
+#continuity [data-verdict=hold] { border-color: var(--amber); color: var(--amber) }
+#continuity [data-verdict=review] { border-color: var(--mint); color: var(--mint) }
+#continuity .exports { margin-top: 0 }
+#continuity small { max-width: 94ch }
+@media(max-width: 850px) {
+  #continuity .handover { grid-template-columns: minmax(0, 1fr) }
+  #continuity .floor { width: min(100%, 470px); margin-inline: auto }
+}
+@media(max-width: 360px) {
+  #continuity .handover .fields { grid-template-columns: minmax(0, 1fr) }
+}

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="./scene.css">
 <link rel="stylesheet" href="./clip.css">
 <link rel="stylesheet" href="./cart-lock.css">
+<link rel="stylesheet" href="./continuity.css">
 <link rel="stylesheet" href="/brand/brand.css">
 <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
@@ -42,7 +43,7 @@
         <span id="provenance">Fictional hotel · simulation only</span>
         <span id="route"></span>
       </div>
-      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a></div>
+      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#continuity">Switch model and robot ↓</a></div>
       <section id="faults" aria-labelledby="test-title" hidden>
         <div class="row"><h3 id="test-title">Will Grace stop?</h3><span class="kicker">Simulation</span></div>
         <div class="choices" id="inject">
@@ -102,6 +103,38 @@
       </details>
     </section>
   </div>
+  <section class="panel full" id="continuity" aria-labelledby="handover-heading">
+    <div class="row">
+      <div><div class="kicker">Grace · CRUMB handoff</div><h2 id="handover-heading">Can a replacement finish the linen run?</h2></div>
+      <span class="tag">Simulation only</span>
+    </div>
+    <p>OpenAI and Pudu planned a direct run. While the session was offline, a cart blocked the corridor. Grace must reject the old route and check the replacement against the new floor record.</p>
+    <p class="warning" data-hold hidden>Use Reset hotel demo to restore the original 24 deliveries in 35 minutes. Changed goals, uncertain observations and stop signals prevent a handoff.</p>
+    <div class="handover" data-exercise hidden>
+      <figure class="floor">
+        <canvas width="840" height="560" role="img" aria-label="Simulated hotel floor. The old direct path crosses a cart. The new route detours around the service office."></canvas>
+        <figcaption><span>12 · Direct route</span><span>13 · Detour</span></figcaption>
+      </figure>
+      <form data-transfer>
+        <div class="fields">
+          <label>Model adapter<select name="model">
+            <option value="openai">OpenAI</option><option value="anthropic" selected>Anthropic</option><option value="gemini">Gemini</option>
+          </select></label>
+          <label>Robot profile<select name="robot">
+            <option value="pudu">Pudu</option><option value="keenon" selected>Keenon</option><option value="gausium">Gausium</option>
+          </select></label>
+        </div>
+        <small data-profile></small>
+        <div class="choices"><button class="primary" type="submit">Test handoff</button><button type="button" data-shortcut>Try the old shortcut</button></div>
+        <div role="status" aria-atomic="true"><strong data-result></strong><p data-explanation></p></div>
+        <div class="choices exports" data-export hidden>
+          <button type="button" data-download>Save .crumb</button>
+          <a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Check in XIO Connect ↗</a>
+        </div>
+      </form>
+    </div>
+    <small>Grace remains the principal agent. Local model responses, robot sizes and abilities are fictional. The handoff expires in 15 minutes and conveys no approvals. No paid calls, device commands or changes to the trial below.</small>
+  </section>
   <section class="panel full" id="record" aria-labelledby="record-heading">
     <div class="row"><div><div class="kicker">XIO Connect</div><h2 id="record-heading">Review the trial</h2></div><span id="decision" class="tag"></span></div>
     <p id="bound"></p>

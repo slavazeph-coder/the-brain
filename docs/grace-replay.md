@@ -12,6 +12,17 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 4. Select **Test missing evidence** from Grace’s follow-up. A new simulation holds while obstruction evidence is unconfirmed, keeping the original delivery goal, deadline, budget and staff constraint. The earlier result remains in history. Choose another reviewed condition and get a fresh approval for that scenario.
 5. Download the XIO review. Open it in XIO Connect for a read-only comparison. To test a real location, check its floor, robot, start and destination in Site Rehearsal and select **Test this route with Grace**. A site pilot is the next step before acting on an estimate.
 
+## Switch the model and robot with Grace
+
+[Open the handoff exercise](https://www.brainsnn.com/connect/replay/#continuity) with the original 24 deliveries in 35 minutes. A fictional OpenAI and Pudu pairing sees a clear corridor in revision 12. A cart appears during an interruption. Grace checks the saved CRUMB against the revision 13 floor record, rejects the old route and replans with the selected robot width.
+
+1. Pick **Anthropic** and **Keenon** and select **Try the old shortcut**. Even a proposal that echoes the new evidence fails if it follows the old direct route.
+2. Choose **Test handoff**. Grace compares the ordered steps, identity, scope, evidence, decision rule and reason with the current scenario. The replacement must support the task and stay within a fictional 650 mm width limit. The hotel planner separately checks geometry and the shift forecast.
+3. Choose **Save .crumb** and recheck the file in [XIO Connect](https://www.xioai.co/#hotel-replay). The file carries the current task facts and restrictions for 15 minutes. It carries no approval, model credentials or robot commands.
+4. Switch to **Gausium**. That fixture is too wide and lacks the linen handoff capability. Try a stop signal or lose sight of the cart to withhold the exercise. A new check is required after restoring the demo.
+
+The three provider adapters consume synthetic JSON responses. All robot names label fictional profiles for testing. The dimensions and capabilities are invented for this exercise. A successful check is limited to the proposal under review. The exercise has no effect on the trial, billing or hardware. Private floors and changed goals cannot produce this demo handoff.
+
 ## Use reported outcomes for the next decision
 
 An approved report can show a missed delivery target, a budget overrun, extra staff interventions or higher cost per completion. Grace prompts for evidence before the next trial. An unexpected staff intervention offers an explicit missing-observation test; it holds the simulation without asserting that a real cart actually disappeared. A time or cost discrepancy prompts review of the delivery timestamps, handoff delays, staff time and cost entries before choosing updated assumptions. Aggregate totals alone do not identify the cause or measure an obstacle probability, speed or waiting time. Matching forecasts prompt another condition and review before expansion.
@@ -84,7 +95,7 @@ Run from `brainsnn-r3f-app` with dependencies and Playwright Chromium available.
 npm run build
 npm test
 npm run test:world
-npx playwright test tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/grace-cart-lock.spec.ts tests/e2e/replay-entry.spec.ts --workers=1
+npx playwright test tests/e2e/grace-continuity.spec.ts tests/e2e/grace-replay.spec.ts tests/e2e/grace-owner.spec.mjs tests/e2e/grace-cart-lock.spec.ts tests/e2e/replay-entry.spec.ts --workers=1
 cd ..
 python tests/world/grace_replay_clip_browser_smoke.py
 ```

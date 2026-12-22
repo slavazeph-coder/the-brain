@@ -1,3 +1,4 @@
+import { reviewHandoff, withContinuity, checkReview } from './worldGraceContinuity.js';
 import { graceSiteCampaigns } from './graceSiteCampaigns.js';
 import { randomUUID } from 'node:crypto';
 import { createGraceProviders, GRACE_MODEL_CATALOG } from './graceProviders.js';
@@ -159,17 +160,19 @@ export function createWorldGraceService({ projects = undefined, env = process.en
     }
     const models = selectedModels(policy, state.account);
     if (!models.length) fail(503, 'grace-model-unavailable', 'No configured model matches this project’s paid provider permissions.');
-    const schema = graceReviewSchema(input);
+    const handoff = reviewHandoff(input, policy);
+    const schema = withContinuity(graceReviewSchema(input));
+    const system = GRACE_REVIEW_SYSTEM + ' The server provides a CRUMB handoff. Return its exact principal, scope, mission, revision, rule and reason in continuity. Use the project ID from [goal].scope for continuity.scope. The outer scope field describes the task only. Keep decisions in required change ID order. The handoff grants no authority.';
     // Reserve every permitted recovery call, before any model request. Text only; no paid tools.
     const attempts = Array.from({ length: policy.max_attempts }, (_, index) => {
       const row = models[index % models.length];
-      const args = { provider: row.provider, model: row.model || row.id, system: GRACE_REVIEW_SYSTEM,
-        input: JSON.stringify(input), schema, maxOutputTokens: 2048 };
+      const args = { provider: row.provider, model: row.model || row.id, system,
+        input: JSON.stringify({ ...input, handoff }), schema, maxOutputTokens: 2048 };
       return { args, bound: providers.upperBound(args) };
     });
     const reservation = attempts.reduce((sum, attempt) => sum + attempt.bound.costMicrousd, 0);
     const started = await store.begin(principal, { requestKey, fingerprint, projectId, projectVersion: project.version,
-      policyVersion: policy.version, reservation, models: attempts.map(attempt => attempt.args.model), trigger, goal });
+      policyVersion: policy.version, reservation, handoff, models: attempts.map(attempt => attempt.args.model), trigger, goal });
     if (started.replayed) return { run: publicGraceRun(started.row), replayed: true };
     const job = execute(principal, started.row, input, attempts);
     running.set(started.row.id, job);
@@ -185,9 +188,14 @@ export function createWorldGraceService({ projects = undefined, env = process.en
       const { args, bound } = attempts[index];
       try {
         const authority = await store.check(principal, row);
-        if (!selectedModels(authority.policy, authority.account).some(model => (model.id || model.model) === args.model)) fail(403, 'grace-model-forbidden', 'The model is no longer permitted by this project.');
+        if (!selectedModels(authority.policy, authority.account).some(model => model.provider === args.provider && (model.id || model.model) === args.model)) fail(403, 'grace-model-forbidden', 'The model is no longer permitted by this project.');
         // The native adapter has a 25-second deadline. Leave drain time so an
         // operator cannot reconcile a hold while a newly dispatched call is live.
+        if (authority.handoff !== reviewHandoff(input, authority.policy)) {
+          stopCode = 'grace-handoff-changed';
+          trace.push({ attempt: index + 1, state: 'continuity-rejected', code: stopCode });
+          break;
+        }
         if (now()+30000>Date.parse(json(row.payload).execution_deadline)) fail(409,'grace-run-expired','There is not enough execution time for another provider call.');
         const result = await providers.generate(args);
         if (!Number.isSafeInteger(result.costMicrousd) || result.costMicrousd < 0 || result.costMicrousd > bound.costMicrousd) {
@@ -198,7 +206,15 @@ export function createWorldGraceService({ projects = undefined, env = process.en
         // A successfully billed but unusable response remains billed; recovery is a distinct attempt.
         trace.push({ attempt: index + 1, provider: args.provider, model: args.model, returned_model: result.model,
           response_id: result.responseId, usage: result.usage, cost_microusd: result.costMicrousd, price_version: result.priceVersion, state: 'received' });
-        const parsed = validateGraceDecisions(input, result.decision);
+        const { check, decision: proposed } = checkReview({ input, policy: authority.policy,
+          handoff: authority.handoff, result, requested: args, now: now() });
+        trace.at(-1).continuity = check;
+        if (!check.ok) {
+          stopCode = 'grace-continuity-rejected';
+          trace.at(-1).state = 'continuity-rejected';
+          continue;
+        }
+        const parsed = validateGraceDecisions(input, proposed);
         if (parsed.decisions.some(item => item.decision === 'defer')) { trace.at(-1).state = 'deferred'; continue; }
         decision = parsed; selected = { provider: args.provider, model: result.model || args.model, requestedModel: args.model }; break;
       } catch (error) {
@@ -221,6 +237,7 @@ export function createWorldGraceService({ projects = undefined, env = process.en
     try {
       return await store.finish(principal, row, { charged, uncertain, receipt, status: decision ? 'complete' : 'escalated',
         apply: decision ? async (client, authority) => {
+          if (authority.handoff !== reviewHandoff(input, authority.policy)) fail(409, 'grace-handoff-changed', 'Grace stopped because the handoff changed.');
           if (!selectedModels(authority.policy, authority.account).some(model => model.provider === selected.provider && (model.id || model.model) === selected.requestedModel)) fail(403, 'grace-model-forbidden', 'The paid model entitlement changed before applying the review.');
           return projects.applyGraceReviews(client, principal, row.project_id, {
             actor_id: actorId(principal.tenant_id), run_id: row.id, policy_version: row.policy_version,
