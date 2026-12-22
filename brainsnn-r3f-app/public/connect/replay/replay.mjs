@@ -160,7 +160,6 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   scene.update(next);
   sensorTrial.update(next,site,changeSite);
   $('demo-links').hidden=$('cart-lock-panel').hidden=!!site;
-  continuity.update(next, site, changeSite);
   if (changeSite) cartLock.reset();
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));
