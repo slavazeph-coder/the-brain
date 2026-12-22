@@ -45,8 +45,13 @@ jobs:
       - name: Typecheck
         run: npm run lint
 
-      - name: Test
-        run: npm test
+      # Production builds this folder on its own and runs these tests in the image (see its Dockerfile). A test that reads
+      # the README, docs or workflows passes in a full checkout, then stops every deploy. So run them from a copy.
+      - name: Test, with only the app folder
+        run: |
+          cp -a . "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          npm test
 
       - name: Build
         run: npm run build
