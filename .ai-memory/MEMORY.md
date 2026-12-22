@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-21
+> Last updated: 2026-12-22
 
 ## Purpose
 
@@ -23,6 +23,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 - Cron jobs: workspace-git-sync (3h), memory-cleanup-weekly, daily-self-review
 
 ## Current BrainSNN direction
+
+→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The front page, link picture, footer, README and llms.txt open with the same line, and `src/lib/northStar.test.js` fails if one drifts. New tools and demos go below the three questions.
 
 - [Robot camera and playback](../docs/robot-game.md) uses the original planner path and score. [Fleet replay](../docs/world-fleet-history.md) interpolates only continuous observations. Phone aiming uses live hold and viewpoint checks, with no camera effects or change to estimate status.
 - When matching a phone reading or reference on a scan, use the shared focus handoff after the panel redraw. A smooth scroll can leave the 3D view off-screen on touch devices.

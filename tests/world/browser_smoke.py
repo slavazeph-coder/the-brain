@@ -156,7 +156,7 @@ def check(browser, mobile=False):
     ctx.close()
 
 def check_front_door(page, base):
-    """The root leads with BrainSNN Replay, then the robot game and three doors; links shared while World Builder was the homepage still open it."""
+    """The root opens with the north star and three questions, then the robot game and three doors; links shared while World Builder was the homepage still open it."""
     response=page.goto(base+'/',wait_until='domcontentloaded')
     assert response is not None and response.status==200
     page.locator('#fd-title').wait_for()
@@ -170,6 +170,10 @@ def check_front_door(page, base):
     assert all(a.is_visible() for a in nav.locator(':scope > a').all()),'Every primary link stays visible on a phone'
     assert page.locator('header .world-nav-cta').get_attribute('href')=='/world/game.html','Play is the main button (docs/robot-game.md)'
     assert page.locator('main a.fd-pill-primary').first.get_attribute('href')=='/connect/replay/'
+    # The three questions people pay to have answered, in order (docs/north-star.md).
+    asks=page.locator('main a:has(.fd-ask-copy)')
+    assert [asks.nth(i).get_attribute('href') for i in range(asks.count())]==['/connect/replay/','/connect/restoration/','/connect/']
+    assert all(asks.nth(i).locator('h2').inner_text().endswith('?') for i in range(asks.count())),'Each one is a question'
     assert page.locator('.fd-hero a.fd-pill-primary').get_attribute('href')=='/world/game.html'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
     practice = page.get_by_role('link', name='Drop a box in the planner')

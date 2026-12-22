@@ -153,10 +153,14 @@ function AdaptScene() {
   </svg>;
 }
 
-/** The homepage: what BrainSNN does, how the engine keeps a site current, and three ways in. */
+/**
+ * The homepage opens with the north star (docs/north-star.md), then the three questions people pay to have answered. The
+ * words are written out here so tests/world/plain-language.test.mjs can score them; src/lib/northStar.test.js keeps them in
+ * step with every other place that says them.
+ */
 export function FrontDoor() {
   useEffect(() => {
-    document.title = 'BrainSNN | Can the robot get through?';
+    document.title = 'BrainSNN | Ask the building. Get an answer you can check.';
     track('front_door_viewed');
   }, []);
 
@@ -168,30 +172,48 @@ export function FrontDoor() {
         <RouteLine />
         <section className="fd-replay" aria-labelledby="fd-title">
           <div>
-            <p className="fd-eyebrow">BrainSNN Replay · Hotel simulation</p>
-            <h1 id="fd-title">Can the robot <span>get through?</span></h1>
-            <p className="fd-lead"><strong>See what happens before you commit.</strong> Ask Grace to test 24 linen deliveries in 35 minutes. BrainSNN compares routes around a cart blocking the hall. XIO Connect records the reviewed decision and shift results.</p>
+            <p className="fd-eyebrow">The checked building record</p>
+            <h1 id="fd-title">Ask the building. <span>Get an answer you can check.</span></h1>
+            <p className="fd-lead">Each building gets one record. It says what is there, how we know, and what is still missing.</p>
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary fd-pill-big" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>Try the hotel with Grace <ArrowRight size={18} aria-hidden="true" /></a>
             </div>
           </div>
-          <figure className="fd-hotel">
+          <a className="fd-hotel" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>
             <HotelPlan />
-            <figcaption>Hotel service floor <span>Wait for staff or take a detour?</span></figcaption>
-          </figure>
+            <div className="fd-ask-copy">
+              <p className="fd-eyebrow">Hotels and robot teams</p>
+              <h2>Can the robot get through?</h2>
+              <p><strong>See what happens before you commit.</strong> A cart blocks the hall of a made-up hotel.</p>
+            </div>
+          </a>
         </section>
-        <a className="fd-connect" href="/connect/" onClick={() => track('front_door_opened', { door: 'connect' })}>
-          <svg viewBox="0 0 104 108" aria-hidden="true" focusable="false">
-            <path d="M4 101h96M16 101V23l41-16 31 12v82M57 7v94M16 23l41 9 31-13M16 43l41 7 31-10M16 63l41 5 31-7M16 83l41 3 31-4M30 26v75M43 29v72M73 25v76" />
-            <path className="fd-connect-unit" d="M57 32l16-7v20l-16 5zm-27-6 13 3v19l-13-3zm0 39 13 1.5v18.5l-13-1z" />
-          </svg>
-          <span className="fd-connect-copy">
-            <span className="fd-eyebrow">XIO Connect by BrainSNN · Pilot</span>
-            <strong>Ask ChatGPT or Claude about your building.</strong>
-            <span>When was the boiler last serviced? Check the records at Maple Court, a fictional property.</span>
-          </span>
-          <span className="fd-pill fd-pill-primary">Try Maple Court <ArrowRight size={17} aria-hidden="true" /></span>
-        </a>
+        <section className="fd-asks" aria-label="Two more questions to try">
+          <a className="fd-ask" href="/connect/restoration/" onClick={() => track('front_door_opened', { door: 'restoration' })}>
+            <svg viewBox="0 0 104 108" aria-hidden="true" focusable="false">
+              <path d="M20 7h46l20 20v74H20zM66 7v20h20M46 45h26M46 63h26M46 81h18M30 45l4 4 6-8M30 63l4 4 6-8" />
+              <path className="fd-ask-missing" d="M30 76h10v10H30z" />
+            </svg>
+            <div className="fd-ask-copy">
+              <p className="fd-eyebrow">Restoration companies</p>
+              <h2>What is this claim still missing?</h2>
+              <p>Open a made-up water job. See its photos, its readings and what to get next.</p>
+              <span className="fd-pill">See the water job <ArrowRight size={17} aria-hidden="true" /></span>
+            </div>
+          </a>
+          <a className="fd-ask" href="/connect/" onClick={() => track('front_door_opened', { door: 'connect' })}>
+            <svg viewBox="0 0 104 108" aria-hidden="true" focusable="false">
+              <path d="M4 101h96M16 101V23l41-16 31 12v82M57 7v94M16 23l41 9 31-13M16 43l41 7 31-10M16 63l41 5 31-7M16 83l41 3 31-4M30 26v75M43 29v72M73 25v76" />
+              <path className="fd-ask-unit" d="M57 32l16-7v20l-16 5zm-27-6 13 3v19l-13-3zm0 39 13 1.5v18.5l-13-1z" />
+            </svg>
+            <div className="fd-ask-copy">
+              <p className="fd-eyebrow">Building owners and managers</p>
+              <h2>When was the boiler last serviced?</h2>
+              <p>Ask ChatGPT or Claude about Maple Court, a made-up building.</p>
+              <span className="fd-pill">Try Maple Court <ArrowRight size={17} aria-hidden="true" /></span>
+            </div>
+          </a>
+        </section>
         <section className="fd-hero" aria-labelledby="fd-game-title">
           <div className="fd-hero-copy">
             <p className="fd-eyebrow">Free robot game</p>
@@ -284,8 +306,8 @@ export function FrontDoor() {
           <h2 id="fd-closing-title">Bring us one site.</h2>
           <p>A phone walk of one building, checked and delivered as a scene, a map and a route report your robot team can load.</p>
           <div className="fd-actions">
-            <a className="fd-pill fd-pill-primary" href="/world/api.html#waitlist">Join the API beta <ArrowRight size={16} aria-hidden="true" /></a>
-            <a className="fd-pill" href="/world/?open=developer-platform">Open the platform</a>
+            <a className="fd-pill fd-pill-primary" href="/companies/#pilot" onClick={() => track('front_door_opened', { door: 'pilot' })}>See the site pilot <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="fd-pill" href="/world/api.html#waitlist">Join the API beta</a>
           </div>
         </section>
 
