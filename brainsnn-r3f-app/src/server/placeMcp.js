@@ -1,3 +1,4 @@
+import { INSTALLATION_SOURCE, installationTool } from './graceInstallation.js';
 import { HOTEL_SOURCE, hotelReplayTool, registerHotelPrompt } from './graceHotelReplay.js';
 import { cardTools, cardUri, registerPlaceCard } from './placeCard.js';
 import { workflowTools, registerPlaceResources, nullableText } from './placeWorkflows.js';
@@ -45,8 +46,8 @@ import { LINK_TOKEN, linkDigest } from './placeLinks.js';
  * Two kinds of endpoint share the tools:
  *
  *   /mcp           the public demo. It serves the fictional Maple Court
- *                  record, its water-loss packet and a separate simulated
- *                  hotel linen run. /mcp/chatgpt and /mcp/claude are the same
+ *                  record, its water-loss packet and fictional hotel
+ *                  linen and installation simulations. /mcp/chatgpt and /mcp/claude are the same
  *                  demo under the address each app's directory listing uses,
  *                  so the logs can tell the two apart.
  *   /mcp/p/<link>  one real building's private connector. The link is a
@@ -55,7 +56,7 @@ import { LINK_TOKEN, linkDigest } from './placeLinks.js';
  *                  manager verified are served with who verified them.
  */
 
-export const PLACE_MCP_VERSION = '0.5.0';
+export const PLACE_MCP_VERSION = '0.6.0';
 
 /** The apps with their own demo address. */
 export const CLIENT_PATHS = Object.freeze(['chatgpt', 'claude']);
@@ -66,6 +67,7 @@ const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, id
 export const SERVER_INSTRUCTIONS = [
   'XIO Connect serves a fictional demo building called Maple Court and a separate fictional hotel. Identify the relevant example as fictional in every answer.',
   'Use replay_hotel only for the hotel linen simulation. Grace compares alternatives, not actual robot runs. Report any holds and distinguish projections from field results. Never treat a simulation as approval.',
+  'Use plan_hotel_installation only for the 100-room fictional minibar exercise. Report the actual stage reached, budget shortfall and any held rooms. All verification and sign-off are simulated.',
   'Never use this record for real incidents, operating instructions, or emergency contacts. Any observation label describes the scenario only.',
   'Every location, date and detail carries a label: observed (seen and photographed on a walk; who and when are attached), estimated (inferred; the basis is attached) or unknown (not recorded).',
   'Say the label when you give a location or a date.',
@@ -547,7 +549,7 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
   // The hotel never inherits a building record, its source label or any
   // private permissions. Nothing is added to a private link.
   if (mode === 'demo') {
-    tools.push(hotelReplayTool);
+    tools.push(hotelReplayTool, installationTool);
     registerHotelPrompt(server);
   }
   registerPlaceCard(server);
@@ -579,7 +581,7 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
           const message = [safety, place.disclaimer, error.message].filter(Boolean).join(' ');
           return { isError: true, content: [{ type: 'text', text: message }] };
         }
-        if (tool === hotelReplayTool) {
+        if (tool === hotelReplayTool || tool === installationTool) {
           return { isError: true, content: [{ type: 'text', text: 'The fictional hotel simulation is unavailable. No trial or command was issued.' }] };
         }
         if (tool.name === 'request_approval' || tool.name === 'get_approval_status') {
@@ -616,7 +618,9 @@ async function serve(req, res, { place, packets = [], revision = null, review = 
       revision,
       review,
       onCall: (call) => {
-        const target = call.tool === hotelReplayTool.name ? { ...tags, place: HOTEL_SOURCE.id } : tags;
+        const demoSource = call.tool === hotelReplayTool.name ? HOTEL_SOURCE :
+          call.tool === installationTool.name ? INSTALLATION_SOURCE : null;
+        const target = demoSource ? { ...tags, place: demoSource.id } : tags;
         log({ evt: 'mcp_tool', ...target, ...call, agent: client });
         onCall(call);
       },

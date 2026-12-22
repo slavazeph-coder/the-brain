@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrainSNN | Minibar installation with Grace</title>
+<link rel="stylesheet" href="./install.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<script type="module" src="./install.mjs"></script>
+</head>
+<body>
+<header><a href="/" class="home"><span class="brand-mark">B</span> BrainSNN</a>
+<nav><a href="/connect/">XIO Connect</a><a href="/connect/replay/">Linen run</a><a href="/world/index.html?measure=phone" target="_blank" rel="noopener">Phone measure</a></nav></header>
+<main>
+<div class="split">
+ <div><div class="tag">Grace &nbsp; / &nbsp; Hotel operations</div><h1>Will the new minibar fit?</h1></div>
+ <div class="actions"><button id="example" aria-pressed="true">100-room demo</button><button id="local" aria-pressed="false">My survey</button></div>
+</div>
+<section id="demo">
+ <div class="split pane">
+  <div aria-live="polite"><div class="tag" id="step"></div><h2 id="headline"></h2><p id="explain"></p></div>
+  <div class="actions"><button class="primary" id="next">Add four rechecks</button><button id="reset">Restart</button></div>
+ </div>
+ <p>Fictional hotel, equipment limits, costs and sign-offs. Grace uses the same planning rules here and in the public demo connector. No orders or work requests are sent.</p>
+ <details id="drills">
+  <summary>Try 100 fault tests from capture to inspection</summary>
+  <p>These are independent simulated challenges. Each test feeds a problem into the planner, then retries with a correction. Running them leaves the rollout and your survey untouched.</p>
+  <button id="startTests">Run 100 fault tests</button>
+  <p id="result" role="status"></p>
+  <div id="cases"></div>
+ </details>
+</section>
+<section id="survey" hidden>
+ <h2>Site register</h2>
+ <p>This tab keeps your survey in memory. Export before leaving. The register stores photo fingerprints. Keep the original photos separately. Names and sign-offs are self-reported. This tool cannot certify an installation.</p>
+ <details id="inputs" open>
+  <summary>1 &nbsp; Survey a room</summary>
+  <form id="entry">
+   <div class="fields"><label>Room<input required id="room" type="number" min="1" max="999999"></label>
+    <label>Survey reference<input required id="reference" maxlength="96" placeholder="e.g. 304 north cabinet"></label></div>
+   <label>Which clearance did you measure?<select id="axis"></select></label>
+   <label>Optional iPhone span · BrainSNN two-pass JSON<input id="phone" type="file" accept=".json,application/json"></label>
+   <p id="estimate" role="status">Use a separate two-pass scan for each measured span from 200 to 5,000 mm. Enter smaller gaps independently. Leave unknowns blank to hold the room.</p>
+   <div id="traces"></div><div class="fields" id="dimensions"></div>
+   <div class="actions"><button class="primary" id="add">Add room</button><button type="button" id="cancel">Clear form</button></div>
+   <p id="entryError" role="alert"></p>
+  </form>
+ </details>
+ <details><summary>Resume an exported site register</summary>
+  <label>Open local JSON<input id="restore" type="file" accept=".json,application/json"></label>
+  <p id="restoreError" role="alert"></p>
+ </details>
+</section>
+<details id="settings">
+ <summary id="optionsLabel">Inventory and cost assumptions</summary>
+ <form id="rules">
+  <div class="fields" id="prices"></div>
+  <div id="specs" hidden><p>Replace the example minimum clearances in millimetres with the project requirements. M40 represents the standard model, M30 the smaller spare.</p>
+   <div class="specrow"><span>Clearance</span><span>M40</span><span>M30</span></div><div id="mins"></div></div>
+  <p>Recalculating starts a new review and clears sign-offs. Rates cover additional work only. A move takes 30 minutes and a cabinet change takes three hours in this model.</p>
+  <button>Recalculate</button> <span role="alert" id="rulesError"></span>
+ </form>
+</details>
+<div id="plan">
+ <div id="metrics" class="metrics"></div>
+ <div class="layout">
+  <section class="pane">
+   <div class="split"><h2>Room list</h2><button id="export">Export JSON</button></div>
+   <div id="filters" class="actions"></div>
+   <div id="map"></div>
+   <p id="caption"></p>
+   <details><summary>How Grace chooses a fit</summary><p>Each room needs seven clearances. Standard units go first. Grace reserves compact spares for rooms where cabinet changes cannot solve the problem, then for rooms where a spare costs less or saves time at equal cost. Remaining changes need site review. Unresolved rooms have no quoted cost.</p>
+    <p>Extra cost excludes units and base installation. The comparison uses a custom work allowance for each resolved nonstandard room. It is a pricing reference, even where access rules out cabinet work.</p></details>
+  </section>
+  <section class="pane" id="focus">
+   <div class="split"><h2 id="roomTitle"></h2><span class="tag" id="assignment"></span></div>
+   <div class="visual"><canvas width="780" height="560" aria-label="Illustrative cabinet and minibar"></canvas>
+   <div class="actions" id="views"><button data-mode="scan">Opening</button><button data-mode="fit">Fit</button><button data-mode="door">Swing</button><button data-mode="air">Air</button></div></div>
+   <div id="decision" aria-live="polite"></div>
+   <div id="editTools" class="actions" hidden><button id="edit">Edit room</button><button id="remove">Remove</button></div>
+   <details><summary>Clearances and alternatives</summary><div id="comparison"></div></details>
+  </section>
+ </div>
+ <section id="register" hidden class="pane">
+  <h2>Inspection register</h2><p id="progress"></p>
+  <form id="ack">
+   <label><input type="checkbox" required name="dimensions"> I independently checked the survey dimensions and any proposed changes.</label>
+   <label><input type="checkbox" required name="specs"> I checked the actual models, inventory and required clearances against these settings.</label>
+   <label>Checked by<input name="operator" required maxlength="96"></label><button>Record review</button>
+  </form>
+  <form id="approve" hidden>
+   <label>Manager who approved this exact plan<input name="approver" required maxlength="96"></label>
+   <button>Record existing approval</button>
+  </form>
+  <form id="after" hidden>
+   <h3 id="afterTitle"></h3>
+   <div class="fields">
+    <label>Observed room<input name="observed" type="number" min="1" max="999999" required></label>
+    <label>Observed model<select name="model" required><option value="">Choose</option><option>M40</option><option>M30</option></select></label>
+    <label>Installed serial<input name="serial" required maxlength="96"></label>
+    <label>Inspector<input name="signoff" required maxlength="96"></label>
+   </div>
+   <label>Completion photo · 15 MB maximum<input type="file" name="photo" accept="image/*" required></label>
+   <div id="checks"></div>
+   <button>Record inspection</button>
+  </form>
+  <p role="alert" id="registerError"></p>
+ </section>
+</div>
+<noscript>Enable JavaScript to use this planner.</noscript>
+</main>
+</body>
+</html>

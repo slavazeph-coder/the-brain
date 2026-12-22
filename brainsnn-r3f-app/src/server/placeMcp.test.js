@@ -10,7 +10,7 @@ import { initialGoal } from '../../public/connect/replay/workflow.mjs';
 import { runGrace } from '../../public/connect/replay/grace.mjs';
 
 const BUILDING_TOOLS = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
-const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel'];
+const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel', 'plan_hotel_installation'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -45,7 +45,7 @@ async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '
 }
 
 describe('the MCP connector', () => {
-  it('lists exactly ten tools, each titled and marked read-only', async () => {
+  it('lists exactly eleven tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -290,6 +290,93 @@ describe('the MCP connector', () => {
         expect((await c.call('replay_hotel', args)).isError).toBe(true);
       }
       expect(c.logs.some((entry) => entry.evt === 'mcp_tool')).toBe(false);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('replays all 100 fictional installations, projecting one room and retaining a rejected inspection', async () => {
+    const c = await connector();
+    try {
+      const replay = async (args) => {
+        const answer = await c.call('plan_hotel_installation', args);
+        expect(answer.isError).toBe(undefined);
+        const run = answer.structuredContent;
+        expect(JSON.parse(answer.content[0].text)).toEqual(run);
+        expect(answer.content[0].text.length).toBeLessThan(8000);
+        expect(run.source.id).toBe('demo-hotel-installation');
+        expect(run.source.demo).toBe(true);
+        expect(run.source.disclaimer).toMatch(/Fictional hotel simulation/);
+        expect(run.principal).toBe('Grace');
+        expect(run.simulationOnly).toBe(true);
+        expect(run.physicalValidated).toBe(false);
+        expect(run.hardwareCommands).toBe(false);
+        expect(run.executed).toBe(false);
+        expect(run.totalRooms).toBe(100);
+        expect(run.rows).toBe(undefined);
+        return run;
+      };
+      const survey = await replay();
+      expect(survey.room).toBe(null);
+      expect(survey.heldRooms.map(row => row.room)).toEqual([304, 604, 904, 1204]);
+      expect(survey.heldRooms[0].problem).toMatch(/air gap/);
+      const missing = await replay({ room: 304 });
+      expect(missing.room.dimensionsMm.vent).toBe(null);
+      expect(missing.planId).toBe(survey.planId);
+      const followUp = await replay({ stage: 1, room: 304 });
+      expect(followUp.room.dimensionsMm.vent).toBeGreaterThan(0);
+      expect(followUp.planId).not.toBe(survey.planId);
+      const plan = await replay({ stage: 2 });
+      expect(plan.counts).toEqual({ direct: 78, stock: 16, modify: 6, recheck: 0, verified: 0 });
+      expect(plan.currency).toBe('CAD');
+      expect(plan.cost).toBe(4620);
+      const inspection = await replay({ stage: 3, room: 1208 });
+      expect(inspection.counts.verified).toBe(99);
+      expect(inspection.heldRooms).toEqual([{ room: 1208, problem: 'Wrong model. Expected M40.' }]);
+      const corrected = await replay({ stage: 4, room: 1208 });
+      expect(corrected.counts.verified).toBe(100);
+      expect(corrected.heldRooms).toEqual([]);
+      expect(corrected.room.attempts[0]).toEqual(inspection.room.attempts[0]);
+      expect(corrected.room.attempts[1].verified).toBe(true);
+      expect(await replay()).toEqual(survey);
+      const calls = c.logs.filter(entry => entry.evt === 'mcp_tool');
+      expect(calls).toHaveLength(7);
+      expect(calls.every(entry => entry.place === survey.source.id && entry.tool === 'plan_hotel_installation')).toBe(true);
+      expect(JSON.stringify(c.logs)).not.toMatch(/stage|budget|stock|room/);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('stops the hotel replay before simulated approval when budget or stock is missing', async () => {
+    const c = await connector();
+    try {
+      const { structuredContent: budget } = await c.call('plan_hotel_installation', { stage: 4, budget: 0 });
+      expect(budget.requestedStage).toBe(4);
+      expect(budget.stage).toBe(1);
+      expect(budget.hold).toMatch(/budget/);
+      expect(budget.budgetShortfall).toBe(4620);
+      expect(budget.counts.verified).toBe(0);
+      const { structuredContent: stock } = await c.call('plan_hotel_installation', { stage: 4, stock: 0, budget: 50000 });
+      expect(stock.stage).toBe(1);
+      expect(stock.heldRooms).toHaveLength(4);
+      expect(stock.heldRooms[0].problem).toMatch(/spare/);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('rejects field data, approvals and invalid hotel installation options before running the planner', async () => {
+    const c = await connector();
+    try {
+      for (const args of [
+        { stage: 5 }, { stage: -1 }, { stage: 1.5 }, { stock: -1 }, { stock: 201 }, { budget: 10000001 },
+        { budget: -1 }, { room: 399 }, { room: '304' }, { approved: true }, { site: 'private' },
+        { dimensions: { width: 420 } }, { proofs: [] }, { simulationOnly: false }, { command: 'install' },
+      ]) {
+        expect((await c.call('plan_hotel_installation', args)).isError).toBe(true);
+      }
+      expect(c.logs.some(entry => entry.evt === 'mcp_tool')).toBe(false);
     } finally {
       await c.close();
     }

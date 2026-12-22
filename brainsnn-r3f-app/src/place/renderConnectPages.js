@@ -385,6 +385,7 @@ ${promptList(PROMPTS.managers, 'pm-prompt')}
 <h2 id="hotel-title">Run the hotel simulation with Grace</h2>
 <p>Grace is the principal agent in <a href="${REPLAY_PATH}">BrainSNN Replay</a>. Ask her to compare waiting for staff with taking a detour. This fictional hotel is separate from Maple Court and available on the public connector only.</p>
 ${promptList([{ text: HOTEL_LINEN_PROMPT, tools: ['replay_hotel'] }], 'hotel-prompt')}
+<p><a href="/connect/installation/">Test a 100-room minibar change</a>. Have Grace check the fit, assign spares and catch a wrong delivery. Try asking <code>plan_hotel_installation</code> about room 1208 at stage 3.</p>
 </section>
 <section aria-labelledby="restoration-title">
 <h2 id="restoration-title">After a water loss</h2>
