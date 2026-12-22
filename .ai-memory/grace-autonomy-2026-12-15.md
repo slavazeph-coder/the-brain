@@ -29,3 +29,11 @@ Operator/API documentation: `docs/world-grace-autonomy.md`, `docs/world-cloud-po
 ## First-client activation toolkit
 
 The offline readiness command and planning helper in `brainsnn-r3f-app/scripts/grace-activation.mjs` use the Grace catalog with transport disabled. Supply eligible model IDs in policy order. The service rotates through that list on fallback, so a three-attempt plan with A and B must include A, B, A. All IDs are verified even when the attempt cap is shorter. Decimal rates use the same six-place integer representation with one rounding per attempt as the provider boundary. The tool cannot confirm provider access, issue credit or enable a policy. See `docs/grace-first-client-activation.md` for rehearsal and reconciliation.
+
+## CRUMB continuity, December 22
+
+See [Grace continuity](../docs/world-grace-autonomy.md#crumb-continuity-in-delegated-reviews).
+The paid path records a versioned handoff before calling providers and checks each
+proposal against it. Keep review matching separate from execution and from final
+authority checks. Replay and MCP use a fictional 24-load exercise with simulated
+provider replies. The optional local GGUF test measures route retention.

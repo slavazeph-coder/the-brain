@@ -112,6 +112,7 @@ export function createWorldGraceStore({ projects, now = Date.now }) {
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,'running',$9,$10::jsonb,$11,$11) RETURNING *`,
       [principal.tenant_id, spec.projectId, runId, principal.actor_id, spec.requestKey, spec.fingerprint, spec.projectVersion, spec.policyVersion,
         spec.reservation, JSON.stringify({ schema: 'brainsnn.grace-run.v1', trigger: spec.trigger, goal: spec.goal,
+          ...(spec.handoff ? { handoff: spec.handoff } : {}),
           execution_deadline: new Date(now()+180000).toISOString(), attempts: [], hardware_commands: false, human_approval: false }), time()])).rows[0];
       return { row, replayed: false };
     });
@@ -127,7 +128,7 @@ export function createWorldGraceStore({ projects, now = Date.now }) {
       const project = await base().project(client, principal, row.project_id);
       if (!p?.enabled || p.version !== row.policy_version || Date.parse(p.expires_at) <= now()) fail(409, 'grace-policy-inactive', 'Grace delegation has expired or changed.');
       if (project.version !== row.project_version) fail(409, 'stale-version', 'Project evidence changed during the Grace task.');
-      return { account: acc, policy: p };
+      return { account: acc, policy: p, handoff: json(fresh.payload).handoff };
     });
   }
   async function finish(principal, row, { charged = 0, uncertain = 0, receipt, status, apply }) {
@@ -144,7 +145,7 @@ export function createWorldGraceStore({ projects, now = Date.now }) {
         const p = await policy(client, principal, row.project_id);
         const project = await base().project(client, principal, row.project_id);
         if (!p?.enabled || p.version !== row.policy_version || Date.parse(p.expires_at) <= now() || project.version !== row.project_version) fail(409, 'grace-authority-changed', 'Grace stopped because the project or its delegation changed.');
-        applied = await apply(client, { account: acc, policy: p, project });
+        applied = await apply(client, { account: acc, policy: p, project, handoff: json(fresh.payload).handoff });
       }
       const payload = { ...json(fresh.payload), ...receipt, ...(applied ? { applied } : {}), hardware_commands: false, human_approval: false, physical_validated: false };
       await client.query('UPDATE brainsnn_grace_accounts SET reserved_microusd=reserved_microusd-$2+$3,spent_microusd=spent_microusd+$4 WHERE tenant_id=$1',

@@ -5,6 +5,7 @@ import { readSpace, USE_SPACE_EVENT } from '../../world/space.mjs';
 import { initialGoal, readPlan } from './workflow.mjs';
 import { attachReview } from './review.mjs';
 import { attachSensorTrial } from './sensor-trial-ui.mjs';
+import { attachContinuity } from './continuity-ui.mjs';
 import { attachCartLock } from './cart-lock.mjs';
 import { $, set, element, fields, numbers, minutes, usd, download } from './ui.mjs';
 
@@ -19,6 +20,7 @@ const inputs = fields('inputs',[
 const scene = createScene($('scene'));
 const sensorTrial = attachSensorTrial($('sensor-trial'));
 const cartLock = attachCartLock($('cart-lock'));
+const continuity = attachContinuity($('continuity'));
 const review = attachReview((config,site,row,id,feedback) => display(config,site,row,id,true,feedback));
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
@@ -85,6 +87,7 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   scene.update(next);
   sensorTrial.update(next,site,changeSite);
   $('demo-links').hidden=$('cart-lock-panel').hidden=!!site;
+  continuity.update(next, site, changeSite);
   if (changeSite) cartLock.reset();
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));
@@ -217,7 +220,10 @@ try {
     history.replaceState(null,'',location.pathname);
     if(!raw || raw.length>1048576) throw Error('Reopen your route from Site Rehearsal.');
     openSite(JSON.parse(raw));
-  } else display(initialGoal(location.search),null);
+  } else {
+    display(initialGoal(location.search),null);
+    continuity.preview(location.search);
+  }
 } catch(e) {
   display({cart:'unknown'},null);
   set('notice','Could not open that plan. Showing the fictional hotel on hold. '+e.message);
