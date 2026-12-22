@@ -1,0 +1,43 @@
+#workforce { scroll-margin-top: 16px }
+#workforce [hidden] { display: none !important }
+#workforce h2 { margin-top: 5px; font-size: clamp(1.3rem, 2.6vw, 1.85rem) }
+#workforce .work-layout { display:grid; grid-template-columns: minmax(0,1.28fr) minmax(365px,1fr); gap:clamp(20px,3vw,40px) }
+#workforce figure { margin:0 0 10px; border:1px solid #284451; border-radius:14px; background:#07161e; overflow:hidden }
+#workforce figure .row, #workforce figcaption, #workforce .work-clock { padding:10px 14px }
+#workforce figure button { min-height:36px; font-size:.83rem; padding:7px 12px }
+#workforce [data-floor] { width:100%; height:auto; display:block }
+#workforce figure output { color:var(--mint); font-size:.87rem }
+#workforce .work-clock { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; border-block:1px solid var(--line) }
+#workforce input[type=range] { padding:0; min-height:36px; margin:0; background:none; cursor:pointer }
+#workforce figcaption { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; color:var(--muted); font-size:.8rem }
+#workforce figcaption span::before { content:''; display:inline-block; background:#a1b8ff; width:9px; height:9px; border-radius:50%; margin-right:6px }
+#workforce figcaption span:nth-child(2)::before { background:var(--amber) }
+#workforce figcaption span:nth-child(3)::before { border-radius:2px; background:var(--mint) }
+#workforce [data-jump] { margin-left:auto; color:var(--amber) }
+#workforce .fields { grid-template-columns:1fr 1fr; gap:10px 15px; font-size:.85rem; color:var(--muted) }
+#workforce .fields label { gap:4px; min-width:0 }
+#workforce .work-note { border-left:3px solid var(--mint); background:#08171f; padding:13px 15px; border-radius:8px; margin-block:15px }
+#workforce .work-note p { margin-top:5px; font-size:.88rem }
+#workforce [data-try] { margin-top:12px }
+#workforce table { width:100%; border-collapse:collapse; font-size:.87rem; margin:6px 0 12px }
+#workforce th, #workforce td { text-align:right; padding:6px 0; border-bottom:1px solid var(--line) }
+#workforce th:first-child { text-align:left; font-weight:400; color:var(--muted) }
+#workforce td:last-child { color:var(--mint) }
+#workforce [data-economics] { font-size:.88rem }
+#workforce details, #workforce .work-actions { margin-top:16px; border-top:1px solid var(--line); padding-top:14px }
+#workforce details p, #workforce details .choices { margin-block:10px }
+#workforce .work-motion { display:flex; align-items:center; gap:20px; flex-wrap:wrap }
+#workforce .work-motion div:first-child { max-width:240px }
+#workforce .work-motion div + div { flex:1 1 250px }
+#workforce [data-body] { display:block; max-width:100%; background:#07161e; border-radius:13px }
+@media(max-width:860px) {
+  #workforce .work-layout { grid-template-columns:minmax(0,1fr) }
+  #workforce .work-summary { min-width:0 }
+  #workforce .work-actions .choices { flex-wrap:wrap }
+}
+@media(max-width:450px) {
+  #workforce figure .row, #workforce figcaption { padding:8px; gap:8px }
+  #workforce .fields { gap:10px }
+  #workforce figure button { padding-inline:8px }
+  #workforce figure .choices { gap:7px }
+}

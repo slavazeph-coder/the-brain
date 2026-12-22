@@ -281,6 +281,32 @@ describe('the MCP connector', () => {
     } finally { await c.close(); }
   });
 
+  it('separates round-trip staffing from the one-way replay and rejects unsafe inputs', async () => {
+    const c = await connector();
+    try {
+      const { structuredContent: single } = await c.call('replay_hotel', { workforce:{} });
+      expect(single.status).toBe('ready');
+      expect(single.workforce.status).toBe('hold');
+      expect(single.workforce.comparison.completed).toBe(15);
+      expect(single.workforce.comparison.suggested.robots).toBe(2);
+      const { structuredContent: pair } = await c.call('replay_hotel', { workforce:{robots:2} });
+      expect(pair.workforce.comparison.completed).toBe(24);
+      expect(pair.workforce.comparison.aboveBudget).toBe(true);
+      expect(pair.workforce.executionAllowed).toBe(false);
+      expect(pair.demoUrl).toMatch(/crew_robots=2#workforce/);
+      expect(pair.executed).toBe(false);
+      expect(pair.paidModelCalls).toBe(0);
+      for (const args of [{fault:'stop'},{cart:'unknown'}]) {
+        const { structuredContent: held } = await c.call('replay_hotel', { ...args, workforce:{} });
+        expect(held.workforce.comparison).toBe(null);
+        expect(held.workforce.status).toBe('hold');
+      }
+      for (const workforce of [{robots:100}, {fee:1}, {approved:true}, {motion:{}}]) {
+        expect((await c.call('replay_hotel', { workforce })).isError).toBe(true);
+      }
+    } finally { await c.close(); }
+  });
+
   it('each simulated fault holds a clear hotel route, including links opened from MCP', async () => {
     const c = await connector();
     try {
