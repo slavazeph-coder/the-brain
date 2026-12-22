@@ -138,3 +138,15 @@ dialog p{margin-block:16px}
 #inject button[aria-pressed=true]{background:#39281c;color:#ffd0a3;border-color:var(--amber)}
 #signal-reason{font-size:.92rem}
 #faults[data-held=true] #signal-reason{color:var(--amber)}
+#demo-links{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 15px 14px;font-size:.85rem}
+#sensor-trial>*+*,#sensor-trial [data-result]>*+*{margin-top:14px}
+#sensor-trial canvas{display:block;width:min(100%,630px);height:auto;margin-inline:auto;border:1px solid #264155;border-radius:12px}
+.sensor-actions{align-items:center}
+.sensor-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;font-size:.83rem}
+.sensor-legend span:first-child{color:#73ebd3}
+.sensor-legend span:last-child{color:#ffca85}
+#sensor-trial [data-metrics]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.sensor-result{border:1px solid var(--line);border-radius:12px;padding:14px}
+.sensor-result strong{font-size:.86rem;color:#73ebd3}
+.sensor-result:nth-child(2) strong{color:#ffca85}
+.sensor-result h3,.sensor-result p{margin-top:8px}

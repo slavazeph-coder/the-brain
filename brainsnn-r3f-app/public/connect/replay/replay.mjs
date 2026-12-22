@@ -4,6 +4,8 @@ import { attachClip } from './clip.mjs';
 import { readSpace, USE_SPACE_EVENT } from '../../world/space.mjs';
 import { initialGoal, readPlan } from './workflow.mjs';
 import { attachReview } from './review.mjs';
+import { attachSensorTrial } from './sensor-trial-ui.mjs';
+import { attachCartLock } from './cart-lock.mjs';
 import { $, set, element, fields, numbers, minutes, usd, download } from './ui.mjs';
 
 const inputs = fields('inputs',[
@@ -15,6 +17,8 @@ const inputs = fields('inputs',[
   ['budget','Shift budget (USD)',0,1000000],
 ]);
 const scene = createScene($('scene'));
+const sensorTrial = attachSensorTrial($('sensor-trial'));
+const cartLock = attachCartLock($('cart-lock'));
 const review = attachReview((config,site,row,id) => display(config,site,row,id,true));
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
@@ -79,6 +83,9 @@ function display(config, site, row = null, expected = null, changeSite = false) 
   set('signal-reason',next.signal?.hold ? ['Stopped.', next.signal.evidence, next.reason].filter(Boolean).join(' ') :
     next.blocked ? next.reason : 'Choose a failure to test what happens to the route and the trial decision.');
   scene.update(next);
+  sensorTrial.update(next,site,changeSite);
+  $('demo-links').hidden=$('cart-lock-panel').hidden=!!site;
+  if (changeSite) cartLock.reset();
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));
   for (const button of $('obstacle').children) {
@@ -92,6 +99,7 @@ function display(config, site, row = null, expected = null, changeSite = false) 
     c.cart==='clear' ? 'The temporary obstruction is absent. Permanent obstacles and unverified areas stay in the plan.' :
     'Each trip has a ' + c.obstructionPercent + '% chance of a blockage. The average wait is ' + c.clearanceSeconds +
       ' seconds. The animation illustrates one blocked trip at a time-compressed pace.');
+  set('dependencies',site ? 'Check door, elevator and other access dependencies with the source-site operator before a trial.' : 'Same-floor service route. No door operation or elevator trip is modeled; check both for a real hotel.');
   for (const [key,el] of Object.entries(inputs)) el.value = c[key];
   for (const key of ['width','depth','margin']) inputs[key].min=origin.robot[key];
   inputs.speed.max=origin.robot.speed;
