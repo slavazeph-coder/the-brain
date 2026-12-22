@@ -17,6 +17,7 @@
  * scripts/build-connect-pages.mjs writes ontologyDocument() to
  * public/schemas/xio.ontology.v0.json and renders the page at /connect/ontology/.
  */
+import { LICENCES, LICENCE_CREDIT } from './connectLicences.js';
 
 export const ONTOLOGY_ID = 'xio.ontology.v0';
 export const ONTOLOGY_VERSION = '0.1.0';
@@ -249,7 +250,8 @@ export function ontologyDocument({ verificationPage, verificationVersion }) {
     rules: ONTOLOGY_RULES.map((rule) => ({ ...rule })),
     verification: { page: `${ONTOLOGY_SITE}${verificationPage}`, version: verificationVersion },
     mappings: 'Informative. Each names the nearest term in another standard; none is a claim of conformance.',
-    terms: 'Free to read, use and implement. Send changes to hello@brainsnn.com.',
+    license: { name: LICENCES.text.name, spdx: LICENCES.text.spdx, url: LICENCES.text.url, credit: LICENCE_CREDIT },
+    terms: `${LICENCES.text.short}: use, change and share this, with credit to ${LICENCE_CREDIT} and a note of what you changed. The names XIO and XIO Verified are not included. Send changes to hello@brainsnn.com.`,
   };
 }
 

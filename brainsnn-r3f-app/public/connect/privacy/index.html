@@ -28,7 +28,7 @@
 <div class="hero narrow">
 <p class="eyebrow">Privacy</p>
 <h1>XIO Connect privacy</h1>
-<p class="lede">What the connector collects, what it never sees, where it is kept, who receives it and for how long. In effect from 2026-12-20. BrainSNN runs XIO Connect; write to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> with any question.</p>
+<p class="lede">What the connector collects, what it never sees, where it is kept, who receives it and for how long. In effect from 2026-12-22. BrainSNN runs XIO Connect; write to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a> with any question.</p>
 </div>
 <section aria-labelledby="collect-title" class="narrow">
 <h2 id="collect-title">What we collect</h2>
@@ -37,35 +37,38 @@
 <li><strong>Read-only questions.</strong> When an assistant uses the connector, it sends the tool's inputs, such as “water” and “4B”. We use them to answer and do not store or log them.</li>
 <li><strong>Private packets.</strong> An owner may attach a water-loss packet, including room details, measurements, evidence references, notes and approvals, to a version of the building record.</li>
 <li><strong>Requests for human review.</strong> These are saved separately from questions. We keep the summary, evidence reference, amount and currency, link ID, building version, timestamps, owner decision and reason. Include only information needed for that decision.</li>
+<li><strong>Saved robot plans.</strong> If an owner saves a robot plan for a building, we keep the space it was planned on, the route, the settings and the forecast, the owner's decision and reason, any result recorded afterwards, and who did each and when.</li>
+<li><strong>Links.</strong> For each link: the label it was given, such as “Front desk”, who made it and when, when it ends or was turned off, and when it was last used.</li>
 <li><strong>A record of each call.</strong> Our connector logs the building, the link ID, the tool, whether it answered, how long it took and the name the calling software gives. The database keeps a daily count per building, link and tool.</li>
+<li><strong>Network addresses.</strong> Railway, our host, logs the network address, browser or app name, page and time of every request. Our server also counts requests from each address, to stop floods. That count stays in memory for about four hours at most and is never saved.</li>
 <li><strong>Refused pages.</strong> If a web page on a site we do not allow tries to call the connector, we log that site's address and the browser's name.</li>
-<li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, and which page you used.</li>
+<li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, which page you used, and when and how many times you signed up.</li>
 </ul>
 <h2>What we never see</h2>
 <p>Your conversation with Claude or ChatGPT. The connector receives only the tool calls the assistant decides to make. Anthropic's and OpenAI's own terms cover the conversation. The record page keeps drafts in your browser; nothing on it reaches us until a record is sent or saved.</p>
 </section>
 <section aria-labelledby="use-title" class="narrow">
 <h2 id="use-title">How it is used and stored</h2>
-<p>To answer questions, show authorized users the attached packet, record human review decisions, show its manager and us how much each link is used, and to decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
-<p>Everything is stored in the United States, on Railway, our host, in a PostgreSQL database. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
+<p>To answer questions, show authorized users the attached packet, record human review decisions and robot plans, show its manager and us how much each link is used, keep the site up under heavy use, and decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
+<p>The site and its PostgreSQL database run in the United States, on Railway, our host. The database is backed up every day. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
 </section>
 <section aria-labelledby="share-title" class="narrow">
 <h2 id="share-title">Who receives it</h2>
 <ul>
 <li><strong>Whoever holds a building's link</strong> can have their assistant read that building's record. New links may also allow reading an attached packet or requesting human review, if the owner enables these permissions. Keep the link private. The signed-in owner can see and decide review requests. A link can be turned off at any time.</li>
 <li><strong>The assistant you connect</strong>, Claude (Anthropic) or ChatGPT (OpenAI), receives the answers to the calls it makes.</li>
-<li><strong>Railway</strong> hosts the site and the database, and keeps request logs for its own retention period. Those logs may contain a private address in the request path.</li>
+<li><strong>Railway</strong> hosts the site, the database and its backups, and keeps the request logs. Those logs can contain a private link, because the link is part of the address an assistant calls.</li>
 </ul>
 <p>We do not sell or rent any of it.</p>
 </section>
 <section aria-labelledby="keep-title" class="narrow">
 <h2 id="keep-title">How long it is kept</h2>
 <ul>
-<li>Building records and their versions: until the building is deleted. Deleting removes the record, every version, its links and their counts at once, for good.</li>
-<li>Attached packets and review requests, including decisions, are retained until the building is deleted.</li>
+<li>Building records and their versions, links, attached packets, review requests and saved robot plans: until the building is deleted. Deleting it removes all of them, and its usage counts, from the database at once.</li>
 <li>Daily usage counts: 400 days, then deleted.</li>
-<li>Server logs: for our host's log retention period.</li>
+<li>Request and server logs: 30 days.</li>
 <li>Sign-ups: until you ask us to remove yours.</li>
+<li>Backups: each daily backup of the database is kept for 6 days. One made by hand before a large change can be kept longer. Anything deleted from the database stays in earlier backups until they are deleted too.</li>
 </ul>
 </section>
 <section aria-labelledby="choice-title" class="narrow">

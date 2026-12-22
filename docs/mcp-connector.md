@@ -2,7 +2,7 @@
 
 A remote MCP server that lets Claude or ChatGPT answer questions about one building from its walk record: where to shut off the water, what the water heater is and when it was last serviced, and which of those answers are confirmed.
 
-- Address: `https://www.brainsnn.com/mcp`. The same demo also answers at `/mcp/claude` and `/mcp/chatgpt`, client-specific aliases for testing; the path only labels the logs (`via`), so use per app can be counted.
+- Address: `https://www.brainsnn.com/mcp`. `connect.xioai.co` serves the same site with `/connect/` as its front page, so `https://connect.xioai.co/mcp` answers too once that name's DNS record exists. The same demo also answers at `/mcp/claude` and `/mcp/chatgpt`, client-specific aliases for testing; the path only labels the logs (`via`), so use per app can be counted.
 - Transport: Streamable HTTP, stateless, JSON responses. `GET` and `DELETE` answer 405.
 - Sign-in: none. It serves Maple Court, a water loss there and a separate hotel simulation. All three are fictional. Real buildings are served only at private links, `/mcp/p/xcl_…`: see `docs/xio-connect-private.md`.
 - Version: 0.5.0.
@@ -10,7 +10,7 @@ A remote MCP server that lets Claude or ChatGPT answer questions about one build
 
 Every successful tool response carries an identical `source` block in structured and text output. It identifies the fictional demo and warns against applying its records to real incidents. The public endpoint rejects non-demo records, and refuses to start with a packet that is not made up, not valid or not about the demo building.
 
-Before parsing a request, the server checks any HTTP Origin it carries against an allowlist. The list holds the site's own Origin, its www or apex twin, Claude's and ChatGPT's web Origins (`claude.ai`, `claude.com`, `www.claude.com`, `chatgpt.com`, `chat.openai.com`), and any in `XIO_CONNECT_ALLOWED_ORIGINS`. Server clients may omit the header. A refused Origin gets a 403 and one log line, `{"evt":"mcp_origin_refused","origin","agent"}`, so a platform that changes its Origin shows up in the logs the same day.
+Before parsing a request, the server checks any HTTP Origin it carries against an allowlist. The list holds the site's own Origin, its www or apex twin, `https://connect.xioai.co`, Claude's and ChatGPT's web Origins (`claude.ai`, `claude.com`, `www.claude.com`, `chatgpt.com`, `chat.openai.com`), and any in `XIO_CONNECT_ALLOWED_ORIGINS`. Server clients may omit the header. A refused Origin gets a 403 and one log line, `{"evt":"mcp_origin_refused","origin","agent"}`, so a platform that changes its Origin shows up in the logs the same day.
 
 ## The labels
 
@@ -105,13 +105,13 @@ Choose Streamable HTTP, paste the address, connect, then list and call the tools
 
 ## App directory listings
 
-Neither directory is needed to use the connector by URL. The submission pack, with listing copy, each directory's review items, the domain check route and eight test prompts, is `docs/xio-connect-directory.md`.
+Neither directory is needed to use the connector by URL. The submission pack, with listing copy, each directory's review items, the domain check route and ten test prompts, is `docs/xio-connect-directory.md`.
 
 ## Operations
 
 - One log line per tool call, `{"evt":"mcp_tool","place","tool","ok","ms","agent"}`, and one per connection, `{"evt":"mcp_initialize","place","client","agent"}`. Calls through `/mcp/claude` or `/mcp/chatgpt` add `"via":"claude"` or `"via":"chatgpt"`; `client` stays the name the app gives itself. Arguments are never logged: what someone asks about their building is theirs. Count these to see weekly use.
 - Rate limit: 600 requests a minute per source address. Claude and ChatGPT call from their own servers, so one address is a whole platform.
-- Body cap: 32 KB.
+- Body cap: 32 KB. A body that is too large or is not JSON gets a JSON-RPC error and no log line, because a parser's message can quote what was sent.
 - Stateless: any instance answers any request; nothing to keep in sync.
 - Refused Origins: `mcp_origin_refused` lines, described above.
 - Private links add the link id to each line, and count calls per day in the database: `docs/xio-connect-private.md`.

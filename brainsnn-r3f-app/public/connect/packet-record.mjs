@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright 2026 XIO AI Solutions
 /**
  * The water-loss packet: one loss at one building, what was measured and how,
  * what was done about it, and who approved what.

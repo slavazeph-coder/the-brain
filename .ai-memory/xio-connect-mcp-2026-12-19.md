@@ -15,3 +15,11 @@ description: XIO Connect remote MCP at /mcp — five read-only place tools, prov
 - **Not done**: per-property records written by a tagged walk, OAuth 2.1 scoped to one place (DCR + refresh tokens), approval-gated write tools (belong in XIO Connect, XIO-CO #63), directory submissions, a check in Claude and ChatGPT against the deployed address.
 
 The public endpoint validates the fictional fixture before use, includes source identity and a demo disclaimer in every successful tool response, and rejects invalid supplied browser origins before body parsing. Server clients may omit Origin. The test suite exercises the real HTTP client with all five tools and verifies demo identity, scope and origin handling.
+
+## Update, Dec 22
+
+- **Own address**: `connect.xioai.co` is attached to the production service and opens on `/connect/` (`connectHostHome`); its Origin is built into the `/mcp` allowlist. It goes live when the owner adds its DNS records. Canonical addresses stay on www.brainsnn.com.
+- **One file each** for what pages promise: prices `src/place/connectPricing.js`, licences `src/place/connectLicences.js`, retention `src/place/connectRetention.js`. `logDays` and `backupDays` come from the Railway plan and backup schedule, not from code: re-read them there when either changes.
+- **Daily clean-up**: `keepUsageTrimmed` deletes counts older than 400 days on a timer. Before, it ran only when an assistant called.
+- **Unreadable `/mcp` bodies** go through `unreadableBody`: JSON-RPC error, nothing logged, because a JSON parser's message can quote the body.
+- **Directory listings are on hold** (`docs/xio-connect-directory.md`).

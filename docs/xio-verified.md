@@ -51,13 +51,25 @@ Statuses: verified, unverified, revoked and demo; a lookup for an id the registr
 
 - `200` with the entry. A packet's entry carries its status, each criterion with `met` and `detail`, fact label counts, approvals by status, the estimator review and `revocation` (always `null` until revocation is built). A building's entry carries its fact label counts and says that criteria version 0.1 verify packets, not buildings.
 - `404` with `"listed": false` for any id it does not list.
-- `400` for an id that is not 1 to 100 letters, digits, dots, dashes or underscores.
+- `400` for an id that is not 1 to 100 letters, digits, dots, dashes or underscores, or does not start with a letter or digit. The lookup form checks the same rule and sends nothing when it fails.
+
+The form tells the three ways a lookup can fail apart: an answer that is not the registry's (a company filter, a Wi-Fi sign-in page), a registry that is down, and too many lookups. None of them ever reads as "Not listed".
 
 It lists only the records `server.ts` gives it, the made-up Maple Court building and its packet, because no real owner has published a record. It never reads the private building store: an id that only a private link reaches answers exactly like an id that does not exist, and `src/place/registry.test.js` checks the module imports nothing that could reach the store.
 
 ```bash
 curl -s https://www.brainsnn.com/api/registry/demo-maple-court-loss-2026-12-15
 ```
+
+## Licences
+
+`brainsnn-r3f-app/src/place/connectLicences.js` holds them, and the pages, the ontology file and the code headers follow it.
+
+- **The ontology and the criteria text**: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with credit to XIO AI Solutions (BrainSNN) and a note of what was changed.
+- **The check**, `verified-record.mjs`: [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- **Everything else here**, including `packet-record.mjs` and `place-record.mjs`: MIT, as the repository's README says.
+
+None of them covers the names XIO and XIO Verified. Anyone may run a copy of the check; passing it does not make a record verified, only the registry says that. A copy someone already has keeps its licence if this file changes later.
 
 ## Not built
 

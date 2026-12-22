@@ -84,6 +84,16 @@ export function mountJoin(form, { fetchImpl = globalThis.fetch } = {}) {
 /** The label colour each status takes. */
 export const LOOKUP_TONES = Object.freeze({ verified: 'observed', unverified: 'estimated', revoked: 'unknown', demo: 'unknown', 'not-listed': 'unknown', error: 'unknown' });
 
+/**
+ * The registry's rule for an id, and what it says about one that breaks it.
+ * The form checks it first: a network filter can stop an id with a slash or
+ * dots on its way, and then the registry never gets to explain. The registry
+ * keeps its own copy (src/place/registry.js); registry.test.js holds the two
+ * together.
+ */
+export const RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+export const BAD_ID = 'An id is 1 to 100 letters, digits, dots, dashes or underscores, and starts with a letter or digit.';
+
 /** @param {string} text */
 export function errorView(text) {
   return { status: 'error', name: 'Not answered', title: '', lines: [{ label: 'Error', text }] };
@@ -91,13 +101,22 @@ export function errorView(text) {
 
 /**
  * What the lookup shows for one answer from /api/registry/:id.
- * @param {any} data
+ *
+ * The registry always says `listed`, or gives its reason in `error`. An answer
+ * with neither came from something else, such as a company filter, a Wi-Fi
+ * sign-in page or a host that is down, and must never read as Not listed.
+ * @param {any} data @param {number} [status] the HTTP status it came with
  * @returns {{ status: string, name: string, title: string, lines: { label: string, text: string }[] }}
  */
-export function lookupView(data) {
-  if (!data || typeof data !== 'object') return errorView('The registry did not answer. Try again in a moment.');
-  if (typeof data.error === 'string') return errorView(data.error);
-  if (data.listed !== true) return { status: 'not-listed', name: String(data.name || 'Not listed'), title: String(data.id || ''), lines: [{ label: 'Status', text: String(data.text || '') }] };
+export function lookupView(data, status = 200) {
+  if (status === 429) return errorView('Too many lookups from this network. Wait a minute and try again.');
+  if (typeof data?.error === 'string') return errorView(data.error);
+  if (typeof data?.listed !== 'boolean') {
+    return errorView(status >= 500
+      ? 'The registry did not answer. Try again in a moment.'
+      : `This answer did not come from the registry (HTTP ${status}). A company network filter or a Wi-Fi sign-in page can block a lookup. Try another network.`);
+  }
+  if (!data.listed) return { status: 'not-listed', name: String(data.name || 'Not listed'), title: String(data.id || ''), lines: [{ label: 'Status', text: String(data.text || '') }] };
   const lines = [{ label: 'Status', text: `${data.name}. ${data.text}` }];
   if (data.disclaimer) lines.push({ label: 'Note', text: String(data.disclaimer) });
   if (data.kind === 'packet') {
@@ -151,6 +170,10 @@ export function mountLookup(form, { fetchImpl = globalThis.fetch } = {}) {
     event.preventDefault();
     const id = input.value.trim();
     if (!id || !target) return;
+    if (!RECORD_ID.test(id)) {
+      showLookup(target, errorView(BAD_ID));
+      return;
+    }
     if (button) button.disabled = true;
     target.setAttribute('aria-busy', 'true');
     let view;
@@ -158,7 +181,7 @@ export function mountLookup(form, { fetchImpl = globalThis.fetch } = {}) {
       const response = await fetchImpl(`/api/registry/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
       let data = null;
       try { data = await response.json(); } catch { /* a proxy error page is not JSON */ }
-      view = response.status === 429 ? errorView('Too many lookups from this network. Wait a minute and try again.') : lookupView(data);
+      view = lookupView(data, response.status);
     } catch {
       view = errorView('Could not reach the registry. Check your connection and try again.');
     }

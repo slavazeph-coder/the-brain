@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '../test/tinyVitest.js';
-import { CONNECT_FOLDER_PAGES, CONNECT_TOOL_PATHS, connectPageRoutes } from './connectStatic.js';
+import { CONNECT_FOLDER_PAGES, CONNECT_TOOL_PATHS, connectHostHome, connectPageRoutes } from './connectStatic.js';
+import { CONNECT_HOST } from '../place/connectPages.js';
 import { STATIC_PAGES } from '../lib/sitemap.js';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
@@ -71,5 +72,19 @@ describe('XIO Connect folder pages on the production server', () => {
     } finally {
       await http.close();
     }
+  });
+
+  it('open /connect/ as the front page of XIO Connect\'s own address, and nothing else there', () => {
+    /** @param {{ host?: string, method?: string, url?: string }} [request] */
+    const ask = ({ host = CONNECT_HOST, method = 'GET', url = '/' } = {}) => {
+      let answer = 'next';
+      connectHostHome({ hostname: host, method, path: url.split('?')[0], originalUrl: url },
+        { redirect: (/** @type {number} */ code, /** @type {string} */ to) => { answer = `${code} ${to}`; } }, () => {});
+      return answer;
+    };
+    expect(ask()).toBe('302 /connect/');
+    expect(ask({ method: 'HEAD' })).toBe('302 /connect/');
+    expect(ask({ url: '/?utm=card' })).toBe('302 /connect/?utm=card');
+    for (const other of [{ host: 'www.brainsnn.com' }, { host: 'brainsnn.com' }, { method: 'POST' }, { url: '/connect/verified/' }, { url: '/mcp' }]) expect(ask(other)).toBe('next');
   });
 });

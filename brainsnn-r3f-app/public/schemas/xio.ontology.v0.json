@@ -442,5 +442,11 @@
     "version": "0.1"
   },
   "mappings": "Informative. Each names the nearest term in another standard; none is a claim of conformance.",
-  "terms": "Free to read, use and implement. Send changes to hello@brainsnn.com."
+  "license": {
+    "name": "Creative Commons Attribution 4.0 International",
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "credit": "XIO AI Solutions (BrainSNN)"
+  },
+  "terms": "CC BY 4.0: use, change and share this, with credit to XIO AI Solutions (BrainSNN) and a note of what you changed. The names XIO and XIO Verified are not included. Send changes to hello@brainsnn.com."
 }

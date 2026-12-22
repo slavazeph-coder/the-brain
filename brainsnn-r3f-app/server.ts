@@ -45,11 +45,12 @@ import { createWorldWorkerProxy } from "./src/server/worldWorkerProxy.js";
 import { createProjectReviewService } from "./src/server/projectReview.js";
 import { createTradeReviewService } from "./src/server/tradeReview.js";
 import { createApiWaitlist } from "./src/server/apiWaitlist.js";
-import { createPlaceMcpEndpoint, createPrivatePlaceMcpEndpoint } from "./src/server/placeMcp.js";
-import { createPlaceConnectorStore } from "./src/server/placeConnectorStore.js";
+import { createPlaceMcpEndpoint, createPrivatePlaceMcpEndpoint, unreadableBody } from "./src/server/placeMcp.js";
+import { createPlaceConnectorStore, keepUsageTrimmed } from "./src/server/placeConnectorStore.js";
 import { createPlaceConnectorAdmin } from "./src/server/placeConnectorAdmin.js";
 import { createAppsChallenge } from "./src/server/appsChallenge.js";
-import { connectPageRoutes } from "./src/server/connectStatic.js";
+import { connectHostHome, connectPageRoutes } from "./src/server/connectStatic.js";
+import { CONNECT_HOST } from "./src/place/connectPages.js";
 import { DEMO_PLACE } from "./src/place/demoPlace.js";
 import { DEMO_PACKET } from "./src/place/demoPacket.js";
 import { createRegistry, REGISTRY_ROUTE } from "./src/place/registry.js";
@@ -131,6 +132,8 @@ app.get('/api/agent-lab/summary', async (_req, res) => {
 // cannot forge by sending its own X-Forwarded-For.
 app.set("trust proxy", 1);
 
+app.use(connectHostHome);
+
 app.use('/api/arena/analysis', createPaidAnalysisRouter());
 
 app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
@@ -152,9 +155,10 @@ app.use("/api/events", express.json({ limit: BODY_LIMITS.events }));
 app.use("/api/world/waitlist", express.json({ limit: '8kb' }));
 // Validate a browser's Origin before parsing any MCP request body.
 const APP_URL = process.env.APP_URL || process.env.PUBLIC_APP_URL || "https://www.brainsnn.com";
-// Origins beyond the assistants and this site, comma-separated, for a staging
-// host or a property-management portal that calls the connector from a page.
-const XIO_CONNECT_ORIGINS = process.env.XIO_CONNECT_ALLOWED_ORIGINS || "";
+// Origins beyond the assistants and this site: XIO Connect's own address, whose
+// pages call /mcp themselves, then any in the setting, comma-separated, for a
+// staging host or a property-management portal that calls it from a page.
+const XIO_CONNECT_ORIGINS = [`https://${CONNECT_HOST}`, process.env.XIO_CONNECT_ALLOWED_ORIGINS || ""].join(",");
 const placeMcp = createPlaceMcpEndpoint({ place: DEMO_PLACE, packets: [DEMO_PACKET], siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS });
 // Real buildings, each behind its own secret link (docs/xio-connect-private.md).
 // Off unless a database is configured; XIO_CONNECT_PRIVATE_ENABLED=0 turns it off.
@@ -163,7 +167,7 @@ const privateMcp = placeConnectorStore.enabled
   ? createPrivatePlaceMcpEndpoint({ store: placeConnectorStore, siteUrl: APP_URL, allowedOrigins: XIO_CONNECT_ORIGINS })
   : null;
 // One Origin check covers /mcp and every /mcp/p/<link> under it.
-app.use("/mcp", placeMcp.validateOrigin, express.json({ limit: BODY_LIMITS.mcp }));
+app.use("/mcp", placeMcp.validateOrigin, express.json({ limit: BODY_LIMITS.mcp }), unreadableBody);
 // A building record can run to 256 KiB of JSON; the store enforces that exact limit.
 app.use("/api/xio-connect", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: BODY_LIMITS.general }));
@@ -1418,6 +1422,9 @@ export async function startServer() {
     });
     console.log(`Serving static distribution assets from ${distPath}`);
   }
+
+  // Daily counts are deleted on time even when no assistant calls (/connect/privacy/).
+  keepUsageTrimmed(placeConnectorStore);
 
   return app.listen(PORT, "0.0.0.0", () => {
     console.log(`BrainSNN Engine running on http://0.0.0.0:${PORT}`);

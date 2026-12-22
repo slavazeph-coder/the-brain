@@ -8,6 +8,8 @@
  * `npm run build:connect`.
  */
 import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PRIVACY_PATH, QUESTIONS, SYSTEMS, ASSISTANTS, STATUS, CONNECT_USE_CASE, PROMPTS, HOTEL_LINEN_PROMPT, REPLAY_PATH, RESTORATION_PATH, VERIFIED_PATH } from './connectPages.js';
+import { LICENCES, LICENCE_CREDIT } from './connectLicences.js';
+import { RESTORATION_PRICING, usd } from './connectPricing.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { inceptionBadgeHtml } from '../lib/inception.js';
 import { DEMO_PACKET } from './demoPacket.js';
@@ -22,6 +24,9 @@ import { LOOKUP_TONES, lookupView } from '../../public/connect/connect-page.mjs'
 import { WALKTHROUGH, previewFacts } from '../../public/connect/maple-court.mjs';
 
 export const SITE = 'https://www.brainsnn.com';
+
+/** A link to a licence by its short name. @param {keyof typeof LICENCES} id */
+const licenceLink = (id) => `<a href="${LICENCES[id].url}" rel="license noopener" target="_blank">${LICENCES[id].short}</a>`;
 
 /** Each status's pill takes the colour of the label it is closest to. */
 const STATUS_TONE = Object.freeze({ live: 'observed', pilot: 'observed', partial: 'estimated', planned: 'unknown' });
@@ -435,6 +440,7 @@ export function packetAnswer() {
 }
 
 function restorationPage() {
+  const price = RESTORATION_PRICING;
   return layout({
     path: RESTORATION_PATH,
     title: 'Water-loss packets in Claude and ChatGPT · XIO Connect',
@@ -443,7 +449,7 @@ function restorationPage() {
 <p class="eyebrow">XIO Connect for restoration contractors</p>
 <h1>Ask what the water-loss file is still missing.</h1>
 <p class="lede">A packet keeps one loss's evidence in one file: when it was reported, the source, how each room and wet area was measured, moisture readings against the dry standard, the drying equipment, who approved what, and the evidence behind each line an estimator will write. Claude or ChatGPT can read it and list what is still missing, each with its next step. Every statement says whether it was observed, estimated or never recorded.</p>
-<div class="row"><a class="btn primary" href="#try">Try the demo packet</a><a class="btn" href="/connect/packet/blank-water-loss.json" download>Download a blank packet</a><a class="btn" href="#join">Pilot it on your jobs</a></div>
+<div class="row"><a class="btn primary" href="#try">Try the demo packet</a><a class="btn" href="/connect/packet/blank-water-loss.json" download>Download a blank packet</a><a class="btn" href="#price">See the pilot price</a></div>
 </div>
 <p class="notice"><strong>A packet is evidence, not an estimate.</strong> It does not write the estimate, price a line, set the water category or damage class, or decide coverage. The technician, the estimator and the carrier do that. The packet records who did what, when, and on what basis.</p>
 <section aria-labelledby="answer-title">
@@ -473,7 +479,7 @@ ${promptList(PROMPTS.restoration, 'rs-prompt')}
 </section>
 <section aria-labelledby="files-title">
 <h2 id="files-title">Take the format</h2>
-<p>Free to use, with no sign-up. A packet is a plain JSON file you can read without us. The format is a draft, xio.packet.v0, written to be marked up by restoration estimators before version 1.</p>
+<p>Free to use under the ${licenceLink('repo')} license, with no sign-up. A packet is a plain JSON file you can read without us. The format is a draft, xio.packet.v0, written to be marked up by restoration estimators before version 1.</p>
 <ul>
 <li><a href="/connect/packet/maple-court-water-loss.json" download>The Maple Court packet</a>: the made-up loss on this page, complete.</li>
 <li><a href="/connect/packet/blank-water-loss.json" download>A blank packet</a>: every loss fact unknown, with the six evidence lines most water losses need. Fill it in one section at a time.</li>
@@ -492,10 +498,18 @@ ${promptList(PROMPTS.restoration, 'rs-prompt')}
 <li>${statusPill('planned')} An <a href="${VERIFIED_PATH}">XIO Verified</a> status for a packet. The criteria are drafted and the lookup works; checking that photos were signed when they were taken is not built.</li>
 </ul>
 </section>
+<section id="price" aria-labelledby="price-title">
+<h2 id="price-title">What a pilot costs</h2>
+<div class="grid">
+<div class="card"><h3>Pilot: ${usd(price.pilot)}</h3><p class="muted small">Paid once, in US dollars. We build ${price.pilotPackets} packets from your own recent water losses, for one company with up to ${price.pilotBranches} branches. Each one lists what is documented, what is estimated and what is still missing.</p></div>
+<div class="card"><h3>After that: ${usd(price.monthlyPerRegion)} a month</h3><p class="muted small">For each region you run. If you carry on, the pilot price comes off your first month.</p></div>
+<div class="card"><h3>Larger groups</h3><p class="muted small">More than ${price.pilotBranches} branches, a franchise, a property portfolio or an insurer: tell us your size in the form and we will price it with you.</p></div>
+</div>
+</section>
 ${joinForm({
   source: 'connect-restoration',
   heading: 'Pilot it on your own jobs',
-  intro: 'Pilots are paid and run on your own water losses. Tell us about your branches and we will email you.',
+  intro: `The pilot is ${usd(price.pilot)} and runs on your own water losses. Tell us about your branches and we will email you. Nothing is charged here.`,
   button: 'Ask about a pilot',
   prompt: 'What does the estimator or the carrier send back most often?',
   fields: `${select('branches', 'Branches', BRANCHES)}
@@ -523,7 +537,7 @@ export function registryAnswer() {
 
 const ROLES = ['Restoration contractor', 'Property manager or owner', 'Estimator or adjuster', 'Insurer or claims administrator', 'Other'];
 
-const VERISK_SURVEY = 'https://www.verisk.com/company/newsroom/ai-editing-tools-are-fueling-a-new-era-of-insurance-fraud-according-to-new-research-from-verisk/';
+const VERISK_SURVEY = 'https://www.verisk.com/resources/campaigns/verisk-state-of-insurance-fraud-study/';
 const PIXEL_CREDENTIALS = 'https://blog.google/security/pixel-android-trusted-images-c2pa-content-credentials/';
 
 function verifiedPage() {
@@ -559,6 +573,7 @@ ${registryAnswer()}
 <h2 id="criteria-title">The criteria, draft ${esc(VERIFICATION_VERSION)}</h2>
 <p class="muted">A packet is verified only when it meets every one. The check is <a href="/connect/verified-record.mjs">verified-record.mjs</a>, which anyone can read and run in a browser or in Node.</p>
 <ol class="criteria">${criteria}</ol>
+<p class="muted small">Use them freely: the criteria text is ${licenceLink('text')}, with credit to ${esc(LICENCE_CREDIT)}, and the check is ${licenceLink('check')}. Neither covers the names XIO and XIO Verified. Passing a copy of the check does not make a record verified; only the lookup above says that.</p>
 </section>
 <section aria-labelledby="statuses-title">
 <h2 id="statuses-title">What a lookup can say</h2>
@@ -581,7 +596,7 @@ ${registryAnswer()}
 <section aria-labelledby="why-title" class="narrow">
 <h2 id="why-title">Why a photo has to be signed when it is taken</h2>
 <ul>
-<li>In a survey Verisk published in March 2026, 99% of the 300 insurance claims professionals asked said they had encountered manipulated or AI-altered documentation, and 32% were very confident they could identify a deepfake. <a href="${VERISK_SURVEY}" rel="noopener" target="_blank">Verisk's announcement</a>.</li>
+<li>In a study Verisk published in March 2026, 99% of insurers said they had encountered manipulated or AI-altered documentation, and 32% said they were very confident they could identify a deepfake. It surveyed 300 claims professionals in the United States, all managers or above. <a href="${VERISK_SURVEY}" rel="noopener" target="_blank">Verisk's study</a>.</li>
 <li>Cameras can now sign a photo as it is taken. Google says the Pixel 10's camera app attaches C2PA Content Credentials to every JPEG photo. <a href="${PIXEL_CREDENTIALS}" rel="noopener" target="_blank">Google's announcement</a>.</li>
 <li>XIO will not try to spot fakes in photos after the fact; insurers already buy tools for that. It will check the signature a camera made at capture, and tie each photo to the room, the reading and the approval it supports.</li>
 </ul>
@@ -623,11 +638,11 @@ ${kind.gap ? `<p class="small"><strong>Missing:</strong> ${esc(kind.gap)}</p>` :
   return layout({
     path: ONTOLOGY_PATH,
     title: 'Physical context ontology, draft 0.1 · XIO Connect',
-    description: 'The kinds of record an agent reads about a building: property, room, system, asset, issue, evidence, approval and action. What each one is, how they connect, and which field of the open XIO formats holds it today. Free to use and implement.',
+    description: `The kinds of record an agent reads about a building: property, room, system, asset, issue, evidence, approval and action. What each one is, how they connect, and which field of the open XIO formats holds it today. Free to use under ${LICENCES.text.short}.`,
     body: `<div class="hero">
 <p class="eyebrow">Physical context ontology · draft ${esc(ONTOLOGY_VERSION)}</p>
 <h1>Eight kinds of record an agent can read about a building.</h1>
-<p class="lede">Property, room, system, asset, issue, evidence, approval and action. This page says what each one is, how they connect, and which field of the open XIO formats holds it today. A kind that no format holds yet says so. Free to read, use and implement.</p>
+<p class="lede">Property, room, system, asset, issue, evidence, approval and action. This page says what each one is, how they connect, and which field of the open XIO formats holds it today. A kind that no format holds yet says so. Free to use and build on under ${licenceLink('text')}.</p>
 <div class="row"><a class="btn primary" href="${ONTOLOGY_FILE}" download>Download it as JSON</a><a class="btn" href="${RECORD_FORMATS['xio.place.v1'].file}">Place record format</a><a class="btn" href="${RECORD_FORMATS['xio.packet.v0'].file}">Water-loss packet format</a></div>
 </div>
 <section aria-labelledby="chain-title">
@@ -646,6 +661,7 @@ ${kinds}
 <section aria-labelledby="version-title" class="narrow">
 <h2 id="version-title">Version and changes</h2>
 <p>Version ${esc(ONTOLOGY_VERSION)}, a draft, written to be marked up by restoration estimators, property managers and insurers before version 1. Send changes to <a href="mailto:hello@brainsnn.com">hello@brainsnn.com</a>.</p>
+<p>The kinds, rules and mappings, here and in the JSON file, are licensed under ${licenceLink('text')}. Use, change and share them, with credit to ${esc(LICENCE_CREDIT)} and a note of what you changed. The names XIO and XIO Verified are not included.</p>
 <p>The nearest terms in other standards are informative, not claims of conformance. IFC is published by buildingSMART International, Brick by the Brick Consortium, IICRC S500 by the IICRC, PROV-O by the W3C and Content Credentials by the C2PA. XIO is not affiliated with any of them.</p>
 <p>What a record must show before it is called verified is on the <a href="${VERIFIED_PATH}">XIO Verified</a> page.</p>
 </section>`,
@@ -744,35 +760,38 @@ function privacy() {
 <li><strong>Read-only questions.</strong> When an assistant uses the connector, it sends the tool's inputs, such as “water” and “4B”. We use them to answer and do not store or log them.</li>
 <li><strong>Private packets.</strong> An owner may attach a water-loss packet, including room details, measurements, evidence references, notes and approvals, to a version of the building record.</li>
 <li><strong>Requests for human review.</strong> These are saved separately from questions. We keep the summary, evidence reference, amount and currency, link ID, building version, timestamps, owner decision and reason. Include only information needed for that decision.</li>
+<li><strong>Saved robot plans.</strong> If an owner saves a robot plan for a building, we keep the space it was planned on, the route, the settings and the forecast, the owner's decision and reason, any result recorded afterwards, and who did each and when.</li>
+<li><strong>Links.</strong> For each link: the label it was given, such as “Front desk”, who made it and when, when it ends or was turned off, and when it was last used.</li>
 <li><strong>A record of each call.</strong> Our connector logs the building, the link ID, the tool, whether it answered, how long it took and the name the calling software gives. The database keeps a daily count per building, link and tool.</li>
+<li><strong>Network addresses.</strong> Railway, our host, logs the network address, browser or app name, page and time of every request. Our server also counts requests from each address, to stop floods. That count stays in memory for about four hours at most and is never saved.</li>
 <li><strong>Refused pages.</strong> If a web page on a site we do not allow tries to call the connector, we log that site's address and the browser's name.</li>
-<li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, and which page you used.</li>
+<li><strong>Sign-ups.</strong> If you fill in a form on these pages: your email address, any name, company and answers you give, which page you used, and when and how many times you signed up.</li>
 </ul>
 <h2>What we never see</h2>
 <p>Your conversation with Claude or ChatGPT. The connector receives only the tool calls the assistant decides to make. Anthropic's and OpenAI's own terms cover the conversation. The record page keeps drafts in your browser; nothing on it reaches us until a record is sent or saved.</p>
 </section>
 <section aria-labelledby="use-title" class="narrow">
 <h2 id="use-title">How it is used and stored</h2>
-<p>To answer questions, show authorized users the attached packet, record human review decisions, show its manager and us how much each link is used, and to decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
-<p>Everything is stored in the United States, on Railway, our host, in a PostgreSQL database. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
+<p>To answer questions, show authorized users the attached packet, record human review decisions and robot plans, show its manager and us how much each link is used, keep the site up under heavy use, and decide what to build next from the sign-ups on each page. Nothing is used for advertising.</p>
+<p>The site and its PostgreSQL database run in the United States, on Railway, our host. The database is backed up every day. Private links are stored as one-way SHA-256 hashes, and every connection uses HTTPS. More on <a href="/trust/">security</a>.</p>
 </section>
 <section aria-labelledby="share-title" class="narrow">
 <h2 id="share-title">Who receives it</h2>
 <ul>
 <li><strong>Whoever holds a building's link</strong> can have their assistant read that building's record. New links may also allow reading an attached packet or requesting human review, if the owner enables these permissions. Keep the link private. The signed-in owner can see and decide review requests. A link can be turned off at any time.</li>
 <li><strong>The assistant you connect</strong>, Claude (Anthropic) or ChatGPT (OpenAI), receives the answers to the calls it makes.</li>
-<li><strong>Railway</strong> hosts the site and the database, and keeps request logs for its own retention period. Those logs may contain a private address in the request path.</li>
+<li><strong>Railway</strong> hosts the site, the database and its backups, and keeps the request logs. Those logs can contain a private link, because the link is part of the address an assistant calls.</li>
 </ul>
 <p>We do not sell or rent any of it.</p>
 </section>
 <section aria-labelledby="keep-title" class="narrow">
 <h2 id="keep-title">How long it is kept</h2>
 <ul>
-<li>Building records and their versions: until the building is deleted. Deleting removes the record, every version, its links and their counts at once, for good.</li>
-<li>Attached packets and review requests, including decisions, are retained until the building is deleted.</li>
+<li>Building records and their versions, links, attached packets, review requests and saved robot plans: until the building is deleted. Deleting it removes all of them, and its usage counts, from the database at once.</li>
 <li>Daily usage counts: ${CONNECTOR_RETENTION.usageDays} days, then deleted.</li>
-<li>Server logs: for our host's log retention period.</li>
+<li>Request and server logs: ${CONNECTOR_RETENTION.logDays} days.</li>
 <li>Sign-ups: until you ask us to remove yours.</li>
+<li>Backups: each daily backup of the database is kept for ${CONNECTOR_RETENTION.backupDays} days. One made by hand before a large change can be kept longer. Anything deleted from the database stays in earlier backups until they are deleted too.</li>
 </ul>
 </section>
 <section aria-labelledby="choice-title" class="narrow">

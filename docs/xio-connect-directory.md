@@ -18,7 +18,13 @@ Both directories change their rules often. This pack was checked on 2026-12-20. 
 
 ## Claude: Connectors Directory
 
-Submit at [claude.ai/directory/manage](https://claude.ai/directory/manage): choose **Submit new**, then **MCP connector**. Submissions are scanned automatically and listed as Community connectors. Anthropic may escalate a listing to Verified review, where a reviewer tests every tool; if they need test access they ask by email. Escalations go to mcp-review@anthropic.com. Sources: [submission](https://developers.openai.com/apps-sdk/deploy/submission) and the [guidelines](https://developers.openai.com/apps-sdk/app-developer-guidelines).
+Submit at [claude.ai/directory/manage](https://claude.ai/directory/manage): choose **Submit new**, then **MCP connector**. Submissions are scanned automatically and listed as Community connectors. Anthropic may escalate a listing to Verified review, where a reviewer tests every tool; if they need test access they ask by email. Escalations go to mcp-review@anthropic.com. Sources: [submission](https://claude.com/docs/connectors/building/submission) and [review criteria](https://claude.com/docs/connectors/building/review-criteria).
+
+The site owner must read and approve [the privacy page](https://www.brainsnn.com/connect/privacy/) before submitting: a missing or incomplete policy is rejected at once. It was checked against the code and the host's settings on 2026-12-22.
+
+## ChatGPT: app submission
+
+Sources: [submission](https://developers.openai.com/apps-sdk/deploy/submission) and the [guidelines](https://developers.openai.com/apps-sdk/app-developer-guidelines).
 
 1. Verify the organization's identity in the OpenAI Platform dashboard. MCP-based apps cannot be submitted without it.
 2. Provide the production OAuth endpoint after replacing the demo-only configuration.

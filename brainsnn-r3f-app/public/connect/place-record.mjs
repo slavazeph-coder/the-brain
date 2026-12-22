@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright 2026 XIO AI Solutions
 /**
  * The place record: what is known about one building, and how it is known.
  *

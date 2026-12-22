@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { CONNECT_DOWNLOADS, CONNECT_PAGES, CONNECT_PATHS, CONNECT_PRIVACY_PATH, CONNECT_SOURCES, CONNECT_USE_CASE, HOTEL_LINEN_PROMPT, PROMPTS, QUESTIONS, REPLAY_PATH, RESTORATION_PATH, SYSTEMS, VERIFIED_PATH, demandByPage } from './connectPages.js';
 import { ONTOLOGY_FILE, ONTOLOGY_PATH, RECORD_KINDS } from './ontology.js';
 import { VERIFICATION_CRITERIA } from './verifiedRecord.js';
+import { LICENCES, LICENCE_CREDIT } from './connectLicences.js';
+import { RESTORATION_PRICING, usd } from './connectPricing.js';
 import { CONNECTOR_RETENTION } from './connectRetention.js';
 import { CONNECTOR_LIMITS } from '../server/placeConnectorStore.js';
 import { hotelReplayTool } from '../server/graceHotelReplay.js';
@@ -57,6 +59,31 @@ describe('XIO Connect pages', () => {
     expect(page).toContain('name="branches"');
     expect(page.includes('name="buildings"')).toBe(false);
     expect(page).toContain('Not built yet');
+  });
+
+  it('show the pilot price from connectPricing.js on the restoration page and in llms.txt, and promise no verified packet', () => {
+    const page = pages.find((item) => item.path === RESTORATION_PATH)?.html || '';
+    const { pilot, pilotPackets, pilotBranches, monthlyPerRegion } = RESTORATION_PRICING;
+    expect(page).toContain('id="price"');
+    expect(page).toContain(`<h3>Pilot: ${usd(pilot)}</h3>`);
+    expect(page).toContain(`${pilotPackets} packets from your own recent water losses, for one company with up to ${pilotBranches} branches`);
+    expect(page).toContain(`<h3>After that: ${usd(monthlyPerRegion)} a month</h3>`);
+    // Nothing can be verified until photo signatures are read, so a price must not sell it.
+    expect(/verified packets?/i.test(page)).toBe(false);
+    const llms = readFileSync(path.join(PUBLIC, 'llms.txt'), 'utf8');
+    expect(llms).toContain(`${usd(pilot)} for ${pilotPackets} packets`);
+  });
+
+  it('name the licence on what is given away, on the pages and in the files', () => {
+    const page = (/** @type {string} */ at) => pages.find((item) => item.path === at)?.html || '';
+    const link = (/** @type {keyof typeof LICENCES} */ id) => `<a href="${LICENCES[id].url}" rel="license noopener" target="_blank">${LICENCES[id].short}</a>`;
+    expect(page(ONTOLOGY_PATH)).toContain(link('text'));
+    expect(page(VERIFIED_PATH)).toContain(`the criteria text is ${link('text')}, with credit to ${LICENCE_CREDIT}, and the check is ${link('check')}`);
+    expect(page(VERIFIED_PATH)).toContain('Passing a copy of the check does not make a record verified');
+    expect(page(RESTORATION_PATH)).toContain(link('repo'));
+    for (const [file, id] of /** @type {const} */ ([['verified-record.mjs', 'check'], ['packet-record.mjs', 'repo'], ['place-record.mjs', 'repo']])) {
+      expect(readFileSync(path.join(PUBLIC, 'connect', file), 'utf8').split('\n')[0]).toBe(`// SPDX-License-Identifier: ${LICENCES[id].spdx}`);
+    }
   });
 
   it('show the Verified page the registry answer for the demo packet, and every criterion with its state', () => {
@@ -244,6 +271,12 @@ describe('XIO Connect pages', () => {
     expect(privacy).toContain('Requests for human review.');
     expect(privacy).toContain('amount and currency, link ID, building version, timestamps, owner decision and reason');
     expect(privacy).toContain('The signed-in owner can see and decide review requests.');
+    expect(privacy).toContain(`Request and server logs: ${CONNECTOR_RETENTION.logDays} days.`);
+    expect(privacy).toContain(`each daily backup of the database is kept for ${CONNECTOR_RETENTION.backupDays} days`);
+    // Everything the store keeps about a building is named, and none of it is said to vanish from backups at once.
+    for (const kept of ['Private packets.', 'Saved robot plans.', 'Links.', 'A record of each call.', 'Network addresses.', 'Sign-ups.']) expect(privacy).toContain(`<strong>${kept}</strong>`);
+    expect(privacy).toContain('Anything deleted from the database stays in earlier backups until they are deleted too.');
+    expect(privacy.includes('for good')).toBe(false);
     for (const page of pages) expect(page.html).toContain('<a href="/connect/privacy/">Privacy</a>');
   });
 

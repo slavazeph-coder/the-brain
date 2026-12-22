@@ -229,6 +229,7 @@ th { color: var(--c-muted); font-weight: 600; }
 .homes li { margin: 0 0 8px; overflow-wrap: anywhere; }
 .criteria { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: criterion; }
 .criteria .card { margin: 0; }
+.criteria + p { margin-top: 16px; }
 .lookup-head { margin: 0 0 10px; }
 .lookup-head .label { margin-right: 6px; }
 .lookup-lines { display: grid; grid-template-columns: minmax(120px, 13em) 1fr; gap: 6px 14px; margin: 0; }

@@ -1,6 +1,6 @@
 import express from 'express';
 import path from 'node:path';
-import { CONNECT_PATHS, REPLAY_PATH } from '../place/connectPages.js';
+import { CONNECT_HOST, CONNECT_PATHS, REPLAY_PATH } from '../place/connectPages.js';
 
 /**
  * The XIO Connect pages are folders, each with an index.html, under
@@ -16,6 +16,17 @@ export const CONNECT_TOOL_PATHS = Object.freeze(['/connect/record/', '/connect/a
 
 /** Every folder page under /connect/, in the order they are routed. */
 export const CONNECT_FOLDER_PAGES = Object.freeze([...CONNECT_PATHS, REPLAY_PATH, ...CONNECT_TOOL_PATHS]);
+
+/**
+ * On XIO Connect's own address the front page is /connect/. Every other
+ * address, and every other page on that one, goes on as usual.
+ * @param {any} req @param {any} res @param {() => void} next
+ */
+export function connectHostHome(req, res, next) {
+  if (req.path !== '/' || req.hostname !== CONNECT_HOST || !['GET', 'HEAD'].includes(req.method)) return next();
+  const search = req.originalUrl.split('?')[1];
+  return res.redirect(302, `/connect/${search ? `?${search}` : ''}`);
+}
 
 /**
  * Routes for every XIO Connect folder page. The address without its trailing

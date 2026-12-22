@@ -5,11 +5,11 @@ import { DEMO_PACKET } from './demoPacket.js';
 import { DEMO_PLACE } from './demoPlace.js';
 import { describePacket } from './packetRecord.js';
 import { coverage } from './placeRecord.js';
-import { BAD_ID, REGISTRY_ROUTE, createRegistry } from './registry.js';
+import { BAD_ID, RECORD_ID, REGISTRY_ROUTE, createRegistry } from './registry.js';
 import { testBuilding } from './testBuilding.js';
 import { testPacket } from './testPacket.js';
 import { NOT_LISTED, VERIFICATION_CRITERIA, checkPacket } from './verifiedRecord.js';
-import { lookupView } from '../../public/connect/connect-page.mjs';
+import { BAD_ID as FORM_BAD_ID, RECORD_ID as FORM_RECORD_ID, lookupView } from '../../public/connect/connect-page.mjs';
 
 const registry = createRegistry({ places: [DEMO_PLACE], packets: [DEMO_PACKET] });
 
@@ -152,5 +152,25 @@ describe('Public registry', () => {
     expect(bad.status).toBe('error');
     expect(bad.lines[0].text).toBe(BAD_ID);
     for (const reply of [null, undefined, '<html>', 42]) expect(lookupView(reply).status).toBe('error');
+  });
+
+  it('gives the form the same id rule, so an id it sends is one the registry reads', () => {
+    expect(String(FORM_RECORD_ID)).toBe(String(RECORD_ID));
+    expect(FORM_BAD_ID).toBe(BAD_ID);
+  });
+
+  it('says who answered when a lookup did not reach the registry, and never reads that as Not listed', () => {
+    const say = (/** @type {any} */ data, /** @type {number} */ status) => {
+      const view = lookupView(data, status);
+      expect(view.status).toBe('error');
+      return view.lines[0].text;
+    };
+    // A company filter or a Wi-Fi sign-in page, as an error page and as a page that says OK.
+    expect(say(null, 403)).toContain('did not come from the registry (HTTP 403)');
+    expect(say(null, 200)).toContain('did not come from the registry (HTTP 200)');
+    // The host's own JSON while the site is down.
+    expect(say({ status: 'error', code: 502, message: 'Application failed to respond' }, 502)).toBe('The registry did not answer. Try again in a moment.');
+    expect(say(null, 500)).toBe('The registry did not answer. Try again in a moment.');
+    expect(say({ error: 'Too many requests' }, 429)).toBe('Too many lookups from this network. Wait a minute and try again.');
   });
 });
