@@ -120,3 +120,21 @@ test('motion clip is an optional local input with no activation-based staffing d
   const packet=makeWorkforceReview({walkSpeed:clip.speedMps},now);
   assert.doesNotMatch(JSON.stringify(packet),/jointsM|sourceSha256|Activation|SCORE/);
 });
+
+test('Blender example matches the shipped video, joint track and per-frame visibility', async()=>{
+  const { createHash } = await import('node:crypto');
+  const asset = file=>readFileSync(new URL('../../brainsnn-r3f-app/public/connect/replay/'+file,import.meta.url));
+  const digest = file=>createHash('sha256').update(asset(file)).digest('hex');
+  const scene=JSON.parse(asset('crossing-projection.json'));
+  assert.equal(scene.schema,'brainsnn.human-projection.v1');
+  assert.equal(scene.simulationOnly,true);
+  assert.equal(scene.motionSha256,digest('example-crossing.json'));
+  assert.equal(scene.sourceSha256,digest('crossing.mp4'));
+  assert.equal(scene.rateHz,sample().rateHz);
+  assert.equal(scene.frames.length,sample().jointsM.length);
+  for (const wrist of ['LeftHand','RightHand']) {
+    const states=scene.frames.map(f=>f.joints[wrist]);
+    assert.ok(states.includes('visible') && states.includes('occluded'));
+    assert.ok(states.some((x,i)=>x==='visible' && states[i-1]==='occluded'));
+  }
+});

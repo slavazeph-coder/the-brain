@@ -27,8 +27,13 @@
 #workforce details, #workforce .work-actions { margin-top:16px; border-top:1px solid var(--line); padding-top:14px }
 #workforce details p, #workforce details .choices { margin-block:10px }
 #workforce .work-motion { display:flex; align-items:center; gap:20px; flex-wrap:wrap }
-#workforce .work-motion div:first-child { max-width:240px }
-#workforce .work-motion div + div { flex:1 1 250px }
+#workforce .work-player { display:grid; flex:1.7 1 470px; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:center; gap:8px; min-width:0 }
+#workforce [data-film] { width:100%; border-radius:12px }
+#workforce .work-seek { display:flex; gap:10px; align-items:center; grid-column:1/-1 }
+#workforce .work-seek button { white-space:nowrap }
+#workforce [data-visibility] { grid-column:1/-1 }
+#workforce [data-film][hidden]+canvas { grid-column:1/-1; justify-self:center }
+#workforce .work-motion > div + div { flex:1 1 250px }
 #workforce [data-body] { display:block; max-width:100%; background:#07161e; border-radius:13px }
 @media(max-width:860px) {
   #workforce .work-layout { grid-template-columns:minmax(0,1fr) }

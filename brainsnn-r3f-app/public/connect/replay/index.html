@@ -156,12 +156,17 @@
         </div>
       </div>
       <details data-motion>
-        <summary>Inspect a BREATH, SCORE or MOTOR motion clip</summary>
-        <p>Open an authorized synthetic motion JSON from the BrainSNN bridge. Scrub the joints or use the clip’s average speed. The original clip stays in this tab.</p>
+        <summary>Watch the 3D crossing or inspect a motion clip</summary>
+        <p>Try the rendered hotel crossing, or load authorized BREATH, SCORE or MOTOR motion JSON from the BrainSNN bridge. Scrub the joints or apply the walking speed. Your clip stays in this tab.</p>
         <div class="choices"><button data-example>Try a synthetic walk</button><button data-open>Open motion JSON</button><input type="file" accept=".json,application/json" data-file hidden><button class="plain" data-remove hidden>Remove clip</button></div>
         <p role="alert" class="warning" data-clip-error></p>
         <div class="work-motion" data-clip hidden>
-          <div><canvas width="240" height="220" data-body role="img" aria-label="Imported synthetic joint positions centred at the hips"></canvas><input type="range" data-frame min="0" value="0" aria-label="Motion frame"></div>
+          <div class="work-player">
+            <video data-film muted playsinline preload="none" hidden aria-label="A simulated hotel worker walks behind a linen cart"></video>
+            <canvas width="240" height="220" data-body role="img" aria-label="Imported synthetic joint positions centred at the hips"></canvas>
+            <div class="work-seek"><button data-watch hidden>Play at ¼ speed</button><input type="range" data-frame min="0" value="0" aria-label="Motion frame"></div>
+            <small data-visibility></small>
+          </div>
           <div><strong data-id></strong><p data-description></p><p data-activation></p><button data-speed>Use clip speed</button></div>
         </div>
       </details>

@@ -54,6 +54,28 @@ For every mapped joint, set `joints[name]` to a visible pixel pair `[x, y]`
 (top left origin, x right, y down), `"occluded"` for an in-frame hidden joint or
 `"outside"` for an out-of-frame joint. Omitting a difficult label rejects the run.
 
+## Bind the Blender crossing automatically
+
+For the [Blender crossing](world-human-render.md), decode the unmodified
+`render/clip.mp4` with the local native decoder. Keep `receipt.json` beside its
+numbered JPEGs. Use the same motion JSON that produced the video. Run the first
+command before scoring and choose a new label filename. Run the second after
+RTMW inference on that capture.
+
+```sh
+python scripts/world_pose_bind.py capture/receipt.json render/projection.json motion.json labels.json
+python scripts/world_pose_benchmark.py capture/receipt.json pose/receipt.json labels.json --motion motion.json
+```
+
+The binder checks the declared video digest, actual motion and decoded frame
+digests, image dimensions, source indices and frame times. A strided decode uses
+`sourceIndex` to pick the corresponding render frame. The renderer's hand markers
+serve as wrist proxies at RTMW indices 9 and 10. Visibility comes from the
+renderer's ray tests. Inspect the rig placement before interpreting pixel errors.
+The default minimum response is 0.4 and the PCK radius is 10% of the projected
+body height. Set `--min-score` and `--pck-fraction` before a comparison. Binding
+uses no model predictions and does not measure accuracy on its own.
+
 ## Project motion from a synthetic rig
 
 For fixed, undistorted pinhole renders, the [motion bridge](world-human-native.md)

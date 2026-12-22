@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import patch
 
 if __package__:
-    from . import world_pose_benchmark as b
+    from . import world_pose_benchmark as b, world_pose_bind as binder
 else:
-    import world_pose_benchmark as b
+    import world_pose_benchmark as b, world_pose_bind as binder
 
 
 class PoseBenchmarkTest(unittest.TestCase):
@@ -124,6 +124,65 @@ class PoseBenchmarkTest(unittest.TestCase):
         self.paths[0].write_text('{"x":1,"x":2}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "duplicate"):
             b.benchmark(*self.paths)
+
+    def projected_capture(self):
+        root = self.paths[0].parent
+        motion_path, scene_path = root / "motion.json", root / "projection.json"
+        motion = dict(schema="brainsnn.human-motion.v1", simulationOnly=True,
+                      sourceSha256="2"*64, jointNames=["RightHand", "LeftHand"], rateHz=20,
+                      jointsM=[[[.2+.05*i, .7, 2], [-1+.05*i, .9, 2]] for i in range(11)])
+        motion_path.write_text(json.dumps(motion), encoding="utf-8")
+        self.project_labels(motion_path)
+        scene = dict(schema="brainsnn.human-projection.v1", simulationOnly=True, singleSubject=True,
+                     sourceSha256=self.cap["sourceSha256"], motionSha256=b.read(motion_path)[1],
+                     width=640, height=480, rateHz=20, motionStartFrame=0,
+                     projectionPx=self.labels["projectionPx"], frames=[])
+        for i in range(11):
+            scene["frames"].append(dict(index=i, videoTimeS=i/20, personScalePx=200,
+                                        joints=self.labels["frames"][i//2]["joints"]))
+        for i, frame in enumerate(self.cap["frames"]):
+            # Bytes check receipt pairing only. No image decoding or inference here.
+            frame.update(file=f"{i:06d}.jpg", sourceIndex=2*i)
+            (root / frame["file"]).write_bytes(f"authored {i}".encode())
+        self.paths[0].write_text(json.dumps(self.cap), encoding="utf-8")
+        self.pose["captureSha256"] = b.read(self.paths[0])[1]
+        scene_path.write_text(json.dumps(scene), encoding="utf-8")
+        return self.paths[0], scene_path, motion_path
+
+    def test_bind_subsampled_render_to_capture_and_score(self):
+        capture, projection, motion = self.projected_capture()
+        output = capture.with_name("bound.json")
+        binder.main([str(p) for p in (capture, projection, motion, output)])
+        self.labels = b.read(output)[0]
+        self.assertEqual(self.labels["projectionSha256"], b.read(projection)[1])
+        self.assertEqual(self.labels["frames"][2]["joints"]["LeftHand"], "occluded")
+        result = self.score(motion)
+        self.assertEqual(result["overall"]["pck"], .9)
+        self.assertEqual(result["byJoint"]["LeftHand"]["recovery"]["medianMs"], 100)
+
+    def test_bind_refuses_unpaired_render(self):
+        capture, projection, motion = self.projected_capture()
+        original = b.read(projection)[0]
+        for obj, key, bad in ((original, "sourceSha256", "a"*64),
+                              (original, "motionSha256", "b"*64),
+                              (original, "width", 320), (original, "rateHz", 5),
+                              (original["frames"][2], "index", 0),
+                              (original["frames"][2], "videoTimeS", .12),
+                              (original["frames"][2], "joints", {"LeftHand": "occluded"})):
+            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(ValueError):
+                projection.write_text(json.dumps(original), encoding="utf-8")
+                binder.bind(capture, projection, motion)
+        projection.write_text(json.dumps(original), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "threshold"):
+            binder.bind(capture, projection, motion, fraction=.9)
+        with patch.dict(self.cap["frames"][2], {"videoTimeS": .21}):
+            capture.write_text(json.dumps(self.cap), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "sampling"):
+                binder.bind(capture, projection, motion)
+        capture.write_text(json.dumps(self.cap), encoding="utf-8")
+        (capture.parent / "000001.jpg").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "decoded frame"):
+            binder.bind(capture, projection, motion)
 
     def test_breath_bridge_to_projection(self):
         try:

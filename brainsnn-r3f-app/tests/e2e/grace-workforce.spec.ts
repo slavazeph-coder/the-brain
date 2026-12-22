@@ -21,7 +21,13 @@ test('compares the return trip, previews synthetic joints and shares only the pu
   await panel.locator('[data-example]').click();
   await expect(panel.locator('[data-id]')).toContainText('14 joints');
   await expect(panel.locator('[data-description]')).toContainText('Authored test motion');
+  await expect(panel.locator('[data-film]')).toBeVisible();
+  await panel.locator('[data-watch]').click();
+  await expect(panel.locator('[data-watch]')).toHaveText('Pause walk');
   await panel.getByLabel('Motion frame').fill('14');
+  await expect(panel.locator('[data-visibility]')).toContainText('Left occluded · Right occluded');
+  await panel.getByLabel('Motion frame').fill('18');
+  await expect(panel.locator('[data-visibility]')).toContainText('Left visible · Right occluded');
   await panel.getByLabel('Walking speed (m/s)').fill('1');
   await panel.locator('[data-speed]').click();
   await expect(panel.getByLabel('Walking speed (m/s)')).toHaveValue('1.2');

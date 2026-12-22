@@ -33,7 +33,7 @@ Two staff, 10 guest crossings a minute, 1.2 m/s walking, 0.5 m/s robot travel, t
 
 | Scenario | By deadline | Final drop | Active staff time | Active cost |
 | --- | ---: | ---: | ---: | ---: |
-| Two staff, manual | 24 | 14.4 min | 29.3 min | US$14.67 |
+| Two staff, manual | 24 | 14.4 min | 29.35 min | US$14.67 |
 | One robot at pickup | 15 | 55.1 min | 4.8 min | US$13.61 |
 | Two robots at pickup | 24 | 27.2 min | 4.8 min | US$13.62 |
 
@@ -48,7 +48,7 @@ The two-robot shift frees about 24.6 active staff minutes relative to manual del
 
 ### Motion, review and model handoffs
 
-**Try a synthetic walk** opens the supplied 31-frame authored example. Use [the offline bridge](world-human-native.md) for local BREATH, SCORE and MOTOR files. Scrub the joints and explicitly apply an available walking speed in the 0.5–2.5 m/s range. In-place clips keep the manual setting. The [pose benchmark](world-pose-benchmark.md) separately evaluates synthetic labels, visibility and recovery. The OpenSim worker described in [movement analysis](world-biomechanics.md) remains independent. No muscle estimate controls a staffing decision.
+**Try a synthetic walk** opens the supplied 31-frame [Blender crossing](world-human-render.md). Play it at quarter speed or move the slider to compare the rendered wrists with the joint track. The labels are geometric visibility references, not model detections. Use [the offline bridge](world-human-native.md) for local BREATH, SCORE and MOTOR files. Scrub the joints and explicitly apply an available walking speed in the 0.5–2.5 m/s range. In-place clips keep the manual setting. The [pose benchmark](world-pose-benchmark.md) separately evaluates synthetic labels, visibility and recovery. The OpenSim worker described in [movement analysis](world-biomechanics.md) remains independent. No muscle estimate controls a staffing decision.
 
 The public MCP tool `replay_hotel` accepts an optional `workforce` object, for example `{"workforce":{"robots":2,"staff":2,"guests":10,"station":"pickup","walkSpeed":1.2,"seed":7}}`. It returns the round-trip comparison separately from the original one-way status and any successor check. It accepts no motion, site data or commands.
 

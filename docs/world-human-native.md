@@ -19,6 +19,7 @@ uses 31 authored SCORE-format samples at 30 Hz. A 1.74 m character walks
 1.2 m in one second. The two activation channels are test values.
 `authoredExample: true` identifies this example and any fitted variants.
 No Babon generation or biomechanics run contributed to these samples.
+The [Blender renderer](world-human-render.md) uses this example to generate a hotel video and wrist visibility labels.
 
 ## Change the actor using a real profile
 

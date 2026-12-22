@@ -1,7 +1,8 @@
 import { download, element, usd } from './ui.mjs';
 import { workforceDefaults } from '../../continuity/workforce.mjs';
 import { compareWorkforce, jobFor, publicExercise, workforcePacket, workforceQuery } from './workforce-plan.mjs';
-import { drawMotion, readMotion } from './human-motion.mjs';
+import { crossingPlayer } from './crossing.mjs';
+import { readMotion } from './human-motion.mjs';
 import { makeFloor } from './workforce-view.mjs';
 
 const clock = seconds => Math.floor(Math.round(seconds)/60) + ':' + String(Math.round(seconds)%60).padStart(2,'0');
@@ -11,6 +12,7 @@ const position = station => station==='pickup' ? 'pickup' : 'the relay';
 export function attachWorkforce(host) {
   const get = key => host.querySelector('[data-'+key+']');
   const set = (key,text) => { get(key).textContent=text; };
+  const player=crossingPlayer(get);
   const form=get('input'), fields=form.elements, slider=get('scrub');
   let plan, site, study, draw, clip, fileVersion=0, mode='trial', time=0, last=0, raf=0;
   let savedSpeed;
@@ -65,8 +67,8 @@ export function attachWorkforce(host) {
     for (const b of modes) b.setAttribute('aria-pressed',String(b===button));
     restart();
   };
-  window.addEventListener('pagehide',pause);
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
+  window.addEventListener('pagehide',()=>{pause();player.pause();});
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) {pause();player.pause();} });
   function present() {
     const {result,baseline,trial,suggested,input,job}=study;
     set('verdict',result.status==='hold'?'Deadline missed':'Deadline met');
@@ -82,7 +84,7 @@ export function attachWorkforce(host) {
     rows.replaceChildren();
     for(const [label,metric] of [
       ['By '+job.targetMinutes+' min',s=>s.completed+' / '+job.trips],
-      ['Last delivery',s=>fmt(s.elapsed)],['Staff time',s=>fmt(s.labour)],
+      ['Last delivery',s=>fmt(s.elapsed)],['Staff time',s=>(s===baseline?result.baselineMinutes:result.staffMinutes).toFixed(2)+' min'],
       ['Queue delays',s=>s.conflicts+' · '+s.wait.toFixed(1)+' s'],['Active cost',s=>usd(s.cost)]
     ]) {
       const row=element('tr',''), heading=element('th',label);
@@ -121,13 +123,13 @@ export function attachWorkforce(host) {
   };
 
   function removeMotion() {
-    fileVersion++;clip=null;get('clip').hidden=true;get('remove').hidden=true;set('clip-error','');
+    player.clear();fileVersion++;clip=null;get('clip').hidden=true;get('remove').hidden=true;set('clip-error','');
     if (savedSpeed!==undefined) fields.walkSpeed.value=savedSpeed;
     savedSpeed=undefined;
   }
   get('remove').onclick=()=>{removeMotion();calculate();};
   get('open').onclick=()=>get('file').click();
-  get('frame').oninput=()=>drawMotion(get('body'),clip,get('frame').valueAsNumber);
+  get('motion').ontoggle=()=>{if(!get('motion').open) player.pause();};
   get('speed').onclick=()=>{
     if (!clip?.usable) return;
     savedSpeed ??= fields.walkSpeed.value;
@@ -140,7 +142,7 @@ export function attachWorkforce(host) {
   get('example').onclick=()=>loadClip(null);
   async function loadClip(file) {
     removeMotion();calculate();
-    const request=fileVersion;
+    const request=fileVersion, example=!file;
     try {
       if (!file) {
         const res = await fetch(new URL('./example-crossing.json',import.meta.url));
@@ -152,7 +154,6 @@ export function attachWorkforce(host) {
       if(request!==fileVersion) return;
       clip=readMotion(JSON.parse(text));
       get('clip').hidden=false;get('remove').hidden=false;
-      get('frame').max=String(clip.jointsM.length-1);get('frame').value='0';
       set('id',clip.source+' · '+clip.jointNames.length+' joints · '+clip.jointsM.length+' frames · '+clip.digest.slice(0,12));
       set('description',(clip.authored?'Authored test motion. ':'')+
         (clip.profile?clip.profile.source+' profile · '+clip.profile.garments.join(', ')+'. Scaled skeleton only. ':'')+
@@ -161,12 +162,12 @@ export function attachWorkforce(host) {
         ' Synthetic input. Source and solver unverified.');
       set('activation',clip.motor?'Experimental activation, mean '+clip.motor.meanActivation.toFixed(3)+
         ', peak '+clip.motor.peakActivation.toFixed(3)+'. Excluded from staffing and safety decisions.':'No muscle estimates.');
-      get('speed').disabled=!clip.usable;drawMotion(get('body'),clip,0);
+      get('speed').disabled=!clip.usable;player.load(clip,example);
     } catch(e) {set('clip-error',e instanceof SyntaxError?'Invalid motion JSON.':e.message);}
   }
   try { assign(workforceQuery(location.search)); } catch {assign(workforceDefaults);set('clip-error','Ignoring invalid workforce link.');}
   return {update(next,source,changed) {
-    pause();study=null;plan=next;site=source;
+    pause();player.pause();study=null;plan=next;site=source;
     if (changed) {removeMotion();assign(workforceDefaults);}
     get('stop').hidden=true;get('ready').hidden=true;get('save').disabled=true;
     try {
