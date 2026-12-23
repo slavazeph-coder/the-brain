@@ -41,7 +41,7 @@ function waitFor(video, event, action, signal) {
 // Chromium may still draw the previous frame at the seeked event. Let the
 // compositor present this frame first. Paused clips may already have presented
 // it, and hidden tabs throttle both callbacks, so neither can block a seek.
-function waitForPresentation(video, signal) {
+export function waitForPresentation(video, signal) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     let frame, paint;

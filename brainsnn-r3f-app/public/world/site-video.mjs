@@ -1,3 +1,5 @@
+import { waitForPresentation } from './phone-room-video.mjs';
+
 /** Decode only a local, bounded, side-by-side clip. No resizing, remote URLs or pose guessing. */
 export async function decodeSiteVideo(file,rig,count,signal){
   if(!(file instanceof File)||!file.size||file.size>64*1024*1024)throw Error('Choose a local stereo video up to 64 MiB.');
@@ -36,6 +38,7 @@ export async function decodeSiteVideo(file,rig,count,signal){
     for(let i=0;i<count;i++){
       const time=(i+.5)*video.duration/count;
       await wait('seeked',()=>{video.currentTime=time;});
+      await waitForPresentation(video,signal);
       if(video.videoWidth!==canvas.width||video.videoHeight!==canvas.height)throw Error('Video dimensions changed during decoding.');
       ctx.drawImage(video,0,0);
       frames.push({timeMs:Math.round(time*1000),rgba:ctx.getImageData(0,0,canvas.width,canvas.height).data});
