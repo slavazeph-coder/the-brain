@@ -6,14 +6,14 @@ export const cardTools = new Set(['get_place_context', 'get_claim_packet', 'requ
 const metadata = { ui: { csp: { connectDomains: [], resourceDomains: [], frameDomains: [] }, prefersBorder: true } };
 
 export function registerPlaceCard(server) {
-  server.registerResource('XIO Connect', cardUri, {
+  server.registerResource('Grace by XIO', cardUri, {
     title: 'Building evidence and review', mimeType: type, _meta: metadata,
   }, async () => ({ contents: [{ uri: cardUri, mimeType: type, text: html, _meta: metadata }] }));
 }
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XIO Connect</title><style>
+<title>Grace by XIO</title><style>
 :root{color-scheme:light dark;font:15px/1.45 system-ui;--ink:#112f36;--paper:#f6faf9;--line:#c2d9d5;--accent:#00675c}
 @media(prefers-color-scheme:dark){:root{--ink:#ebfaf9;--paper:#102326;--line:#385256;--accent:#77dfc6}}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);overflow-wrap:anywhere}
@@ -21,7 +21,7 @@ main{padding:18px;max-height:420px;overflow:auto}header,small{color:var(--accent
 header{font-size:12px;letter-spacing:.1em}h2{font-size:22px;line-height:1.18;margin:.55em 0}p{margin:.55em 0}
 details{border-top:1px solid var(--line);padding:.7em 0}summary{cursor:pointer;font-weight:650}small{display:block;margin:.4em 0}
 </style></head><body>
-<main aria-live="polite"><header>XIO CONNECT</header><div id="body">Waiting for the building record…</div></main>
+<main aria-live="polite"><header>GRACE BY XIO</header><div id="body">Waiting for the building record…</div></main>
 <script>
 const root = document.getElementById('body');
 function add(parent, tag, text) {
@@ -65,6 +65,6 @@ window.addEventListener('message',e=>{
     root.replaceChildren(); parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*');
   }
 });
-send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'XIO Connect',version:'1.0.0'},appCapabilities:{}},1);
+send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'Grace by XIO',version:'1.0.0'},appCapabilities:{}},1);
 if (window.openai?.toolOutput) render(window.openai.toolOutput);
 </script></body></html>`;

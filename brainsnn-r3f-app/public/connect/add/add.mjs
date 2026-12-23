@@ -35,7 +35,7 @@ const url = token ? `${location.origin}/mcp/p/${token}` : `${location.origin}/mc
 $('url').value = url;
 if (!token) {
   $('eyebrow').textContent = 'Demo building';
-  $('title').textContent = 'Try XIO Connect with a demo building';
+  $('title').textContent = 'Try it with a demo building';
   $('lede').textContent = 'This address opens Maple Court, a fictional eight-unit building with gaps on purpose, so you can see how labeled answers work before you record your own. Never use its locations or numbers for a real incident.';
   $('privacy').innerHTML = '<strong>This is the public demo.</strong> A real building gets its own private address from its manager. <a href="/connect/">How that works</a>.';
   $('link-status').textContent = '';

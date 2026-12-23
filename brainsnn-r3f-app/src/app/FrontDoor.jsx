@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, Bot, Move, Star } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Bot, Move, Star } from 'lucide-react';
 import { PublicNav, PublicFooter } from './PublicNav.jsx';
 import { track } from '../lib/analytics.js';
 import '@fontsource/newsreader/latin-300.css';
@@ -178,6 +178,7 @@ export function FrontDoor() {
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary fd-pill-big" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>Try the hotel with Grace <ArrowRight size={18} aria-hidden="true" /></a>
             </div>
+            <p className="fd-behind">BrainSNN is the engine behind Grace, XIO’s AI teammate. <a href="https://www.xioai.co/" target="_blank" rel="noopener" onClick={() => track('front_door_opened', { door: 'grace' })}>Meet Grace <ArrowUpRight size={15} aria-hidden="true" /></a></p>
           </div>
           <a className="fd-hotel" href="/connect/replay/" onClick={() => track('front_door_opened', { door: 'replay' })}>
             <HotelPlan />

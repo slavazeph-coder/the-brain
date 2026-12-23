@@ -81,7 +81,7 @@ describe('Physical context ontology v0.1', () => {
   it('carries its licence in the file, and keeps the names out of it', () => {
     const published = readJson(renderOntologyFile().file);
     expect(published.license).toEqual({ name: LICENCES.text.name, spdx: 'CC-BY-4.0', url: LICENCES.text.url, credit: LICENCE_CREDIT });
-    expect(published.terms).toContain('The names XIO and XIO Verified are not included.');
+    expect(published.terms).toContain('The name XIO, alone or with other words, is not included.');
   });
 
   it('names the site the pages are built for', () => {

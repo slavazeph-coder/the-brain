@@ -36,6 +36,8 @@
 .world-footer>div{display:flex;flex-direction:column;gap:8px}
 .world-footer-brand{font-size:.96rem;color:#e4f5ff!important;font-weight:780}
 .world-footer>div span{font-size:.75rem;color:#8ba0b4}
+.world-footer.bh-footer>div span a{display:inline;min-height:0;color:#c5d6e6;text-decoration:underline;text-underline-offset:3px}
+.world-footer.bh-footer>div span a:hover{color:#e5fdff}
 .world-footer nav{display:flex;gap:20px;flex-wrap:wrap;align-items:center}
 .world-footer nav a{font-size:.75rem;color:#9eafc0!important}
 .world-footer nav a:hover{color:#e5fdff!important}

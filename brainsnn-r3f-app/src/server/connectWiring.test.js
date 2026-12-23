@@ -30,7 +30,7 @@ async function site() {
 
 const LIST = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
 
-describe('XIO Connect on the real server', () => {
+describe('the building-record connector on the real server', () => {
   it('opens its own address on /connect/, and leaves the other addresses alone', async () => {
     const app = await site();
     try {

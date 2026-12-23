@@ -285,7 +285,7 @@ export function createPlaceConnectorStore({ pool: suppliedPool, env = process.en
   }
 
   async function initialize() {
-    if (!enabled || !pool) throw new ConnectorError(503, 'connector-store-unavailable', 'Private XIO Connect links are not set up on this site.');
+    if (!enabled || !pool) throw new ConnectorError(503, 'connector-store-unavailable', 'Private building links are not set up on this site.');
     if (!ready) ready = migrate().catch((error) => { ready = null; throw error; });
     await ready;
   }

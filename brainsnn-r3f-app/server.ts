@@ -494,7 +494,7 @@ app.all(["/mcp/:client(chatgpt|claude)", "/mcp/:client(chatgpt|claude)/"], place
 // One real building per secret link. Without a database there are no links,
 // so every address answers as an inactive link would.
 app.post(["/mcp/p/:token", "/mcp/p/:token/"], limit("mcp"), privateMcp ? privateMcp.handle : (_req: express.Request, res: express.Response) => {
-  res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "This XIO Connect link is not active. Ask the building manager for a current link." }, id: null });
+  res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "This building link is not active. Ask the building manager for a current link." }, id: null });
 });
 app.all(["/mcp/p/:token", "/mcp/p/:token/"], placeMcp.methodNotAllowed);
 // Owner-only management of those buildings and links, with the World passcode

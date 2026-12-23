@@ -187,7 +187,7 @@ async function toggle(place) {
 async function loadDemand() {
   const demand = await guarded(() => ownerApi('GET', '/demand'), 'demand-status');
   if (!demand) return;
-  say('demand-status', `${demand.total} sign-up${demand.total === 1 ? '' : 's'} from XIO Connect pages.`);
+  say('demand-status', `${demand.total} sign-up${demand.total === 1 ? '' : 's'} from the building pages.`);
   table('demand-table', ['Page', 'Sign-ups', 'Latest'], demand.pages.map((row) => h('tr', {},
     h('td', {}, h('a', { href: row.path, target: '_blank', rel: 'noopener' }, row.title)),
     h('td', {}, String(row.signups)),

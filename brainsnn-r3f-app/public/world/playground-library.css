@@ -120,6 +120,8 @@ body.playground .playground-footer {
   font-size:var(--reading-ui);
 }
 .playground-footer a {display:inline-flex;align-items:center;min-height:44px;color:#c0eee9}
+.playground-footer p {margin:0}
+.playground-footer p a {display:inline;min-height:0}
 html[data-contrast=more] .playground-disclosure,
 html[data-contrast=more] .playground-reference :is(.goal-entry-card,.playground-resource-links a) {border-color:#bbcdd6}
 html[data-contrast=more] .playground-reference :is(p,span) {color:#f1f5fa}

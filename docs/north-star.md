@@ -26,7 +26,7 @@ every week for two weeks. This repository is public, so keep the running count s
 
 | The question | Who pays for the answer | Where to try it, on a made-up example |
 | --- | --- | --- |
-| Can the robot get through? | Hotels and robot teams | [BrainSNN Replay](https://www.brainsnn.com/connect/replay/) |
+| Can the robot get through? | Hotels and robot teams | [The hotel with Grace](https://www.brainsnn.com/connect/replay/) |
 | What is this claim still missing? | Restoration companies | [A water-damage packet](https://www.brainsnn.com/connect/restoration/) |
 | When was the boiler last serviced? | Building owners and managers | [Maple Court](https://www.brainsnn.com/connect/) |
 
@@ -43,7 +43,8 @@ It is not one file yet. Robot routes are planned on a World map, while equipment
 - **The front page:** the line above comes first, then the three questions. New tools, games and demos go below them.
 - **Free things:** the game, the connector, the schemas and the prompts are free because they bring people to a record.
 - **Words:** say observed, estimated or unknown. Do not say verified until a record can meet the
-  [XIO Verified criteria](xio-verified.md).
+  [verified record criteria](xio-verified.md).
+- **Names:** one product faces the public, and it is Grace. BrainSNN is the engine behind her ([naming](NAMING.md)).
 
 ## Where the line appears
 

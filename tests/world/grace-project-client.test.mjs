@@ -114,7 +114,7 @@ test('provider details, exceptions and direct run.receipt render as escaped AI r
   const malicious='<img src=x onerror="alert(1)">',receipt={summary:malicious,human_required:true,escalation_code:'evidence-needed',qualification:'No physical verification',blockers:[{code:malicious,change_id:'c1'}],attempts:[{provider:'gemini',model:malicious,state:'failed',continuity:{ok:false,reasons:[malicious]}}],decisions:[{change_id:'c1',decision:'defer',reason:malicious}]};
   const html=renderGraceProject({view:{...view,models:[{...models[0],label:malicious}],runs:[{id:'r1',status:'escalated',project_version:5,policy_version:2,receipt}]},me,status:'ready',now});
   assert.ok(!html.includes(malicious));assert.match(html,/&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
-  assert.match(html,/CRUMB/);assert.match(html,/handoff rejected/);assert.match(html,/Human exception queue/);assert.match(html,/Human exception/);assert.match(html,/AI review receipts/);assert.match(html,/availability unverified/);
+  assert.match(html,/Handoff · /);assert.match(html,/handoff rejected/);assert.match(html,/Human exception queue/);assert.match(html,/Human exception/);assert.match(html,/AI review receipts/);assert.match(html,/availability unverified/);
   assert.match(html,/No physical verification/);assert.match(html,/1 provider attempt/);assert.match(html,/1 AI decision/);
   assert.doesNotMatch(html,/<input[^>]+name="(?:paid|credit_microusd|account)"/);
 });

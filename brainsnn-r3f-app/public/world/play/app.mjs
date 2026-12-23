@@ -56,7 +56,7 @@ function update(){
  $('nav').innerHTML=nav('projects','Projects','FolderOpen')+nav('play','Play','Gamepad2',!build)+nav('builder','Build','Box',build)+nav('trial','Test','Gauge')+nav('review','Review','ClipboardList')+nav('transfer','<span class="longnav">API &amp; </span>SDK','Cable')
  $('tools').innerHTML=btn('missions',total()+' <span>/ 18</span>','starcount','Star')+ib('sound',sound?'Volume2':'VolumeX',sound?'Mute sound':'Enable sound')+ib('help','CircleHelp','How to play')
  const source=v.source,lab=source?.kind==='harbour'
- const label=build?'Floor editor':index===-1?'Shift '+shift.id:index>=0?'Mission '+num(index+1)+' / 06':lab?'XIO Connect · EX-3':'Project route'
+ const label=build?'Floor editor':index===-1?'Shift '+shift.id:index>=0?'Mission '+num(index+1)+' / 06':lab?'Warehouse · EX-3':'Project route'
  const caption=lab?(state.result.ok?'Take Robot 2 through the checkpoints to packing.':'A pallet blocks Aisle 7. Find a clear path to packing.'):l?.description
  $('mission').innerHTML=btn(build?'projects':index===-2?'review':'missions',label+' '+I('ChevronDown',15),'eyebrow',build?'Layers':'Flag')+'<h1 title="'+missionTitle+'">'+missionTitle+'</h1>'+
  (build?'':'<p>'+esc(caption)+'</p>')+'<div class="toolrow"></div>'

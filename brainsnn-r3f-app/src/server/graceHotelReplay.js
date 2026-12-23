@@ -36,7 +36,7 @@ const input = settings.extend({
     model: z.enum(['openai','anthropic','gemini']),
     robot: z.enum(['pudu','keenon','gausium']),
     route: z.enum(['detour','direct']),
-  }).optional().describe('Optional CRUMB simulation of a replacement on the default hotel run. Use a response format, robot profile and proposed route. No inference or equipment access.'),
+  }).optional().describe('Optional handoff simulation of a replacement on the default hotel run. Use a response format, robot profile and proposed route. No inference or equipment access.'),
 });
 
 const absent = z.null().describe('Not available for this scenario.');

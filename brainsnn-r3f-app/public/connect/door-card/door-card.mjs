@@ -37,7 +37,7 @@ function draw() {
   const target = cardTarget(location.origin, pasted);
   const demo = !TOKEN.test(pasted);
   if (pasted && demo) {
-    $('form-status').textContent = 'That does not look like an XIO Connect link (it should contain xcl_ followed by 43 characters). The cards below open the public demo.';
+    $('form-status').textContent = 'That does not look like a building link (it should contain xcl_ followed by 43 characters). The cards below open the public demo.';
     $('form-status').className = 'status error';
   } else {
     $('form-status').textContent = demo ? 'No link pasted: the cards open the fictional demo building.' : 'The cards open this building\'s private link.';

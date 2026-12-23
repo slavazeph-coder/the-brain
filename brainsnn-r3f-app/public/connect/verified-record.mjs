@@ -2,9 +2,9 @@
 // Copyright 2026 XIO AI Solutions
 // Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
 // The criteria text in this file may also be used under CC BY 4.0. Neither licence covers the
-// names: a changed copy must not call itself XIO or XIO Verified.
+// names: a changed copy must not call itself XIO, alone or with other words.
 /**
- * XIO Verified, criteria version 0.1: what a water-loss packet must show before
+ * Verified records, criteria version 0.1: what a water-loss packet must show before
  * the registry may call it verified, and the check that says which criteria a
  * packet meets today.
  *

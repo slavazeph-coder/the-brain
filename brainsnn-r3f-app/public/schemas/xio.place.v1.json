@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.brainsnn.com/schemas/xio.place.v1.json",
   "title": "XIO place record, version 1",
-  "description": "What is known about one building, and how it is known. Every location and equipment detail is a fact labelled observed (seen and photographed on a walk, with who, when and the evidence), estimated (inferred, with the basis) or unknown (no value, and a next step instead). This schema checks the shape of a record. validatePlace in https://www.brainsnn.com/connect/place-record.mjs is the full check: it also requires every id to be unique across the record, and every unit a shutoff, asset or event names to be listed in units. XIO Connect stores records of at most 256 KiB.",
+  "description": "What is known about one building, and how it is known. Every location and equipment detail is a fact labelled observed (seen and photographed on a walk, with who, when and the evidence), estimated (inferred, with the basis) or unknown (no value, and a next step instead). This schema checks the shape of a record. validatePlace in https://www.brainsnn.com/connect/place-record.mjs is the full check: it also requires every id to be unique across the record, and every unit a shutoff, asset or event names to be listed in units. The connector stores records of at most 256 KiB.",
   "type": "object",
   "required": [
     "schema",
@@ -23,7 +23,7 @@
     },
     "id": {
       "$ref": "#/$defs/text",
-      "description": "A stable id. XIO Connect stores a building only under an id of 3 to 64 lowercase letters, digits and hyphens, starting with a letter or digit.",
+      "description": "A stable id. The connector stores a building only under an id of 3 to 64 lowercase letters, digits and hyphens, starting with a letter or digit.",
       "examples": [
         "elm-street-12"
       ]
@@ -45,7 +45,7 @@
     },
     "demo": {
       "type": "boolean",
-      "description": "True only for a made-up building. XIO Connect refuses to store a demo record as a real building."
+      "description": "True only for a made-up building. The connector refuses to store a demo record as a real building."
     },
     "disclaimer": {
       "type": [

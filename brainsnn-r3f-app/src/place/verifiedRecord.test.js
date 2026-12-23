@@ -11,7 +11,7 @@ const ALL = ['valid', 'real', 'complete', 'reviewed', 'credentials'];
 /** @param {ReturnType<typeof checkPacket>} check @param {string} id */
 const detail = (check, id) => check.criteria.find((criterion) => criterion.id === id)?.detail;
 
-describe('XIO Verified criteria v0.1', () => {
+describe('verified record criteria v0.1', () => {
   it('checks five criteria in order, and only photo credentials cannot be checked yet', () => {
     expect(VERIFICATION_VERSION).toBe('0.1');
     expect(VERIFICATION_CRITERIA.map((criterion) => criterion.id)).toEqual(ALL);

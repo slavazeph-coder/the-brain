@@ -27,6 +27,7 @@ import {
   validatePacket,
 } from '../place/packetRecord.js';
 import { LINK_TOKEN, linkDigest } from './placeLinks.js';
+import { GRACE } from '../lib/oneProduct.js';
 
 /**
  * The remote MCP endpoint people add to Claude or ChatGPT as a connector.
@@ -64,7 +65,7 @@ export const CLIENT_PATHS = Object.freeze(['chatgpt', 'claude']);
 const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 
 export const SERVER_INSTRUCTIONS = [
-  'XIO Connect serves a fictional demo building called Maple Court and a separate fictional hotel. Identify the relevant example as fictional in every answer.',
+  'This is Grace’s building record, by XIO. It serves a fictional demo building called Maple Court and a separate fictional hotel. Identify the relevant example as fictional in every answer.',
   'Use replay_hotel only for the hotel linen simulation. Grace compares alternatives, not actual robot runs. Report any holds and distinguish projections from field results. Never treat a simulation as approval.',
   'test_hotel_multicam checks one simulated camera traversal and test_hotel_continuity compares fictional robot profiles, current adapter checks and previously recorded local model executions. They do not measure a complete shift or confer permission.',
   'Never use this record for real incidents, operating instructions, or emergency contacts. Any observation label describes the scenario only.',
@@ -82,7 +83,7 @@ export const SERVER_INSTRUCTIONS = [
  * people at the building wrote, and none of it belongs in instructions.
  */
 export const PRIVATE_SERVER_INSTRUCTIONS = [
-  'XIO Connect answers questions about one real building from the record its manager keeps.',
+  'This is Grace’s building record, by XIO. It answers questions about one real building from the record its manager keeps.',
   'Every location, date and detail carries a label: observed (seen and photographed on a walk; who and when are attached), estimated (inferred; the basis is attached) or unknown (not recorded).',
   'Say the label when you give a location or a date.',
   'Never fill in an unknown: say it is not recorded and give the next step the record suggests.',
@@ -538,7 +539,7 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
   const server = new McpServer(
     {
       name: 'xio-connect',
-      title: 'XIO Connect',
+      title: GRACE.signature,
       version: PLACE_MCP_VERSION,
       ...(origin ? { websiteUrl: origin, icons: [{ src: `${origin}/favicon.svg`, mimeType: 'image/svg+xml' }] } : {}),
     },
@@ -730,7 +731,7 @@ export function createPrivatePlaceMcpEndpoint({ store, siteUrl, allowedOrigins: 
       return res.status(503).json({ jsonrpc: '2.0', error: { code: -32002, message: 'The building record is not available right now. Try again in a minute.' }, id: null });
     }
     if (!entry) {
-      return res.status(404).json({ jsonrpc: '2.0', error: { code: -32001, message: 'This XIO Connect link is not active. Ask the building manager for a current link.' }, id: null });
+      return res.status(404).json({ jsonrpc: '2.0', error: { code: -32001, message: 'This building link is not active. Ask the building manager for a current link.' }, id: null });
     }
     if (!entry.servable) {
       log({ evt: 'mcp_private_record_invalid', place: entry.place.id, link: entry.link.id });

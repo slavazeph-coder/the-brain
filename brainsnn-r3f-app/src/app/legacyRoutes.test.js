@@ -18,6 +18,11 @@ describe('public route migration', () => {
     expect(legacyRedirect('/lab', '?src=nav')).toBe(null);
     expect(legacyRedirect('/lab/powder', '?grid=abc')).toBe(null);
   });
+  it('keeps the picture and tour in already shared building-record links', () => {
+    expect(legacyRedirect('/connect/xio-connect.jpg')).toBe('/connect/maple-court.jpg');
+    expect(legacyRedirect('/connect/xio-connect.mp4')).toBe('/connect/maple-court-tour.mp4');
+    for (const path of ['/connect', '/connect/', '/connect/maple-court.jpg', '/connect/maple-court-tour.mp4']) expect(legacyRedirect(path)).toBe(null);
+  });
   it('never redirects API paths or already canonical destinations', () => {
     for (const path of ['/api/missions', '/office', '/arena/tasks/build', '/play', '/evidence']) expect(legacyRedirect(path)).toBe(null);
   });

@@ -98,7 +98,7 @@ export function attachContinuity(host) {
       receipt = result;
       show('review', 'Old route rejected · detour ready for review',
         'Grace replaced the ' + result.direct.toFixed(1) + ' m shortcut with a ' + result.detour.toFixed(1) +
-        ' m detour. ' + result.onTime + ' of ' + result.shifts + ' simulated shifts met the deadline. Open the saved CRUMB in XIO Connect to recheck it.');
+        ' m detour. ' + result.onTime + ' of ' + result.shifts + ' simulated shifts met the deadline. Open the saved handoff file with Grace on xioai.co to recheck it.');
       find('[data-export]').hidden = false;
       timeout = setTimeout(expire, Math.max(0, result.expiresAt - Date.now()));
     } catch (error) {

@@ -253,14 +253,14 @@ export function locateProblem(problem) {
 export function readme(record, photos) {
   const counts = coverage(record);
   return [
-    `${record.name}: XIO Connect building record (${PLACE_SCHEMA})`,
+    `${record.name}: building record (${PLACE_SCHEMA})`,
     '',
     `record.json  the record. Every location and detail is labeled: observed (seen and photographed`,
     `             on a walk; who and when attached), estimated (inferred; basis attached) or unknown`,
     `             (not recorded; a next step instead). ${counts.observed} observed, ${counts.estimated} estimated, ${counts.unknown} unknown.`,
     `photos/      ${photos} photo${photos === 1 ? '' : 's'}, named the way the record cites them (photo:walk-DATE/NNN).`,
     '',
-    'To serve it through a private XIO Connect link, the site owner saves record.json with',
+    'To serve it through a private link, the site owner saves record.json with',
     '  npm run xio:connect:admin -- save record.json --by "Your name"',
     'or from the owner console at /connect/admin/. Photos stay with you; the record names them.',
     '',

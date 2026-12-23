@@ -235,7 +235,7 @@ export function attachReview(restore, onChanged = () => {}) {
     followup=null;clearPrivate();
     places = data.places.filter(p=>!p.disabled_at);
     $('place').replaceChildren(new Option('Choose a building',''),...places.map(p=>new Option(p.name + ' · v' + p.version,p.id)));
-    if (!places.length) error('Add an active building in XIO Connect before saving a trial.');
+    if (!places.length) error('Add an active building in the owner console before saving a trial.');
     else if (keepId && places.some(p => p.id === keepId)) $('place').value = keepId;
     else if (keepId) error('That building is no longer active. Choose another building.');
     return selectedPlace();

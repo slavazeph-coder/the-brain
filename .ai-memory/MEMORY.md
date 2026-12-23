@@ -7,6 +7,8 @@
 
 Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex collaborate here.
 
+**One public product: Grace.** On every XIO site a visitor meets Grace, by XIO; BrainSNN is this site and the engine behind her. Never show a second product name. → [Naming](../docs/NAMING.md), enforced by `brainsnn-r3f-app/src/lib/oneProduct.test.js`.
+
 ## Architecture
 
 → see [architecture.md](architecture.md)

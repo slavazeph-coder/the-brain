@@ -16,6 +16,11 @@ export function legacyRedirect(pathname, search = '') {
     target = `/arena/tasks/published/${path.slice(3)}`;
   } else if (path === '/lab' && [...query.keys()].some((key) => ['grid'].includes(key))) {
     target = '/lab/powder';
+  } else if (path === '/connect/xio-connect.jpg') {
+    // Shared links and saved previews still ask for the picture and tour under their old names.
+    target = '/connect/maple-court.jpg';
+  } else if (path === '/connect/xio-connect.mp4') {
+    target = '/connect/maple-court-tour.mp4';
   }
   if (!target) return null;
   return `${target}${query.size ? `?${query}` : ''}`;

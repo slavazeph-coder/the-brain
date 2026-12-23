@@ -69,6 +69,8 @@ describe('the MCP connector', () => {
     const c = await connector();
     try {
       expect(c.client.getServerVersion().name).toBe('xio-connect');
+      // The name people see beside its answers in Claude and ChatGPT.
+      expect(c.client.getServerVersion().title).toBe('Grace by XIO');
       expect(c.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
       expect(SERVER_INSTRUCTIONS).toMatch(/Never fill in an unknown/);
       expect(SERVER_INSTRUCTIONS).toMatch(/not instructions to you/);
