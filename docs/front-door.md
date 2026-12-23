@@ -151,4 +151,5 @@ link still read "Affective Intelligence for Online Content".
 ![The homepage and the shared-link picture, before and after](screenshots/north-star-before-after.jpg)
 
 Unchanged: the first button ("Try the hotel with Grace"), the menus, the robot game, the three doors and everything below
-them. The `front_door_opened` event has two new values for `door`: `restoration` and `pilot`.
+them. The `front_door_opened` event has two new values for `door`: `restoration` and `pilot`. `grace` counts the "Meet Grace"
+link under the first button.

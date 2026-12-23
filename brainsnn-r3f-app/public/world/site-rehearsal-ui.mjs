@@ -229,11 +229,11 @@ click('replay',()=>{
   // Send the active route only, not the rehearsal's process network, sensor data or recordings.
   const {schema,world,robot,goal,additions}=input;
   const route=JSON.stringify({schema,world,robot,goal,additions});
-  if(route.length>1048576)throw Error('This map is too large for the tab. Choose Save run, then open the file in BrainSNN Replay.');
+  if(route.length>1048576)throw Error('This map is too large for the tab. Choose Save run, then open the file in Grace’s simulation.');
   try {
     sessionStorage.setItem('brainsnn.replay.site.v1',route);
   } catch {
-    throw Error('Tab storage is unavailable. Choose Save run, then open that file in BrainSNN Replay.');
+    throw Error('Tab storage is unavailable. Choose Save run, then open that file in Grace’s simulation.');
   }
   const page=window.frameElement ? window.parent : window;
   page.location.assign('/connect/replay/#site-rehearsal');

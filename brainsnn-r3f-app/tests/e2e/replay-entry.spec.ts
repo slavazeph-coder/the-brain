@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('the first action on BrainSNN and XIO Connect opens the hotel with Grace', async ({ page }) => {
+test('the first action on the front page and the building-record page opens the hotel with Grace', async ({ page }) => {
   for (const path of ['/', '/connect/']) {
     await page.goto(path);
     const start = page.getByRole('link', { name: 'Try the hotel with Grace' });

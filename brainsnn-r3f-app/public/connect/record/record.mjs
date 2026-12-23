@@ -401,11 +401,11 @@ function renderCheck() {
         h('button', { type: 'button', class: 'btn', onclick: downloadJson }, 'Download record (.json)'),
         h('button', { type: 'button', class: 'btn', onclick: downloadZip }, 'Download with photos (.zip)'))),
     h('div', { class: 'card' },
-      h('h2', {}, 'Serve it through XIO Connect'),
+      h('h2', {}, 'Answer from it in Claude or ChatGPT'),
       h('p', { class: 'muted' }, 'The site owner saves the record and makes private links for it. Each save keeps the earlier versions.'),
       ownerToken() ? null : h('div', { class: 'fields' }, field('Owner passcode', h('input', { type: 'password', id: 'owner-passcode', autocomplete: 'current-password' }))),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn primary', disabled: !ready, onclick: saveToConnect }, 'Save to XIO Connect'),
+        h('button', { type: 'button', class: 'btn primary', disabled: !ready, onclick: saveToConnect }, 'Save it online'),
         h('a', { class: 'btn', href: '/connect/admin/' }, 'Owner console')),
       h('p', { id: 'save-status', class: 'status', role: 'status', 'aria-live': 'polite' })));
 }

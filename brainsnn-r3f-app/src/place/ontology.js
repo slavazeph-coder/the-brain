@@ -251,7 +251,7 @@ export function ontologyDocument({ verificationPage, verificationVersion }) {
     verification: { page: `${ONTOLOGY_SITE}${verificationPage}`, version: verificationVersion },
     mappings: 'Informative. Each names the nearest term in another standard; none is a claim of conformance.',
     license: { name: LICENCES.text.name, spdx: LICENCES.text.spdx, url: LICENCES.text.url, credit: LICENCE_CREDIT },
-    terms: `${LICENCES.text.short}: use, change and share this, with credit to ${LICENCE_CREDIT} and a note of what you changed. The names XIO and XIO Verified are not included. Send changes to hello@brainsnn.com.`,
+    terms: `${LICENCES.text.short}: use, change and share this, with credit to ${LICENCE_CREDIT} and a note of what you changed. The name XIO, alone or with other words, is not included. Send changes to hello@brainsnn.com.`,
   };
 }
 

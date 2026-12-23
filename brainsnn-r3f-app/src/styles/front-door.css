@@ -65,6 +65,11 @@
 @media (max-width: 900px) { .fd-ask > svg { display: none; } }
 @media (max-width: 760px) { .fd-asks { grid-template-columns: 1fr; } }
 
+/* Whose engine this is: one line under the first button (docs/NAMING.md). */
+.fd-behind { max-width: 520px; margin: 18px 0 0; color: var(--fd-muted); font-size: .92rem; line-height: 1.6; }
+.fd-behind a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-block: -10px; color: var(--fd-accent); text-decoration: underline; text-underline-offset: 3px; }
+.fd-behind a:hover { color: var(--fd-accent-hover); }
+
 /* Hero */
 .fd-replay, .fd-hero { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(44px, 6vw, 84px) 0; }
 .fd-replay { padding: clamp(36px, 4vw, 56px) 0 24px; }

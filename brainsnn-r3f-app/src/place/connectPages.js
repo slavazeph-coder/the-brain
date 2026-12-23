@@ -1,6 +1,6 @@
 /**
- * The XIO Connect pages under /connect/: the landing page, the water-loss
- * packet page for restoration contractors, the XIO Verified page, one page per
+ * The building-record pages under /connect/: the landing page, the water-loss
+ * packet page for restoration contractors, the verified records page, one page per
  * question a building record answers, and one page per property-management
  * system and assistant.
  * scripts/build-connect-pages.mjs renders them, and the packet downloads, into
@@ -121,7 +121,7 @@ export const HOTEL_LINEN_PROMPT = 'Use replay_hotel for the fictional hotel. Can
 /** The restoration page. Its sign-ups count toward water-loss packets. */
 export const RESTORATION_PATH = '/connect/restoration/';
 
-/** The XIO Verified page: the criteria, the registry lookup and the founding-reviewer sign-up. */
+/** The verified records page: the criteria, the registry lookup and the founding-reviewer sign-up. */
 export const VERIFIED_PATH = '/connect/verified/';
 
 /** Files the restoration page offers, written beside the pages. */
@@ -136,9 +136,9 @@ export const CONNECT_DOWNLOADS = Object.freeze([
  * @type {ReadonlyArray<{ path: string, source: string, title: string, kind: 'home' | 'restoration' | 'verified' | 'question' | 'system', question?: any, system?: any, assistant?: any }>}
  */
 export const CONNECT_PAGES = Object.freeze([
-  { path: '/connect/', source: 'connect', title: 'XIO Connect', kind: 'home' },
+  { path: '/connect/', source: 'connect', title: 'Grace’s building record', kind: 'home' },
   { path: RESTORATION_PATH, source: 'connect-restoration', title: 'Water-loss packets for restoration', kind: 'restoration' },
-  { path: VERIFIED_PATH, source: 'connect-verified', title: 'XIO Verified', kind: 'verified' },
+  { path: VERIFIED_PATH, source: 'connect-verified', title: 'Verified records', kind: 'verified' },
   ...QUESTIONS.map((question) => ({ path: `/connect/q/${question.slug}/`, source: `connect-${question.slug}`, title: question.question, kind: 'question', question })),
   ...SYSTEMS.flatMap((system) => ASSISTANTS.map((assistant) => ({
     path: `/connect/${system.slug}/${assistant.slug}/`,

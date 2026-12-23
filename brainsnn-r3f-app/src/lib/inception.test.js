@@ -33,7 +33,7 @@ describe('NVIDIA Inception badge', () => {
     expect(html).toContain('rel="noopener"');
   });
 
-  it('appears, the same everywhere, on the companies and trust pages and every XIO Connect page', () => {
+  it('appears, the same everywhere, on the companies and trust pages and every building-record page', () => {
     for (const file of ['public/companies/index.html', 'public/trust/index.html']) expect(read(file)).toContain(inceptionBadgeHtml());
     expect(read('public/trust/index.html')).toContain(INCEPTION.notCertification);
     for (const page of renderConnectPages()) expect(page.html).toContain(inceptionBadgeHtml());

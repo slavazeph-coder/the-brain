@@ -9,7 +9,7 @@ test('Grace rejects a shortcut, checks the successor, and drops the export on ch
   const panel = page.locator('#continuity');
   const outcome = panel.getByRole('status');
   const check = panel.getByRole('button', { name: 'Test handoff' });
-  const save = panel.getByRole('button', { name: 'Save .crumb' });
+  const save = panel.getByRole('button', { name: 'Save handoff file' });
   const decision = page.locator('#decision');
   await expect(decision).toContainText('pending');
   await panel.locator('[data-shortcut]').click();

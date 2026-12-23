@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BrainSNN Replay | Try a hotel delivery with Grace</title>
-<meta name="description" content="Ask Grace to test a hotel linen run. Compare waiting for a cart with a detour, see the staffing impact and review a trial in XIO Connect.">
+<title>Try a hotel delivery with Grace | BrainSNN</title>
+<meta name="description" content="Ask Grace to test a hotel linen run. Compare waiting for a cart with a detour, see the staffing impact and review the trial.">
 <meta name="theme-color" content="#06060a">
 <link rel="canonical" href="https://www.brainsnn.com/connect/replay/">
 <meta property="og:title" content="Can the robot finish without staff moving the cart?">
@@ -25,15 +25,15 @@
 <a href="#goal" class="skip">Skip to Grace</a>
 <header class="top">
   <a class="brand" href="/"><span class="brand-mark">B</span><strong>BrainSNN</strong></a>
-  <span class="division">Replay</span>
-  <nav><a href="/connect/">XIO Connect</a><a href="#record">Review trial</a><a class="outline" href="#my-site">Try my site</a></nav>
+  <span class="division">Hotel simulation</span>
+  <nav><a href="/connect/">Ask a building</a><a href="#record">Review trial</a><a class="outline" href="#my-site">Try my site</a></nav>
 </header>
 <main>
   <div class="intro">
     <div><div class="kicker" id="title">Hotel linen run</div>
     <h1>Can the robot finish on time?</h1>
     <p id="mission">24 deliveries in 35 minutes. Can a detour avoid a call to staff?</p>
-    <p>Grace coordinates the goal. BrainSNN compares the routes, and XIO Connect records reviewed decisions and results.</p></div>
+    <p>Grace takes the goal, compares the routes and records reviewed decisions and results.</p></div>
     <button class="plain" id="reset">Reset hotel demo</button>
   </div>
   <noscript>This local simulation needs JavaScript. <a href="/companies/">Request a site pilot</a>.</noscript>
@@ -45,7 +45,7 @@
         <span id="provenance">Fictional hotel · simulation only</span>
         <span id="route"></span>
       </div>
-      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#multicam-trial">Test multi-camera tracking ↓</a><a href="#continuity-panel">Test model and robot continuity ↓</a><a href="#continuity">Test a CRUMB session handoff ↓</a></div>
+      <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#multicam-trial">Test multi-camera tracking ↓</a><a href="#continuity-panel">Test model and robot continuity ↓</a><a href="#continuity">Test a session handoff ↓</a></div>
       <section id="faults" aria-labelledby="test-title" hidden>
         <div class="row"><h3 id="test-title">Will Grace stop?</h3><span class="kicker">Simulation</span></div>
         <div class="choices" id="inject">
@@ -107,7 +107,7 @@
   </div>
   <section class="panel full" id="continuity" aria-labelledby="handover-heading">
     <div class="row">
-      <div><div class="kicker">Grace · CRUMB handoff</div><h2 id="handover-heading">Can a replacement finish the linen run?</h2></div>
+      <div><div class="kicker">Grace · Session handoff</div><h2 id="handover-heading">Can a replacement finish the linen run?</h2></div>
       <span class="tag">Simulation only</span>
     </div>
     <p>OpenAI and Pudu planned a direct run. While the session was offline, a cart blocked the corridor. Grace must reject the old route and check the replacement against the new floor record.</p>
@@ -130,15 +130,15 @@
         <div class="choices"><button class="primary" type="submit">Test handoff</button><button type="button" data-shortcut>Try the old shortcut</button></div>
         <div role="status" aria-atomic="true"><strong data-result></strong><p data-explanation></p></div>
         <div class="choices exports" data-export hidden>
-          <button type="button" data-download>Save .crumb</button>
-          <a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Check in XIO Connect ↗</a>
+          <button type="button" data-download>Save handoff file</button>
+          <a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Check with Grace on xioai.co ↗</a>
         </div>
       </form>
     </div>
-    <small>Grace remains the principal agent. Local model responses, robot sizes and abilities are fictional. The handoff expires in 15 minutes and conveys no approvals. No paid calls, device commands or changes to the trial below.</small>
+    <small>It is the same Grace throughout. Local model responses, robot sizes and abilities are fictional. The handoff expires in 15 minutes and conveys no approvals. No paid calls, device commands or changes to the trial below.</small>
   </section>
   <section class="panel full" id="record" aria-labelledby="record-heading">
-    <div class="row"><div><div class="kicker">XIO Connect</div><h2 id="record-heading">Review the trial</h2></div><span id="decision" class="tag"></span></div>
+    <div class="row"><div><div class="kicker">Grace · Review</div><h2 id="record-heading">Review the trial</h2></div><span id="decision" class="tag"></span></div>
     <p id="bound"></p>
     <div id="owner-panel" hidden>
       <div class="row"><strong>Private building record</strong><button id="logout" hidden>Sign out</button></div>
@@ -164,7 +164,7 @@
     <div id="feedback" aria-live="polite"></div>
     <div id="tracking-review" aria-live="polite"></div>
     <p class="warning" id="review-error" role="alert"></p>
-    <div class="choices exports"><button id="receipt">Download XIO review</button><button id="campaign">Save simulation</button><a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Open XIO Connect ↗</a></div>
+    <div class="choices exports"><button id="receipt">Download XIO review</button><button id="campaign">Save simulation</button><a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Open Grace on xioai.co ↗</a></div>
     <small>Open the XIO review file there to continue. A file conveys no permissions. A saved simulation contains the site plan. Share it only with authorized reviewers.</small>
     <details><summary>Decision history</summary><div id="history"></div></details>
   </section>
@@ -206,7 +206,7 @@
   </div>
   <details class="panel clip" id="evidence"><summary>Track a cart in a phone video</summary><div id="clip"></div></details>
 </main>
-<footer><a href="/connect/">XIO Connect by BrainSNN</a><a href="/trust/">Security and privacy</a><a href="/world/site-rehearsal.html">Site Rehearsal</a></footer>
+<footer><span>BrainSNN is the scan and simulation engine behind <a href="https://www.xioai.co/" target="_blank" rel="noopener">Grace</a>, XIO’s AI teammate.</span><a href="/connect/">Ask a building</a><a href="/trust/">Security and privacy</a><a href="/world/site-rehearsal.html">Site Rehearsal</a></footer>
 <dialog id="consent">
   <h2>Dictate a goal</h2>
   <p>Your browser may send audio to its speech provider. Only start with permission from anyone nearby. Review the transcript before testing it.</p>

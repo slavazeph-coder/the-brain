@@ -123,6 +123,13 @@ def check_phone_basics(browser):
         found = page.evaluate(PHONE_BASICS_JS)
         assert not found['small'], f'{route}: tap targets under 24px: {found["small"][:5]}'
         assert found['tiny'] == 0, f'{route}: {found["tiny"]} text elements under 10px'
+    # Every kind of footer links to Grace in its sentence (docs/NAMING.md): a thumb can hit that link on each.
+    for route in ('/', '/companies/', '/connect/', '/connect/replay/', '/arena/', '/world/game.html', '/world/wire.html',
+                  '/world/operations-crew.html'):
+        page.goto(BASE + route, wait_until='load')
+        sizes = page.locator('footer a[href="https://www.xioai.co/"]').evaluate_all(
+            'links => links.map(a => a.getBoundingClientRect()).map(r => [r.width, r.height])')
+        assert sizes and min(min(size) for size in sizes) >= 24, f'{route}: the footer link to Grace is under 24px: {sizes}'
     context.close()
 
 

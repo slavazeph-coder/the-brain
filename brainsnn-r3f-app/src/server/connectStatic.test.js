@@ -33,7 +33,7 @@ async function site() {
   };
 }
 
-describe('XIO Connect folder pages on the production server', () => {
+describe('building-record folder pages on the production server', () => {
   it('route every folder page under public/connect/, so none can ship as a 404', () => {
     expect(folderPages().sort()).toEqual([...CONNECT_FOLDER_PAGES].sort());
   });
@@ -74,7 +74,7 @@ describe('XIO Connect folder pages on the production server', () => {
     }
   });
 
-  it('open /connect/ as the front page of XIO Connect\'s own address, and nothing else there', () => {
+  it('open /connect/ as the front page of the connector\'s own address, and nothing else there', () => {
     /** @param {{ host?: string, method?: string, url?: string }} [request] */
     const ask = ({ host = CONNECT_HOST, method = 'GET', url = '/' } = {}) => {
       let answer = 'next';

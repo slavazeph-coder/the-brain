@@ -68,9 +68,9 @@ describe('per-route social previews', () => {
     expect(home.body.join(' ')).toContain('Access is by pilot key');
     const block = renderContentBlock(home, '/');
     expect(home.primaryLinks[0].path).toBe('/connect/replay/');
-    expect(block).toContain('BrainSNN Replay');
+    expect(block).toContain('BrainSNN is the scan and simulation engine behind Grace, XIO’s AI teammate.');
     expect(block).toContain('href="/connect/replay/"');
-    expect(block).toContain('XIO Connect by BrainSNN');
+    expect(block).toContain('Grace’s building record helps property managers ask ChatGPT or Claude');
     expect(block).toContain('Maple Court, a fictional building');
     expect(block).toContain('href="/connect/"');
     expect(block).toContain('href="/connect/restoration/"');

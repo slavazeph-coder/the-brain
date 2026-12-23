@@ -97,6 +97,9 @@ input[type="file"]::file-selector-button:hover { background: color-mix(in srgb, 
 :where(header:not(main *, article *, section *, aside *, dialog *, details *, form *)) :where(a[href], summary) {
   display: inline-flex; align-items: center; min-height: 40px;
 }
+/* The link to Grace in each footer's sentence (src/lib/oneProduct.js) is small text. Padding gives a thumb room, and on
+   an inline link it does not move the line. */
+footer a[href="https://www.xioai.co/"] { padding-block: 8px; }
 /* The wordmark beside the mark reads the same everywhere. */
 :where(.bh-brand, .brand, .pf-brand) strong { font-family: var(--b-sans); font-weight: 700; letter-spacing: .01em; }
 

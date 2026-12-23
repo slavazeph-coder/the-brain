@@ -23,7 +23,7 @@ import { WALKTHROUGH, readDemo } from '../../public/connect/maple-court.mjs';
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 const pages = renderConnectPages();
 
-describe('XIO Connect pages', () => {
+describe('building-record pages', () => {
   it('are built from the current source (run npm run build:connect after editing connectPages.js)', () => {
     expect(pages.map((page) => page.path)).toEqual([...CONNECT_PATHS]);
     for (const page of pages) {
@@ -127,7 +127,7 @@ describe('XIO Connect pages', () => {
     expect(home).toContain('Fictional demo');
     expect(home).toContain('data-copy="copy-brief"');
     expect(home).toContain('No work authorized or message sent.');
-    expect(home).toContain('/connect/xio-connect.jpg');
+    expect(home).toContain('/connect/maple-court.jpg');
     for (const example of WALKTHROUGH) {
       const rows = await readDemo(example, async (url, init) => {
         expect(url).toBe('/mcp');
@@ -214,13 +214,13 @@ describe('XIO Connect pages', () => {
     const waitlist = createApiWaitlist({ env: {} });
     // A filled honeypot is accepted and discarded before storage, so this needs no database.
     const reply = await waitlist.join({ email: 'a@example.com', use_case: CONNECT_USE_CASE, source: 'connect-move-out', consent: true, website: 'bot' });
-    expect(reply.message).toContain('XIO Connect');
+    expect(reply.message).toBe('Thanks. We will email you about Grace. Nothing else is sent to this address.');
   });
 
   it('say plainly that no property-software link exists', () => {
     for (const system of SYSTEMS) {
       for (const page of pages.filter((item) => item.path.startsWith(`/connect/${system.slug}/`))) {
-        expect(page.html).toContain(`XIO Connect does not connect to ${esc(system.name)}.`);
+        expect(page.html).toContain(`The building record does not connect to ${esc(system.name)}.`);
         expect(page.html).toContain('is not affiliated with, endorsed by or sponsored by');
       }
     }

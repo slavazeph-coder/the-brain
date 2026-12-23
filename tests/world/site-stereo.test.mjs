@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSiteStereoSequence as convert } from '../../brainsnn-r3f-app/public/world/site-stereo.mjs';
 import { reconstructSiteCapture, verifySiteCapture } from '../../brainsnn-r3f-app/public/world/site-capture.mjs';
+import { decodeSiteVideo } from '../../brainsnn-r3f-app/public/world/site-video.mjs';
 
 const rig = {
   width: 96, height: 60, fx: 100, fy: 105, cxLeft: 48, cxRight: 46, cy: 30,
@@ -97,4 +98,27 @@ test('eight frames fit the capture budget and appending frames leaves earlier ra
   assert.ok(sequence.frames.reduce((n,f) => n + f.depthM.length,0) <= 20000);
   assert.deepEqual(sequence.frames[0], (await convert(large, [frames[0]])).frames[0]);
   assert.equal(reconstructSiteCapture(world, sequence).frames.length, 8);
+});
+
+test('a frame is copied once the browser presents it, not at the seeked event', async t => {
+  // Chromium can fire seeked while the video still shows nothing, or the picture before. Here the new picture only
+  // arrives with the presentation callback.
+  let showing = 0, copied = 0;
+  class Video extends EventTarget {
+    videoWidth = 80; videoHeight = 24; duration = 3;
+    set src(url) { queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata'))); }
+    set currentTime(seconds) { this.next = 10 * Math.ceil(seconds); queueMicrotask(() => this.dispatchEvent(new Event('seeked'))); }
+    requestVideoFrameCallback(done) { return setTimeout(() => { showing = this.next; done(); }, 2); }
+    cancelVideoFrameCallback(id) { clearTimeout(id); }
+    removeAttribute() {}
+    load() {}
+  }
+  const canvas = { getContext: () => ({ drawImage() { copied = showing; },
+    getImageData: (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(copied) }) }) };
+  const browser = { document: { createElement: tag => tag === 'video' ? new Video() : canvas },
+    requestAnimationFrame: done => setTimeout(done, 40), cancelAnimationFrame: clearTimeout };
+  Object.assign(globalThis, browser);
+  t.after(() => { for (const name of Object.keys(browser)) delete globalThis[name]; });
+  const frames = await decodeSiteVideo(new File(['clip'], 'stereo.webm'), { width: 40, height: 24 }, 3, new AbortController().signal);
+  assert.deepEqual(frames.map(({ timeMs, rgba }) => [timeMs, rgba[0]]), [[500, 10], [1500, 20], [2500, 30]]);
 });

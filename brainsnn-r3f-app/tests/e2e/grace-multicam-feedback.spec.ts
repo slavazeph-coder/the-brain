@@ -63,7 +63,7 @@ test('Grace links a successful camera traversal and holds a missing handoff with
   await page.locator('[data-cart=blocked]').click();
   await expect(page.locator('#state')).toHaveText('Meets target');
   await expect(crumb.getByRole('button',{name:'Test handoff'})).toBeHidden();
-  await expect(crumb.getByRole('button',{name:'Save .crumb'})).toBeHidden();
+  await expect(crumb.getByRole('button',{name:'Save handoff file'})).toBeHidden();
   await page.locator('[data-cart=clear]').click();
   await expect(page.locator('#decision')).toContainText('pending');
   expect(await downloadJson(page,transfer)).toMatchObject({decision:'pending',outcome:null,trackingFeedback:{reportId:lost.reportId}});
@@ -71,7 +71,7 @@ test('Grace links a successful camera traversal and holds a missing handoff with
   expect(await downloadJson(page,transfer)).not.toHaveProperty('trackingFeedback');
   await page.locator('#reset').click();
   await expect(crumb.getByRole('button',{name:'Test handoff'})).toBeVisible();
-  await expect(crumb.getByRole('button',{name:'Save .crumb'})).toBeHidden();
+  await expect(crumb.getByRole('button',{name:'Save handoff file'})).toBeHidden();
 });
 
 test('camera history survives a same-tab refresh as prior evidence, never as a fresh approval', async ({ page }) => {

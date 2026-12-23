@@ -5,6 +5,8 @@
 **Ask the building. Get an answer you can check.** BrainSNN keeps one checked record of a building: what is there, how
 we know, and what is still missing.
 
+BrainSNN is the scan and simulation engine behind [Grace](https://www.xioai.co/), XIO’s AI teammate.
+
 A phone walkthrough becomes a measured 3D site that robots, plans and renovations can use: scaled from one tape
 measurement, checked against held-back measurements, and exported to the formats robot and building teams already run.
 [What we steer by](docs/north-star.md).
@@ -21,9 +23,9 @@ measurement, checked against held-back measurements, and exported to the formats
 
 ---
 
-## One platform, four products
+## One engine, four parts
 
-| Product | What it does | Where |
+| Part | What it does | Where |
 | --- | --- | --- |
 | **Walk** | A phone web app. Walk a space, tap features as you pass them, export GeoPackage, GeoJSON, GPX or CSV. Nothing leaves the phone until you export. | [/walk](https://www.brainsnn.com/walk/) |
 | **World Builder** | Turns a walk video, photos or a scan into an editable 3D site. Scale comes from one measured length and is checked against separate tape readings. Exports GLB, OpenUSD, IFC4, DXF and 3DM. | [/world](https://www.brainsnn.com/world/) |
@@ -53,7 +55,7 @@ Every public page states its own limits. A plain-text summary for people and ass
 ## Labs: the text analyzer
 
 This repository began as a content-response analyzer dressed as a brain, and it still runs at
-[/app](https://www.brainsnn.com/app), outside the commercial products above, as a research tool. Paste a headline, ad, email
+[/app](https://www.brainsnn.com/app), outside the parts above, as a research tool. Paste a headline, ad, email
 or script and it estimates hook strength, trust, urgency, emotional charge, manipulation risk
 and brand safety — then enriches that base scan through a stack of **103 deterministic
 "cognitive" layers**: a Cognitive Firewall, an Affective Decoder, a TRIBE-style 7-region

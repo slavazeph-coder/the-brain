@@ -101,7 +101,7 @@ export function workspace(ui){
   panel('Projects','<div class="spaceFocus">'+image(board(),state.result.ok?state.result.route:null)+'<div><div class="miniTag" id="savedstate"></div><h3>'+esc(p.title)+'</h3><p>'+esc(board().custom?.id||robots[board().bot].name)+' · '+(board().stops.length+1)+(board().stops.length?' targets · ':' target · ')+code(rev().n)+'</p>'+actions(btn('cloud','Team projects','secondary sm','FolderOpen'),btn('rename','Rename','secondary sm','PenLine'),btn('bundle','Export project','secondary sm','Download'))+'</div></div>'+
   '<div class="projectChoices">'+sub('Test my site','Import a project, trace a plan or create a floor','ScanLine','site')+sub('Play a mission','Choose a shift or play this layout','Gamepad2','missions')+
   sub('Living room','Design a route through the furniture','Box','room')+sub('World Builder','Open this floor in the 3D workspace','Layers','openInBuilder')+'</div>'+
-  '<h3>Shared examples</h3><div class="projectChoices">'+sub('Lost Signal','Find your floor and time a crossing','ScanLine','signal')+sub('Harbour Road','XIO Connect · Clear Aisle 7','Warehouse','harbour')+sub('Cargo drill','Shift 22 · Test a blocked lane','Package','drill')+'</div>'+
+  '<h3>Shared examples</h3><div class="projectChoices">'+sub('Lost Signal','Find your floor and time a crossing','ScanLine','signal')+sub('Harbour Road','Warehouse · Clear Aisle 7','Warehouse','harbour')+sub('Cargo drill','Shift 22 · Test a blocked lane','Package','drill')+'</div>'+
   '<h3>On this device</h3><div class="entries" id="projectList"></div>'+
   actions('<a class="link" href="/" target="_top">BrainSNN home</a>',link('timeline','Revision history','Clock3'),link('library','Saved layouts','FolderOpen'),link('more','More tools','Boxes')),'BrainSNN World')
   status()
@@ -132,7 +132,7 @@ export function workspace(ui){
    sub('Import a project or map','World Projects v2, route project, mission, game layout or World v1 JSON','FileJson','import')+
    sub('Trace a floor plan','Set the scale of a JPG, PNG or WebP and draw its walls','Image','photo')+
    sub('Create a floor','Start from a blank measured rectangle','Box','new')+
-   sub('Try Harbour Road','Use the XIO Connect example with a blocked pallet','Warehouse','harbour')+
+   sub('Try Harbour Road','Use the warehouse example with a blocked pallet','Warehouse','harbour')+
    '</div><p class="small">Have phone photos or a walkthrough? <a href="'+captureHref+'" target="_top">Open BrainSNN capture</a>. Propose a map, review its scale and obstacles, then open Map options and choose Play this map.</p>'+actions(btn('projects','Projects','secondary','FolderOpen')),'BrainSNN World')
  }
  async function loadFile(f){
@@ -193,7 +193,7 @@ export function workspace(ui){
    const previous=r.plays.at(-2)||older?.plays.at(-1)
    const delta=last&&previous&&last.zone&&previous.zone?'<p class="small">Compared with '+(r.plays.length>1?'the previous run':code(older.n))+' · '+fmt(last.seconds-previous.seconds,' s',1)+' in time · '+fmt(last.gap-previous.gap,' m')+' in minimum gap. Layout and conditions may differ.</p>':''
    const fixable=blocked||hasFailure||tests.some(t=>t.result==='no-route')
-   const geometry=src?.kind==='harbour'?'Harbour Road · EX-3 · RT-1. This 9 × 15 m crop represents a fictional XIO Connect warehouse incident.':src?.task?src.task:''
+   const geometry=src?.kind==='harbour'?'Harbour Road · EX-3 · RT-1. This 9 × 15 m crop represents a fictional warehouse incident.':src?.task?src.task:''
    panel('Route review','<div class="spaceFocus">'+image(b,last?.path|| (ck.route.ok?ck.route.route:null))+
     '<div><div class="miniTag">'+(b.survey?'Survey · local review':'Simulation · '+code(r.n))+'</div><h3>'+esc(robot)+' · '+(blocked?'Blocked':fmt(ck.route.distance,' m planned'))+'</h3><p>'+esc(r.note)+'</p>'+actions(link('stops','Stops ('+(b.stops.length+1)+')','Waypoints'),link('robots','Robot','Bot'))+'</div></div>'+
     (r.proposal?'<p class="spaceText">Tested change from R'+r.proposal.from+' · '+fmt(r.proposal.seconds,' s to zone',1)+' · '+fmt(r.proposal.gap,' m minimum gap',3)+' on a static restart.</p>':'')+
@@ -303,7 +303,7 @@ export function workspace(ui){
  }
  function task(){
    const d=rev().task||draftFor(p)
-   panel('Draft for Grace','<p>Save a draft in this revision. '+(canOpenGrace()?'Review in Grace opens XIO Connect and passes the fields below to your signed-in account. ':'')+'You can also copy the fields into Add manual draft.</p>'+
+   panel('Draft for Grace','<p>Save a draft in this revision. '+(canOpenGrace()?'Review in Grace opens her workspace on xioai.co and passes the fields below to your signed-in account. ':'')+'You can also copy the fields into Add manual draft.</p>'+
    '<form id="graceform"><label>Task<textarea name="task" maxlength="500" rows="3" required>'+esc(d.task)+'</textarea></label><label>Exact source words<textarea name="sourceQuote" maxlength="4000" rows="5" required>'+esc(d.sourceQuote)+'</textarea></label><div class="fields"><label>Owner<input name="owner" maxlength="250" value="'+esc(d.owner||'')+'"></label><label>Due<input name="due" maxlength="250" value="'+esc(d.due||'')+'"></label></div>'+
    '<div class="actions"><button class="primary">Save draft locally</button></div></form>'+
    actions(canOpenGrace()?btn('stageGrace','Review in Grace','secondary','ExternalLink'):'',link('refreshSource','Refresh evidence','RefreshCw'),link('clip:task','Copy task','Copy'),link('clip:sourceQuote','Copy source','Copy'),link('draftjson','Draft JSON','Download'),'<a href="https://www.xioai.co/grace" class="link" target="_blank" rel="noopener">Open Grace '+I('ExternalLink',14)+'</a>')+

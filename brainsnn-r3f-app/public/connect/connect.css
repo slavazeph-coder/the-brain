@@ -38,7 +38,7 @@ code, kbd, .mono { font-family: var(--b-mono, ui-monospace, monospace); font-siz
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   max-width: 1080px; margin: 0 auto; padding: 16px 20px;
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--c-ink); text-decoration: none; font-weight: 600; }
+.brand { display: inline-flex; align-items: center; gap: .3em; color: var(--c-ink); text-decoration: none; font-weight: 600; }
 .brand b { color: var(--c-accent); font-weight: 700; }
 .toplinks { display: flex; gap: 16px; flex-wrap: wrap; font-size: .95rem; }
 .toplinks a { color: var(--c-muted); text-decoration: none; }

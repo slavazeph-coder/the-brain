@@ -33,7 +33,7 @@ export function createPlaceConnectorAdmin({ store, authorize, siteUrl, onRevoke 
 
   router.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!authorize(req)) return res.status(401).json({ error: 'Sign in as the site owner to manage XIO Connect buildings.', code: 'owner-required' });
+    if (!authorize(req)) return res.status(401).json({ error: 'Sign in as the site owner to manage buildings.', code: 'owner-required' });
     return next();
   });
 
@@ -47,7 +47,7 @@ export function createPlaceConnectorAdmin({ store, authorize, siteUrl, onRevoke 
         return;
       }
       console.warn('XIO Connect admin request failed.');
-      res.status(503).json({ error: 'XIO Connect storage is not available right now.', code: 'connector-store-unavailable' });
+      res.status(503).json({ error: 'Building storage is not available right now.', code: 'connector-store-unavailable' });
     }
   };
   /** @param {unknown} value @param {number} fallback */
