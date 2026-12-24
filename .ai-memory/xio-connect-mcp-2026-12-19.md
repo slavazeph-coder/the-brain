@@ -23,3 +23,4 @@ The public endpoint validates the fictional fixture before use, includes source 
 - **Daily clean-up**: `keepUsageTrimmed` deletes counts older than 400 days on a timer. Before, it ran only when an assistant called.
 - **Unreadable `/mcp` bodies** go through `unreadableBody`: JSON-RPC error, nothing logged, because a JSON parser's message can quote the body.
 - **Directory listings are on hold** (`docs/xio-connect-directory.md`).
+- **Two sites use this name.** www.xioai.co is XIO Connect with Grace, for teams on site. The `/connect/` landing page links there once, under "What it is not" (Dec 23), as a plain link that search engines count.

@@ -39,6 +39,13 @@ describe('XIO Connect pages', () => {
     }
   });
 
+  it('link once from the landing page, in plain words, to the other site that uses this name', () => {
+    const links = pages.map((page) => [page.path, page.html.split('href="https://www.xioai.co/"').length - 1]).filter(([, count]) => count);
+    expect(links).toEqual([['/connect/', 1]]);
+    // No rel or target: a link search engines count, and one that opens like any other.
+    expect(pages[0].html).toContain('<a href="https://www.xioai.co/">Try Grace at www.xioai.co</a>');
+  });
+
   it('offer the demo packet and a blank one that both pass the full check', () => {
     const [demo, blank] = renderConnectDownloads().map((download) => JSON.parse(download.text));
     expect(demo).toEqual(JSON.parse(JSON.stringify(DEMO_PACKET)));

@@ -24,6 +24,8 @@ import { LOOKUP_TONES, lookupView } from '../../public/connect/connect-page.mjs'
 import { WALKTHROUGH, previewFacts } from '../../public/connect/maple-court.mjs';
 
 export const SITE = 'https://www.brainsnn.com';
+/** The company's site for teams on site. It uses the name XIO Connect too, so the landing page says once, plainly, what is there. */
+const GRACE_SITE = 'https://www.xioai.co/';
 
 /** A link to a licence by its short name. @param {keyof typeof LICENCES} id */
 const licenceLink = (id) => `<a href="${LICENCES[id].url}" rel="license noopener" target="_blank">${LICENCES[id].short}</a>`;
@@ -268,6 +270,7 @@ const NOT = `<section aria-labelledby="not-title">
 <div class="card"><h3>Not your property software</h3><p class="muted">It does not read leases, tenants, meters or sensors. It refers to the records you supply and any reviews you request.</p></div>
 <div class="card"><h3>Not a guess</h3><p class="muted">When the record does not know, the answer says <span class="label unknown">unknown</span> and what to do instead. It never offers the nearest thing.</p></div>
 </div>
+<p class="after-grid">Need to tell your team or your tenants that a plan changed? Grace, our AI assistant, drafts those messages, and you approve them. <a href="${GRACE_SITE}">Try Grace at www.xioai.co</a></p>
 </section>`;
 
 const OWN = `<section aria-labelledby="own-title">
