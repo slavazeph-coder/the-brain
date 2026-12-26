@@ -52,6 +52,8 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 → [XIO Connect pilot](../docs/mcp-connector.md) — Dec 20: one MCP server, nine building reads and a hotel replay, optional link-scoped packet and human review. Owner decisions never execute work.
 → [XIO Connect MCP connector](xio-connect-mcp-2026-12-19.md) — Dec 19: read-only remote MCP at /mcp for Claude and ChatGPT; provenance-labeled place record (observed/estimated/unknown) and the Maple Court demo building.
 
+→ [Mission review](../brainsnn-r3f-app/world-play/README.md#what-travels-with-the-review) keeps imported drafts historical and labels mission-only traces. [Dispatch campaigns](../docs/world-site-rehearsal.md) recheck retained phone marks. [Warehouse review](../docs/world-warehouse.md#rejected-scan-review-history) records mismatch positions separately from accepted scans, without retaining rejected codes.
+
 → [Robot missions](../brainsnn-r3f-app/world-play/README.md) — practice rooms and reviewed maps open in /world/play/index.html. Use the shared World controller and build the offline SDK from the same files. Team snapshots, recorded arm exercises and Grace drafts grant no physical authority.
 
 → [Room proposals](../docs/world-room-design.md) use Object Studio, the scene compiler and photo-bake ownership. Keep proposals and unknown areas separate from observed evidence. The [multi-camera lab](../docs/world-multiview-evidence.md) recovers monitored poses from fixed references and can replay explicitly mapped CSV observations.

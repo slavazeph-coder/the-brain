@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {importProject} from '../public/world/play/project-import.mjs'
 import {mission,empty,plan} from '../public/world/play/model.mjs'
+import {createProject,portable,restoreProject,reportFor,draftFor} from '../public/world/play/project.mjs'
+import {snapshot} from '../public/world/play/cloud.mjs'
 
 const hash=v=>createHash('sha256').update(v).digest('hex')
 // Independent fixture writer for World Projects' sorted-object-keys-v1 wire format.
@@ -17,6 +19,37 @@ function data(doc=empty().world){
  return {schema:'brainsnn.project-export.v2',project:{id:'proj_example',title:'Hôtel demo',current_as_is_revision_id:revision.id,version:4,revisions:[revision]},
  sources:[source],includes_all_source_bytes:true,external_source_count:0,physical_validated:false}
 }
+test('File and team copies retain map lineage and require a fresh destination decision',async()=>{
+ const payload=data()
+ const input=seal(payload),{board,source}=await importProject(input)
+ const original=createProject(board,{source})
+ assert.equal(source.needsGoal,true)
+ assert.equal((await portable(original)).replay,undefined)
+ source.robotMatched=false
+ const doc=await portable(original)
+ const reopened=restoreProject(doc)
+ assert.equal(reportFor(reopened).exportChecks,false)
+ assert.equal((await portable(reopened)).replay,undefined)
+ assert.equal(reopened.source.id,original.id)
+ assert.equal(reopened.source.robotMatched,false)
+ assert.equal(reopened.source.origin.sha256,source.sha256)
+ assert.equal(reopened.source.origin.projectSha256,input.integrity.sha256)
+ assert.equal(reopened.source.origin.sourceId,source.sourceId)
+ assert.equal(reopened.source.origin.version,4)
+ const quote=draftFor(reopened).sourceQuote
+ assert(quote.includes(source.sha256)&&quote.includes(input.integrity.sha256))
+ assert.match(quote,/Drop linen by the door/)
+ reopened.goalConfirmed=true
+ assert((await portable(reopened)).replay)
+ const team=await snapshot(reopened)
+ const next=restoreProject(JSON.parse(Buffer.from(team.data_base64,'base64').toString()))
+ assert.equal(next.source.id,reopened.id)
+ assert.deepEqual(next.source.origin,reopened.source.origin)
+ assert.equal(reportFor(next).exportChecks,false)
+ assert.equal(reportFor(next).motionAuthorized,false)
+ assert.equal(next.source.origin.origin,undefined)
+})
+
 test('Projects v2 uses only the current baseline and keeps the robot, task and both hashes',async()=>{
  const world={...empty().world,provenance:'observed'}
  const p=data({schema:'brainsnn.workspace-snapshot.v1',world,robot:{name:'Cleaning robot',width:.58,depth:.68,speed:.3,margin:.1},robotCapability:{id:'cleaner'},source_names:['private-photo.png']})

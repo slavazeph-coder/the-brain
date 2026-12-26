@@ -137,3 +137,6 @@
 }
 #wh-share{margin:8px 0;font-size:12px;color:var(--muted)}
 #warehouse-panel #wh-copy{padding:5px 8px;min-height:34px}
+.wh-incidents{margin-top:16px;padding-top:12px;border-top:1px solid #304550;overflow-wrap:anywhere}
+.wh-incidents ol{padding-left:22px;max-height:220px;overflow-y:auto}
+.wh-incidents li{margin:6px 0;font-size:13px}

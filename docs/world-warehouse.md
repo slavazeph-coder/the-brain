@@ -62,6 +62,35 @@ The viewer polls every 20 seconds while visible and on return to the tab. Failur
 
 The adapter tests use Python record doubles and an HTTP fixture. No live customer database, barcode hardware, forklift telemetry, surveyed floor or physical deployment was used.
 
+## Rejected-scan review history
+
+The pick panel retains up to 128 rejected attempts separately from accepted scan
+codes. Each entry stores only its position in the accepted ledger and whether
+the location or product did not match. Raw rejected input is never retained.
+The displayed bin and product context are derived by replaying the accepted
+prefix against the recomputed route. A rejected attempt never advances a pick.
+Replay and scrubbing do not create attempts.
+
+**Save picker route** includes this history in the existing route-review file.
+Opening it checks the full packet digest and replays every incident's context,
+including its ordering and pick phase. Extra incident fields, impossible steps,
+out-of-order contexts and oversized histories are rejected. Legacy files without
+the optional `incidents` field keep their original digest and open with an empty
+history. The same 2 MiB UTF-8 file limit applies to the entire packet.
+
+This check establishes consistency with the supplied snapshot and accepted
+ledger. It does not authenticate a scanner, prove that a rejection occurred,
+verify on-hand stock or establish a physical pick. Source authenticity remains
+separate from matching hashes. The history remains local until explicitly
+exported; it creates no external task or equipment instruction.
+
+When the 128-entry limit is reached, new rejected attempts are refused for
+retention with a visible message. Export before resetting if the record is
+needed. Changing order or test closures asks before clearing local history.
+An inventory or route change clears both histories with a visible notice.
+An equipment-only refresh preserves them. Connected picker links continue to
+start a fresh review and carry no incident history.
+
 ## Reproduce the checks
 
 From the repository root after the package build, use a Node runtime supported by the app and Python Playwright with Chromium and WebKit installed.
@@ -69,7 +98,14 @@ From the repository root after the package build, use a Node runtime supported b
 ```sh
 node --test tests/world/operations-*.test.mjs tests/world/industrial-planning.test.mjs tests/world/shelf-*.test.mjs
 python -B tests/world/operations_warehouse_odoo.py
+python -B tests/world/warehouse_incidents_browser_smoke.py
 WAREHOUSE_PACKAGE=brainsnn-r3f-app/build/warehouse python -B tests/world/operations_warehouse_browser_smoke.py
 ```
 
 The route oracle uses independent all-pairs distances and exhaustive permutations. The browser check uses the integrated workbench, a portable mobile view and the packaged Odoo page with an HTTP test feed. Set `REQUIRE_GPU=1` to require WebGL for the desktop check.
+
+The focused incident browser check uses the real warehouse UI with a local feed
+fixture at desktop and phone widths. `WAREHOUSE_CHROMIUM_EXECUTABLE` optionally
+selects an existing Chromium binary. `WAREHOUSE_CHROMIUM_ARGS` accepts a JSON
+array of environment-specific launch arguments. It checks rejected inputs,
+portable history, tamper refusal, equipment-only refresh and inventory reset.

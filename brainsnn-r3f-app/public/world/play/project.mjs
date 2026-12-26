@@ -1,6 +1,7 @@
 import {mission,plan,importWorld,robots} from './model.mjs'
 import {conditions} from './field.mjs'
 import {preflight} from './preflight.mjs'
+import {tabletopLabel} from './tabletop.mjs'
 export const projectSchema='brainsnn.route-project.v1'
 const copy=structuredClone
 const snap=b=>{const {photo,...board}=b;return copy(board)}
@@ -56,33 +57,74 @@ export function summary(p){
  if(r.trace?.partial)issues.push('Trace coverage is incomplete.')
  else if(r.trace&&!r.trace.stops)issues.push('Reopen the trace to check the order of arrivals.')
  else if(r.trace?.stops&&!r.trace.stops.exchange)issues.push(r.trace.stops.message)
+ if(r.trace&&!['project-revision','portable-parent'].includes(r.trace.binding))
+   issues.push('Mission only. The trace does not establish the project revision or test conditions.')
  if(p.source?.needsGoal&&!p.goalConfirmed)issues.push('Confirm the destination on the map.')
  if(p.source?.needsGoal&&!p.goalConfirmed)ck.ok=false
  const robot=b.custom?.id||robots[b.bot]?.name
  return {robot,ck,good,tests,last,issues}
+}
+// Only carry bounded historical references across portable and team copies.
+// The immediate route parent remains the only parent used for trace matching.
+function originFor(source){
+ const s=source?.kind==='portable'?source.origin:source
+ if(!text(s?.id)||!text(s?.revision))return null
+ const origin={id:text(s.id),revision:text(s.revision)}
+ if(s.kind==='harbour')origin.kind='harbour'
+ if(Number.isSafeInteger(s.version)&&s.version>0)origin.version=s.version
+ if(text(s.task))origin.task=text(s.task,2000)
+ if(text(s.sourceId))origin.sourceId=text(s.sourceId)
+ for(const k of ['sha256','projectSha256'])if(typeof s[k]==='string'&&/^[a-f0-9]{64}$/.test(s[k]))origin[k]=s[k]
+ return origin
 }
 export function draftFor(p){
  const {robot,ck,good,tests,last,issues}=summary(p),r=current(p),b=r.board,harbour=p.source?.kind==='harbour'
  const owner=harbour?'Owen Trask':''
  const item=harbour?'Verify Aisle 7 clearance, confirm the pallet position and record the measured opening for EX-3 before reviewing RT-1.':!ck.ok?'Inspect the blocked section and record a measured clearance and a route alternative.':issues.length?'Investigate '+issues[0]+' Record the change and repeat the affected test.':'Verify the route dimensions, parking position and delivery acknowledgement on site.'
  const task=(p.title+' · R'+r.n+' · '+item).slice(0,500)
+ const origin=originFor(p.source)
  const lines=[p.title+' · '+p.id+' · R'+r.n,p.source?.id?'Source '+p.source.id+' / '+p.source.revision:null,r.note,
+  origin?.kind==='harbour'?'Fictional warehouse exercise.':null,
+  p.source?.kind==='portable'&&origin?'Imported history (unverified) · '+origin.id+' / '+origin.revision:null,
+  origin?.sourceId?'Map '+origin.sourceId+' · '+(origin.sha256||'digest unavailable'):null,
+  origin?.projectSha256?'World export · '+origin.projectSha256:null,
   robot+' · '+(b.stops.length+1)+(b.stops.length?' targets · ':' target · ')+(ck.route.ok?ck.route.distance.toFixed(2)+' m planned':'no clear route'),
   r.proposal?'Proposed change tested on a static copy. Zone reached in '+r.proposal.seconds+' s. Minimum gap '+r.proposal.gap+' m.':null,
   last?'Simulation '+(last.zone?'entered the goal zone':last.status)+' in '+last.seconds+' s. Minimum gap '+(last.gap??'unknown')+' m.':null,
   tests.length?good+' of '+tests.length+' simulated scenarios reached the zone with the condition active.':null,
-  r.tabletop?r.tabletop.summary:null,
-  ...issues,r.trace?'Trace '+r.trace.mode+' · runner '+r.trace.status+' · '+(r.trace.partial?'partial':'reported complete')+' · '+r.trace.sha256:null,
+  r.trace?'Trace '+r.trace.mode+' · runner '+r.trace.status+' · '+(r.trace.partial?'partial':'reported complete')+' · mission '+r.trace.sha256:null,
+  r.trace?'Recording · '+(r.trace.traceSha256||'digest unavailable')+' · '+(r.trace.binding||'binding unknown'):null,
+  ...issues,
   r.trace?.stops?.exchange?r.trace.stops.message:null,
-  'Simulation assessment only. Parking and handoff remain unverified. No motion authorization.']
- return {task,sourceQuote:lines.filter(Boolean).join('\n').slice(0,4000),owner:owner||null,location:null,due:null}
+  r.tabletop?tabletopLabel(r):null,
+  origin?.task?'Source task (reference only) · '+origin.task:null]
+ const suffix='\nSimulation assessment only. Parking and handoff remain unverified. No motion authorization.'
+ return {task,sourceQuote:lines.filter(Boolean).join('\n').slice(0,4000-suffix.length)+suffix,owner:owner||null,location:null,due:null}
+}
+// Keep the generated evidence independent of the human-edited text. A saved
+// draft may become historical without a layout edit, e.g. on another replay.
+export function draftReview(p){
+ const r=current(p),fresh=draftFor(p)
+ const scenarios=r.checks?.runs?.map(t=>[t.name,t.result,t.condition_exercised,t.elapsed_s,t.min_clearance_m])
+ const basis=JSON.stringify([p.id,r.n,r.plays.at(-1)?.at,r.conditions,scenarios,r.tabletop?.resultSha256,
+   r.trace?.traceSha256,r.trace?.binding,fresh.task,fresh.sourceQuote])
+ const stale=!!r.task&&r.draftBasis!==basis
+ const draft=r.task&&!stale?r.task:fresh
+ return {draft,basis,stale,status:stale?'refresh-required':r.task?'saved':'suggested'}
+}
+export function saveDraft(p,draft,basis){
+ if(basis!==draftReview(p).basis)throw Error('Evidence changed. Reopen the draft to review the current source.')
+ const r=current(p)
+ r.task=copy(draft)
+ r.draftBasis=basis
 }
 export function reportFor(p){
- const r=current(p),{ck,issues,robot,good,tests,last}=summary(p)
+ const r=current(p),{ck,issues,robot,good,tests,last}=summary(p),review=draftReview(p)
  return {schema:'brainsnn.site-review.v1',motionAuthorized:false,project:{id:p.id,title:p.title,revision:r.n,source:p.source},createdAt:new Date().toISOString(),
    conditions:r.conditions,robot,mode:'simulation',planned_m:ck.route.ok?ck.route.distance:null,exportChecks:ck.ok,
    goals:ck.data?.goals||[...r.board.stops,r.board.goal],lastRun:last||null,proposal:r.proposal||null,scenarios:r.checks,activeConditionsReached:good,scenarioCount:tests.length,
-   issues,parking:'unverified',handoff:'unconfirmed',tabletop:r.tabletop||null,trace:r.trace,reviewDraft:r.task||draftFor(p),revisions:p.versions.map(v=>({n:v.n,note:v.note,at:v.at}))}
+   issues,parking:'unverified',handoff:'unconfirmed',tabletop:r.tabletop||null,tabletopLabel:r.tabletop?tabletopLabel(r):null,
+   trace:r.trace,reviewDraft:review.draft,reviewDraftStatus:review.status,revisions:p.versions.map(v=>({n:v.n,note:v.note,at:v.at}))}
 }
 // A reopened portable project becomes a new simulation. Incoming evidence is
 // readable as history but never used as the result of a local test or approval.
@@ -111,19 +153,27 @@ export function restoreProject(data){
  })
  if(versions.some((r,i)=>i&&r.n<=versions[i-1].n))throw Error('Unexpected revision order.')
  const b=importLayout({...versions.at(-1).board,photo:data.photo})
- const p=createProject(b,{build:true,title:text(data.title,70),source:{id:text(data.id),revision:'R'+versions.at(-1).n,kind:'portable'}})
+ const source={id:text(data.id),revision:'R'+versions.at(-1).n,kind:'portable'}
+ const origin=originFor(data.source)
+ if(origin)source.origin=origin
+ if(data.source?.needsGoal)source.needsGoal=true
+ if(data.source?.robotMatched===false)source.robotMatched=false
+ const p=createProject(b,{build:true,title:text(data.title,70),source})
  p.versions=versions
  return p
 }
 export function compareTrace(data,record,raw,p){
- if(raw.project&&p){
+ let binding='mission-only'
+ if(raw.project!==undefined&&p){
+   if(!text(raw.project?.id)||!Number.isSafeInteger(raw.project.revision))throw Error('Invalid trace project reference.')
    const r=current(p)
    const parent=r.imported&&p.source?.kind==='portable'&&p.source.id===raw.project.id&&p.source.revision==='R'+r.n
    if((raw.project.id!==p.id&&!parent)||raw.project.revision!==r.n)throw Error('This trace belongs to another project or revision. Open the matching revision to inspect it.')
+   binding=parent?'portable-parent':'project-revision'
  }
  const simulation=data&&{...data,source:'game',world:{...data.world,provenance:'authored'}}
  if(!data||JSON.stringify(data,null,2)!==raw.mission_json&&!(record.mode==='offline'&&JSON.stringify(simulation,null,2)===raw.mission_json))throw Error('This trace belongs to a different mission file. Return to the matching revision or replay this revision’s Mission JSON.')
- return {mode:record.mode,status:record.status,sha256:raw.sha256,partial:record.partial,peak:record.peak,count:record.samples.length,stops:record.stops,at:new Date().toISOString()}
+ return {mode:record.mode,status:record.status,sha256:raw.sha256,traceSha256:record.traceSha256,binding,partial:record.partial,peak:record.peak,count:record.samples.length,stops:record.stops,at:new Date().toISOString()}
 }
 export function editor(storage=globalThis.indexedDB){
  let db
@@ -152,6 +202,7 @@ export function editor(storage=globalThis.indexedDB){
 export async function portable(p){
  const data=copy(p),r=current(data),ck=check(r.board)
  delete data.lastTrace
+ for(const v of data.versions)delete v.draftBasis
  data.motionAuthorized=false
  if(ck.ok&&(!data.source?.needsGoal||data.goalConfirmed)){
    const payload=copy(ck.data)

@@ -8029,6 +8029,580 @@
         ],
         "description": "Stable IDs must be unique across the original floor and additions. Footprints must fit the floor extent."
       },
+      "SiteCampaignPhoneRoomSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "authored",
+              "video",
+              "marks"
+            ]
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "video"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "sha256"
+          ]
+        }
+      },
+      "SiteCampaignPhoneRoomCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+            "maxLength": 40
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+            "maxLength": 40
+          },
+          "distanceM": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 120
+          },
+          "toleranceM": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "distanceM",
+          "toleranceM"
+        ]
+      },
+      "SiteCampaignPhoneRoomMarkedInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "brainsnn.phone-room.v1"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]+$"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 16384
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 16384
+          },
+          "focalPx": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "widthM": {
+                "type": "number",
+                "minimum": 0.04,
+                "maximum": 20
+              },
+              "depthM": {
+                "type": "number",
+                "minimum": 0.04,
+                "maximum": 20
+              },
+              "toleranceM": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
+              }
+            },
+            "required": [
+              "widthM"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SiteCampaignPhoneRoomSource"
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "timeMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 86400000
+                },
+                "tile": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "u": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 16383
+                      },
+                      "v": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 16383
+                      }
+                    },
+                    "required": [
+                      "u",
+                      "v"
+                    ]
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "ties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                    "maxLength": 40
+                  },
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "uniqueItems": true
+                },
+                "marks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                        "maxLength": 40
+                      },
+                      "u": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 16383
+                      },
+                      "v": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 16383
+                      },
+                      "top": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "u": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 16383
+                          },
+                          "v": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 16383
+                          }
+                        },
+                        "required": [
+                          "u",
+                          "v"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "u",
+                      "v"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 96
+                },
+                "pixelsSha256": {
+                  "$ref": "#/components/schemas/Sha256"
+                },
+                "tileRgb": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "timeMs",
+                "marks"
+              ],
+              "oneOf": [
+                {
+                  "required": [
+                    "tile"
+                  ],
+                  "not": {
+                    "required": [
+                      "ties"
+                    ]
+                  }
+                },
+                {
+                  "required": [
+                    "ties"
+                  ],
+                  "not": {
+                    "required": [
+                      "tile"
+                    ]
+                  }
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+              "maxLength": 40
+            },
+            "minItems": 3,
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "heightM": {
+                  "type": "number",
+                  "minimum": 0.02,
+                  "maximum": 20
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "from",
+                "to"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "openings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "door",
+                    "window"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "wall": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31
+                },
+                "sillM": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "heightM": {
+                  "type": "number",
+                  "minimum": 0.02,
+                  "maximum": 20
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "from",
+                "to",
+                "wall"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 24
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteCampaignPhoneRoomCheck"
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "heightM": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 20
+          },
+          "thicknessM": {
+            "type": "number",
+            "minimum": 0.02,
+            "maximum": 1
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "wall": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "floor": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "schema",
+          "name",
+          "width",
+          "height",
+          "reference",
+          "source",
+          "frames",
+          "outline"
+        ],
+        "description": "Active marked observations only. Runtime reconstruction checks pixel bounds against frame size, increasing timestamps, label references, geometry, scale and independent checks. Reference tolerance is at most one quarter of each reference side. Raw image pixels and inactive editor views are excluded.",
+        "if": {
+          "properties": {
+            "source": {
+              "properties": {
+                "kind": {
+                  "const": "video"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "frames": {
+              "items": {
+                "required": [
+                  "pixelsSha256"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "SiteCampaignPhoneRoom": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/SiteCampaignPhoneRoomMarkedInput"
+          },
+          "reportSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "input",
+          "reportSha256"
+        ],
+        "description": "The complete marked source is recomputed and must reproduce the retained room report digest and original World. It is included in the existing 1 MiB campaign bound."
+      },
+      "SiteCampaignPhoneRoomEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SiteCampaignPhoneRoomSource"
+          },
+          "sourceSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "reportSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "worldOrigin": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -120,
+                "maximum": 120
+              },
+              "z": {
+                "type": "number",
+                "minimum": -120,
+                "maximum": 120
+              }
+            },
+            "required": [
+              "x",
+              "z"
+            ]
+          },
+          "viewCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+                  "maxLength": 40
+                },
+                "distanceM": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "maximum": 120
+                },
+                "toleranceM": {
+                  "type": "number",
+                  "minimum": 0.0001,
+                  "maximum": 2
+                },
+                "estimatedM": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 340
+                },
+                "errorM": {
+                  "type": "number",
+                  "minimum": -340,
+                  "maximum": 340
+                },
+                "withinTolerance": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "distanceM",
+                "toleranceM",
+                "estimatedM",
+                "errorM",
+                "withinTolerance"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "assumedDimensions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 512
+          }
+        },
+        "required": [
+          "source",
+          "sourceSha256",
+          "reportSha256",
+          "worldOrigin",
+          "viewCount",
+          "checks",
+          "assumedDimensions"
+        ],
+        "description": "Recomputed source identifiers and independent-check outcomes. This evidence does not grant map, scale or physical approval."
+      },
       "SiteCampaignInput": {
         "type": "object",
         "additionalProperties": false,
@@ -8074,6 +8648,9 @@
                 },
                 "minItems": 0,
                 "maxItems": 16
+              },
+              "phoneRoom": {
+                "$ref": "#/components/schemas/SiteCampaignPhoneRoom"
               }
             },
             "required": [
@@ -8083,7 +8660,7 @@
               "goal",
               "additions"
             ],
-            "description": "Route-only rehearsal. The floor can hold at most 128 objects including the temporary additions."
+            "description": "Route-only rehearsal with optional retained Phone Room marks. The floor can hold at most 128 objects including the temporary additions. Generated floors retain all review gates."
           },
           "settings": {
             "$ref": "#/components/schemas/SiteCampaignSettings"
@@ -8505,6 +9082,9 @@
             "type": "string",
             "pattern": "^campaign_[a-f0-9]{32}$",
             "maxLength": 41
+          },
+          "phoneRoom": {
+            "$ref": "#/components/schemas/SiteCampaignPhoneRoomEvidence"
           }
         },
         "required": [
