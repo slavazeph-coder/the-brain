@@ -49,7 +49,7 @@ test('invalid files and playlist content never reach the browser media element',
 });
 
 // Drive the actual browser sampler's seek events without shipping a media file.
-function mockDecoder(t, duration = 2) {
+function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 4) % 16)) {
   const video = new EventTarget();
   Object.assign(video, {
     videoWidth: 64, videoHeight: 96, duration, readyState: 2,
@@ -74,7 +74,7 @@ function mockDecoder(t, duration = 2) {
   const canvas = {getContext: () => ({
     clearRect() {}, drawImage(target) { assert.equal(target.mounted, true); },
     getImageData() {
-      const pixels = stripe(Math.floor(position * 4) % 16);
+      const pixels = atTime(position);
       const data = Uint8ClampedArray.from({length:pixels.length * 4}, (_, i) => i % 4 === 3 ? 255 : pixels[i >> 2]);
       return {data};
     },
@@ -88,6 +88,33 @@ function mockDecoder(t, duration = 2) {
   return {video, canvas};
 }
 const localMovie = () => new Blob(['0000ftypqt  ', new Uint8Array(1024 * 1024), 'tail']);
+
+test('interleaved seeks recover a known pause despite short forward seeks drifting to the next keyframe', async t => {
+  let requested, decoded;
+  mockDecoder(t, 120, time => {
+    // Model a two-second GOP on a decoder reporting seeked at the requested
+    // time while advancing by a full GOP and eventually repeating one frame.
+    decoded = time > requested && time - requested < 2 ? Math.min(116, decoded + 2) : time;
+    requested = time;
+    return stripe(decoded >= 66 && decoded < 74 ? 15 : Math.floor(decoded * 3) % 15);
+  });
+  const review = await analyzeTaskVideo(localMovie());
+  assert.deepEqual(review.phases.map(p => p.kind), ['motion', 'pause', 'motion']);
+  assert.ok(Math.abs(review.handoffSec - 70) < 0.5);
+  assert.equal(review.phases.at(-1).endSec, 120);
+});
+
+test('an even sample count reads each time bin exactly once', async t => {
+  const bins = [];
+  mockDecoder(t, 2.25, time => {
+    const bin = Math.floor(time * 10 / 2.25);
+    bins.push(bin);
+    return stripe(bin);
+  });
+  const review = await analyzeTaskVideo(localMovie());
+  assert.deepEqual(bins.sort((a,b) => a-b), [0,1,2,3,4,5,6,7,8,9]);
+  assert.deepEqual(review.phases, [{kind:'motion', startSec:0, endSec:2.25}]);
+});
 
 test('caps seeks for long clips, binds all original bytes, reports progress and releases the decoder', async t => {
   const {video, canvas} = mockDecoder(t, 180);

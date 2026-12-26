@@ -124,9 +124,15 @@ export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
     check(ctx, 'This browser cannot read local video frames.');
     ctx.imageSmoothingQuality = 'high';
-    const frames = [], count = Math.min(maxSamples, 1 + Math.ceil(4 * duration));
+    const count = Math.min(maxSamples, 1 + Math.ceil(4 * duration));
+    const frames = new Array(count);
+    // WebKit can advance to the next keyframe on each small forward seek,
+    // then repeat a near-end frame long enough to fake a handoff. Alternate
+    // between the two halves, keeping the samples in chronological order.
+    const split = Math.ceil(count / 2);
     for (let i = 0; i < count; i++) {
-      const t = sampleTime(i, duration, count);
+      const index = Math.floor(i / 2) + (i % 2) * split;
+      const t = sampleTime(index, duration, count);
       await seek(video, t, signal);
       signal?.throwIfAborted();
       check(video.readyState >= 2 && !video.error, decodeError);
@@ -140,8 +146,8 @@ export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
       for (let j = 0, k = 0; j < gray.length; j++, k += 4) {
         gray[j] = (77 * data[k] + 150 * data[k+1] + 29 * data[k+2]) >> 8;
       }
-      frames.push(gray);
-      onProgress?.(0.8 * frames.length / count);
+      frames[index] = gray;
+      onProgress?.(0.8 * (i + 1) / count);
     }
     signal?.throwIfAborted();
     const review = reviewTaskFrames(frames, duration);
