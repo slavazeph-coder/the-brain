@@ -42,11 +42,15 @@ function traffic({ seed, guests, walkSpeed }) {
 // One shared crossing at 76% of the selected route. Merge arrivals from both
 // directions in chronological order. A worker/robot must find a free interval
 // before entering. No predicted positions are sent to a motion controller.
-function shift(input, job, waves, manual) {
+function shift(input, job, waves, manual, taskTiming = null) {
   const fleet = manual ? input.staff : input.robots;
   const station = manual || input.station === 'pickup' ? 0 : 0.2;
   const speed = manual ? input.walkSpeed : job.speed;
-  const prep = 12 + station * job.distance / input.walkSpeed; // carry to relay
+  // The reviewed task trial staffs the two endpoints separately. The original
+  // public workforce exercise still assumes guest collection at the drop.
+  const handling = taskTiming ? taskTiming.handlingSec / 2 : 12;
+  const prep = handling + station * job.distance / input.walkSpeed; // carry to relay
+  let dropFree = 0;
   const back = station * job.distance / input.walkSpeed;
   const workers = Array(input.staff).fill(0);
   const queue = [], events = [], jobs = [];
@@ -62,8 +66,8 @@ function shift(input, job, waves, manual) {
     // A single pickup bay releases loads at least four seconds apart.
     const begin = Math.max(at, workers[worker], pickupFree);
     pickupFree = begin + 4;
-    const depart = begin + prep;
-    workers[worker] = depart + back;
+    const depart = begin + prep + (taskTiming?.teleopSec ?? 0);
+    workers[worker] = begin + prep + back;
     const task = { number: ++next, unit, worker, begin, depart, staffBack: workers[worker], station };
     jobs.push(task);
     if (!manual) labour += prep + back;
@@ -94,7 +98,12 @@ function shift(input, job, waves, manual) {
     if (enter > arrival) { wait += enter - arrival; conflicts++; }
     events.push({ ...event, enter, end });
     if (!returning) {
-      task.delivered = end + 12;
+      if (taskTiming) {
+        // One receiving bay. Queue time consumes robot time, not staff time.
+        task.delivered = Math.max(end, dropFree) + handling;
+        dropFree = task.delivered;
+        labour += handling;
+      } else task.delivered = end + 12;
       leg(task, true, task.delivered);
     } else {
       task.returned = end;
@@ -111,13 +120,27 @@ function shift(input, job, waves, manual) {
   };
 }
 
-export function simulateWorkforce(options = {}, job = hotelWork) {
-  const input = parameters(options);
+function validateJob(job) {
   requireValue(Number.isInteger(job.trips) && job.trips > 0 && job.trips <= 256 &&
     [[job.distance,.000001,100000],[job.targetMinutes,.1,1440],[job.speed,.01,3]].every(
       ([x,lo,hi]) => Number.isFinite(x) && x >= lo && x <= hi) &&
     [job.hourlyCost, job.robotHourlyCost].every(x => Number.isFinite(x) && x >= 0 && x <= 1e6),
     'Use a planned route with a finite distance, speed, goal and rates.');
+}
+
+// Reuse the same crossing, fleet and return scheduler without modifying any
+// existing handoff packet or applying recorded timings to the public fixture.
+export function simulateTaskShift(options, job, { handlingSec, teleopSec }) {
+  const input = parameters(options);
+  validateJob(job);
+  requireValue(input.station === 'pickup' && [handlingSec, teleopSec].every(
+    x => Number.isFinite(x) && x >= 0 && x <= 600), 'Check pickup, handling and remote assistance times.');
+  return shift(input, job, traffic(input), false, { handlingSec, teleopSec });
+}
+
+export function simulateWorkforce(options = {}, job = hotelWork) {
+  const input = parameters(options);
+  validateJob(job);
   const waves = traffic(input);
   const baseline = shift(input, job, waves, true);
   const trial = shift(input, job, waves, false);

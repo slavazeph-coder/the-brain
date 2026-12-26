@@ -284,6 +284,28 @@ describe('the MCP connector', () => {
     } finally { await c.close(); }
   });
 
+  it('Grace compares only a public task example over MCP and leaves video review local', async () => {
+    const c = await connector();
+    try {
+      const {structuredContent: sample} = await c.call('replay_hotel',{taskStudy:'standard'});
+      expect(sample.principal).toBe('Grace');
+      expect(sample.taskStudy.tied).toBe(true);
+      expect(sample.taskStudy.rows[0].netMonthlyUsd).toBe(611.72);
+      expect(sample.taskStudy.rows[0].route).toBe(undefined);
+      expect(sample.taskStudy.executionAllowed).toBe(false);
+      const {structuredContent: tight} = await c.call('replay_hotel',{taskStudy:'tight-passage'});
+      expect(tight.demoUrl).toMatch(/taskStudy=tight-passage#task-trial/);
+      expect(tight.taskStudy.recommended).toBe('Keenon');
+      expect(tight.taskStudy.rows[1].netMonthlyUsd).toBe(null);
+      const {structuredContent: held} = await c.call('replay_hotel',{taskStudy:'standard',fault:'stop'});
+      expect(held.taskStudy.recommended).toBe(null);
+      expect(held.taskStudy.rows.every(r=>r.status==='hold' && r.netMonthlyUsd===null)).toBe(true);
+      for (const taskStudy of [{video:'private.mov'}, {approved:true}, 'other']) {
+        expect((await c.call('replay_hotel', {taskStudy})).isError).toBe(true);
+      }
+    } finally { await c.close(); }
+  });
+
   it('separates round-trip staffing from the one-way replay and rejects unsafe inputs', async () => {
     const c = await connector();
     try {

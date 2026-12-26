@@ -1,3 +1,4 @@
+import { compareTaskTrials, hotelTaskExample } from '../../public/connect/replay/task-trials.mjs';
 import { compareWorkforce } from '../../public/connect/replay/workforce-plan.mjs';
 import { canRehearse, rehearseHandoff } from '../../public/connect/replay/continuity.mjs';
 import { z } from 'zod';
@@ -40,7 +41,9 @@ const workforceInput = z.strictObject({
   walkSpeed: z.number().min(.5).max(2.5).optional(),
   seed: z.number().int().min(1).max(999999).optional(),
 });
+const taskScenario = z.enum(['standard','tight-passage']);
 const input = settings.extend({
+  taskStudy: taskScenario.optional().describe('Compare KEENON and Pudu using the fixed 120-second example. Open the demo to analyze a video privately.'),
   workforce: workforceInput.optional().describe('Include a separate round-trip comparison with manual delivery on the current path. Send {} for defaults.'),
   successor: z.strictObject({
     model: z.enum(['openai','anthropic','gemini']),
@@ -65,6 +68,16 @@ const output = z.object({
   decisionId: z.string(), receiptId: z.string(), status: z.enum(['ready', 'hold', 'review']),
   reason: z.string(), summary: z.string(), strategy: strategy.or(absent), blocked: z.boolean(),
   assumptions: z.array(z.string()), shiftsPerPolicy: z.number().int(),
+  taskStudy: z.object({
+    id:z.string(), simulationOnly:z.literal(true), executionAllowed:z.literal(false),
+    scenario:taskScenario, example:z.literal(true), assumptions:z.string(),
+    staffOnlyMonthlyUsd:z.number(), tied:z.boolean(), recommended:z.string().nullable(),
+    rows:z.array(z.object({
+      brand:z.string(), model:z.string(), status:z.enum(['review','hold']), reason:z.string(),
+      planId:z.string(), receiptId:z.string(), completed:metric, elapsedMinutes:metric,
+      hoursSavedMonthly:metric, costMonthlyUsd:metric, netMonthlyUsd:metric, firstYearNetUsd:metric,
+    })),
+  }).optional(),
   workforce: z.strictObject({
     simulationOnly: z.literal(true), executionAllowed: z.literal(false),
     status: z.enum(['review','hold']), reason: z.string(),
@@ -91,12 +104,13 @@ const output = z.object({
   demoUrl: z.string().describe('Opens the interactive sample with the same simulation settings.'),
 });
 
-function hotelDemoUrl(config, anchor = '', successor, crew) {
+function hotelDemoUrl(config, anchor = '', successor, crew, taskStudy) {
   const query = new URLSearchParams({target:String(config.targetMinutes),trips:String(config.trips)});
   for (const key of ['fault','cart','budget','obstructionPercent','clearanceSeconds']) {
     if (config[key] !== defaults[key]) query.set(key,String(config[key]));
   }
   if (config.withoutHelp !== defaults.withoutHelp) query.set('noHelp',config.withoutHelp?'1':'0');
+  if (taskStudy) query.set('taskStudy',taskStudy);
   for (const [key, value] of Object.entries(crew ?? {})) {
     if (value !== undefined) query.set('crew_' + key, String(value));
   }
@@ -113,12 +127,21 @@ function hotelDemoUrl(config, anchor = '', successor, crew) {
 export const hotelReplayTool = {
   name: 'replay_hotel',
   title: 'Grace · Replay the hotel linen run',
-  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls. With successor, report continuity.acceptedForReview separately from the original plan status. With workforce, report round-trip timing and active costs separately from the one-way forecast. No payroll or collision claims.',
+  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls. With successor, report continuity.acceptedForReview separately from the original plan status. With workforce, report round-trip timing and active costs separately from the one-way forecast. With taskStudy, separate estimated payroll savings on the two-minute example from actual outcomes. Never recommend a held run. No payroll or collision claims.',
   inputSchema: input,
   outputSchema: output,
   run(args) {
-    const { successor, workforce: crew, ...options } = input.parse(args);
+    const { successor, workforce: crew, taskStudy: scenario, ...options } = input.parse(args);
     const result = runGrace(options);
+    let taskStudy;
+    if (scenario) {
+      const trial = compareTaskTrials(result, hotelTaskExample, {scenario});
+      taskStudy = {
+        id:trial.id, simulationOnly:true, executionAllowed:false, scenario, example:true,
+        staffOnlyMonthlyUsd:trial.manual.costMonthlyUsd, tied:trial.tied, recommended:trial.recommended, rows:trial.rows,
+        assumptions:'Separate two-minute example with two workers, 90 shifts per month and 50% payroll recovery. Two robots at USD 3 per runtime hour each. No lease, setup or remote charges. No video or field data.',
+      };
+    }
     let workforce;
     if (crew) {
       const limits = { simulationOnly: true, executionAllowed: false };
@@ -154,6 +177,7 @@ export const hotelReplayTool = {
       source: HOTEL_SOURCE, principal: result.principal, decisionId: result.id, receiptId: receipt.receiptId,
       ...(continuity ? { continuity } : {}),
       ...(workforce ? { workforce } : {}),
+      ...(taskStudy ? { taskStudy } : {}),
       status: result.status, reason: result.reason,
       summary: continuity ? result.summary + (continuity.acceptedForReview
         ? ' Grace accepted the simulated replacement for review only.'
@@ -166,7 +190,7 @@ export const hotelReplayTool = {
       wait: result.blocked ? null : result.wait, detour: result.blocked ? null : result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
       simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
       paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
-      demoUrl: hotelDemoUrl(config, crew ? '#workforce' : successor ? '#continuity' : '', successor, crew),
+      demoUrl: hotelDemoUrl(config, scenario ? '#task-trial' : crew ? '#workforce' : successor ? '#continuity' : '', successor, crew, scenario),
     });
   },
 };

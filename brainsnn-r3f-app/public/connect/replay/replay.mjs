@@ -1,3 +1,4 @@
+import { attachTaskTrial } from './task-ui.mjs';
 import { runGrace, hotelSite, parseGoal } from './grace.mjs';
 import { createScene } from './scene.mjs';
 import { attachClip } from './clip.mjs';
@@ -27,10 +28,11 @@ const sensorTrial = attachSensorTrial($('sensor-trial'));
 const cartLock = attachCartLock($('cart-lock'));
 const crumbHandoff = attachCrumbHandoff($('continuity'));
 const review = attachReview((config,site,row,id,feedback) => display(config,site,row,id,true,feedback),
-  () => continuity.update(plan,source,true));
+  () => { continuity.update(plan,source,true); tasks.update(plan,source,false); });
 const multicamTrial = attachMulticamTrial($('multicam-trial'), reviewTracking);
 const continuity = attachContinuity($('continuity-panel'), {getReview: () => review.export()});
 const workforce = attachWorkforce($('workforce'));
+const tasks = attachTaskTrial(() => review.export());
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
   if (next) set('site-message',next.reason);
@@ -98,6 +100,7 @@ function reviewTracking(report) {
     crumbHandoff.update(plan,source,false,reference);
     renderTrackingReview();
     continuity.update(plan,source,true);
+    tasks.update(plan,source,false);
   }
   $('record').scrollIntoView({block:'start',behavior:'auto'});
   return reference;
@@ -187,6 +190,7 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   for (const item of next.specialties) list.append(element('dt',item.name),element('dd',item.detail));
   review.update(next,site,row,{changeSite,feedback,trackingFeedback:trackingContext?.reference});
   renderTrackingReview();
+  tasks.update(next,site,changeSite);
   multicamTrial.update(next,site,changeSite);
   continuity.update(next,site,changeSite);
   crumbHandoff.update(next,site,changeSite,trackingContext?.reference);
