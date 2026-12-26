@@ -23,6 +23,48 @@ Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an em
 
 The three provider adapters consume synthetic JSON responses. All robot names label fictional profiles for testing. The dimensions and capabilities are invented for this exercise. A successful check is limited to the proposal under review. The exercise has no effect on the trial, billing or hardware. Private floors and changed goals cannot produce this demo handoff.
 
+## Compare a shift with return trips
+
+Select **Compare staffing** in [Replay](https://www.brainsnn.com/connect/replay/#workforce). Try the suggested fleet, then switch between **Staff only** and **With robots**. Drag the clock or jump to the first queue. Change the staff count, guest traffic, robot count, station, traffic seed or walking speed. A site from Phone to Room can enter through Site Rehearsal after its floor and route are reviewed. A route hold, lost observation, signal failure or route requiring cart removal prevents playback. A missed one-way deadline can still be examined without clearing that hold.
+
+### The example
+
+Two staff, 10 guest crossings a minute, 1.2 m/s walking, 0.5 m/s robot travel, traffic seed 7. The same 28.97 m detour stays in use throughout. The shift requires 24 deliveries by minute 35. In this example the manual team finishes fastest. The benefit to check on site is time released for other work.
+
+| Scenario | By deadline | Final drop | Active staff time | Active cost |
+| --- | ---: | ---: | ---: | ---: |
+| Two staff, manual | 24 | 14.4 min | 29.35 min | US$14.67 |
+| One robot at pickup | 15 | 55.1 min | 4.8 min | US$13.61 |
+| Two robots at pickup | 24 | 27.2 min | 4.8 min | US$13.62 |
+
+The two-robot shift frees about 24.6 active staff minutes relative to manual delivery. Active costs exceed the original US$10 budget even though the deadline is met. The difference in cost uses unrounded totals and excludes hardware, taxes, fixed wages, charging, infrastructure, standby and training. It does not establish savings on payroll.
+
+### How Grace schedules the comparison
+
+- The entire active path must be reversible by assumption. The original forecast remains a separate one-way study of 128 shifts with occasional obstruction and turn delays. This comparison uses one fixed path, constant speed, 12 seconds for loading and 12 seconds per drop. No turn delay or intervention is assumed. The deadline counts handoffs. Costs include each return, even after the final delivery.
+- Staff load at pickup. For a service relay, a worker carries the bundle 20% of the route and returns to the start. Robot drop-off is assumed unattended. The first available worker serves each load, with a minimum four seconds between starts. Manual workers carry and return themselves. Labour sums busy seconds across workers. Robot cost covers loading through return. Staff and robot time use the plan's hourly rates.
+- A repeatable minute of guest arrivals reserves a 1.8 m crossing at 76% of path length. Guests arrive during the first 52 seconds. Units wait for a free window of up to two seconds. Delays count legs that queue, including waits behind other units. The crossing is an assumed scheduling constraint. The planner does not establish reciprocal clearance, multi-agent collision avoidance, passing room or feasible staffing on a real floor.
+- Grace tests one to six robots at both stations. The recommendation prioritizes the fewest robots meeting the deadline, then the lowest active cost. It makes no approval, purchasing or dispatch decision. Staff time for normal handling is separate from a request for staff to clear an obstruction.
+
+### Motion, review and model handoffs
+
+**Try a synthetic walk** opens the supplied 31-frame [Blender crossing](world-human-render.md). Play it at quarter speed or move the slider to compare the rendered wrists with the joint track. The labels are geometric visibility references, not model detections. Use [the offline bridge](world-human-native.md) for local BREATH, SCORE and MOTOR files. Scrub the joints and explicitly apply an available walking speed in the 0.5–2.5 m/s range. In-place clips keep the manual setting. The [pose benchmark](world-pose-benchmark.md) separately evaluates synthetic labels, visibility and recovery. The OpenSim worker described in [movement analysis](world-biomechanics.md) remains independent. No muscle estimate controls a staffing decision.
+
+The public MCP tool `replay_hotel` accepts an optional `workforce` object, for example `{"workforce":{"robots":2,"staff":2,"guests":10,"station":"pickup","walkSpeed":1.2,"seed":7}}`. It returns the round-trip comparison separately from the original one-way status and any successor check. It accepts no motion, site data or commands.
+
+**Save XIO workforce review** exports a 15-minute JSON file only for the original hotel route and goal. In XIO Connect, use **Review a Replay file**. The browser recomputes the shift and both CRUMBs before checking the replacement. One CRUMB fixes the hotel route and the other includes the workforce settings and timing verdict. The demo does not authenticate the author. Replacing a simulated profile checks capability and continuity, without recalculating brand-specific physical performance. No source floor, clip, joints, activation data, credentials or approval enter this file.
+
+Keep the shared `workforce.mjs` module in sync with XIO Connect. Tests from the repository root follow.
+
+```sh
+node --test tests/world/hotel-workforce.test.mjs tests/world/hotel-continuity.test.mjs
+python3 scripts/world_human_bridge_test.py
+python3 scripts/world_pose_benchmark_test.py
+cd brainsnn-r3f-app
+npm run test:run
+npx playwright test tests/e2e/grace-workforce.spec.ts tests/e2e/grace-continuity.spec.ts
+```
+
 ## Use reported outcomes for the next decision
 
 An approved report can show a missed delivery target, a budget overrun, extra staff interventions or higher cost per completion. Grace prompts for evidence before the next trial. An unexpected staff intervention offers an explicit missing-observation test; it holds the simulation without asserting that a real cart actually disappeared. A time or cost discrepancy prompts review of the delivery timestamps, handoff delays, staff time and cost entries before choosing updated assumptions. Aggregate totals alone do not identify the cause or measure an obstacle probability, speed or waiting time. Matching forecasts prompt another condition and review before expansion.
@@ -107,3 +149,43 @@ npx playwright test tests/e2e/grace-continuity.spec.ts tests/e2e/grace-model-rob
 cd ..
 python tests/world/grace_replay_clip_browser_smoke.py
 ```
+
+## Compare a recorded hotel task
+
+Open [Grace’s hotel task study](https://www.brainsnn.com/connect/replay/#task-trial). Grace is the principal for both the recorded-time comparison and the existing route decision. The local planner uses deterministic rules. No account, model call, device connection or payment is needed.
+
+1. Start with **Try a 2-minute example**. Change the passage to **Narrow passage** to see how the planner treats the two footprints. Switch between the routes and scrub the round trip. The longer staffing simulation below has its own synthetic walking baseline and rates.
+2. On an iPhone, select **Record a task** or **Choose video**. Use a continuous 2–180 second clip up to 128 MiB, with permission, showing pickup, handoff and return on a comparable floor. Keep faces, guest details and room numbers out of frame. Choose an H.264 MOV or MP4 if the browser cannot decode your original.
+3. Grace compares sampled frames and suggests a handoff when movement surrounds a sustained pause. A moving camera can trigger the same signal. Inspect all three times, choose the task, and confirm. Timing applies to one load. The operator identifies the action and confirms the return. There is no automatic recognition of items, contacts, weight or physical measurements.
+4. Adjust deliveries, deadline, budget and staff wage in the main job controls. Enter staffing and robot quotes in the task study. Each brand has separate per-robot hourly, monthly and upfront costs. Do not charge the same fee twice. Zero remote seconds represents autonomous transit. The no-help rule excludes en-route assistance and still allows endpoint loading and receiving.
+5. **Download comparison (JSON)** records the current plan, robot-specific receipts, simulated paths, reviewed marks, image-change intervals, video SHA-256 when supplied and cost inputs. Video bytes, audio and filenames stay out of the report. Treat the fingerprint and operating costs as private. **Remove video**, changing sites, reset or leaving the page drops the in-memory recording. Editing a time or task invalidates the study until confirmation. The JSON carries no approval or hardware command.
+
+### What the numbers mean
+
+The staff baseline repeats the reviewed cycle for the requested loads. Workers can carry independent loads in parallel. The last handoff determines on-time delivery. Staff hours and robot runtime include the last return. The fleet model schedules one receiving bay, pickup workers, a separately staffed receiving end, guest crossing delays and remote-help seconds per delivery. Handling time is split equally between pickup and receipt. The model assumes the path is reversible.
+
+| Default sample input or result | Value |
+| --- | ---: |
+| Deliveries in 35 minutes, per shift | 24 |
+| Shifts each month | 90 |
+| Staff round trip / handoff | 120 s / 70 s |
+| Staff cost at USD 30/h | USD 2,160/month |
+| Staff hours freed after handling | 57.6/month |
+| Recoverable payroll at 50% | USD 864/month |
+| Two robots at USD 3 per active hour, excluding fixed fees | USD 252.28/month |
+| Estimated monthly savings | USD 611.72 |
+| Extra monthly cost if payroll stays fixed | USD 252.28 |
+
+Both prices are illustrative and equal. The sample assumes zero setup, lease, support and remote fees. Monthly net equals recoverable payroll less robot runtime, lease, support and remote assistance. Additional worker time is charged in full. Year one subtracts fleet setup from twelve months of net. Payback uses positive monthly net. The shift budget compares active work and allocated recurring costs. Grace excludes held, late, over-budget and nonpositive first-year alternatives from the recommendation. The earlier one-way forecast keeps its own hourly rate.
+
+### Evidence and limits
+
+Both profiles reuse the hotel planner with the [KEENON BUTLERBOT W3](https://www.keenon.com/en/product/W3) and [Pudu FlashBot Max](https://www.pudurobotics.com/en/products/flashbot-new) envelopes. The same speed cap applies. The 1.37 m opening is an authored stress test. Map resolution, planner margin and footprint can cause a conservative hold. This does not establish the minimum opening for either robot. The optional pure-pursuit diagnostic uses a bounded unicycle model and checks the rotated footprint at 4 cm intervals. Its trace is illustrative. Real doors, lifts, payload, staff availability, charging, braking and OEM behavior need field checks. No simulated clearance certifies a real route.
+
+The multi-camera hotel experiment and [offline MimicNow comparison](grace-mimicnow.md) remain separate evidence. The phone clip supplies no tactile readings, synchronized wrist data, inferred 3D surfaces or robot policy. No Primatix hardware, proprietary datasets or Apple FLiTo weights are bundled. [Apple’s model terms](https://github.com/apple-aiml-research/ml-flito/blob/main/LICENSE_MODEL) exclude product development.
+
+The public MCP tool `replay_hotel` accepts `taskStudy: "standard"` or `"tight-passage"` for the two-minute example. It returns a summary and a link to the corresponding public controls. It cannot receive a task video, user marks, prices or approval. Local trial IDs bind to review history. The browser recomputes the study before export. The digest supports reproducibility, without authenticating who made a recording.
+
+### Reproduce the checks
+
+From the checkout run `node --test tests/world/grace-task-*.test.mjs tests/world/hotel-*.test.mjs` and `python3 -B scripts/grace_mimicnow_test.py`. In `brainsnn-r3f-app` run `npm test`, `npm run lint`, `npm run build` and `npx playwright test grace-phone-task.spec.ts grace-workforce.spec.ts`. The phone test creates a temporary portrait QuickTime input using FFmpeg with libx264. Browser emulation does not qualify a physical iPhone or a hotel deployment.

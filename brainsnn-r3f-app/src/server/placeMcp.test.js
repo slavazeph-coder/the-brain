@@ -284,6 +284,54 @@ describe('the MCP connector', () => {
     } finally { await c.close(); }
   });
 
+  it('Grace compares only a public task example over MCP and leaves video review local', async () => {
+    const c = await connector();
+    try {
+      const {structuredContent: sample} = await c.call('replay_hotel',{taskStudy:'standard'});
+      expect(sample.principal).toBe('Grace');
+      expect(sample.taskStudy.tied).toBe(true);
+      expect(sample.taskStudy.rows[0].netMonthlyUsd).toBe(611.72);
+      expect(sample.taskStudy.rows[0].route).toBe(undefined);
+      expect(sample.taskStudy.executionAllowed).toBe(false);
+      const {structuredContent: tight} = await c.call('replay_hotel',{taskStudy:'tight-passage'});
+      expect(tight.demoUrl).toMatch(/taskStudy=tight-passage#task-trial/);
+      expect(tight.taskStudy.recommended).toBe('Keenon');
+      expect(tight.taskStudy.rows[1].netMonthlyUsd).toBe(null);
+      const {structuredContent: held} = await c.call('replay_hotel',{taskStudy:'standard',fault:'stop'});
+      expect(held.taskStudy.recommended).toBe(null);
+      expect(held.taskStudy.rows.every(r=>r.status==='hold' && r.netMonthlyUsd===null)).toBe(true);
+      for (const taskStudy of [{video:'private.mov'}, {approved:true}, 'other']) {
+        expect((await c.call('replay_hotel', {taskStudy})).isError).toBe(true);
+      }
+    } finally { await c.close(); }
+  });
+
+  it('separates round-trip staffing from the one-way replay and rejects unsafe inputs', async () => {
+    const c = await connector();
+    try {
+      const { structuredContent: single } = await c.call('replay_hotel', { workforce:{} });
+      expect(single.status).toBe('ready');
+      expect(single.workforce.status).toBe('hold');
+      expect(single.workforce.comparison.completed).toBe(15);
+      expect(single.workforce.comparison.suggested.robots).toBe(2);
+      const { structuredContent: pair } = await c.call('replay_hotel', { workforce:{robots:2} });
+      expect(pair.workforce.comparison.completed).toBe(24);
+      expect(pair.workforce.comparison.aboveBudget).toBe(true);
+      expect(pair.workforce.executionAllowed).toBe(false);
+      expect(pair.demoUrl).toMatch(/crew_robots=2#workforce/);
+      expect(pair.executed).toBe(false);
+      expect(pair.paidModelCalls).toBe(0);
+      for (const args of [{fault:'stop'},{cart:'unknown'}]) {
+        const { structuredContent: held } = await c.call('replay_hotel', { ...args, workforce:{} });
+        expect(held.workforce.comparison).toBe(null);
+        expect(held.workforce.status).toBe('hold');
+      }
+      for (const workforce of [{robots:100}, {fee:1}, {approved:true}, {motion:{}}]) {
+        expect((await c.call('replay_hotel', { workforce })).isError).toBe(true);
+      }
+    } finally { await c.close(); }
+  });
+
   it('each simulated fault holds a clear hotel route, including links opened from MCP', async () => {
     const c = await connector();
     try {

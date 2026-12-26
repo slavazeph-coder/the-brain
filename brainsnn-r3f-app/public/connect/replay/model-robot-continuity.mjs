@@ -124,7 +124,7 @@ export function continuityFixtureRows(context) {
 
 /** A separate floor-source copy is bound to the manufacturer's footprint, so
  * a run cannot reuse the original or the other manufacturer's approval. */
-export function compareRobotBrands(plan,context,scenario='standard') {
+export function compareRobotBrands(plan,context,scenario='standard',{includeGeometry=false}={}) {
   assert(['standard','tight-passage'].includes(scenario),'Choose a hotel continuity scenario.');
   return continuityProfiles.map(profile => {
     const {fault, ...config} = plan.config;
@@ -150,7 +150,11 @@ export function compareRobotBrands(plan,context,scenario='standard') {
     return {brand:profile.brand,model:profile.model,planId:result.id,receiptId:result.receipt.receiptId,widthM:profile.widthM,depthM:profile.depthM,
       speedMps:site.robot.speed,marginM:site.robot.margin,status:result.status,strategy:result.strategy,
       onTimeShifts:selected?.successfulShifts??null,totalShifts:128,distanceM:route?Number(route.distance.toFixed(3)):null,
-      shiftCostUsd:selected?.shiftCost??null,approval};
+      shiftCostUsd:selected?.shiftCost??null,approval,
+      ...(includeGeometry ? {
+        source:profile.source, route:route?.route??null,
+        obstacles:[...site.world.objects,...site.additions].map(({x,z,w,d,kind})=>({x,z,w,d,kind})),
+      } : {})};
   });
 }
 
