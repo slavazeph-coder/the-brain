@@ -7,6 +7,7 @@ import { attachReview } from './review.mjs';
 import { attachSensorTrial } from './sensor-trial-ui.mjs';
 import { attachContinuity as attachCrumbHandoff } from './continuity-ui.mjs';
 import { attachContinuity } from './model-robot-continuity-ui.mjs';
+import { attachWorkforce } from './workforce-ui.mjs';
 import { attachCartLock } from './cart-lock.mjs';
 import { attachMulticamTrial } from './multicam-ui.mjs';
 import { verifyHotelMulticamReport } from './multicam-trial.mjs';
@@ -29,6 +30,7 @@ const review = attachReview((config,site,row,id,feedback) => display(config,site
   () => continuity.update(plan,source,true));
 const multicamTrial = attachMulticamTrial($('multicam-trial'), reviewTracking);
 const continuity = attachContinuity($('continuity-panel'), {getReview: () => review.export()});
+const workforce = attachWorkforce($('workforce'));
 const clip = attachClip($('clip'), patch => {
   const next = apply(patch);
   if (next) set('site-message',next.reason);
@@ -160,6 +162,7 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   scene.update(next);
   sensorTrial.update(next,site,changeSite);
   $('demo-links').hidden=$('cart-lock-panel').hidden=!!site;
+  workforce.update(next, site, changeSite);
   if (changeSite) cartLock.reset();
   $('independent').checked = c.withoutHelp;
   for (const button of $('quick').children) button.setAttribute('aria-pressed',String(parseInt(button.dataset.goal,10)===c.targetMinutes));

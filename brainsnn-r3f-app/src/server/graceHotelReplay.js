@@ -1,3 +1,4 @@
+import { compareWorkforce } from '../../public/connect/replay/workforce-plan.mjs';
 import { canRehearse, rehearseHandoff } from '../../public/connect/replay/continuity.mjs';
 import { z } from 'zod';
 import { HOTEL_LINEN_PROMPT, REPLAY_PATH } from '../place/connectPages.js';
@@ -31,7 +32,16 @@ const settings = z.strictObject({
   budget: z.number().min(0).max(1000000).optional().describe('Illustrative US dollars available per shift. Default 10.'),
 });
 
+const workforceInput = z.strictObject({
+  staff: z.number().int().min(1).max(8).optional(),
+  robots: z.number().int().min(1).max(6).optional(),
+  guests: z.number().int().min(0).max(30).optional().describe('Guest crossings per minute.'),
+  station: z.enum(['pickup','service']).optional().describe('Service stages robots at a 20% relay.'),
+  walkSpeed: z.number().min(.5).max(2.5).optional(),
+  seed: z.number().int().min(1).max(999999).optional(),
+});
 const input = settings.extend({
+  workforce: workforceInput.optional().describe('Include a separate round-trip comparison with manual delivery on the current path. Send {} for defaults.'),
   successor: z.strictObject({
     model: z.enum(['openai','anthropic','gemini']),
     robot: z.enum(['pudu','keenon','gausium']),
@@ -55,6 +65,17 @@ const output = z.object({
   decisionId: z.string(), receiptId: z.string(), status: z.enum(['ready', 'hold', 'review']),
   reason: z.string(), summary: z.string(), strategy: strategy.or(absent), blocked: z.boolean(),
   assumptions: z.array(z.string()), shiftsPerPolicy: z.number().int(),
+  workforce: z.strictObject({
+    simulationOnly: z.literal(true), executionAllowed: z.literal(false),
+    status: z.enum(['review','hold']), reason: z.string(),
+    comparison: z.strictObject({
+      input: workforceInput.required(), completed: z.number(), elapsedSeconds: z.number(), staffMinutes: z.number(),
+      baselineMinutes: z.number(), baselineElapsedSeconds: z.number(), baselineCompleted: z.number(),
+      waitSeconds: z.number(), conflicts: z.number(), savedMinutes: z.number(), netUsd: z.number(),
+      shiftUsd: z.number(), aboveBudget: z.boolean(),
+      suggested: z.object({robots:z.number(),station:z.string()}).nullable(),
+    }).nullable(),
+  }).optional(),
   continuity: z.object({
     model: z.string(), robot: z.string(), route: z.string(), acceptedForReview: z.boolean(),
     reasons: z.array(z.string()), executionAllowed: z.literal(false),
@@ -70,12 +91,15 @@ const output = z.object({
   demoUrl: z.string().describe('Opens the interactive sample with the same simulation settings.'),
 });
 
-function hotelDemoUrl(config, anchor = '', successor) {
+function hotelDemoUrl(config, anchor = '', successor, crew) {
   const query = new URLSearchParams({target:String(config.targetMinutes),trips:String(config.trips)});
   for (const key of ['fault','cart','budget','obstructionPercent','clearanceSeconds']) {
     if (config[key] !== defaults[key]) query.set(key,String(config[key]));
   }
   if (config.withoutHelp !== defaults.withoutHelp) query.set('noHelp',config.withoutHelp?'1':'0');
+  for (const [key, value] of Object.entries(crew ?? {})) {
+    if (value !== undefined) query.set('crew_' + key, String(value));
+  }
   if (successor) {
     query.set('format', successor.model);
     query.set('profile', successor.robot);
@@ -89,12 +113,27 @@ function hotelDemoUrl(config, anchor = '', successor) {
 export const hotelReplayTool = {
   name: 'replay_hotel',
   title: 'Grace · Replay the hotel linen run',
-  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls. With successor, report continuity.acceptedForReview separately from the original plan status.',
+  description: 'Use for the fictional hotel only. Ask Grace to compare waiting for staff with taking a detour. Report on-time shifts, estimated costs in USD, staff interventions per 100 trips and any hold. A ready simulation does not authorize a trial. No real site data or robot controls. With successor, report continuity.acceptedForReview separately from the original plan status. With workforce, report round-trip timing and active costs separately from the one-way forecast. No payroll or collision claims.',
   inputSchema: input,
   outputSchema: output,
   run(args) {
-    const { successor, ...options } = input.parse(args);
+    const { successor, workforce: crew, ...options } = input.parse(args);
     const result = runGrace(options);
+    let workforce;
+    if (crew) {
+      const limits = { simulationOnly: true, executionAllowed: false };
+      if (result.blocked || result.strategy === 'wait') {
+        workforce = { ...limits, status:'hold', reason:'Choose a confirmed detour or direct path with no route hold.', comparison:null };
+      } else {
+        const {input, result: timing, baseline, trial, suggested} = compareWorkforce(result,crew);
+        const {status,reason,...metrics}=timing;
+        workforce = { ...limits, status, reason, comparison: {
+          input, ...metrics, baselineElapsedSeconds: baseline.elapsed, baselineCompleted:baseline.completed,
+          shiftUsd: Math.round(trial.cost*100)/100, aboveBudget:trial.cost>result.config.budget,
+          suggested: suggested ? { robots:suggested.robots, station:suggested.station } : null,
+        }};
+      }
+    }
     let continuity;
     if (successor) {
       const replay = canRehearse(result) ? rehearseHandoff({
@@ -114,6 +153,7 @@ export const hotelReplayTool = {
     return output.parse({
       source: HOTEL_SOURCE, principal: result.principal, decisionId: result.id, receiptId: receipt.receiptId,
       ...(continuity ? { continuity } : {}),
+      ...(workforce ? { workforce } : {}),
       status: result.status, reason: result.reason,
       summary: continuity ? result.summary + (continuity.acceptedForReview
         ? ' Grace accepted the simulated replacement for review only.'
@@ -126,7 +166,7 @@ export const hotelReplayTool = {
       wait: result.blocked ? null : result.wait, detour: result.blocked ? null : result.detour, selected: result.blocked ? null : result.selected, specialties: result.specialties,
       simulationOnly: result.simulationOnly, hardwareCommands: result.hardwareCommands,
       paidModelCalls: result.paidModelCalls, physicalValidated: result.physicalValidated, executed: result.executed,
-      demoUrl: hotelDemoUrl(config, successor ? '#continuity' : '', successor),
+      demoUrl: hotelDemoUrl(config, crew ? '#workforce' : successor ? '#continuity' : '', successor, crew),
     });
   },
 };

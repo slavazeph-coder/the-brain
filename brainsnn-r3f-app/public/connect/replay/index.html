@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="./multicam.css">
 <link rel="stylesheet" href="./continuity.css">
 <link rel="stylesheet" href="./model-robot-continuity.css">
+<link rel="stylesheet" href="./workforce.css">
 <link rel="stylesheet" href="/brand/brand.css">
 <script type="module" src="/world/space-bar.mjs" data-space="uses"></script>
 </head>
@@ -42,7 +43,7 @@
     <div class="visual">
       <div id="scene" aria-label="Simulated route"></div>
       <div class="row view-note">
-        <span id="provenance">Fictional hotel · simulation only</span>
+        <a href="#workforce">Compare staffing ↓</a><span id="provenance">Fictional hotel · simulation only</span>
         <span id="route"></span>
       </div>
       <div id="demo-links"><a id="sensor-link" href="#sensor-trial">Test the route with simulated sensors ↓</a><a href="#cart-lock-panel">Test cart identity ↓</a><a href="#multicam-trial">Test multi-camera tracking ↓</a><a href="#continuity-panel">Test model and robot continuity ↓</a><a href="#continuity">Test a CRUMB session handoff ↓</a></div>
@@ -105,6 +106,81 @@
       </details>
     </section>
   </div>
+  <section class="panel full" id="workforce" aria-labelledby="work-title">
+    <div class="row">
+      <div><div class="kicker">Grace · Shift simulation</div><h2 id="work-title">What changes when the robots have to come back?</h2></div>
+      <span class="tag" data-verdict>Simulation only</span>
+    </div>
+    <p data-source></p>
+    <p class="warning" role="alert" data-stop hidden></p>
+    <div data-ready>
+      <div class="work-layout">
+        <div>
+          <figure>
+            <div class="row">
+              <div class="choices"><button data-mode="baseline">Staff only</button><button data-mode="trial" aria-pressed="true">With robots</button></div>
+              <output data-progress></output>
+            </div>
+            <canvas width="920" height="560" data-floor role="img" aria-label="Route from pickup to handoff. The gold crossing marks where travellers yield to guest traffic."></canvas>
+            <div class="work-clock">
+              <button data-play>Play shift</button>
+              <input type="range" min="0" max="1000" value="0" aria-label="Shift position" data-scrub>
+              <output data-time></output>
+            </div>
+            <figcaption><span>Staff</span><span>Guests</span><span>Robots</span><button class="plain" data-jump>First queue →</button></figcaption>
+          </figure>
+          <small>Playback follows the planned route at 12× speed. Markers show work in progress and can overlap away from the crossing.</small>
+        </div>
+        <div class="work-summary">
+          <form data-input>
+            <div class="fields">
+              <label>Staff available<input name="staff" type="number" required min="1" max="8" value="2"></label>
+              <label>Robots<input name="robots" type="number" required min="1" max="6" value="1"></label>
+              <label>Guests per minute<input name="guests" type="number" required min="0" max="30" value="10"></label>
+              <label>Walking speed (m/s)<input name="walkSpeed" type="number" min=".5" max="2.5" required step="any" value="1.2"></label>
+              <label>Robot pickup<select name="station"><option value="pickup">Laundry</option><option value="service">20% relay</option></select></label>
+              <label>Traffic seed<input name="seed" type="number" min="1" max="999999" value="7" required></label>
+            </div>
+          </form>
+          <p role="alert" class="warning" data-error></p>
+          <div data-findings>
+            <div class="work-note" role="status" aria-atomic="true">
+              <strong data-reason></strong>
+              <p data-advice></p>
+              <button class="primary" data-try></button>
+            </div>
+            <table>
+              <thead><tr><th scope="col">Full shift</th><th scope="col">Staff only</th><th scope="col">With robots</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p data-economics></p>
+          </div>
+        </div>
+      </div>
+      <details data-motion>
+        <summary>Watch the 3D crossing or inspect a motion clip</summary>
+        <p>Try the rendered hotel crossing, or load authorized BREATH, SCORE or MOTOR motion JSON from the BrainSNN bridge. Scrub the joints or apply the walking speed. Your clip stays in this tab.</p>
+        <div class="choices"><button data-example>Try a synthetic walk</button><button data-open>Open motion JSON</button><input type="file" accept=".json,application/json" data-file hidden><button class="plain" data-remove hidden>Remove clip</button></div>
+        <p role="alert" class="warning" data-clip-error></p>
+        <div class="work-motion" data-clip hidden>
+          <div class="work-player">
+            <video data-film muted playsinline preload="none" hidden aria-label="A simulated hotel worker walks behind a linen cart"></video>
+            <canvas width="240" height="220" data-body role="img" aria-label="Imported synthetic joint positions centred at the hips"></canvas>
+            <div class="work-seek"><button data-watch hidden>Play at ¼ speed</button><input type="range" data-frame min="0" value="0" aria-label="Motion frame"></div>
+            <small data-visibility></small>
+          </div>
+          <div><strong data-id></strong><p data-description></p><p data-activation></p><button data-speed>Use clip speed</button></div>
+        </div>
+      </details>
+      <details>
+        <summary>What Grace counts</summary>
+        <p>Every load uses the current path both ways. For the blocked hotel, the cart stays in place all shift. The last handoff sets the deadline result. Time and cost totals include the final return. Staff prepare each load for 12 seconds. At the relay they also carry it one fifth of the way and walk back. Handoffs take 12 seconds, unattended for robots. Loads leave at least four seconds apart.</p>
+        <p>A seeded minute of guest traffic repeats at a single crossing 76% along the route. Only that crossing has a queue. This assumes a reversible path, constant speeds and zero turn delay. Check traffic, passing space, room access, charging, breaks and handling on site.</p>
+        <p>Grace compares the smallest fleet meeting the deadline at each station, then the lower operating cost for a tie. Active minutes exclude idle wages, equipment purchases and setup. The time comparison is separate from the original one-way budget and approval. No safety, medical or staffing decision follows from the simulation.</p>
+      </details>
+      <div class="row work-actions"><div class="choices"><button data-save>Save XIO workforce review</button><a href="https://www.xioai.co/#hotel-replay" rel="noreferrer">Open XIO Connect ↗</a></div><small data-limit></small></div>
+    </div>
+  </section>
   <section class="panel full" id="continuity" aria-labelledby="handover-heading">
     <div class="row">
       <div><div class="kicker">Grace · CRUMB handoff</div><h2 id="handover-heading">Can a replacement finish the linen run?</h2></div>
