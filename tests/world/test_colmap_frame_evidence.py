@@ -112,6 +112,33 @@ def test_video_deduplication_retains_accepted_resampled_indices_without_invented
     assert not (tmp_path / 'video-frames').exists(), 'discarded decoding intermediates are removed'
 
 
+@pytest.mark.parametrize('kind,lenses', [('video', 1), ('image', 3)])
+def test_a_video_is_solved_with_one_lens_and_photos_keep_their_own(tmp_path, monkeypatch, kind, lenses):
+    """Real feature extraction writes the cameras; decoding is an explicit stand-in and the run stops before matching."""
+    pycolmap = pytest.importorskip('pycolmap')
+    if kind == 'video':
+        source = tmp_path / 'walk.mp4'; source.write_bytes(b'explicit encoded transport fixture')
+        inputs = [{'path': str(source), 'name': source.name, 'kind': kind}]
+    else:
+        inputs = []
+        for index in range(3):
+            source = tmp_path / f'photo-{index}.png'; textured(source, seed=index)
+            inputs.append({'path': str(source), 'name': source.name, 'kind': kind})
+
+    def decoded(path, images):
+        for index in range(3): textured(images / f'image_{index:04d}.jpg', seed=index)
+        return {'frames': []}
+
+    class Extracted(Exception): pass
+    def stop(*args, **kwargs): raise Extracted
+    monkeypatch.setattr(sc, 'extract_video', decoded)
+    monkeypatch.setattr(pycolmap, 'match_exhaustive', stop)
+    with pytest.raises(Extracted):
+        sc.run({'schema': 'brainsnn.adapter.v1', 'inputs': inputs, 'output_dir': str(tmp_path / 'output')})
+    with pycolmap.Database.open(tmp_path / 'colmap-work' / 'database.db') as database:
+        assert database.num_images() == 3 and database.num_cameras() == lenses
+
+
 def authored_model(path, names=('image_0000.jpg',), *, points=0):
     """Real PyCOLMAP parser/camera objects with explicit authored test poses."""
     pycolmap = pytest.importorskip('pycolmap')
