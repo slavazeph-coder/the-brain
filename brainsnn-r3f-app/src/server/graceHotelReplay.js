@@ -71,7 +71,7 @@ const output = z.object({
   taskStudy: z.object({
     id:z.string(), simulationOnly:z.literal(true), executionAllowed:z.literal(false),
     scenario:taskScenario, example:z.literal(true), assumptions:z.string(),
-    staffOnlyMonthlyUsd:z.number(), tied:z.boolean(), recommended:z.string().nullable(),
+    staffOnlyMonthlyUsd:z.number(), tied:z.boolean(), recommended:z.enum(["Keenon","Pudu"]).or(absent),
     rows:z.array(z.object({
       brand:z.string(), model:z.string(), status:z.enum(['review','hold']), reason:z.string(),
       planId:z.string(), receiptId:z.string(), completed:metric, elapsedMinutes:metric,
