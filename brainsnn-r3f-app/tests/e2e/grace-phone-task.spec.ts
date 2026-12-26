@@ -1,16 +1,26 @@
 import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 
 // A deterministic, non-personal portrait QuickTime fixture with a central pause.
 // Requires FFmpeg with libx264. No access to a camera or outside service.
 function recording() {
-  const buffer = execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=s=180x320:r=12:d=3',
-    '-filter_complex','[0:v]split=2[a][b];[a][b]freezeframes=first=12:last=26:replace=12',
-    '-c:v','libx264','-pix_fmt','yuv420p','-bf','0','-g','12','-movflags','frag_keyframe+empty_moov+default_base_moof',
-    '-f','mov','pipe:1']);
-  return {name:'private-test.MOV',mimeType:'video/quicktime',buffer};
+  // Write a regular QuickTime index. Fragmented stdout files can report
+  // a shorter duration in WebKit, cutting off the return leg.
+  const dir = mkdtempSync(join(tmpdir(),'grace-mov-'));
+  try {
+    const file=join(dir,'private-test.MOV');
+    execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=s=180x320:r=12:d=3',
+      '-filter_complex','[0:v]split=2[a][b];[a][b]freezeframes=first=12:last=26:replace=12',
+      '-c:v','libx264','-pix_fmt','yuv420p','-bf','0','-g','12','-movflags','+faststart',file]);
+    return {name:'private-test.MOV',mimeType:'video/quicktime',buffer:readFileSync(file)};
+  } finally {
+    rmSync(dir,{recursive:true,force:true});
+  }
 }
 
 test('Grace compares a reviewed local clip, drops obsolete evidence and never sends the recording', async({page})=>{
@@ -26,6 +36,7 @@ test('Grace compares a reviewed local clip, drops obsolete evidence and never se
   await expect(page.locator('#task-study')).toBeHidden();
   await expect(page.locator('#task-message')).toContainText('180 × 320');
   await expect(page.locator('#task-cue')).toContainText('possible pause');
+  await expect(page.locator('#task-times [name=endSec]')).toHaveValue('3');
   await page.locator('#task-kind').selectOption('towels');
   await page.locator('#task-marks .primary').click();
   await expect(page.locator('#task-baseline')).toContainText('Towels');
