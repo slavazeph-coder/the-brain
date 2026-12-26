@@ -76,13 +76,21 @@ function openVideo(video, url, signal) {
     function clear() {
       clearTimeout(timer);
       video.removeEventListener('loadedmetadata', ready);
+      video.removeEventListener('resize', ready);
+      video.removeEventListener('loadeddata', ready);
       video.removeEventListener('error', failed);
       signal?.removeEventListener('abort', cancel);
     }
-    function ready() { clear(); resolve(); }
+    function ready() {
+      // WebKit may publish metadata before it reports the display size.
+      if (!video.videoWidth || !video.videoHeight || Number.isNaN(video.duration)) return;
+      clear(); resolve();
+    }
     function failed() { clear(); reject(Error(decodeError)); }
     function cancel() { clear(); reject(signal.reason); }
     video.addEventListener('loadedmetadata', ready);
+    video.addEventListener('resize', ready);
+    video.addEventListener('loadeddata', ready);
     video.addEventListener('error', failed);
     signal?.addEventListener('abort', cancel, {once:true});
     video.src = url;
@@ -90,7 +98,7 @@ function openVideo(video, url, signal) {
 }
 
 // Bound decoding on the phone to at most 121 small frames. Hash the original
-// bytes in chunks, without holding a second copy of the complete video.
+// bytes in chunks. Only a failed local range read needs a buffered copy.
 export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
   signal?.throwIfAborted();
   check(file instanceof Blob && file.size >= 12 && file.size <= 128 * MiB,
@@ -110,7 +118,7 @@ export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
   // while drawing fully transparent frames. Keep it mounted during sampling.
   video.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
   video.setAttribute('aria-hidden', 'true');
-  const url = URL.createObjectURL(file);
+  let url = URL.createObjectURL(file);
   try {
     document.body.append(video);
     await openVideo(video, url, signal);
@@ -129,11 +137,29 @@ export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
     // WebKit can advance to the next keyframe on each small forward seek,
     // then repeat a near-end frame long enough to fake a handoff. Alternate
     // between the two halves, keeping the samples in chronological order.
-    const split = Math.ceil(count / 2);
+    // Keep the final bin last. Some HEVC decoders stop responding to a
+    // backward seek after presenting the clip's last frame.
+    const split = Math.floor(count / 2);
+    let reopened = false;
     for (let i = 0; i < count; i++) {
-      const index = Math.floor(i / 2) + (i % 2) * split;
+      const index = i === count - 1 ? i : Math.floor(i / 2) + (i % 2) * split;
       const t = sampleTime(index, duration, count);
-      await seek(video, t, signal);
+      try {
+        await seek(video, t, signal);
+      } catch (error) {
+        // WebKit sometimes reports MEDIA_ERR_NETWORK while reading the last
+        // range of a large local MOV. Reopen the same immutable file once,
+        // then retry that sample. Never silently drop a frame or a cancel.
+        signal?.throwIfAborted();
+        if (reopened || video.error?.code !== 2) throw error;
+        reopened = true;
+        const localCopy = new Blob([await file.arrayBuffer()], {type:file.type});
+        signal?.throwIfAborted();
+        URL.revokeObjectURL(url);
+        url = URL.createObjectURL(localCopy);
+        await openVideo(video, url, signal);
+        await seek(video, t, signal);
+      }
       signal?.throwIfAborted();
       check(video.readyState >= 2 && !video.error, decodeError);
       check(video.videoWidth === width && video.videoHeight === height,

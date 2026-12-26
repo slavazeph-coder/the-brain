@@ -49,7 +49,7 @@ test('invalid files and playlist content never reach the browser media element',
 });
 
 // Drive the actual browser sampler's seek events without shipping a media file.
-function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 4) % 16)) {
+function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 4) % 16), failAt = () => false) {
   const video = new EventTarget();
   Object.assign(video, {
     videoWidth: 64, videoHeight: 96, duration, readyState: 2,
@@ -61,6 +61,8 @@ function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 
   let position;
   Object.defineProperty(video,'src',{set(url) {
     this.url = url;
+    this.error = null;
+    position = undefined;
     queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')));
   }});
   Object.defineProperty(video,'currentTime',{
@@ -68,6 +70,11 @@ function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 
     set(t) {
       assert.ok(t > 0.1 && t < duration - 0.1, 'seek within clip edges for WebKit HEVC');
       position = t;
+      if (failAt(t)) {
+        this.error = {code: 2};
+        queueMicrotask(() => this.dispatchEvent(new Event('error')));
+        return;
+      }
       queueMicrotask(() => this.dispatchEvent(new Event('seeked')));
     },
   });
@@ -89,6 +96,29 @@ function mockDecoder(t, duration = 2, atTime = time => stripe(Math.floor(time * 
 }
 const localMovie = () => new Blob(['0000ftypqt  ', new Uint8Array(1024 * 1024), 'tail']);
 
+test('a transient local range error reopens the same movie once and retries the missing sample', async t => {
+  const attempts = [];
+  mockDecoder(t, 4, undefined, time => {
+    if (time <= 3.8) return false;
+    attempts.push(time);
+    return attempts.length === 1;
+  });
+  const file = localMovie();
+  const result = await analyzeTaskVideo(file);
+  assert.equal(result.sampleCount, 17);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0], attempts[1]);
+  assert.equal(result.sha256, createHash('sha256').update(new Uint8Array(await file.arrayBuffer())).digest('hex'));
+  assert.equal(URL.revokeObjectURL.mock.callCount(), 2);
+});
+
+test('a persistent local read failure stops the analysis and releases both handles', async t => {
+  const {video} = mockDecoder(t, 4, undefined, time => time > 3.8);
+  await assert.rejects(analyzeTaskVideo(localMovie()), /could not be decoded/);
+  assert.equal(video.mounted, false);
+  assert.equal(URL.revokeObjectURL.mock.callCount(), 2);
+});
+
 test('interleaved seeks recover a known pause despite short forward seeks drifting to the next keyframe', async t => {
   let requested, decoded;
   mockDecoder(t, 120, time => {
@@ -99,6 +129,7 @@ test('interleaved seeks recover a known pause despite short forward seeks drifti
     return stripe(decoded >= 66 && decoded < 74 ? 15 : Math.floor(decoded * 3) % 15);
   });
   const review = await analyzeTaskVideo(localMovie());
+  assert.ok(requested > 119);
   assert.deepEqual(review.phases.map(p => p.kind), ['motion', 'pause', 'motion']);
   assert.ok(Math.abs(review.handoffSec - 70) < 0.5);
   assert.equal(review.phases.at(-1).endSec, 120);
@@ -112,8 +143,22 @@ test('an even sample count reads each time bin exactly once', async t => {
     return stripe(bin);
   });
   const review = await analyzeTaskVideo(localMovie());
+  assert.equal(bins.at(-1), 9);
   assert.deepEqual(bins.sort((a,b) => a-b), [0,1,2,3,4,5,6,7,8,9]);
   assert.deepEqual(review.phases, [{kind:'motion', startSec:0, endSec:2.25}]);
+});
+
+test('an odd sample count never seeks back after the last HEVC frame', async t => {
+  const bins = [];
+  mockDecoder(t, 4, time => {
+    const bin = Math.floor(time * 17 / 4);
+    bins.push(bin);
+    return stripe(bin % 16);
+  });
+  const review = await analyzeTaskVideo(localMovie());
+  assert.equal(bins.at(-1), 16);
+  assert.deepEqual(bins.sort((a,b) => a-b), Array.from({length:17}, (_,i) => i));
+  assert.equal(review.handoffSec, null);
 });
 
 test('caps seeks for long clips, binds all original bytes, reports progress and releases the decoder', async t => {
