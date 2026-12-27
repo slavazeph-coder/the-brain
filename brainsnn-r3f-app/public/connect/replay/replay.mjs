@@ -15,6 +15,43 @@ import { verifyHotelMulticamReport } from './multicam-trial.mjs';
 import { nextTrackingReview, trackingFeedbackFromReport, validTrackingFeedback } from './tracking-feedback.mjs';
 import { $, set, element, fields, numbers, minutes, usd, download } from './ui.mjs';
 
+// The hotel lesson is isolated from imported sites, recorded decisions and
+// privately reviewed floor plans. Keep the 3D chunk off the linen route.
+let room, roomImport, roomSite = false, roomEpoch = 0;
+async function switchLesson(isSite = roomSite, reset = false) {
+  roomSite = isSite;
+  if (isSite && ['#room-101','#room-play'].includes(location.hash)) {
+    history.replaceState(null,'',location.pathname + location.search);
+  }
+  const epoch = ++roomEpoch;
+  const open = !isSite && (location.hash === '#room-101' || (room && location.hash === '#room-play'));
+  $('room-link').hidden = isSite;
+  if (!open || reset) room?.dispose();
+  if (!open || reset) room = null;
+  $('room-101').hidden = !open;
+  $('linen-demo').hidden = open;
+  document.body.classList.toggle('room-open', open);
+  document.querySelector('.skip').href = open ? '#room-play' : '#goal';
+  if (!open || room) return;
+  try {
+    roomImport ??= import('./room-ui.mjs');
+    const {attachRoomLesson} = await roomImport;
+    if (epoch !== roomEpoch) return;
+    room = attachRoomLesson($('room-101'));
+    window.scrollTo(0,0);
+  } catch {
+    if (epoch !== roomEpoch) return;
+    roomImport = null;
+    $('room-101').replaceChildren(element('p','Could not open Room 101. Reload the page to retry.'));
+    const back = element('a','Return to the linen run');
+    back.href = '#linen-demo';
+    $('room-101').append(back);
+  }
+}
+window.addEventListener('hashchange', () => switchLesson());
+window.addEventListener('pagehide', () => { roomEpoch++; room?.dispose(); room = null; });
+window.addEventListener('pageshow', e => { if (e.persisted) switchLesson(); });
+
 const inputs = fields('inputs',[
   ['trips','Deliveries',1,256,1],['targetMinutes','Deadline (min)',.1,1440],
   ['obstructionPercent','Obstruction chance (%)',0,100],['clearanceSeconds','Average wait (s)',0,3600],
@@ -141,6 +178,7 @@ function display(config, site, row = null, expected = null, changeSite = false, 
   if (changeSite) clip.reset();
   if (trackingContext && (site || (changeSite && !feedback) || !sameFeedbackGoal(next.config,trackingContext.config))) trackingContext = null;
   source = site; plan = next;
+  switchLesson(!!site, changeSite);
   const c = next.config;
   for (const id of ['notice','settings-error','command-note']) set(id,'');
   set('title',site ? 'Site replay' : 'Hotel linen run');
@@ -201,6 +239,10 @@ function apply(patch, target='notice') {
 }
 $('ask').onsubmit=e=>{
   e.preventDefault();
+  if (!source && /humanoid|housekeep|clean (?:the |a )?room|room 101/i.test($('goal').value)) {
+    location.hash='room-101';
+    return;
+  }
   try {
     const patch=parseGoal($('goal').value);
     if (apply(patch,'command-note')) {

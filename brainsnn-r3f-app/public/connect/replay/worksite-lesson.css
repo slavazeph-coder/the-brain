@@ -1,0 +1,32 @@
+#room-101 #worksite-lesson {margin-top:18px; padding:16px; background:#0e191f; color:var(--ink); border:1px solid var(--line); border-radius:15px}
+#worksite-lesson summary {padding:0; color:var(--mint)}
+#worksite-lesson [hidden] {display:none!important}
+#worksite-lesson [role=status] {color:var(--amber)}
+#worksite-lesson .ws-grid {display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:start; gap:18px; margin-top:14px}
+#worksite-lesson :is(.ws-setup,.ws-result,.ws-editor,.ws-edits) {min-width:0; display:grid; gap:10px; align-content:start}
+#worksite-lesson :is(video,input,select) {width:100%; min-width:0}
+#worksite-lesson video {max-height:250px; background:#040b11; border-radius:12px}
+#worksite-lesson .ws-edit {display:grid; grid-template-columns:minmax(0,1fr) 88px auto; gap:8px; align-items:end}
+#worksite-lesson .ws-result {border-radius:13px; background:#0a151e; border:1px solid #283c48; padding:14px}
+#worksite-lesson .ws-result p {margin:0}
+#worksite-lesson .ws-steps {display:flex; flex-wrap:wrap; gap:6px}
+#worksite-lesson .ws-lane {padding:24px 10px; display:flex; align-items:center; gap:15px; font-size:13px; text-align:center; background:repeating-linear-gradient(-45deg,#152b35 0 2px,#112530 2px 9px); border:1px solid #264452; border-radius:10px}
+#worksite-lesson .ws-lane span {max-width:34%; overflow-wrap:anywhere}
+#worksite-lesson .ws-path {position:relative; flex:1; border-top:2px dashed #7ab0b9}
+#worksite-lesson .ws-path i {display:block; position:absolute; top:-1px; transform:translate(-50%,-50%); width:20px; height:17px; background:var(--mint); border:2px solid #0c262b; border-radius:5px; box-shadow:0 0 0 2px #7adad674}
+#worksite-lesson [data-work=stage] .ws-path i {background:linear-gradient(#d58768 47%,#462318 47% 55%,#dc9b73 55%); border-radius:3px}
+#worksite-lesson [data-work=sort] .ws-path i {background:linear-gradient(90deg,#dead64 40%,#ffdf9a 40% 60%,#dead64 60%)}
+#worksite-lesson [data-hold=true] .ws-path i {background:var(--amber); box-shadow:none}
+#worksite-lesson .ws-play {display:grid; grid-template-columns:auto minmax(0,1fr) 70px; align-items:center; gap:10px; font-size:13px}
+#worksite-lesson input[type=range] {padding:0; background:transparent}
+@media (max-width:825px) {
+  #worksite-lesson .ws-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:826px) {
+  #worksite-lesson .ws-result {position:sticky; top:24px}
+}
+@media (max-width:480px) {
+  #worksite-lesson .ws-edit {grid-template-columns:minmax(0,1fr) 82px}
+  #worksite-lesson .ws-edit label:first-child {grid-column:1/-1}
+  #worksite-lesson .ws-play {gap:6px}
+}

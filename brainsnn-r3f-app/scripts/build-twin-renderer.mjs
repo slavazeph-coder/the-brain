@@ -24,3 +24,10 @@ await build({
   entryPoints:['src/world/phone-room-renderer.js'], outfile:'public/world/vendor/phone-room-3d.js',
   bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
 });
+
+// Loaded only on the interactive hotel room lesson.
+await build({
+  absWorkingDir:resolve(dirname(fileURLToPath(import.meta.url)),'..'),
+  entryPoints:['src/world/room-lesson-view.js'], outfile:'public/world/vendor/room-lesson-3d.js',
+  bundle:true, format:'esm', target:['es2020'], minify:true, legalComments:'eof', logLevel:'warning'
+});

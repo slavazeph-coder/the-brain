@@ -1,0 +1,78 @@
+#room-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:650;font-size:.92rem;background:var(--mint);color:#05231f}
+#room-link[hidden],#room-101[hidden],#room-101 [hidden],#linen-demo[hidden],.room-open .top nav a[href="#record"],.room-open .top nav a[href="#my-site"]{display:none!important}
+.room-open{background:radial-gradient(80% 30rem at 75% 18%,#0c2b36,transparent),var(--b-dark-bg)}
+#room-101{padding:20px 0 36px;scroll-margin:100px}
+#room-101 :is(button,a,input,select){touch-action:manipulation}
+#room-101 .room-title{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:17px}
+#room-101 h1{font-size:clamp(2.15rem,4vw,3.85rem);margin:.18em 0 0}
+#room-101 .room-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.84rem;margin-bottom:13px}
+#room-101 .room-top a{text-decoration:none}
+#room-101 .room-title p{max-width:67ch;font-size:.94rem}
+#room-101 .room-capture{display:flex;flex-wrap:wrap;gap:7px}
+#room-101 .room-capture .primary{font-size:.98rem}
+#room-101 .lesson-frame{background:#0e181e;border:1px solid #2f414d;border-radius:18px;overflow:hidden}
+#room-101 .lesson-stage{display:grid;grid-template-columns:30% 1fr;gap:2px;background:#35505a}
+#room-101 .lesson-view{display:flex;flex-direction:column;position:relative;background:#10232c;min-width:0}
+#room-101 .room-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#112029;color:#d9e6eb;font-size:.84rem;font-weight:570}
+#room-101 .room-picture{position:relative;height:clamp(335px,51vh,570px);background:#091219}
+#room-101 .room-picture :is(canvas,video){width:100%;height:100%;object-fit:contain;display:block}
+#room-101 .room-caption button{min-height:28px;padding:3px 11px;font-size:.78rem;background:#1b3540;color:var(--mint);margin:-4px 0}
+#room-101 .room-badge{position:absolute;bottom:12px;left:12px;right:auto;max-width:calc(100% - 24px);border-radius:7px;padding:6px 10px;background:#05121ee8;color:white;font-size:.83rem;pointer-events:none}
+#room-101 .room-badge[data-hold=true]{color:#ffcb91}
+#room-101 .room-transport{display:grid;align-items:center;grid-template-columns:auto 1fr auto auto;gap:15px;padding:6px 14px}
+#room-play{min-width:115px}
+#room-101 #room-scrub{padding:0;touch-action:pan-y;background:transparent}
+#room-101 .room-transport output{font-size:.85rem;white-space:nowrap}
+#room-101 .room-transport select{width:auto;min-height:39px;margin:0}
+#room-101 #room-skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;padding:0 13px 13px}
+#room-101 #room-skills button{min-width:0;text-align:left;padding:10px 11px;font-size:.89rem;background:#12232c;border-color:#29414b}
+#room-101 #room-skills button[aria-pressed=true]{background:#153c3c;border-color:var(--mint)}
+#room-101 #room-skills [data-hold=true] small{color:var(--amber)}
+#room-101 #room-skills small{font-size:.76rem;margin-top:3px;font-weight:450}
+#room-101 .room-report{display:grid;grid-template-columns:1.4fr 1fr;gap:25px;padding:22px 0}
+#room-101 .room-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+#room-101 :is(.room-controls,.room-report)>*{min-width:0}
+#room-101 .room-report p{font-size:.93rem;margin-top:6px}
+#room-101 #room-advice{color:#fbce96}
+#room-101 .room-report h2{display:flex;align-items:center;gap:10px}
+#room-101 .room-report .choices{margin-top:12px;font-size:.88rem}
+#room-101 details{border-top:1px solid var(--line);padding:13px 0}
+#room-101 #room-notice:not(:empty){padding:0 0 14px;color:var(--amber)}
+#room-101 #room-lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px}
+#room-101 #room-video{display:block;width:100%;max-height:375px;background:#070c11;border-radius:12px}
+#room-101 .room-marks{display:grid;grid-template-columns:1fr minmax(78px,.52fr) auto;align-items:end;gap:10px;margin-top:6px}
+#room-101 .room-marks button{padding-inline:9px}
+#room-101 #room-lab label{font-size:.83rem;min-width:0}
+#room-101 #room-lab p{font-size:.88rem}
+#room-101 #room-lab .toggle{display:flex;align-items:center;gap:9px;margin-block:14px}
+#room-101 #room-lab input[type=checkbox]{flex:none}
+#room-101 #room-mark-error{color:var(--amber);margin-top:10px}
+#room-101 #room-rematch{font-weight:500;color:var(--mint);margin-top:7px}
+#room-101 #room-grid{margin-block:8px;display:flex;height:43px;align-items:end;gap:2px}
+#room-grid i{background:#72ecd3;flex:1;border-radius:2px}
+#room-101 .room-info{font-size:.9rem;max-width:90ch;margin:6px 0}
+#room-101 #room-adjust{border-top:1px solid var(--line);padding-block:12px;font-size:.89rem}
+#room-101 .room-controls small{grid-column:1/-1}
+@media(max-width:760px){
+ #room-101 .room-title{gap:10px}
+ #room-101 .room-report,#room-101 #room-lab{grid-template-columns:1fr;gap:14px}
+ #room-101 .room-picture{height:clamp(216px,62vw,390px)}
+ #room-101 .lesson-stage{grid-template-columns:minmax(0,1fr);position:relative}
+ #room-101 .lesson-view:first-child{position:absolute;top:52px;left:8px;z-index:1;width:26%;border:1px solid #779398;border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #0004}
+ #room-101 .lesson-view:first-child .room-picture{height:30vw;max-height:155px}
+ #room-101 .lesson-view:first-child .room-caption{padding:4px 6px;font-size:.65rem;line-height:1.2}
+ #room-101 .room-caption{font-size:.78rem;min-height:35px;line-height:1.2}
+ #room-101 .room-badge{font-size:.75rem;left:7px;bottom:7px;padding:3px 7px}
+ #room-101 .room-transport{gap:7px;grid-template-columns:auto 1fr auto;padding:7px}
+ #room-101 .room-transport output{grid-row:2;grid-column:1/-1;text-align:center;line-height:1.15;font-size:.76rem}
+ #room-101 .room-transport select{padding:6px 4px}
+ #room-101 #room-play{min-width:82px;padding-inline:8px}
+ #room-101 #room-skills{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px 7px 8px}
+ #room-101 #room-skills button{font-size:.75rem;padding:8px 6px}
+ #room-101 #room-skills small{font-size:.68rem}
+ #room-101 .room-report{padding:16px 0}
+ #room-101 .room-title p{font-size:.86rem}
+ #room-101 .room-capture button{padding:8px 11px;font-size:.86rem}
+ #room-101 .room-marks{gap:6px}
+ #room-101 .room-marks :is(input,select){padding:7px}
+}

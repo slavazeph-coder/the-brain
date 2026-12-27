@@ -40,6 +40,7 @@ const THREE_IMPORTERS = new Set([
   'src/world/phone-room-renderer.js', // Dynamically loaded only on /world/phone-room.html.
   'src/world/site-rehearsal-renderer.js', // Dynamically loaded only on /world/site-rehearsal.html.
   'src/world/warehouse-renderer.js', // Warehouse tab only, independent dynamic import.
+  'src/world/room-lesson-view.js', // Lazy hotel room lesson only.
   // Standalone Touch Lab replay bundle, imported only after a trial is opened.
   'src/world/embodied-view.js',
   // The Workspace room in 3D: its own IIFE bundle (scripts/build-room-renderer.mjs), loaded by public/world/index.html.

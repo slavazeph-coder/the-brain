@@ -364,7 +364,7 @@ function home() {
 <h1>Ask your building.</h1>
 <div class="hero-actions">
 <p class="lede">Find the last repair with ChatGPT or Claude. Or try BrainSNN Replay. Can a hotel robot make 24 linen deliveries in 35 minutes without staff moving a cart?</p>
-<div class="row"><a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a><a class="btn" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
+<div class="row"><a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a><a class="btn" href="${REPLAY_PATH}#room-101">Teach a humanoid to clean a room</a><a class="btn" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
 </div>
 </div>
 ${walkthrough()}

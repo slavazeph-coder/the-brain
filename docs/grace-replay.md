@@ -4,6 +4,19 @@
 
 Can a hotel make 24 one-way linen deliveries in 35 minutes without calling an employee to move a cart? Grace takes the goal, runs both routes in the same conditions, and shows the difference. A manager can then decide whether to try it on site and compare one reported shift with the forecast.
 
+## Teach a humanoid in Room 101
+
+[Open Room 101](https://www.brainsnn.com/connect/replay/#room-101) and choose **Play lesson**. Grace rehearses five actions with the dexterous hand profile and leaves a guest's phone untouched. Try a simple gripper or an occupied room. Choose a step or drag the timeline to inspect the result. The default instructor and hotel are animated examples.
+
+1. With permission, record one to six distinct actions in a vacant room. Keep the iPhone still, pause between actions and avoid identifying details. Use **Record on iPhone** or **Open video** for a browser-readable recording of 2–180 seconds up to 128 MiB. Try H.264 if a MOV cannot be decoded.
+2. Choose the action count. Grace proposes boundaries near pauses. Check the times, label each step, confirm and select **Teach Grace this sequence**. The video plays alongside a humanoid in the example room. Its prebuilt movements follow the reviewed order and timing.
+3. Choose **Try another take** from the same camera angle, with the actions in a different order. Grace compares changes in a 4 × 4 grid over time against the first take. Check every suggestion. Camera motion can mislead the matcher and uncertain actions stay blank. Editing or replacing a clip invalidates its review.
+4. **Download XIO review** and [open the JSON in XIO Connect](https://www.xioai.co/replay#room-lesson). It contains the step names, timing, coarse pace curves, conditions and simulation results. Both apps recompute each hold and keep hardware authorization off. The lesson ID does not authenticate the author. A supervised trial is needed to measure real staff time, interventions and cost.
+
+Video and spatial templates stay in the current tab. Clearing or leaving the lesson discards them. The comparison learns reviewed motion examples locally. It does not identify objects independently, train a robot control policy or verify that a surface is clean. The separate worksite exercise requires its own demonstration for staging bricks, sorting packaging and clearing light debris. Unknown materials go to staff.
+
+The read-only `replay_hotel` tool accepts a fictional scenario such as `{"roomLesson":{"profile":"limited","condition":"blocked"}}`. It accepts no recording. Keep `room-study.mjs` identical in BrainSNN and XIO Connect.
+
 ## Try the decision in a minute
 
 1. Start in the fictional hotel. Select **Wait for clearance** and watch what the cart does to the direct route. Pick **Let Grace choose**. Follow the detour in 3D or plan view.
