@@ -284,6 +284,25 @@ describe('the MCP connector', () => {
     } finally { await c.close(); }
   });
 
+  it('rehearses a public Room 101 lesson, without a clip, control or private link', async () => {
+    const c = await connector();
+    try {
+      const call = roomLesson => c.call('replay_hotel',{roomLesson});
+      const {structuredContent: result} = await call({profile:'limited'});
+      expect(result.roomLesson.summary.completed).toBe(2);
+      expect(result.roomLesson.summary.held).toBe(4);
+      expect(result.roomLesson.steps[5].reason).toBe('personal');
+      expect(result.roomLesson.steps[0].trace).toBe(undefined);
+      expect(result.roomLesson.hardwareAuthorized).toBe(false);
+      expect(result.demoUrl).toMatch(/roomHand=limited&roomState=clear#room-101$/);
+      const blocked=await c.call('replay_hotel',{roomLesson:{}, fault:'stop'});
+      expect(blocked.structuredContent.roomLesson.summary.completed).toBe(0);
+      for(const bad of [{video:'private.mov'},{condition:'unknown'},{hardwareAuthorized:true}]) {
+        expect((await call(bad)).isError).toBe(true);
+      }
+    } finally { await c.close(); }
+  });
+
   it('Grace compares only a public task example over MCP and leaves video review local', async () => {
     const c = await connector();
     try {

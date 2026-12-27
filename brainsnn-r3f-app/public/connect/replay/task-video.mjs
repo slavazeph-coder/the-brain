@@ -3,6 +3,7 @@ import { sha256 } from '../../world/projects-sha256.mjs';
 
 const MiB = 1024 * 1024;
 const maxSamples = 121;
+export const motionThreshold = 0.005;
 const decodeError = 'Could not decode the video. For iPhone footage, try Safari or an H.264 copy (Most Compatible).';
 const check = (ok, message) => { if (!ok) throw Error(message); };
 // Sample at bin centers. Seeking to the first or final presentation time
@@ -22,12 +23,16 @@ function centered(gray) {
 
 // Uniformly spaced luma samples. A pause is only a review cue. Never infer
 // what moved, a physical distance, a task completion or a verified handoff.
-export function reviewTaskFrames(frames, durationSec) {
+export function reviewTaskFrames(frames, durationSec, {includeMotion = false, sampleWidth} = {}) {
   check(Number.isFinite(durationSec) && durationSec >= 2 && durationSec <= 180,
     'Use a clip of 2–180 seconds showing one complete task.');
   check(Array.isArray(frames) && frames.length >= 3 && frames.length <= maxSamples,
     'Could not read enough video samples.');
-  const moving = [];
+  const motion = [], motionGrid = [];
+  // Only the in-tab room lesson needs spatial descriptors. Count brightening
+  // and darkening changes in 4×4 cells, discarding appearance and luma.
+  if (includeMotion) check(Number.isInteger(sampleWidth) && sampleWidth > 0 &&
+    frames[0]?.length % sampleWidth === 0, 'Check the sampled image width.');
   let previous;
   for (const pixels of frames) {
     check(pixels instanceof Uint8Array && pixels.length && pixels.length === frames[0].length,
@@ -36,13 +41,23 @@ export function reviewTaskFrames(frames, durationSec) {
     if (previous) {
       let changed = 0;
       const shift = current.mean - previous.mean;
+      const grid = includeMotion ? Array(32).fill(0) : null;
       for (let i = 0; i < pixels.length; i++) {
-        if (Math.abs(pixels[i] - previous.gray[i] - shift) >= 15) changed++;
+        const delta = pixels[i] - previous.gray[i] - shift;
+        if (Math.abs(delta) < 15) continue;
+        changed++;
+        if (grid) {
+          const x = Math.floor(4 * (i % sampleWidth) / sampleWidth);
+          const y = Math.floor(4 * Math.floor(i / sampleWidth) / (pixels.length / sampleWidth));
+          grid[y * 4 + x + (delta < 0 ? 16 : 0)]++;
+        }
       }
-      moving.push(changed / pixels.length >= 0.005);
+      motion.push(changed / pixels.length);
+      if (grid) motionGrid.push(grid.map(n => changed ? n / changed : 0));
     }
     previous = current;
   }
+  const moving = motion.map(fraction => fraction >= motionThreshold);
   check(moving.some((value, i) => value && moving[i + 1]),
     'No sustained motion found. Record a continuous view of the task with movement clearly visible.');
 
@@ -63,6 +78,7 @@ export function reviewTaskFrames(frames, durationSec) {
     span(phases[i - 1]) >= minRun && span(phases[i + 1]) >= minRun)
     .sort((a, b) => span(b) - span(a))[0];
   return {
+    ...(includeMotion ? {motion, motionGrid} : {}),
     durationSec, sampleCount: frames.length, motionFraction: moving.filter(Boolean).length / moving.length,
     phases, handoffSec: candidate ? (candidate.startSec + candidate.endSec) / 2 : null,
     reviewRequired: true,
@@ -99,7 +115,7 @@ function openVideo(video, url, signal) {
 
 // Bound decoding on the phone to at most 121 small frames. Hash the original
 // bytes in chunks. Only a failed local range read needs a buffered copy.
-export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
+export async function analyzeTaskVideo(file, {signal, onProgress, includeMotion = false} = {}) {
   signal?.throwIfAborted();
   check(file instanceof Blob && file.size >= 12 && file.size <= 128 * MiB,
     'Choose a local video up to 128 MiB.');
@@ -176,7 +192,7 @@ export async function analyzeTaskVideo(file, {signal, onProgress} = {}) {
       onProgress?.(0.8 * (i + 1) / count);
     }
     signal?.throwIfAborted();
-    const review = reviewTaskFrames(frames, duration);
+    const review = reviewTaskFrames(frames, duration, {includeMotion, sampleWidth: canvas.width});
     const digest = sha256.create();
     for (let i = 0; i < file.size; i += MiB) {
       const chunk = await file.slice(i, i + MiB).arrayBuffer();

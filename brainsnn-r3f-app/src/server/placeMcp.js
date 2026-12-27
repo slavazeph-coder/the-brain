@@ -65,7 +65,7 @@ const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, id
 
 export const SERVER_INSTRUCTIONS = [
   'XIO Connect serves a fictional demo building called Maple Court and a separate fictional hotel. Identify the relevant example as fictional in every answer.',
-  'Use replay_hotel only for the hotel linen simulation. Grace compares alternatives, not actual robot runs. Report any holds and distinguish projections from field results. Never treat a simulation as approval.',
+  'Use replay_hotel only for the hotel linen simulation and its Room 101 housekeeping example. Grace compares alternatives, not actual robot runs. Report any holds and distinguish projections from field results. Never treat a simulation as approval.',
   'test_hotel_multicam checks one simulated camera traversal and test_hotel_continuity compares fictional robot profiles, current adapter checks and previously recorded local model executions. They do not measure a complete shift or confer permission.',
   'Never use this record for real incidents, operating instructions, or emergency contacts. Any observation label describes the scenario only.',
   'Every location, date and detail carries a label: observed (seen and photographed on a walk; who and when are attached), estimated (inferred; the basis is attached) or unknown (not recorded).',
