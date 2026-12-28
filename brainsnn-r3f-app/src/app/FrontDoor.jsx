@@ -214,7 +214,7 @@ export function FrontDoor() {
             </div>
           </a>
         </section>
-        <section className="fd-hero fd-film" aria-labelledby="fd-film-title">
+        <section className="fd-film" aria-labelledby="fd-film-title">
           <div>
             <p className="fd-eyebrow">XIO Connect · Concept film · 58 seconds</p>
             <h2 id="fd-film-title">The jobs that take hands</h2>
