@@ -221,6 +221,7 @@ export function FrontDoor() {
             <p className="fd-lead">How would a humanoid handle a used towel? Show Grace a task on your iPhone or use our example. Try two sets of hands in 3D and see what your hotel could save.</p>
             <div className="fd-actions">
               <a className="fd-pill fd-pill-primary" href="/connect/replay/#room-101">Try Room 101 with Grace <ArrowRight size={17} aria-hidden="true" /></a>
+              <a className="fd-pill" href="/pallet-study.html">Compare forklift fleets in 3D <ArrowRight size={17} aria-hidden="true" /></a>
             </div>
           </div>
           <video controls playsInline preload="none" width="910" height="512" poster="/media/jobs-that-take-hands.jpg" src="/media/jobs-that-take-hands.mp4" aria-label="The jobs that take hands, animated concept film">

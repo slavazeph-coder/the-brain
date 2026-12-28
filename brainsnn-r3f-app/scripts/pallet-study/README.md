@@ -1,0 +1,11 @@
+# Pallet moves with Grace
+
+Open `/pallet-study.html` in BrainSNN or XIO Connect. Record one normal-speed cycle from outside the route, or open a video that plays on the device. Review pickup, completed drop and empty return. Confirm actual one-way distance and loaded pallet mass. The motion scan suggests a pause only. The 3D warehouse and forklift meshes are illustrative. This is a planning tool, with no authority over a vehicle, controller or purchase.
+
+Grace compares the full set locally. Try “260 moves in 8 hours”, “2 Seegrid”, “Try 350 moves with 3 AGILOX” or “best fleet”. Prices, shift assumptions and working speeds are editable. Confirm nominal ratings using the links in the methodology. One synchronized pause, one shared central zone and one charger are modeled. Work is available at the start, and all trucks begin charged. Each shift is independent. The model does not account for pedestrian traffic, surveyed travel paths, arrivals, turning envelopes or recovery between shifts.
+
+Annual operating savings equal avoided payroll after manual fallback, supervision and the recoverable share of freed hours, less annual equipment running costs. Three-year net deducts setup and purchase once. Payback uses simple months at constant savings. Values are before financing, tax, resale and unentered site costs. Validate every assumption before relying on it. A partial fleet can free staff time, but Grace holds the recommendation when no fleet can meet demand or make a positive three-year net.
+
+**Save study** writes a local `brainsnn.grace.pallet.v1` JSON file with the reviewed timings, numeric assumptions and selected fleet. **Open study** on either site recalculates every result. Treat imports as unverified. The study excludes the video, filename, free text and commands. See [read-only PalletYard benchmark](./realvirtual.md) for a separate optional cross-check.
+
+From the app root with Node 22+, run `node --test scripts/pallet-study/*.test.mjs`. For browser coverage install Playwright, Chromium and ffmpeg. Point PALLET_URL at the running app and optionally PALLET_PEER at the second app. Set CAPTURE_BROWSER=1 and CHROMIUM_PATH for a custom browser. Run both directions with the same modules under public/pallet-study in both repositories.

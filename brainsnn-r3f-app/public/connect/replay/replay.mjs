@@ -239,6 +239,10 @@ function apply(patch, target='notice') {
 }
 $('ask').onsubmit=e=>{
   e.preventDefault();
+  if (!source && /\b(?:forklifts?|pallet (?:moves?|runs?|trips?|shuttle))\b/i.test($('goal').value)) {
+    location.assign('/pallet-study.html');
+    return;
+  }
   if (!source && /humanoid|housekeep|clean (?:the |a )?room|room 101/i.test($('goal').value)) {
     location.hash='room-101';
     return;

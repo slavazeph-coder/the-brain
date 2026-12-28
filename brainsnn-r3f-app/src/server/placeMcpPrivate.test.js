@@ -170,6 +170,7 @@ describe('a private link opens one real building', () => {
       expect((await client.listPrompts()).prompts.some((p) => p.name === 'hotel_linen_run')).toBe(false);
       expect((await client.callTool({ name: 'replay_hotel', arguments: {} })).isError).toBe(true);
       expect((await client.callTool({ name: 'test_hotel_multicam', arguments: {} })).isError).toBe(true);
+      expect((await client.callTool({ name: 'compare_pallet_fleets', arguments: {} })).isError).toBe(true);
       expect((await client.callTool({ name: 'test_hotel_continuity', arguments: {} })).isError).toBe(true);
       expect(PRIVATE_SERVER_INSTRUCTIONS).not.toMatch(/fictional|Maple Court|Elm Street/);
       const { tools } = await client.listTools();

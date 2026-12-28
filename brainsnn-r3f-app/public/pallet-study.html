@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#06060a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; connect-src 'none'; media-src blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Pallet moves with Grace · BrainSNN &amp; XIO Connect</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./pallet-study/style.css">
+  <link rel="stylesheet" href="./pallet-study/capture.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="./pallet-study/app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="logo" id="home" href="/"><span class="brand-mark">B</span><span id="product">BrainSNN</span></a>
+  <a id="back" href="/connect/replay/">Replay</a>
+  <nav><button id="open" class="text">Open study</button><button id="save" class="btn">Save study</button></nav>
+  <input id="study-file" type="file" accept="application/json,.json" hidden>
+</div></header>
+<main class="wrap">
+  <div class="intro"><div><span class="eyebrow">Warehouse simulation</span><h1>Pallet moves</h1></div>
+    <div class="actions"><button id="edit" class="btn">Edit shift &amp; costs</button>
+      <button id="record" class="btn primary"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4Z"/></svg>Record a move</button>
+    </div>
+  </div>
+  <div role="status" id="message"></div>
+  <noscript>Enable JavaScript to run the local simulation.</noscript>
+  <div class="summary"><b id="origin">Example shift</b><span id="parameters"></span><button class="text" id="reset" hidden>Reset example</button></div>
+  <div id="evidence"></div>
+  <div class="grid">
+    <section class="card stage" aria-label="Three-dimensional simulation">
+      <div class="stagebar"><h2 id="model"></h2><div class="switch" aria-label="Camera"><button data-view="iso" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Plan</button><button data-view="side" aria-pressed="false">Side</button></div></div>
+      <div class="viewport"><canvas id="view" aria-label="Illustrative warehouse with pickup A, shared aisle and drop B. Drag to orbit, pinch to zoom."></canvas><div id="blocked" hidden></div></div>
+      <div class="tracking"><span id="live"></span><span>Illustrative layout</span></div>
+      <div class="player">
+        <button class="play" id="play" aria-label="Play"></button>
+        <output id="clock"></output>
+        <input type="range" id="seek" min="0" step=".1" value="0" aria-label="Replay time in seconds">
+        <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="8" selected>8×</option><option value="60">60×</option><option value="600">600×</option><option value="1800">1,800×</option></select>
+      </div>
+    </section>
+    <aside class="card decision" aria-label="Grace’s comparison">
+      <div class="title"><span class="spark" aria-hidden="true">✦</span> Grace <span>Principal agent</span></div>
+      <div aria-live="polite"><h2 id="advice"></h2><p id="reason"></p></div>
+      <button id="best" class="text" hidden>Show Grace’s choice →</button>
+      <div id="selection"><strong id="selected"></strong><div id="kpis"></div></div>
+      <a href="#ledger" class="text">See the cost breakdown ↓</a>
+    </aside>
+  </div>
+  <form class="ask card" id="ask">
+    <label for="request">Ask Grace</label>
+    <input id="request" maxlength="90" required autocomplete="off" placeholder="Try 260 moves in 8 hours with 2 Seegrid">
+    <button class="btn" type="submit">Simulate</button>
+    <p id="reply" role="status"></p>
+  </form>
+  <section class="card compare" aria-labelledby="compare">
+    <div class="spread"><h2 id="compare">Compare fleets</h2><select id="metric" aria-label="Compare by">
+      <option value="net3yrUsd">3-year net · USD</option><option value="savingsUsd">Annual savings · USD</option>
+      <option value="completed">Pallets per shift</option><option value="perHour">Pallets per hour</option><option value="waitSec">Fleet queue · min</option>
+    </select></div>
+    <p class="note">Select a fleet to replay its shift. Prices and performance are editable examples.</p>
+    <div id="matrix"></div>
+  </section>
+  <section class="card" id="ledger" aria-labelledby="breakdown">
+    <div class="spread"><h2 id="breakdown">Cost breakdown</h2><button class="text" id="rates">Edit estimates →</button></div>
+    <p class="note" id="detail"></p>
+    <div class="columns" id="breakdown-body"></div>
+    <p id="payroll"></p>
+  </section>
+  <details class="card"><summary>How Grace compares the fleets</summary>
+    <p>Grace runs the same backlog through 12 local simulations. Each forklift picks up one pallet, crosses a shared aisle, drops the load and comes back empty. The pickup bay, central 30% of the route, drop bay and charger each serve one truck at a time. Empty travel is up to 15% faster, capped at the listed speed. Trucks start charged. Downtime pauses the site mid-shift.</p>
+    <p>Manual time is the full pickup-to-return cycle. Only completed drops count. Grace ranks feasible options by coverage, then by three-year net savings. Ties favor fewer trucks. The calculation assumes repeated identical shifts and excludes financing, tax, resale and unentered site costs.</p>
+    <p>Only nominal load limits and speed caps come from the linked specifications. Confirm the truck configuration, load center, route, lift height, clearances and safety with a qualified integrator before a trial. The scene illustrates timing on a fixed layout. It does not reconstruct a warehouse, certify a route or control equipment.</p>
+    <div id="sources"></div>
+  </details>
+  <details class="card"><summary>Check a realvirtual benchmark</summary>
+    <p>Compare the separate <a href="https://web.realvirtual.io/demo/?doc=doc_palletyard_hzmdb6&amp;mode=des" target="_blank" rel="noopener noreferrer">PalletYard demo</a> using its prepared two-, three- and four-truck experiments. Open a local Grace benchmark export to view average pallets per hour and 95% intervals. Use the read-only realvirtual reader in the project’s scripts/pallet-study folder. This external example never changes your study or costs.</p>
+    <button class="btn" id="external">Open benchmark JSON</button><input id="external-file" type="file" accept="application/json,.json" hidden><p id="benchmark" role="status"></p>
+  </details>
+  <footer><strong>BrainSNN &amp; XIO Connect</strong> · Simulation only. Save a study and open it in <a id="other" rel="noreferrer noopener" target="_blank"></a> to recalculate it there. Video stays on this device.</footer>
+</main>
+<dialog id="capture" aria-labelledby="capture-title"><div class="spread"><h2 id="capture-title">Show Grace one move</h2><button class="close" aria-label="Close recording">×</button></div><div id="camera"></div></dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="spread"><h2 id="settings-title">Shift &amp; costs</h2><button class="close" aria-label="Close settings">×</button></div>
+  <form id="form">
+    <p class="note">Enter measured values and actual quotes in USD. Changing the cycle, distance or load detaches the reviewed clip timing.</p>
+    <div id="fields"></div>
+    <p id="invalid" role="alert"></p>
+    <div class="actions"><button type="button" class="btn close-form">Cancel</button><button class="btn primary">Compare all fleets</button></div>
+  </form>
+</dialog>
+</body></html>

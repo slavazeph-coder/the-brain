@@ -10,7 +10,7 @@ import { initialGoal } from '../../public/connect/replay/workflow.mjs';
 import { runGrace } from '../../public/connect/replay/grace.mjs';
 
 const BUILDING_TOOLS = ['get_place', 'find_shutoff', 'find_asset', 'get_history', 'search_place', 'get_claim_packet', 'get_place_context', 'prepare_visit', 'compare_visits'];
-const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel', 'test_hotel_multicam', 'test_hotel_continuity'];
+const TOOL_NAMES = [...BUILDING_TOOLS, 'replay_hotel', 'test_hotel_multicam', 'test_hotel_continuity', 'compare_pallet_fleets'];
 // Captured at import, before any test runs: other suites stub the global fetch.
 const nativeFetch = globalThis.fetch;
 
@@ -45,7 +45,7 @@ async function connector(place = DEMO_PLACE, { packets = [DEMO_PACKET], path = '
 }
 
 describe('the MCP connector', () => {
-  it('lists twelve public tools, each titled and marked read-only', async () => {
+  it('lists thirteen public tools, each titled and marked read-only', async () => {
     const c = await connector();
     try {
       const { tools } = await c.client.listTools();
@@ -194,6 +194,32 @@ describe('the MCP connector', () => {
     } finally {
       await c.close();
     }
+  });
+
+  it('compares the fictional warehouse through Grace and keeps private or unsafe inputs out', async () => {
+    const c = await connector();
+    try {
+      const compare = args => c.call('compare_pallet_fleets', args);
+      const {structuredContent: study} = await compare({});
+      expect(study.principal).toBe('Grace');
+      expect(study.simulationOnly).toBe(true);
+      expect(study.hardwareCommands).toBe(false);
+      expect(study.physicalValidated).toBe(false);
+      expect(study.options).toHaveLength(12);
+      expect(study.candidate).toBe('visionnav-1');
+      expect(study.options[0].annualSavingsUsd).toBe(37540);
+      const heavy = (await compare({loadKg:2500})).structuredContent;
+      expect(heavy.status).toBe('hold');
+      expect(heavy.options.every(r=>r.annualSavingsUsd===null && r.exclusion)).toBe(true);
+      expect((await compare({recoverablePct:0})).structuredContent.candidate).toBe(null);
+      expect((await compare({moves:500,shiftHours:1})).structuredContent.candidate).toBe(null);
+      for(const args of [{moves:501},{loadKg:-5},{video:'private.mov'},{command:'dispatch'},{approval:true}]) {
+        expect((await compare(args)).isError).toBe(true);
+      }
+      const logs=c.logs.filter(e=>e.evt==='mcp_tool');
+      expect(logs.length>=4 && logs.every(e=>e.place==='demo-pallet-shift')).toBe(true);
+      expect(JSON.stringify(logs).includes('private.mov')).toBe(false);
+    } finally { await c.close(); }
   });
 
   it('uses Grace for a separate simulated linen run and returns a compact reproducible comparison', async () => {
