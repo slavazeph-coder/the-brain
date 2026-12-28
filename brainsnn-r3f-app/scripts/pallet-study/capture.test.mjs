@@ -74,6 +74,8 @@ test('local preview, review, re-selection, invalidation and cleanup on a phone v
     await upload.setInputFiles(path);
     const apply = page.locator('[data-apply]'), check = page.locator('input[type=checkbox]');
     await apply.waitFor();
+    assert.equal(await page.locator('video').getAttribute('preload'), 'metadata');
+    assert.equal(await page.locator('input[name=endSec]').inputValue(), '5');
     assert.ok(await apply.isDisabled());
     assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth),true);
     await page.locator('[data-suggest]').click();

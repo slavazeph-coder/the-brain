@@ -36,13 +36,13 @@ export function pauseIndex(changes) {
 }
 
 function seek(video, time, signal) {
-  if (Math.abs(video.currentTime - time) < .001 && !video.seeking) return Promise.resolve();
+  if (video.readyState >= 2 && Math.abs(video.currentTime - time) < .001 && !video.seeking) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const finish = () => {
       clearTimeout(timer);
       signal.removeEventListener('abort', finish);
       video.removeEventListener('seeked', finish);
-      if (!signal.aborted && !video.seeking && Math.abs(video.currentTime - time) < .2) resolve();
+      if (!signal.aborted && video.readyState >= 2 && !video.seeking && Math.abs(video.currentTime - time) < .2) resolve();
       else reject(new Error('Seek unavailable'));
     };
     const timer = setTimeout(finish, 2500);
@@ -165,14 +165,16 @@ export function mountCapture(root, onApply, initial = {}) {
     }
     const current = video = document.createElement('video');
     current.muted = current.playsInline = current.controls = true;
-    current.preload = 'auto';
+    // Read timing without preloading the whole recording. Mobile browsers may
+    // defer the first decoded frame until the operator plays or seeks.
+    current.preload = 'metadata';
     current.setAttribute('aria-label', 'Pallet move preview');
     screen.append(current);
     note.textContent = 'Opening on this device…';
     current.onerror = () => {
       if (video === current) clear('This video could not play. Try an H.264 MP4 or record in Most Compatible mode.');
     };
-    current.onloadeddata = () => {
+    current.onloadedmetadata = () => {
       if (video !== current || !panel.hidden) return;
       durationSec = Math.floor(current.duration * 10) / 10;
       if (!Number.isFinite(durationSec) || durationSec < 1 || !current.videoWidth)
@@ -195,7 +197,6 @@ export function mountCapture(root, onApply, initial = {}) {
     };
     url = URL.createObjectURL(file);
     current.src = url;
-    current.load();
   }
 
   for (const picker of root.querySelectorAll('input[type=file]')) picker.onchange = () => {
