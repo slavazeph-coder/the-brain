@@ -98,3 +98,13 @@
 .maple-film summary { cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 .maple-film video { display: block; width: min(100%, 420px); height: auto; margin: 1rem auto; background: #09141b; border-radius: 14px; }
 .maple-film p { max-width: 46ch; margin: 1rem auto; }
+
+.hands-film { display:grid; grid-template-columns:1.1fr 1fr; gap:clamp(18px,4vw,50px); align-items:center; margin:2rem 0 4rem; text-align:left; }
+.hands-film video { display:block; width:100%; height:auto; border-radius:16px; background:#09141b; }
+.hands-film h2 { margin:.2em 0; }
+.hands-film .btn { margin-top:.75rem; }
+@media(max-width:720px) { .hands-film { grid-template-columns:100%; } }
+
+@media(max-width:680px) {
+  .maple-hero .hero-actions .btn[href$="#room-101"] { flex-basis:100%; }
+}

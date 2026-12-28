@@ -367,6 +367,16 @@ function home() {
 <div class="row"><a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a><a class="btn" href="${REPLAY_PATH}#room-101">Teach a humanoid to clean a room</a><a class="btn" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
 </div>
 </div>
+<section class="hands-film" aria-labelledby="hands-title">
+  <video controls playsinline preload="none" width="910" height="512" poster="/media/jobs-that-take-hands.jpg" aria-label="The jobs that take hands, animated concept film" src="/media/jobs-that-take-hands.mp4">
+    <track kind="captions" src="/media/jobs-that-take-hands.vtt" srclang="en" label="English">
+    <a href="/media/jobs-that-take-hands.mp4">Watch the film</a>
+  </video>
+  <div><p class="eyebrow">Concept film · 58 seconds</p>
+  <h2 id="hands-title">The jobs that take hands</h2>
+  <p>Which part of a room reset would you teach first? Bring a short iPhone video or use our example. Grace will help you compare two simulated humanoids and estimate monthly savings.</p>
+  <a class="btn primary" href="${REPLAY_PATH}#room-101">Start in Room 101 →</a></div>
+</section>
 ${walkthrough()}
 <details class="maple-film"><summary>Watch the 18-second tour</summary>
 <video controls playsinline muted preload="none" width="560" height="700" aria-label="Maple Court service history and missing evidence, silent demonstration" aria-describedby="tour-text" src="/connect/xio-connect.mp4"></video>

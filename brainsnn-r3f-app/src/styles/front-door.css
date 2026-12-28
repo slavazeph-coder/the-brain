@@ -211,3 +211,7 @@
   .fd-scene-small, .fd-scene-cart, .fd-scene-crate { animation: none; opacity: 1; }
   .fd-door, .fd-pill { transition: none; }
 }
+
+.front-door .fd-film { border-bottom: 1px solid var(--fd-line-strong); }
+.front-door .fd-film h2 { font-size: clamp(2.25rem, 4vw, 3.8rem); }
+.front-door .fd-film video { width: 100%; height: auto; border-radius: 16px; background: #091720; }

@@ -249,31 +249,53 @@ export function createRoomView(canvas) {
   const ceramic='#dedfd9', shell='#fdfff8', joint='#202e3b', steel='#516373';
   const scrubs='#196d7d', skin='#a95e41', hair='#302321';
   const body=group(), head=group(body), pelvis=group();
-  const variants=[[],[]];
-  function variant(parent,human) {
-    const mesh=group(parent);variants[Number(human)].push(mesh);return mesh;
+  // Use one skeleton and camera for both trials. All profile parts are
+  // created once so switching hands or scrubbing doesn't rebuild the scene.
+  const variants={robot:[],human:[],full:[],limited:[]};
+  function variant(parent,kind) {
+    const mesh=group(parent);variants[kind].push(mesh);return mesh;
   }
-  const chest=variant(body,false), face=variant(head,false);
+  const mint='#0ca9a5', amber='#fa8c25', beacon='!#ffce78';
+  const chest=variant(body,'robot'), face=variant(head,'full');
   box(chest,joint,0,.135,0,.232,.237,.183,.051);
   for(const j of [0,1,2]) box(chest,steel,0,.108+.046*j,.018,.242,.031,.164,.015);
-  box(chest,ceramic,0,.331,0,.357,.262,.24,.087);
-  box(chest,joint,0,.371,.108,.164,.083,.035,.017);
-  box(chest,glow,0,.372,.128,.093,.015,.005);
   rod(chest,joint,0,.486,0,.068,.124);
-  box(variant(pelvis,false),steel,0,0,0,.328,.176,.21,.062);
-  box(face,shell,0,0,0,.235,.244,.24,.09);
-  box(face,'#0a1a2b',0,-.008,.059,.248,.132,.169,.066);
-  box(face,glow,0,-.005,.144,.126,.015,.006);
+  box(variant(pelvis,'robot'),steel,0,0,0,.328,.176,.21,.062);
+  // Rounded shell, wide visor and twin eye lights on the articulated model.
+  const breast=variant(body,'full');
+  box(breast,ceramic,0,.331,0,.357,.262,.24,.087);
+  box(breast,mint,0,.27,0,.35,.074,.238,.035);
+  box(breast,joint,0,.371,.108,.164,.083,.035,.017);
+  box(breast,glow,0,.372,.128,.093,.015,.005);
+  box(face,shell,0,0,0,.261,.246,.244,.09);
+  box(face,'#0a1a2b',0,-.008,.059,.269,.156,.19,.067);
   for(const s of [-1,1]){
-    rod(face,steel,s*.121,-.015,.016,.054,.026).rotation.z=pi/2;
-    rod(face,glow,s*.136,-.015,.016,.025,.005).rotation.z=pi/2;
+    box(face,glow,.052*s,-.005,.155,.027,.049,.006,.003);
+    rod(face,mint,s*.127,-.01,0,.071,.037).rotation.z=pi/2;
+    rod(face,ink,s*.147,-.01,0,.046,.011).rotation.z=pi/2;
+    rod(face,glow,s*.154,-.01,0,.021,.005).rotation.z=pi/2;
   }
-  const top=variant(body,true), person=variant(head,true);
+  // A low, rectangular sensor bar and shoulder yoke distinguish the
+  // parallel-jaw model even at wide angles and without relying on colour.
+  const housing=variant(head,'limited'), yoke=variant(body,'limited');
+  box(yoke,night,0,.324,0,.382,.249,.258,.046);
+  box(yoke,amber,0,.401,-.029,.404,.097,.244,.035);
+  box(yoke,ink,0,.334,.13,.196,.093,.03,.012);
+  box(yoke,beacon,0,.334,.147,.119,.013,.006);
+  box(housing,steel,0,-.064,0,.198,.104,.19,.035);
+  box(housing,ink,0,.019,.019,.318,.154,.271,.036);
+  box(housing,amber,0,.082,.013,.321,.049,.277,.02);
+  box(housing,beacon,0,.009,.156,.233,.025,.006);
+  for(const s of [-1,1]){
+    box(housing,amber,s*.159,.005,-.025,.021,.072,.116,.009);
+    box(housing,ink,s*.17,.005,-.025,.003,.042,.082);
+  }
+  const top=variant(body,'human'), person=variant(head,'human');
   box(top,scrubs,0,.251,0,.373,.468,.264,.100);
   box(top,scrubs,0,.067,0,.38,.157,.261,.065);
   rod(top,skin,0,.49,0,.071,.16);
   box(top,cream,-.095,.353,.127,.067,.04,.013);
-  box(variant(pelvis,true),night,0,0,0,.35,.208,.244,.084);
+  box(variant(pelvis,'human'),night,0,0,0,.35,.208,.244,.084);
   orb(person,skin,0,0,.027,.105,.147,.11);
   orb(person,hair,0,.031,-.016,.115,.143,.127);
   orb(person,hair,0,.116,-.123,.079);
@@ -285,12 +307,16 @@ export function createRoomView(canvas) {
   // Each limb's proximal joint is the origin. Its local Y axis points
   // along the bone toward the next joint, so sleeves and shells follow IK.
   function limb(radius,len,shirt,short=false) {
-    const axis=group(), robo=variant(axis,false), human=variant(axis,true);
+    const axis=group(), robo=variant(axis,'robot'), human=variant(axis,'human');
     orb(robo, joint,0,0,0,radius*.93);
     rod(robo, steel,0,len/2,0,radius*.62,len);
-    box(robo,ceramic,0,len*.48,0,radius*1.77,len*.70,radius*1.88,radius*.77);
-    rod(robo,night,0,len*.76,0,radius*.845,.023);
-    rod(robo,glow,0,len*.76+.015,0,radius*.79,.006);
+    const round=variant(axis,'full'), square=variant(axis,'limited');
+    box(round,ceramic,0,len*.48,0,radius*1.77,len*.70,radius*1.88,radius*.77);
+    rod(round,mint,0,len*.744,0,radius*.9,.042);
+    rod(round,glow,0,len*.744+.023,0,radius*.81,.006);
+    box(square,night,0,len*.49,0,radius*1.9,len*.68,radius*1.82,.028);
+    box(square,amber,0,len*.31,0,radius*1.95,.058,radius*1.87,.014);
+    if(short)box(square,amber,0,.021,0,.195,.173,.183,.037);
     const color=short ? skin : shirt;
     rod(human,color,0,len/2,0,radius*.845,len);
     orb(human,color,0,0,0,radius*.85);
@@ -305,20 +331,55 @@ export function createRoomView(canvas) {
       axis.quaternion.setFromUnitVectors(Y,vector.normalize());
     };
   }
+  function makeHand(palm,s) {
+    box(variant(palm,'human'),skin,0,-.012,0,.09,.13,.093,.044);
+    const glove=variant(palm,'full');
+    box(glove,mint,0,0,0,.117,.073,.129,.033);
+    box(glove,ceramic,.048*s,.013,0,.026,.048,.091,.012);
+    const fingers=[-1.5,-.5,.5,1.5].map(k=>{
+      const knuckle=group(glove), tip=group(knuckle);
+      knuckle.position.set(.039*s,-.021,k*.029);
+      box(knuckle,joint,0,-.017,0,.026,.039,.023,.01);
+      tip.position.y=-.034;
+      box(tip,mint,0,-.018,0,.025,.041,.022,.01);
+      return {knuckle,tip};
+    });
+    const thumb=group(glove);
+    thumb.position.set(-.041*s,-.008,.035);
+    box(thumb,mint,0,-.034,0,.03,.077,.033,.014);
+    const clamp=variant(palm,'limited');
+    box(clamp,steel,0,0,0,.109,.076,.215,.022);
+    box(clamp,amber,0,-.024,0,.12,.039,.218,.011);
+    const jaws=[-1,1].map(sign=>{
+      const jaw=group(clamp);
+      box(jaw,amber,0,-.076,0,.084,.107,.028,.008);
+      box(jaw,joint,0,-.10,-sign*.018,.08,.061,.013,.005);
+      return {jaw,sign};
+    });
+    // Follow the authored contact interval. Open on approach and release,
+    // close around a cap or tied bag, and keep a flat hand for wiping.
+    return (skill,contact)=>{
+      const curl=skill==='wipe' ? 0 : contact;
+      for(const {knuckle,tip} of fingers){
+        knuckle.rotation.z=s*(.31-.38*curl);
+        tip.rotation.z=-s*(.12+.48*curl);
+      }
+      thumb.rotation.z=-s*(.52-.65*curl);
+      const gap=skill==='waste' ? .078 : .069;
+      for(const {jaw,sign} of jaws)jaw.position.z=sign*T.MathUtils.lerp(.099,gap,contact);
+    };
+  }
   const sides=[-1,1].map(s=>{
-    const foot=group(), palm=group(), glove=variant(palm,false), shadow=shade(0,0,0,.41,.58);
+    const foot=group(), palm=group(), shadow=shade(0,0,0,.41,.58);
     box(foot,joint,0,-.048,.049,.146,.064,.265,.031);
-    box(variant(foot,false),ceramic,0,-.009,.052,.132,.093,.245,.046);
-    box(variant(foot,true),night,0,-.009,.052,.132,.093,.245,.046);
-    box(glove,steel,0,0,0,.10,.074,.107,.034);
-    box(glove,ceramic,.04*s,.013,0,.027,.055,.087,.012);
-    for(const k of [-1,0,1])box(glove,ink,0,-.041,k*.032,.061,.070,.022,.01);
-    box(variant(palm,true),skin,0,-.012,0,.09,.13,.093,.044);
-    return {s,foot,shadow,palm,upper:limb(.082,.34,scrubs,true),lower:limb(.071,.34,skin),
+    box(variant(foot,'full'),ceramic,0,-.009,.052,.132,.093,.245,.046);
+    box(variant(foot,'limited'),steel,0,-.009,.052,.151,.093,.257,.024);
+    box(variant(foot,'human'),night,0,-.009,.052,.132,.093,.245,.046);
+    return {s,foot,shadow,palm,grasp:makeHand(palm,s),upper:limb(.082,.34,scrubs,true),lower:limb(.071,.34,skin),
       thigh:limb(.098,.407,night),shin:limb(.082,.407,night)};
   });
 
-  function pose(skill,p,held) {
+  function pose(skill,p,held,kind) {
     const still=held || skill==='personal';
     const {obj,feet,hand,carry,contact}=path(skill,still ? 0 : p);
     const forward=obj.clone().sub(feet);forward.y=0;forward.normalize();
@@ -335,7 +396,7 @@ export function createRoomView(canvas) {
     head.position.set(0,.62,.022);head.rotation.x=.26 + (1-contact)*.13;
     body.updateMatrixWorld(true);
     // Use the near arm. A wide pillow is supported at both ends.
-    for(const {s,foot,shadow,palm,thigh,shin,upper,lower} of sides) {
+    for(const {s,foot,shadow,palm,grasp,thigh,shin,upper,lower} of sides) {
       // Plant one foot while the opposite foot advances. The wipe is
       // a stationary stance with torso rotation at the waist.
       const [, , from,to]=stations[skill];
@@ -367,26 +428,31 @@ export function createRoomView(canvas) {
       const palmPos=hip.clone().addScaledVector(right,s*.293).addScaledVector(forward,.123-.08*s*Math.sin(stride));
       palmPos.y-=.208;
       const useBoth=skill==='pillow'||skill==='towel';
-      if(!still && (useBoth || s===-1)){
+      const active=!still && (useBoth || s===-1);
+      if(active){
         const palmOffset=useBoth ? s*(skill==='pillow' ? .195 : .098) : 0;
         const target=hand.clone().addScaledVector(right,palmOffset);
-        target.y+=.049;
+        target.y+=kind==='limited' ? .098 : kind==='full' ? .069 : .049;
         palmPos.lerp(target,contact);
       }
+      if(kind!=='human')grasp(skill,active ? contact : 0);
       const elbow=bend(shoulder,palmPos,right.clone().multiplyScalar(s*.64).addScaledVector(forward,-.8).addScaledVector(Y,-.57),.341);
       palm.position.copy(palmPos);palm.rotation.y=yaw;
       upper(shoulder,elbow);lower(elbow,palmPos);
     }
     return {obj,feet,carry};
   }
-  function render({skill='towel',progress=0,completed=[],held=false,view='wide',teacher=false}) {
+  function render({skill='towel',progress=0,completed=[],held=false,view='wide',teacher=false,profile='full'}) {
     const width=Math.max(1,canvas.clientWidth || canvas.width);
     const height=Math.max(1,canvas.clientHeight || canvas.height);
     const ratio=Math.min(1.8,window.devicePixelRatio || 1,1250/Math.max(width,height));
     const w=Math.round(width*ratio), h=Math.round(height*ratio);
     if(canvas.width!==w || canvas.height!==h)renderer.setSize(w,h,false);
-    for(const [i,list] of variants.entries())for(const g of list)g.visible=Boolean(i)===teacher;
-    const {obj,feet,carry}=pose(skill,progress,held);
+    const kind=teacher ? 'human' : profile;
+    for(const [name,list] of Object.entries(variants)){
+      for(const g of list)g.visible=name===kind || (name==='robot' && !teacher);
+    }
+    const {obj,feet,carry}=pose(skill,progress,held,kind);
     const stroke=skill==='wipe' ? carry : completed.includes('wipe') ? 1 : 0;
     spots.forEach((m,i)=>{m.visible=stroke<(i+.25)/21});
     for(const [id,prop] of Object.entries(props)) {

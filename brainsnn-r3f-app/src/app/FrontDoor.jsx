@@ -214,6 +214,20 @@ export function FrontDoor() {
             </div>
           </a>
         </section>
+        <section className="fd-hero fd-film" aria-labelledby="fd-film-title">
+          <div>
+            <p className="fd-eyebrow">XIO Connect · Concept film · 58 seconds</p>
+            <h2 id="fd-film-title">The jobs that take hands</h2>
+            <p className="fd-lead">How would a humanoid handle a used towel? Show Grace a task on your iPhone or use our example. Try two sets of hands in 3D and see what your hotel could save.</p>
+            <div className="fd-actions">
+              <a className="fd-pill fd-pill-primary" href="/connect/replay/#room-101">Try Room 101 with Grace <ArrowRight size={17} aria-hidden="true" /></a>
+            </div>
+          </div>
+          <video controls playsInline preload="none" width="910" height="512" poster="/media/jobs-that-take-hands.jpg" src="/media/jobs-that-take-hands.mp4" aria-label="The jobs that take hands, animated concept film">
+            <track kind="captions" srcLang="en" label="English" src="/media/jobs-that-take-hands.vtt" />
+            <a href="/media/jobs-that-take-hands.mp4">Watch the film</a>
+          </video>
+        </section>
         <section className="fd-hero" aria-labelledby="fd-game-title">
           <div className="fd-hero-copy">
             <p className="fd-eyebrow">Free robot game</p>
