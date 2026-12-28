@@ -8,7 +8,7 @@ import {cloudProjects} from './cloud.mjs'
 import {canOpenGrace,openGraceDraft} from './grace.mjs'
 import {icon as I} from './icons.mjs'
 import {plan,robots,importWorld} from './model.mjs'
-import {createProject,current,revise,check,editor,summary,draftFor,reportFor,boardFor,compareTrace,projectSchema,restoreProject,importLayout,portable} from './project.mjs'
+import {createProject,current,revise,check,editor,summary,draftFor,draftReview,saveDraft,reportFor,boardFor,compareTrace,projectSchema,restoreProject,importLayout,portable} from './project.mjs'
 import {harbour} from './harbour.mjs'
 import {endless} from './endless.mjs'
 import {importProject,PROJECT_IMPORT_BYTES} from './project-import.mjs'
@@ -199,6 +199,7 @@ export function workspace(ui){
     (r.proposal?'<p class="spaceText">Tested change from R'+r.proposal.from+' · '+fmt(r.proposal.seconds,' s to zone',1)+' · '+fmt(r.proposal.gap,' m minimum gap',3)+' on a static restart.</p>':'')+
     (geometry?'<p class="spaceText">'+esc(geometry)+'</p>':'')+
     (src?.id?'<p class="small">Source · '+esc(src.id)+' / '+esc(src.revision)+(src.version?' · version '+esc(src.version):'')+'</p>':'')+
+    (src?.origin?'<p class="small">Unverified source history · '+esc(src.origin.id)+' / '+esc(src.origin.revision)+'</p>':'')+
     (src?.robotMatched===false?'<p class="small warn">Review the imported robot dimensions before using this result.</p>':'')+
     (src?.needsGoal&&!p.goalConfirmed?actions(btn('setgoal','Set destination','secondary','Flag'),btn('confirmgoal','Use this goal','secondary','Check')):'')+
     (r.prior?'<p class="small">Imported history · '+esc(r.prior)+'. Run again to obtain local evidence.</p>':'')+
@@ -281,7 +282,7 @@ export function workspace(ui){
    notify('Proposal saved as '+code(rev().n)+'. Run it to compare.',4300)
  }
  function siteReport(){
-   const r=rev(),b=board(),{robot,ck,good,tests,last,issues}=summary(p),draft=r.task||draftFor(p)
+   const r=rev(),b=board(),{robot,ck,good,tests,last,issues}=summary(p),{draft,stale}=draftReview(p)
    const item=(label,value)=>'<div class="reportRow"><b>'+esc(label)+'</b><span>'+esc(value)+'</span></div>'
    const route=ck.route.ok?ck.route.route:null
    const result=issues.length?'Further checks needed':!tests.length?'Awaiting scenario tests':'Review on site'
@@ -294,16 +295,23 @@ export function workspace(ui){
      (last?item('Final sample',fmt(last.offset,' m from destination',3)+' · '+fmt(last.speed,' m/s',3)):'')+
      (r.tabletop?item('Robot Lab',tabletopLabel(r)):'')+
      (r.trace?item('Attached trace',r.trace.mode+' · runner '+r.trace.status+' · '+r.trace.count+' positions · '+(r.trace.partial?'partial':'reported complete')):'')+
+     (r.trace?item('Trace binding',r.trace.binding||'Unknown'):'')+
+     (p.source?.origin?item('Unverified source history',p.source.origin.id+' / '+p.source.origin.revision):'')+
      (r.trace?.stops?item('Stop review',r.trace.partial?'Order unknown':r.trace.stops.arrivals.length+' of '+r.trace.stops.goals+' ordered arrivals · '+r.trace.stops.message):'')+
      (tests.length?'<h3>Scenario evidence</h3>'+tests.map(t=>item(t.name,(t.condition_exercised===false?'No trigger':t.result==='reached'?'Zone reached':t.result)+' · '+fmt(t.elapsed_s,' s',1)+' · '+fmt(t.min_clearance_m,' m min gap'))).join(''):'')+
      (issues.length?'<div class="problem">'+issues.map(x=>esc(x)).join('<br>')+'</div>':'')+
+     (stale?'<p class="small warn">The saved draft belongs to earlier evidence. This report uses a new suggestion.</p>':'')+
      '<h3>Next check</h3><p>'+esc(draft.task)+'</p>'+item('Owner',draft.owner||'Unassigned')+(draft.due?item('Due',draft.due):'')+
      '<p class="small">'+esc(p.id)+' · '+code(r.n)+(p.source?.id?' · '+esc(p.source.id)+' / '+esc(p.source.revision):'')+'<br>Simulation only. Parking and handoff remain unverified. No physical movement is authorized.</p></div>'
    panel(p.title,body+actions(btn('review','Back'),btn('downloadReport','Report JSON','secondary','Download'),action('printReport','Print / PDF','FileJson')),'Site report','reportView')
  }
+ let openBasis
  function task(){
-   const d=rev().task||draftFor(p)
+   const {draft:d,basis,stale}=draftReview(p),old=rev().task
+   openBasis=basis
    panel('Draft for Grace','<p>Save a draft in this revision. '+(canOpenGrace()?'Review in Grace opens XIO Connect and passes the fields below to your signed-in account. ':'')+'You can also copy the fields into Add manual draft.</p>'+
+   (stale?'<p class="small warn" role="status">Earlier draft kept for reference. Review the current suggestion below. Saving replaces the earlier draft.</p>'+
+     '<details><summary>Earlier draft</summary><p>'+esc(old.task)+'</p><p class="small">'+esc(old.sourceQuote)+'</p><p>'+esc([old.owner,old.due].filter(Boolean).join(' · '))+'</p></details>':'')+
    '<form id="graceform"><label>Task<textarea name="task" maxlength="500" rows="3" required>'+esc(d.task)+'</textarea></label><label>Exact source words<textarea name="sourceQuote" maxlength="4000" rows="5" required>'+esc(d.sourceQuote)+'</textarea></label><div class="fields"><label>Owner<input name="owner" maxlength="250" value="'+esc(d.owner||'')+'"></label><label>Due<input name="due" maxlength="250" value="'+esc(d.due||'')+'"></label></div>'+
    '<div class="actions"><button class="primary">Save draft locally</button></div></form>'+
    actions(canOpenGrace()?btn('stageGrace','Review in Grace','secondary','ExternalLink'):'',link('refreshSource','Refresh evidence','RefreshCw'),link('clip:task','Copy task','Copy'),link('clip:sourceQuote','Copy source','Copy'),link('draftjson','Draft JSON','Download'),'<a href="https://www.xioai.co/grace" class="link" target="_blank" rel="noopener">Open Grace '+I('ExternalLink',14)+'</a>')+
@@ -313,11 +321,17 @@ export function workspace(ui){
    const f=new FormData($('graceform'))
    return {task:f.get('task').trim(),sourceQuote:f.get('sourceQuote').trim(),owner:f.get('owner').trim()||null,due:f.get('due').trim()||null,location:null}
  }
+ function sourceCurrent(){
+   if(openBasis===draftReview(p).basis)return true
+   $('clipNote').textContent='Evidence changed. Reopen the Grace form to review the current source.'
+   return false
+ }
  function submit(id,f){
    if(id==='graceform'){
+    if(!sourceCurrent())return true
     const d=fields()
     if(!d.task||!d.sourceQuote){$('clipNote').textContent='Add both the task and its source.';return true}
-    rev().task=d;save();review();return true
+    saveDraft(p,d,openBasis);save();review();return true
    }
    if(id==='renameProject'){p.title=f.get('name').trim()||p.title;save();ui.refresh();projects();return true}
    return false
@@ -336,6 +350,7 @@ export function workspace(ui){
    case 'openInBuilder':builder();break
    case 'sendFloor':sendFloor();break
    case 'stageGrace':{
+     if(!sourceCurrent())break
      const note=$('clipNote')
      openGraceDraft(fields(),message=>{note.textContent=message})
      break
@@ -355,9 +370,9 @@ export function workspace(ui){
    case 'results':testsDashboard(false);break
    case 'testlog':if(rev().checks)download(rev().checks,'mission-tests');break
    case 'task':task();break
-   case 'refreshSource':$('graceform').elements.namedItem('sourceQuote').value=draftFor(p).sourceQuote;break
-   case 'clip':copyField(v);break
-   case 'draftjson':download(fields(),'grace-draft');break
+   case 'refreshSource':if(sourceCurrent())$('graceform').elements.namedItem('sourceQuote').value=draftFor(p).sourceQuote;break
+   case 'clip':if(sourceCurrent())copyField(v);break
+   case 'draftjson':if(sourceCurrent())download(fields(),'grace-draft');break
    case 'report':siteReport();break
    case 'printReport':window.print();break
    case 'recording':if(p.lastTrace?.n===rev().n)ui.trace(p.lastTrace.raw);break

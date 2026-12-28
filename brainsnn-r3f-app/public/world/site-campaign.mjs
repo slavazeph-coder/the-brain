@@ -24,9 +24,11 @@ export function siteCampaignCapabilities(){
     operation:'compare-dispatch',maxShifts:256,maxTrials:8192,simulationOnly:true,hardwareCommands:false,paidModelCalls:0};
 }
 export function createSiteCampaign(rehearsal,settings={}){
-  // Route planning needs no raw recordings, process graph, markers or load history.
-  const {schema,world,robot,goal,additions}=rehearsal;
-  const input=JSON.parse(canonical({site:{schema,world,robot,goal,additions},settings:{...defaults,...settings}}));
+  // Keep the marked source that binds a phone-derived floor. Raw recordings,
+  // process graphs, sensor logs and load history stay outside the campaign.
+  const {schema,world,robot,goal,additions,phoneRoom}=rehearsal;
+  const site={schema,world,robot,goal,additions,...(phoneRoom===undefined?{}:{phoneRoom})};
+  const input=JSON.parse(canonical({site,settings:{...defaults,...settings}}));
   return {schema:SITE_CAMPAIGN_REQUEST,operation:'compare-dispatch',input,
     acquisition:{source:{kind:'input-json',sha256:hash(input)}}};
 }
@@ -40,7 +42,9 @@ function validate(value){
   check(new TextEncoder().encode(raw).length<=1048576,'Use a campaign up to 1 MiB.');
   const r=JSON.parse(raw);
   check(exact(r,['schema','operation','input','acquisition'])&&r.schema===SITE_CAMPAIGN_REQUEST&&r.operation==='compare-dispatch','Use a versioned dispatch campaign.');
-  check(exact(r.input,['site','settings'])&&exact(r.input.site,['schema','world','robot','goal','additions']),'Supply a route-only rehearsal and settings.');
+  const siteKeys=['schema','world','robot','goal','additions'];
+  if(Object.hasOwn(r.input?.site??{},'phoneRoom'))siteKeys.push('phoneRoom');
+  check(exact(r.input,['site','settings'])&&exact(r.input.site,siteKeys),'Supply a route-only rehearsal and settings, with optional retained phone room marks.');
   check(exact(r.acquisition,['source'])&&exact(r.acquisition.source,['kind','sha256'])&&r.acquisition.source.kind==='input-json'
     &&r.acquisition.source.sha256===hash(r.input),'Bind the campaign to its exact input.');
   const s=r.input.settings;
@@ -122,6 +126,10 @@ export function runSiteCampaign(value){
     ...rows.map(r=>[r.strategy,r.marginM,r.speedMps,r.successfulShifts,r.lateShifts,r.blockedShifts,r.p95Seconds,r.meanSeconds,r.meetsTarget].join(','))].join('\n')+'\n';
   const result={schema:SITE_CAMPAIGN_RECEIPT,engine,status,requestSha256:hash(request),inputSha256:hash(request.input),
     siteSha256:rehearsal.sourceSha256,worldSha256:rehearsal.worldSha256,robot:site.robot,settings:s,
+    ...(rehearsal.phoneRoom?{phoneRoom:{source:rehearsal.phoneRoom.source,
+      sourceSha256:rehearsal.phoneRoom.sourceSha256,reportSha256:rehearsal.phoneRoom.reportSha256,
+      worldOrigin:rehearsal.phoneRoom.worldOrigin,viewCount:rehearsal.phoneRoom.viewCount,
+      checks:rehearsal.phoneRoom.checks,assumedDimensions:rehearsal.phoneRoom.dimensions.filter(d=>d.basis==='assumed').length}}:{}),
     policyCount:rows.length,trialCount:rows.length*s.shifts,shiftsPerPolicy:s.shifts,rows,winner,
     reason:gate||(winner?(winner.clearanceRequired?'Wait for independently confirmed clearance.':'Highest completion rate within the time target, preferring independent routes, larger margins and lower speeds.'):'No candidate completed the shift target at the required reliability.'),
     assumptions:['One-way trips with independent resets. Handling includes repositioning. No return path or live traffic feed.',
@@ -147,6 +155,8 @@ export function verifySiteCampaign(receipt,{request}={}){
  * both idempotency keys, even when the prior response never reached the client. */
 export function prepareSiteCampaignProject(client, projectId, value) {
   const request=validate(value);
+  // Reject stale room/map bindings before retaining anything in a project.
+  if(request.input.site.phoneRoom!==undefined)runSiteRehearsal(request.input.site);
   const content=canonical(request.input), digest=request.acquisition.source.sha256;
   const name='dispatch-'+digest.slice(0,16)+'.site-campaign.json';
   check(typeof projectId==='string'&&projectId.trim(),'Enter a project ID.');

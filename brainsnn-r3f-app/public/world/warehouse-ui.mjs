@@ -1,5 +1,5 @@
 import {MAX_BYTES,validate,plan,review,suggest} from './warehouse-core.mjs';
-import {packet,openFile,fingerprint,pickerKey,linkedOrder} from './warehouse-session.mjs';
+import {packet,openFile,fingerprint,pickerKey,linkedOrder,recordRejection,reviewIncidents,MAX_INCIDENTS} from './warehouse-session.mjs';
 import {sample} from './warehouse-sample.mjs';
 import {sceneData,routePose,floorView,statusColour,binColour} from './warehouse-view.mjs';
 import {detectShelfBarcodes} from './shelf-barcode.mjs';
@@ -59,6 +59,12 @@ const markup=`
         </div>
         <div id="wh-stops"></div>
         <button id="wh-restart">Reset scan review</button>
+        <section class="wh-incidents" aria-labelledby="wh-incidents-title">
+          <h3 id="wh-incidents-title">Rejected scans</h3>
+          <p id="wh-incident-count" role="status"></p>
+          <ol id="wh-incidents"></ol>
+          <p class="wh-muted">Pick-step context is replay checked. Rejected codes are not retained. These records do not authenticate a scan or confirm a physical pick.</p>
+        </section>
       </div>
       <div id="wh-bins-page" hidden>
         <div id="wh-bin-detail"></div>
@@ -111,7 +117,7 @@ export function mountWarehouse(root,{feed=null}={}) {
   const stage=$('stage'), surface=element('div',''), map=element('div','');
   stage.append(surface,map);
   let data,scene,route,current,orderId,selected,origin,renderer,gpu,flat,lookup;
-  let scans=[],closures=[],layer='fill',mode='orbit',demo=false,offline=false;
+  let scans=[],incidents=[],closures=[],layer='fill',mode='orbit',demo=false,offline=false;
   let travel=0,frame=null,last=0,generation=0,photoTicket=0,failed=false,sourceId;
   const error=message=>{$('error').hidden=!message;put('error',message);};
   function pause(){
@@ -196,6 +202,13 @@ export function mountWarehouse(root,{feed=null}={}) {
     }));
     listBins();
   }
+  function showIncidents(){
+    const rows=route?reviewIncidents(route,scans,incidents):[];
+    put('incident-count',rows.length+' of '+MAX_INCIDENTS+' retained rejected attempts.');
+    $('incidents').replaceChildren(...rows.map(row=>element('li',
+      (row.kind==='location-mismatch'?'Location mismatch':'Product mismatch')+' · '+row.bin+' · after '+row.afterScan+' accepted codes')));
+    $('restart').hidden=!scans.length&&!incidents.length;
+  }
   function visits(){
     const {visit:v,index,units,located}=current;
     put('step',v.pack?'FINAL LEG  /  PACKING':'STOP '+(index+1)+' OF '+(route.visits.length-1)+'  /  ZONE '+v.zone);
@@ -214,13 +227,14 @@ export function mountWarehouse(root,{feed=null}={}) {
       if(i===index)b.className='next';
       return b;
     }));
-    $('restart').hidden=!scans.length;
+    showIncidents();
   }
-  function selectOrder(id,ledger=[]){
-    pause();photoTicket++;travel=0;orderId=id;scans=ledger;route=null;current=null;
+  function selectOrder(id,ledger=[],history=[]){
+    pause();photoTicket++;travel=0;orderId=id;scans=ledger;incidents=history;route=null;current=null;
     let reason='No assigned orders. Browse bins and stock movement.';
     if(id)try{
       const result=plan(data,id,closures);
+      reviewIncidents(result,ledger,history);
       current=review(result,ledger);route=result;
       selected=current.visit.bin;travel=sum(route.visits.slice(0,current.index),x=>x.distance);
     }catch(e){reason=e.message;}
@@ -234,6 +248,7 @@ export function mountWarehouse(root,{feed=null}={}) {
     put('before',route?.listed!=null?'vs '+metres(route.listed)+' in listed order':'No comparison');
     $('guide').hidden=$('restart').hidden=!route;
     $('stops').replaceChildren();put('message','');
+    showIncidents();
     $('time').max=route?.distance??1;
     $('play').disabled=$('time').disabled=$('route-file').disabled=!route||offline;
     $('walk').disabled=!route||!gpu;
@@ -279,23 +294,32 @@ export function mountWarehouse(root,{feed=null}={}) {
     }));
     if(!data.equipment.length)put('trucks','No vehicle observations supplied.');
     $('search').value='';$('body').hidden=false;
-    selectOrder(bundle.orderId??data.orders[0]?.id,bundle.scans??[]);
+    selectOrder(bundle.orderId??data.orders[0]?.id,bundle.scans??[],bundle.incidents??[]);
     binDetail();colours();show(route||data.orders.length?'picks':'bins');
     if(first)startView();
   }
   function submit(code){
     if(!route||offline)return;
     photoTicket++;$('scan').value='';
+    let next;
     try{
-      const next=review(route,[...scans,code]),advanced=next.index!==current.index;
-      current=next;scans.push(code);
-      if(advanced){pause();travel=sum(route.visits.slice(0,current.index),v=>v.distance);}
-      selected=current.visit.bin;visits();draw();put('message',advanced?'Pick checked.':'Code accepted.');
-      $('message').className='ok';
-    }catch(e){put('message',e.message);$('message').className='bad';}
+      next=review(route,[...scans,code]);
+    }catch(e){
+      let message=e.message;
+      try{incidents=recordRejection(route,scans,incidents,code);showIncidents();}
+      catch(historyError){message+=' '+historyError.message;}
+      put('message',message);$('message').className='bad';
+      if(!current.visit.pack)$('scan').focus({preventScroll:true});
+      return;
+    }
+    const advanced=next.index!==current.index;
+    current=next;scans.push(code);
+    if(advanced){pause();travel=sum(route.visits.slice(0,current.index),v=>v.distance);}
+    selected=current.visit.bin;visits();draw();put('message',advanced?'Pick checked.':'Code accepted.');
+    $('message').className='ok';
     if(!current.visit.pack)$('scan').focus({preventScroll:true});
   }
-  function resetOK(){return !scans.length||confirm('This clears the local scan history for this route. Continue?');}
+  function resetOK(){return !(scans.length||incidents.length)||confirm('This clears the local accepted scan and rejected-attempt history for this route. Export first if needed. Continue?');}
   $('order').onchange=e=>{if(resetOK())selectOrder(e.target.value);else e.target.value=orderId;};
   $('layer').onchange=e=>{layer=e.target.value;colours();draw();};
   $('search').oninput=listBins;
@@ -356,7 +380,7 @@ export function mountWarehouse(root,{feed=null}={}) {
     }catch{put('copy-note','Clipboard unavailable. Open the same transfer on the scanner.');}
   };
   $('data').onclick=()=>{put('data-error','');$('dialog').showModal();};
-  $('route-file').onclick=()=>{try{save('BrainSNN-Route.json',packet(data,orderId,closures,scans));}catch(e){put('data-error',e.message);}};
+  $('route-file').onclick=()=>{try{save('BrainSNN-Route.json',packet(data,orderId,closures,scans,incidents));}catch(e){put('data-error',e.message);}};
   $('export').onclick=()=>save('BrainSNN-Warehouse.json',data);
   $('sample').onclick=()=>{if(resetOK()){install({data:sample()},'Example data',true);$('dialog').close();}};
   $('file').onchange=async e=>{
@@ -398,10 +422,10 @@ export function mountWarehouse(root,{feed=null}={}) {
               order?.lines.map(l=>d.bins.find(b=>b.id===l.bin))]);
           };
           const reset=!!data&&inputs(data)!==inputs(fresh);
-          const discarded=reset&&scans.length;
+          const discarded=reset&&(scans.length||incidents.length);
           install({data:fresh,orderId:requested??(fresh.orders.some(o=>o.id===orderId)?orderId:undefined),
-            closures:reset?[]:closures,scans:reset?[]:scans},'Odoo · read only');
-          if(discarded)error('Inventory changed. Previous codes cleared. Review the new route before continuing.');
+            closures:reset?[]:closures,scans:reset?[]:scans,incidents:reset?[]:incidents},'Odoo · read only');
+          if(discarded)error('Inventory changed. Previous codes and rejected-attempt history cleared. Review the new route before continuing.');
         }
         if(linked)$('order').disabled=true;
         failed=false;offline=false;$('body').hidden=false;$('data').disabled=false;

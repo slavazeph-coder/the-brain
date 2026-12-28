@@ -87,7 +87,9 @@ export function attachSiteLab({save,read}){
     if(task==='compare'){
       text('robot-status','');$('robot-stats').replaceChildren();$('robot-compare').hidden=true;return;
     }
-    if(task==='dispatch')link(null,null);
+    if(task==='dispatch'){
+      link(null,null);$('dispatch-evidence').hidden=true;text('dispatch-evidence','');
+    }
     if(task==='reconstruct'){cleanup?.();cleanup=null;}
     if(task==='bridge')reset('compare');
     $(task+'-result').hidden=true;note(task,initial[task]);
@@ -148,6 +150,11 @@ export function attachSiteLab({save,read}){
     }));
     $('policies').parentElement.parentElement.scrollTop=0;
     text('dispatch-assumptions',r.assumptions.join(' '));
+    const room=r.phoneRoom;
+    $('dispatch-evidence').hidden=!room;
+    text('dispatch-evidence',room?'Phone room evidence retained · '+(room.source.kind==='authored'?'authored example':room.source.kind==='video'?'marked video':'marked observations')+
+      ' · '+room.viewCount+' views · '+(room.checks.length?room.checks.filter(c=>c.withinTolerance).length+' of '+room.checks.length+' independent checks within entered tolerance':'no independent length supplied')+
+      ' · '+room.assumedDimensions+' assumed dimensions. The SDK input and project save include the marks. The floor remains unreviewed.':'');
     $('campaign-csv').onclick=()=>save('Dispatch.csv',r.artifacts[0].content,'text/csv');
     $('campaign-request').onclick=()=>save('Dispatch-Request.json',request);
     $('campaign-report').onclick=()=>save('Dispatch-Receipt.json',r);
@@ -236,9 +243,11 @@ export function attachSiteLab({save,read}){
     const routeChanged=replaced||!input||input.world!==next.world||input.goal!==next.goal||
       input.additions!==next.additions||input.robot!==next.robot;
     const reportChanged=report?.reportSha256!==checked.reportSha256;
+    const roomSourceChanged=report?.phoneRoom?.reportSha256!==checked.phoneRoom?.reportSha256;
     input=next;report=checked;
+    if(routeChanged||roomSourceChanged)reset('dispatch');
     if(routeChanged){
-      reset('dispatch');reset('reconstruct');profile();
+      reset('reconstruct');profile();
       $('load-main-speedMps').value=input.robot.speed;
     }
     if(routeChanged||reportChanged){reset('payload');reset('bridge');plan=null;}
