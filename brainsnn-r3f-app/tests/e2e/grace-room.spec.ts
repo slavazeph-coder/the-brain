@@ -41,6 +41,8 @@ test('Grace teaches motion from a local take and recognizes the reversed actions
   await page.locator('#room-confirm').check();
   await page.locator('#room-learn').click();
   await expect(page.locator('#room-status')).toContainText('2 simulated');
+  await expect(page.locator('#room-inputs [name=minutes]')).toHaveValue('0.1');
+  await expect(page.locator('#room-money [data-unit=limited]')).toContainText('All work stays with staff');
   await page.locator('#room-profile').selectOption('limited');
   await expect(page.locator('#room-status')).toContainText('2 held');
   const pending=page.waitForEvent('download');
@@ -55,6 +57,8 @@ test('Grace teaches motion from a local take and recognizes the reversed actions
   await expect(rows.nth(1)).toHaveValue('wipe');
   await expect(page.locator('#room-confirm')).not.toBeChecked();
   await expect(page.locator('#room-export')).toBeDisabled();
+  await expect(page.locator('#room-go-cost')).toBeDisabled();
+  await expect(page.locator('#room-savings')).toBeHidden();
   await page.locator('#room-confirm').check();
   await page.locator('#room-learn').click();
   await page.locator('#room-edit').click();
@@ -96,5 +100,62 @@ test('Room 101 holds personal items and respects site isolation and hand changes
   await page.locator('#goal').fill('Teach the humanoid to clean Room 101');
   await page.locator('#ask [type=submit]').click();
   await expect(page.locator('#room-status')).toHaveText('5 simulated · 1 held');
+  expect(errors).toEqual([]);
+});
+
+test('the concept film leads to Grace’s local, costed comparison of the same routine', async ({page}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  for (const entry of ['/', '/connect/']) {
+    await page.goto(entry);
+    const preview = page.locator('video[src="/media/jobs-that-take-hands.mp4"]');
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveAttribute('preload','none');
+    await expect(preview.locator('track[kind=captions]')).toHaveAttribute('srclang','en');
+  }
+  await page.getByRole('link',{name:/Start in Room 101/}).click();
+  const film = page.locator('#room-film');
+  await film.evaluate(async (v: HTMLVideoElement) => {
+    v.muted=true;
+    v.textTracks[0].mode='hidden';
+    await v.play();
+  });
+  await expect.poll(()=>film.evaluate((v: HTMLVideoElement)=>v.currentTime)).toBeGreaterThan(0);
+  await expect.poll(()=>film.evaluate((v: HTMLVideoElement)=>v.textTracks[0].cues?.length)).toBeGreaterThan(18);
+  await page.locator('#room-go-record').click();
+  await expect(page.locator('#room-record-title')).toBeFocused();
+  await expect(film).toHaveJSProperty('paused',true);
+  await page.locator('#room-example').click();
+  await expect(page.locator('#room-test-title')).toBeFocused();
+  await expect(page.locator('#room-full')).toContainText('5 simulated');
+  await expect(page.locator('#room-limited')).toContainText('2 simulated');
+  await page.locator('#room-scrub').fill('2500');
+  await page.locator('#room-limited').click();
+  await expect(page.locator('#room-scrub')).toHaveValue('2500');
+  await expect(page.locator('#room-focus')).toContainText('Assign this step to staff');
+  await expect(page.locator('#room-profile')).toHaveValue('limited');
+  await page.locator('#room-full').click();
+  await expect(page.locator('#room-focus')).toContainText('hamper');
+  await page.locator('#room-savings-link').click();
+  await expect(page.locator('#room-cost-title')).toBeFocused();
+  const net = page.locator('#room-money strong');
+  await expect(net).toHaveText(['$242.19','-$304.69']);
+  await page.locator('#room-inputs [name=cashPercent]').fill('0');
+  await expect(net).toHaveText(['-$1,330.00','-$780.00']);
+  await expect(page.locator('#room-insight')).toContainText('payroll unchanged');
+  await page.locator('#room-inputs [name=remote]').fill('0');
+  await expect(net).toHaveText(['-$1,200.00','-$650.00']);
+  await page.locator('#room-inputs [name=daily]').fill('1.5');
+  await expect(net).toHaveCount(0);
+  await expect(page.locator('#room-cost-error')).not.toBeEmpty();
+  await page.locator('#room-calc-reset').click();
+  await expect(net).toHaveText(['$242.19','-$304.69']);
+  await page.locator('#room-back').click();
+  await page.locator('#room-condition').selectOption('occupied');
+  await expect(page.locator('#room-insight')).toContainText('held every step');
+  await expect(net).toHaveText(['-$1,200.00','-$650.00']);
+  await expect(page.locator('#room-savings a')).toHaveAttribute('href','https://www.xioai.co/replay#room-lesson');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
 });

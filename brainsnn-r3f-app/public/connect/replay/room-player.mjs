@@ -7,7 +7,7 @@ export function frameAt(lesson, time) {
   const t=(at-step.startMs)/(step.endMs-step.startMs);
   const u=t*(step.trace.length-1), k=Math.min(step.trace.length-2,Math.floor(u));
   const progress=(step.trace[k]+(u-k)*(step.trace[k+1]-step.trace[k]))/1000;
-  return {index,skill:step.skill,held:step.status==='hold',progress,trace:step.trace,
+  return {index,profile:lesson.profile,skill:step.skill,held:step.status==='hold',progress,trace:step.trace,
     completed:lesson.steps.slice(0,index).filter(s=>s.status==='simulated').map(s=>s.skill)};
 }
 
@@ -17,7 +17,7 @@ function planView(canvas) {
   const points={towel:[185,217,325,308],waste:[458,230,420,300],supplies:[480,310,470,165],
     pillow:[206,106,129,94],wipe:[469,133,469,63],personal:[470,190,470,190]};
   const colours={towel:'#6acdf0',waste:'#67747b',supplies:'#f1c465',pillow:'#fef9ea',wipe:'#76e4b9',personal:'#ff8569'};
-  return {render({skill,progress,held,completed,teacher}){
+  return {render({skill,progress,held,completed,teacher,profile}){
     const h=canvas.clientHeight,w=canvas.clientWidth;
     if(!w || !h)return;
     canvas.width=w*1.5; canvas.height=h*1.5;
@@ -41,14 +41,24 @@ function planView(canvas) {
     c.strokeStyle=held?'#ffb27c':'#66ffdb';c.lineWidth=3;
     c.beginPath(); c.arc(x,y,24,0,Math.PI*2);c.stroke();
     const cx=x+direction*65;
-    box(cx-22,y-28,44,56,teacher?'#277b81':'#e0eff1',15);
+    const gripper=!teacher&&profile==='limited';
+    const accent=gripper?'#ffa844':'#43ded2';
+    box(cx-22,y-28,44,56,teacher?'#277b81':gripper?'#263748':'#e0eff1',gripper?5:15);
     for (const offset of [-1,1]) {
+      const wrist=held?cx+direction*18:x+direction*(teacher?16:25);
       c.beginPath();c.moveTo(cx, y+offset*19);
-      c.lineTo(held?cx+direction*18:x+direction*16,y+offset*12);
-      c.lineWidth=10;c.lineCap='round';c.strokeStyle=teacher?'#d49d73':'#b3c1d0';c.stroke();
+      c.lineTo(wrist,y+offset*12);
+      c.lineWidth=10;c.lineCap='round';c.strokeStyle=teacher?'#d49d73':gripper?'#728196':'#b3c1d0';c.stroke();
+      if(!teacher){
+        box(cx-7,y+offset*22-6,14,12,accent,gripper?3:6);
+        box(wrist-4,y+offset*12-7,8,14,accent,3);
+        const tip=wrist+(held?1:-1)*direction*6;
+        for(const k of (gripper?[-6,6]:[-5,0,5]))box(tip-5,y+offset*12+k-1.5,10,3,accent,1);
+      }
     }
-    box(cx-14,y-14,28,28,teacher?'#613e31':'#131f30',14);
-    if(!teacher)box(cx-8,y-3,16,6,'#80ecd2',3);
+    box(cx-14,y-14,28,28,teacher?'#613e31':'#131f30',gripper?4:14);
+    if(gripper)box(cx-10,y-2,20,4,accent,2);
+    else if(!teacher)for(const s of [-1,1])box(cx+s*5-2,y-4,4,8,accent,2);
   },dispose(){}};
 }
 

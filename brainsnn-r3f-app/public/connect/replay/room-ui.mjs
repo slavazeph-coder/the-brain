@@ -1,3 +1,4 @@
+import { attachNarration, attachSavings, costMarkup } from './room-guide.mjs';
 import { element, download } from './ui.mjs';
 import { roomSkills, exampleRoomStudy, planRoomStudy, readRoomStudy } from './room-study.mjs';
 import { analyzeRoomVideo, proposeCuts, learnTrace, teachRoomSkills, recognizeRoomSkills } from './room-motion.mjs';
@@ -15,19 +16,45 @@ const holds={personal:'Guest property. Leave it untouched and alert housekeeping
 const format=ms=>(ms/1000).toFixed(1)+' s';
 const markup=`
 <div class="room-top"><a href="#linen-demo">← Linen delivery</a><span class="kicker">Hotel · Room 101</span></div>
-<div class="room-title">
-  <div><h1 id="room-heading">Teach a humanoid to clean a room</h1>
-  <p>Show Grace your routine. Check the steps and watch the rehearsal.</p></div>
+<div class="room-intro">
+  <div class="room-title">
+    <div class="row"><div class="grace-name"><span class="pulse" aria-hidden="true"></span>Grace · Your guide</div>
+      <button id="room-listen" class="plain" aria-pressed="false" hidden>Hear guide</button></div>
+    <h1 id="room-heading" tabindex="-1">Teach a humanoid to clean a room</h1>
+    <p id="room-intro">I’ll help you film one task, try two humanoids in 3D and estimate what your hotel could save.</p>
+    <div class="room-steps" aria-label="Walkthrough steps" role="group">
+      <button id="room-go-record">1 · Record</button>
+      <button id="room-go-test">2 · Test in 3D</button>
+      <button id="room-go-cost">3 · Savings</button>
+    </div>
+  </div>
+  <figure>
+    <video id="room-film" playsinline preload="none" controls width="910" height="512"
+      aria-label="The jobs that take hands, animated concept film" poster="/media/jobs-that-take-hands.jpg" src="/media/jobs-that-take-hands.mp4">
+      <track kind="captions" src="/media/jobs-that-take-hands.vtt" srclang="en" label="English">
+      <a href="/media/jobs-that-take-hands.mp4">Watch the film</a>
+    </video>
+    <figcaption>The jobs that take hands · Concept film · 0:58</figcaption>
+  </figure>
+</div>
+<section class="room-recording" aria-labelledby="room-record-title">
+  <div>
+    <div class="kicker">01 / Record</div>
+    <h2 id="room-record-title" tabindex="-1">Show me one housekeeping task</h2>
+    <p id="room-instructions">With permission, prop your iPhone in a vacant room. Keep hands and objects in view. Try moving a towel to the hamper. Pause between actions and avoid faces and guest details.</p>
+    <small>1–6 different actions · 2–180 seconds · up to 128 MiB · Your clip stays in this tab.</small>
+  </div>
   <div class="room-capture">
     <button id="room-record" class="primary">Record on iPhone</button>
     <button id="room-load">Open video</button>
+    <button id="room-example">Use the hotel example →</button>
     <button id="room-retry" hidden>Retry second take</button>
     <button id="room-reset" class="plain" hidden>Clear &amp; reset</button>
     <input type="file" id="room-camera" capture="environment" accept="video/*" hidden>
     <input type="file" id="room-file" accept="video/*,.mov,.mp4,.webm" hidden>
     <input type="file" id="room-next" accept="video/*,.mov,.mp4,.webm" hidden>
   </div>
-</div>
+</section>
 <p id="room-notice" role="status"></p>
 <section id="room-lab" class="panel" hidden aria-labelledby="room-lab-title">
   <div>
@@ -47,6 +74,20 @@ const markup=`
   </div>
 </section>
 <div id="room-ready">
+  <section class="room-testing" aria-labelledby="room-test-title">
+    <div class="row">
+      <div>
+        <div class="kicker">02 / 3D rehearsal</div>
+        <h2 id="room-test-title" tabindex="-1">Try the same task with two humanoids</h2>
+      </div>
+      <button id="room-to-cost">See potential savings ↓</button>
+    </div>
+    <p class="grace-line"><strong>Grace</strong> <span id="room-hint"></span></p>
+    <div class="room-pair" aria-label="Simulated humanoids" role="group">
+      <button data-unit="full" id="room-full"><strong>Dexterous</strong>Articulated fingers<small></small></button>
+      <button data-unit="limited" id="room-limited"><strong>Simple gripper</strong>Two jaws<small></small></button>
+    </div>
+  </section>
   <div id="room-adjust" class="choices" hidden>
     <button id="room-edit">Edit steps</button><button id="room-compare">Try another take</button>
     <small>Keep the same camera angle. Grace will look for similar movement and ask you to verify each match.</small>
@@ -77,16 +118,17 @@ const markup=`
       <h2><span class="pulse" aria-hidden="true"></span>Grace <span id="room-status" class="tag"></span></h2>
       <p id="room-decision" role="status"></p>
       <p id="room-advice"></p>
-      <div class="choices"><button id="room-export">Download XIO review</button>
-      <a href="https://www.xioai.co/replay#room-lesson" target="_blank" rel="noreferrer">Review in XIO Connect ↗</a></div>
+      <div class="choices"><button id="room-other">Switch humanoid</button>
+      <button id="room-savings-link" class="primary">Estimate savings →</button></div>
     </div>
     <div class="room-controls">
-      <label>Humanoid hands<select id="room-profile"><option value="full">Dexterous</option><option value="limited">Simple gripper</option></select></label>
+      <label>Selected humanoid<select id="room-profile"><option value="full">Dexterous</option><option value="limited">Simple gripper</option></select></label>
       <label>Room condition<select id="room-condition"><option value="clear">Vacant</option><option value="personal">Item in work area</option><option value="occupied">Guest inside</option><option value="blocked">Access blocked</option></select></label>
       <small id="room-estimate"></small>
-      <small>Only the reviewed actions, times, motion curves and simulated results go into the file. Open it in XIO Connect to compare with a supervised trial.</small>
+      <small>Illustrative profiles in a prebuilt room. No real equipment is controlled.</small>
     </div>
   </div>
+  ${costMarkup}
 </div>
 <details><summary>What does Grace learn?</summary>
   <p class="room-info">Film one to six distinct actions in a vacant room with permission. Keep the phone still and avoid identifying details. Use 2–180 seconds of video up to 128 MiB. Try H.264 if your browser cannot read an iPhone MOV.</p>
@@ -102,7 +144,7 @@ export function attachRoomLesson(host) {
   const set=(id,text)=>{get(id).textContent=text;};
   const teacher=get('teacher'), replay=get('replay'), video=get('video');
   const markRows=get('marks'), slider=get('scrub');
-  let dead=false, controller, url, review, model, prior, lesson, studyInput, site;
+  let dead=false, controller, url, review, model, prior, lesson, studyInput, site, freshClip=false;
   let view='wide', cursor=0, playing=false, raf=0, lastTick=0, previous=-1, draft=false;
   let rows=[], buttons=[], teacherRenderer;
   const usePlan=()=>{
@@ -113,6 +155,22 @@ export function attachRoomLesson(host) {
   };
   const robot=roomView(get('canvas'),usePlan);
   teacherRenderer=roomView(teacher,usePlan);
+  const showSavings = attachSavings(get);
+  const guide = attachNarration(get, ()=>{video.pause();pause();});
+  const profileKeys = ['full','limited'];
+  function focusStep(id, prompt) {
+    const heading = get(id);
+    get('film').pause();video.pause();
+    pause();
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+    guide.say(get(prompt).textContent + (prompt==='cost-guide' ? ' '+get('insight').textContent : ''));
+  }
+  const toTest = () => focusStep('test-title','hint');
+  const toCost = () => focusStep('cost-title','cost-guide');
+  get('go-record').onclick=()=>focusStep('record-title','instructions');
+  get('go-test').onclick=get('example').onclick=get('back').onclick=toTest;
+  get('go-cost').onclick=get('savings-link').onclick=get('to-cost').onclick=toCost;
   const settings=()=>({profile:get('profile').value,condition:get('condition').value});
 
   function pause(){
@@ -158,6 +216,8 @@ export function attachRoomLesson(host) {
   function play(){
     if(!lesson)return;
     if(playing){pause();return;}
+    guide.stop();
+    get('film').pause();
     if(cursor>=lesson.durationMs)cursor=0;
     playing=true;lastTick=performance.now();set('play','Pause lesson');
     raf=requestAnimationFrame(tick);
@@ -167,14 +227,53 @@ export function attachRoomLesson(host) {
   get('play').onclick=play;
   get('view').onclick=()=>{view=view==='wide'?'close':'wide'; set('view',view==='wide'?'Close up':'Whole room');paint();};
   replay.onloadedmetadata=paint;
-  const onVisibility=()=>{if(document.hidden)pause();};
+  video.onplay=()=>{get('film').pause();guide.stop();};
+  const onVisibility=()=>{if(document.hidden){pause();guide.stop();}};
   document.addEventListener('visibilitychange',onVisibility);
 
-  function plan(){
+  function rehearsal(profile) {
+    const condition = get('condition').value;
+    return studyInput.source==='sample' ? exampleRoomStudy(profile,condition) :
+      planRoomStudy({...studyInput,profile,condition});
+  }
+  function updateProfiles(newRecording) {
+    const examples = {};
+    for (const key of profileKeys) {
+      const unit = get(key);
+      examples[key] = rehearsal(key);
+      const {completed,held} = examples[key].summary;
+      unit.setAttribute('aria-pressed', String(key === lesson.profile));
+      unit.querySelector('small').textContent = completed+' simulated · '+held+' held';
+    }
+    const other = lesson.profile==='full'?'limited':'full';
+    const label = get(other).querySelector('strong').textContent;
+    get('other').textContent = 'Try '+label;
+    const different = examples.full.steps.find((step,i)=>step.status!==examples.limited.steps[i].status);
+    const prompt = different ? 'Compare “'+names[different.skill]+'”. I’ve left that step to staff for the simple gripper.' :
+      lesson.summary.completed ? 'Both profiles can rehearse the same steps. Check the different handling times below.' :
+      'I’ve held all steps for staff. Check the room condition and any guest items.';
+    set('hint', prompt+' Press Play and switch humanoids to compare the same moment.');
+    showSavings(lesson,newRecording);
+  }
+  function choose(profile) {
+    if(!studyInput || draft)return;
+    get('profile').value=profile;
+    plan();
+    get('film').pause();
+    guide.say(get(profile).querySelector('strong').textContent+'. '+get('status').textContent+'. '+get('advice').textContent);
+  }
+  for(const key of profileKeys) get(key).onclick=()=>choose(key);
+  get('other').onclick=()=>{
+    choose(lesson.profile==='full'?'limited':'full');
+    get('play').focus({preventScroll:true});
+    host.querySelector('.lesson-frame').scrollIntoView({block:'start'});
+  };
+  function plan(newRecording=false){
     if(!studyInput)return;
     pause();
-    lesson=studyInput.source==='sample'?exampleRoomStudy(settings().profile,settings().condition):
-      planRoomStudy({...studyInput,...settings()});
+    lesson=rehearsal(get('profile').value);
+    updateProfiles(newRecording);
+    get('go-test').disabled=get('go-cost').disabled=false;
     const sample=lesson.source==='sample';
     const {completed,held,simulationMs}=lesson.summary;
     draft=false; previous=-1;
@@ -182,6 +281,7 @@ export function attachRoomLesson(host) {
     get('ready').hidden=false;
     get('adjust').hidden=sample;
     get('reset').hidden=sample;
+    get('example').hidden=!sample;
     get('retry').hidden=true;
     get('export').disabled=false;
     // The lazy renderer may have upgraded the original canvas in place.
@@ -212,7 +312,8 @@ export function attachRoomLesson(host) {
     cursor=Math.min(lesson.durationMs,cursor);
     paint();pause();
   }
-  get('condition').onchange=get('profile').onchange=plan;
+  get('condition').onchange=()=>plan();
+  get('profile').onchange=()=>choose(get('profile').value);
   get('export').onclick=()=>{
     if(lesson&&!draft)download('Grace-Room-101.json',readRoomStudy(lesson));
   };
@@ -221,6 +322,8 @@ export function attachRoomLesson(host) {
   function invalidate(){
     pause();draft=true;lesson=null;studyInput=null;model=null;
     get('ready').hidden=true;
+    get('go-test').disabled=get('go-cost').disabled=true;
+    get('example').hidden=true;
     get('export').disabled=true;
     get('confirm').checked=false;
     get('retry').hidden=!prior;
@@ -234,12 +337,13 @@ export function attachRoomLesson(host) {
     markRows.replaceChildren();get('grid').replaceChildren();
   }
   function reset(){
+    guide.stop();
     invalidate(); release(); get('lab').hidden=true;
     set('notice','');set('rematch','');
     get('condition').value='clear';get('profile').value='full';
     studyInput={source:'sample'};
     cursor=0;
-    plan();
+    plan(true);
   }
   function marks(n){
     invalidate();markRows.replaceChildren();rows=[];set('rematch','');
@@ -298,8 +402,8 @@ export function attachRoomLesson(host) {
       planRoomStudy({...next,...settings()});
       model=teachRoomSkills(review,steps);
       prior=null;studyInput=next;
-      video.pause();cursor=0;set('notice','');plan();
-      get('ready').scrollIntoView({block:'nearest'});
+      video.pause();cursor=0;set('notice','');plan(freshClip);freshClip=false;
+      toTest();
     }catch(e){set('mark-error',e.message);}
   };
   async function load(file,compare){
@@ -317,17 +421,19 @@ export function attachRoomLesson(host) {
         if(!signal.aborted)set('notice','Learning motion on this device · '+Math.round(f*100)+'%');
       }});
       if(signal.aborted||dead)return;
-      review=result;
+      freshClip=true;review=result;
       url=URL.createObjectURL(file);video.src=url;
       get('grid').replaceChildren(...result.motion.map(value=>{
         const bar=element('i','');bar.style.height=Math.max(4,Math.sqrt(value)*100)+'%';return bar;
       }));
       set('signal',result.sampleCount+' local samples · '+format(result.durationSec*1000)+'. Taller bars show more movement, including camera shake.');
       set('notice','');get('lab').hidden=false;get('count').value=String(count);marks(count);
+      get('lab').scrollIntoView({block:'start'});
+      guide.say('I found movement in your clip. Check the actions, their names and end times. Then confirm your review to try both humanoids.');
     }catch(e){if(!signal.aborted)set('notice',e.message);}
   }
   for(const [button,field] of [['record','camera'],['load','file'],['compare','next']]){
-    get(button).onclick=()=>{pause();get(field).click();};
+    get(button).onclick=()=>{pause();guide.stop();get('film').pause();get(field).click();};
     get(field).onchange=e=>{
       const file=e.target.files[0];e.target.value='';
       load(file,field==='next');
@@ -347,7 +453,7 @@ export function attachRoomLesson(host) {
   studyInput={source:'sample'};
   plan();
   return {dispose(){
-    dead=true;pause();release();resize.disconnect();site?.reset();
+    dead=true;pause();guide.dispose();release();resize.disconnect();site?.reset();
     document.removeEventListener('visibilitychange',onVisibility);
     teacherRenderer.dispose();robot.dispose();
     host.replaceChildren();

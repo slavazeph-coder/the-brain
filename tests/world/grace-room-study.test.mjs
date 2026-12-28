@@ -48,6 +48,20 @@ test('preview interpolation uses demonstrated movement and exact step edges',()=
   assert.equal(lesson.steps[0].trace[6],350);
 });
 
+test('switching humanoids on the same frame preserves the demonstration clock and applies each hold',()=>{
+  const articulated=exampleRoomStudy('full'), gripper=exampleRoomStudy('limited');
+  for(const ms of [0,2510,6000,8890,13450,22900,32000]){
+    const a=frameAt(articulated,ms), b=frameAt(gripper,ms);
+    assert.equal(a.profile,'full');
+    assert.equal(b.profile,'limited');
+    assert.equal(a.skill,b.skill);
+    assert.equal(a.progress,b.progress);
+    assert.equal(a.held,a.skill==='personal');
+    assert.equal(b.held,!['waste','supplies'].includes(b.skill));
+  }
+  assert.deepEqual(frameAt(gripper,32000).completed,['waste','supplies']);
+});
+
 test('room packets reject additional fields, fabricated outcomes and inconsistent marks',()=>{
   for(const breakIt of [
     x=>x.hardwareAuthorized=true,x=>x.schema='test',x=>x.simulationOnly=false,
