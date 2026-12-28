@@ -1,3 +1,4 @@
+import { PALLET_SOURCE, palletTool } from './gracePalletReplay.js';
 import { HOTEL_SOURCE, hotelTools, registerHotelPrompt } from './graceHotelReplay.js';
 import { cardTools, cardUri, registerPlaceCard } from './placeCard.js';
 import { workflowTools, registerPlaceResources, nullableText } from './placeWorkflows.js';
@@ -66,6 +67,7 @@ const READ_ONLY = Object.freeze({ readOnlyHint: true, destructiveHint: false, id
 export const SERVER_INSTRUCTIONS = [
   'XIO Connect serves a fictional demo building called Maple Court and a separate fictional hotel. Identify the relevant example as fictional in every answer.',
   'Use replay_hotel only for the hotel linen simulation and its Room 101 housekeeping example. Grace compares alternatives, not actual robot runs. Report any holds and distinguish projections from field results. Never treat a simulation as approval.',
+  'Use compare_pallet_fleets for the separate fictional warehouse. Describe assumptions and holds. Confirmed video timing stays in the browser. A simulation cannot direct a machine or approve an order.',
   'test_hotel_multicam checks one simulated camera traversal and test_hotel_continuity compares fictional robot profiles, current adapter checks and previously recorded local model executions. They do not measure a complete shift or confer permission.',
   'Never use this record for real incidents, operating instructions, or emergency contacts. Any observation label describes the scenario only.',
   'Every location, date and detail carries a label: observed (seen and photographed on a walk; who and when are attached), estimated (inferred; the basis is attached) or unknown (not recorded).',
@@ -548,7 +550,7 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
   // The hotel never inherits a building record, its source label or any
   // private permissions. Nothing is added to a private link.
   if (mode === 'demo') {
-    tools.push(...hotelTools);
+    tools.push(...hotelTools, palletTool);
     registerHotelPrompt(server);
   }
   registerPlaceCard(server);
@@ -579,6 +581,9 @@ export function createPlaceMcpServer(place, { siteUrl, mode = 'demo', packets = 
           const safety = tool.name === 'find_shutoff' ? place.safety?.[args.utility] : null;
           const message = [safety, place.disclaimer, error.message].filter(Boolean).join(' ');
           return { isError: true, content: [{ type: 'text', text: message }] };
+        }
+        if (tool === palletTool) {
+          return { isError: true, content: [{ type: 'text', text: 'The sample forklift comparison is unavailable. No work was dispatched.' }] };
         }
         if (hotelTools.includes(tool)) {
           return { isError: true, content: [{ type: 'text', text: 'The fictional hotel simulation is unavailable. No trial or command was issued.' }] };
@@ -617,7 +622,8 @@ async function serve(req, res, { place, packets = [], revision = null, review = 
       revision,
       review,
       onCall: (call) => {
-        const target = hotelTools.some(tool => tool.name === call.tool) ? { ...tags, place: HOTEL_SOURCE.id } : tags;
+        const target = call.tool === palletTool.name ? { ...tags, place: PALLET_SOURCE }
+          : hotelTools.some(tool => tool.name === call.tool) ? { ...tags, place: HOTEL_SOURCE.id } : tags;
         log({ evt: 'mcp_tool', ...target, ...call, agent: client });
         onCall(call);
       },

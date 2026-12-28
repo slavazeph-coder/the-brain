@@ -24,7 +24,7 @@ Every location, date and detail in a place record carries one of three labels. T
 
 ## Tools
 
-The twelve public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
+The thirteen public tools carry a `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, and an output schema. Results come back as `structuredContent` and as the same JSON in a text block.
 
 | Tool | Answers | Arguments |
 |---|---|---|
@@ -40,6 +40,7 @@ The twelve public tools carry a `title`, `readOnlyHint: true`, `destructiveHint:
 | `replay_hotel` | Grace compares a detour and a wait for the fictional hotel linen run, with estimated staffing, cost and deadline results, plus a distinct CRUMB successor review exercise | Optional `trips`, `targetMinutes`, `cart`, `fault`, `withoutHelp`, `obstructionPercent`, `clearanceSeconds`, `budget`; optional `successor` with fixture `model`, `robot` and `route` |
 | `test_hotel_multicam` | Tests a three-camera simulated handoff or dropout, returns bounded tracking metrics and one traversal outcome | Same hotel settings excluding `successor`, plus optional `scenario` (`handoff`, `dropout`) |
 | `test_hotel_continuity` | Compares two robot planning profiles, two recorded local AI executions and current adapter checks with fresh review required | Same hotel settings excluding `successor`, plus optional `scenario` (`standard`, `tight-passage`) and `cameraDropout` (simulate a reviewed missing handoff first) |
+| `compare_pallet_fleets` | Grace ranks twelve example forklift fleets by coverage and three-year net, with holds for overload, shortfalls and poor economics | Optional sample `moves` (1–500), `shiftHours`, `loadKg`, `distanceM`, `manualSec`, `recoverablePct`, `downtimePct`. Demo only. |
 
 All connections offer five building prompts, the `xio://building/context` resource and a display-only MCP Apps view with a text fallback. When a packet is available, `xio://building/packet` and the loss review prompt are included. The server checks access on each private request. Resource reads are counted under the corresponding tool.
 
@@ -50,6 +51,10 @@ Private links have eight reads by default. The owner can include a current-versi
 The demo is uneven on purpose. The basement and unit 3B were walked; 4B was not entered. So "water is coming through the ceiling in 4B, where's the shutoff?" gets the B-stack riser valve (observed, photographed) and an honest "4B's own valves are not recorded yet".
 
 The criteria a packet must meet before it is called verified, and the public lookup that checks it, are in `docs/xio-verified.md`. No packet is verified yet.
+
+## Compare a pallet move
+
+Use [Pallet moves](https://www.brainsnn.com/pallet-study.html) for a private iPhone recording. Reopen the saved study in [XIO Connect](https://www.xioai.co/pallet-study.html). The public tool accepts bounded hypothetical assumptions only. It never opens the video, reads a private building or connects to equipment. See the [simulation model and verification steps](../brainsnn-r3f-app/scripts/pallet-study/README.md).
 
 ## Ask Grace to replay a hotel shift
 
