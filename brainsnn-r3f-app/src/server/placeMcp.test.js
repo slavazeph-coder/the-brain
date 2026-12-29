@@ -208,6 +208,13 @@ describe('the MCP connector', () => {
       expect(study.options).toHaveLength(12);
       expect(study.candidate).toBe('visionnav-1');
       expect(study.options[0].annualSavingsUsd).toBe(37540);
+      const paired=(await compare({syntheticShifts:8,seed:0})).structuredContent;
+      expect(paired.stress.summary).toHaveLength(12);
+      expect(paired.stress.seed).toBe(0);
+      expect(paired.stress.summary.every(r=>r.coveragePct===r.covered/8*100)).toBe(true);
+      expect(paired.assumptions).toEqual(study.assumptions);
+      expect((await compare({syntheticShifts:101})).isError).toBe(true);
+      expect((await compare({syntheticShifts:8,learn:true})).isError).toBe(true);
       const heavy = (await compare({loadKg:2500})).structuredContent;
       expect(heavy.status).toBe('hold');
       expect(heavy.options.every(r=>r.annualSavingsUsd===null && r.exclusion)).toBe(true);

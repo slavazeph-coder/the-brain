@@ -1,3 +1,6 @@
+import {mountLabeler} from './labeler.mjs';
+import {mountLab} from './lab.mjs';
+import {mountCoach,saveJSON} from './coach.mjs';
 import {profiles,limits,profileLimits} from './engine.mjs';
 import {askGrace,plan,advise,modelName,option,usd,pack,reopen,benchmark} from './study.mjs';
 import {createScene} from './scene.mjs';
@@ -34,6 +37,13 @@ for (const button of document.querySelectorAll('[data-view]')) button.onclick=()
   for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other===button));
 };
 document.addEventListener('visibilitychange',()=>{if (document.hidden) scene.pause();});
+
+const lab=mountLab(()=>scene.pause());
+const coach=mountCoach(seconds=>{
+  apply(plan({...state.inputs,manualSec:seconds},state.fleet),'Approved median · snapshot');
+  $('selection').scrollIntoView({block:'center'});
+});
+let ticket=null;
 
 function matrix(){
   const metric = $('metric').value;
@@ -113,10 +123,12 @@ function render(){
   $('reset').hidden=origin==='Example shift';
   put('parameters',v.moves+' moves in '+v.shiftHours+' h  ·  '+v.distanceM+' m one way  ·  '+fmt(v.loadKg)+' kg  ·  '+v.manualSec+' s manual cycle');
   put('evidence',e?'Reviewed marks in seconds · Pickup '+fmt(e.startSec)+'  /  Drop '+fmt(e.dropSec)+'  /  Return '+fmt(e.endSec)+
-    '  ·  '+(e.dropMethod==='motion-hint'?'Confirmed pause suggestion':'Manually marked'):'');
+    '  ·  '+(e.annotation?'Action timeline':e.dropMethod==='motion-hint'?'Confirmed pause suggestion':'Manually marked'):'');
   matrix();renderSelection();
+  lab.reset(state);coach(state,ticket);
 }
-function apply(next,label){
+function apply(next,label,nextTicket=null){
+  ticket=nextTicket;
   readId++;
   state=next;
   origin=label;
@@ -128,10 +140,19 @@ $('reset').onclick=()=>apply(plan(),'Example shift');
 
 $('ask').onsubmit=e=>{
   e.preventDefault();
+  const stress=/^(?:grace[, ]+)?(?:run|generate|simulate|test) (8|100|500|1000) (?:synthetic )?(?:shifts|scenarios)[.!]?$/i.exec($('request').value.trim());
+  if(stress){
+    $('trial-count').value=stress[1];
+    $('request').value='';
+    put('reply','');
+    lab.run();
+    $('lab').scrollIntoView({block:'start'});
+    return;
+  }
   try {
     const next=askGrace(state,$('request').value);
     const changed=next.inputs.moves!==state.inputs.moves || next.inputs.shiftHours!==state.inputs.shiftHours;
-    apply(next,!changed?origin:origin.startsWith('Imported')?'Imported · edited':state.evidence?'Reviewed video · edited':'Custom shift');
+    apply(next,!changed?origin:origin.startsWith('Imported')?'Imported · edited':state.evidence?'Reviewed video · edited':'Custom shift',ticket);
     $('request').value='';
     put('reply','Showing '+$('model').textContent+' for '+state.inputs.moves+' moves in '+state.inputs.shiftHours+' hours.');
     $('model').scrollIntoView({block:'nearest'});
@@ -140,11 +161,11 @@ $('ask').onsubmit=e=>{
 let dispose;
 $('record').onclick=()=>{
   scene.pause();
-  dispose=mountCapture($('camera'),({evidence,...values})=>{
+  dispose=mountCapture($('camera'),({evidence,...values},capture)=>{
     const next=plan({...state.inputs,...values},state.fleet,evidence);
     $('capture').close();
-    apply(next,'Reviewed video');
-  },state.inputs);
+    apply(next,'Reviewed video',capture);
+  },state.inputs,mountLabeler);
   $('capture').showModal();
 };
 $('capture').onclose=()=>{dispose?.();dispose=null;};
@@ -184,16 +205,12 @@ $('form').onsubmit=e=>{
   try {
     const next=plan(inputs,fleet,evidence);
     $('settings').close();
-    apply(next,origin.startsWith('Imported')?'Imported · edited':evidence?'Reviewed video · edited':'Custom shift');
+    apply(next,origin.startsWith('Imported')?'Imported · edited':evidence?'Reviewed video · edited':'Custom shift',evidence?ticket:null);
   } catch(error){put('invalid',error.message);}
 };
 
 $('save').onclick=()=>{
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(pack(state),null,2)],{type:'application/json'}));
-  link.download='Grace-Pallet-Study.json';
-  document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  saveJSON(pack(state),'Grace-Pallet-Study.json');
 };
 function reader(button,input,run,onError) {
   $(button).onclick=()=>$(input).click();

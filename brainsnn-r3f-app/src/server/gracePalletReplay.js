@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { runScenarios } from '../../public/pallet-study/scenarios.mjs';
 import { defaults } from '../../public/pallet-study/engine.mjs';
 import { plan, advise, modelName, option } from '../../public/pallet-study/study.mjs';
 
@@ -6,6 +7,8 @@ import { plan, advise, modelName, option } from '../../public/pallet-study/study
 // reviewed timestamps and the benchmark reader stay outside this endpoint.
 export const PALLET_SOURCE = 'demo-pallet-shift';
 const inputSchema = z.strictObject({
+  syntheticShifts: z.number().int().min(8).max(100).optional().describe('Paired synthetic stress tests across all twelve fleets. No field data or learning.'),
+  seed: z.number().int().min(0).max(4294967295).optional().describe('Random seed for the optional stress test.'),
   moves: z.number().int().min(1).max(500).optional().describe('Example shift backlog, up to 500 pallets.'),
   shiftHours: z.number().int().min(1).max(24).optional(),
   loadKg: z.number().int().min(1).max(10000).optional().describe('Combined pallet and load mass in kilograms.'),
@@ -26,6 +29,13 @@ const outputSchema = z.object({
     oversightPct:z.number(), recoverablePct:z.number(),
   }),
   disclaimer: z.string(), openExample: z.string(),
+  stress: z.object({
+    count:z.number(), seed:z.number(), basis:z.string(),
+    summary:z.array(z.object({
+      id:z.string(),size:z.number(),covered:z.number(),eligibleCount:z.number(),coveragePct:z.number(),
+      meanSavingsUsd:z.number(),meanNet3yrUsd:z.number(),worstIndex:z.number(),worstUnmet:z.number(),
+    })),
+  }).optional(),
   options: z.array(z.object({
     id:z.string(), model:z.string(), trucks:z.number(), exclusion:z.string(),
     completed:z.number(), manualMoves:z.number(), waitingMinutes:nullable, freedHoursPerYear:nullable,
@@ -36,18 +46,21 @@ const outputSchema = z.object({
 export const palletTool = {
   name:'compare_pallet_fleets',
   title:'Grace · Compare automated forklift fleets',
-  description:'Compare one to four AGILOX, Seegrid and VisionNav trucks on a fictional pallet route. Report holds, assumptions and remaining manual work. Cash recovery and prices are illustrations. Never authorize a purchase or movement. Use the browser for private video.',
+  description:'Compare one to four AGILOX, Seegrid and VisionNav trucks on a fictional pallet route. Report holds, assumptions and remaining manual work. Cash recovery and prices are illustrations. Never authorize a purchase or movement. Optionally stress-test the example with syntheticShifts and seed. Use the browser for private video and approved learning.',
   inputSchema, outputSchema,
-  run(args) {
-    const assumptions = {...defaults, ...inputSchema.parse(args)};
+  async run(args) {
+    const {syntheticShifts,seed=42,...fields}=inputSchema.parse(args);
+    const assumptions = {...defaults, ...fields};
     const study = plan(assumptions);
     const { best, rows } = study;
+    const stress=syntheticShifts ? await runScenarios(assumptions,study.fleet,{seed,count:syntheticShifts}) : null;
     const candidate = best.eligible && best.unmet === 0 && best.net3yrUsd > 0 ? option(best) : null;
     return outputSchema.parse({
       source:PALLET_SOURCE, principal:'Grace', simulationOnly:true, hardwareCommands:false, physicalValidated:false,
       example:true, status:candidate ? 'compare':'hold', candidate, reason:advise(study).join('. '), assumptions,
       disclaimer:'Fictional warehouse. Operating speeds, staffing and USD costs are examples. Verify the site and supplier quotes. No equipment connection, purchase or approval.',
       openExample:'https://www.brainsnn.com/pallet-study.html',
+      ...(stress ? {stress:{...stress,basis:'Equal-weight synthetic disruptions. Coverage is the share fully served. Costs assume USD. Indices start at zero. The candidate describes the base shift only.'}} : {}),
       options:rows.map(row=>{
         const amount = n => row.eligible && n != null ? Math.round(n*100)/100 : null;
         return {

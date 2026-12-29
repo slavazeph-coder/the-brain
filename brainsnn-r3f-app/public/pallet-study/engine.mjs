@@ -56,7 +56,7 @@ function validate(values, bounds) {
 // The next request is always the earliest free truck, with truck ID as tie-break.
 // Each vehicle has its own approach lanes outside the central 30% of the route.
 // Times here exclude a synchronized site stop. Only active work drains battery.
-function runShift(input, p, size, outbound, back, cycle) {
+function runShift(input, p, size, outbound, back, cycle, incident, trace) {
   const horizon = input.shiftHours * 3600;
   const pause = horizon * input.downtimePct / 100;
   const available = horizon - pause;
@@ -70,6 +70,7 @@ function runShift(input, p, size, outbound, back, cycle) {
   let completed = 0;
   let waitSec = 0;
   let chargeSec = 0;
+  let requests = 0;
   const phases = [
     ['pickup', 0, 0, p.pickSec, 'pickup'],
     ['loaded', 0, 0.35, outbound * 0.35],
@@ -88,15 +89,9 @@ function runShift(input, p, size, outbound, back, cycle) {
       progressStart: progress, progressEnd: progress, finished: true });
   }
 
-  // Preserve both position and lift progress across the site stop or shift end.
-  function record(t, phase, from, to, seconds, resource, loaded) {
-    const start = t.time;
-    // Snap near-exact boundary hits so a round-off remainder cannot create
-    // a zero-length drop after downtime or lose an on-time delivery.
-    let finish = start + seconds;
-    if (Math.abs(finish - middle) < 1e-8) finish = middle;
-    if (Math.abs(finish - available) < 1e-8) finish = available;
-    const end = Math.min(finish, available);
+  // A batch uses the same clock and queue logic as replay, without retaining
+  // millions of frame records. Only a requested replay allocates a timeline.
+  function logPhase(t, phase, from, to, seconds, resource, loaded, cause, start, end, finish) {
     const position = u => from + (to - from) * u;
     const fraction = at => at === finish ? 1 : (at - start) / seconds;
     function emit(a, b, offset) {
@@ -107,6 +102,7 @@ function runShift(input, p, size, outbound, back, cycle) {
       events.push({ truck: t.truck, move: t.move, phase, resource, loaded,
         start: a + offset, end: b + offset, from: position(progressStart), to: position(progressEnd),
         progressStart, progressEnd, finished: progressEnd === 1 });
+      if (cause) events.at(-1).cause = cause;
     }
     if (pause && start <= middle && end > middle) {
       emit(start, middle, 0);
@@ -115,6 +111,17 @@ function runShift(input, p, size, outbound, back, cycle) {
     } else {
       emit(start, end, start >= middle ? pause : 0);
     }
+  }
+
+  function record(t, phase, from, to, seconds, resource, loaded, cause) {
+    const start = t.time;
+    // Snap near-exact boundary hits so a round-off remainder cannot create
+    // a zero-length drop after downtime or lose an on-time delivery.
+    let finish = start + seconds;
+    if (Math.abs(finish - middle) < 1e-8) finish = middle;
+    if (Math.abs(finish - available) < 1e-8) finish = available;
+    const end = Math.min(finish, available);
+    if (trace) logPhase(t, phase, from, to, seconds, resource, loaded, cause, start, end, finish);
     if (phase === 'wait') waitSec += end - start;
     if (phase === 'charge') chargeSec += end - start;
     if (phase === 'drop' && finish <= available) completed++;
@@ -138,6 +145,13 @@ function runShift(input, p, size, outbound, back, cycle) {
       record(t, 'wait', from, from, free[resource] - t.time, resource, loaded);
     }
     if (t.time >= available) continue;
+    // Reserve the shared resource through recovery. Other trucks queue behind
+    // it. A retry costs stationary time and never earns a second delivery.
+    if (incident && resource === incident.resource && ++requests === incident.atRequest) {
+      record(t, 'wait', from, from, incident.seconds, resource, loaded, incident.cause);
+      free[resource] = t.time;
+      if (t.time >= available) continue;
+    }
     record(t, phase, from, to, seconds, resource, loaded);
     if (resource) free[resource] = t.time;
     if (charging) {
@@ -148,12 +162,23 @@ function runShift(input, p, size, outbound, back, cycle) {
     }
   }
   // Even idle vehicles lose the reserved time. Keep their timeline at staging.
-  for (const t of trucks) if (pause && !t.paused) stop(t, 0, false, 'idle');
+  if (trace) for (const t of trucks) if (pause && !t.paused) stop(t, 0, false, 'idle');
   events.sort((a, b) => a.start - b.start || a.truck - b.truck);
   return { completed, waitSec, chargeSec, downtimeSec: pause * size, events };
 }
 
-export function simulate(inputs = defaults, profile = profiles[0], size = 1) {
+const disruptions = {
+  zone:'blocked-aisle', pickup:'pickup-retry', drop:'drop-recovery', charger:'charger-delay',
+};
+
+export function simulate(inputs = defaults, profile = profiles[0], size = 1,
+  {incident = null, trace = true} = {}) {
+  if (incident !== null && (!Object.hasOwn(disruptions, incident.resource) ||
+      disruptions[incident.resource] !== incident.cause ||
+      !Number.isInteger(incident.atRequest) || incident.atRequest < 1 || incident.atRequest > 4000 ||
+      !Number.isInteger(incident.seconds) || incident.seconds < 1 || incident.seconds > 3600)) {
+    throw new RangeError('Invalid synthetic interruption');
+  }
   const input = { ...defaults, ...inputs };
   validate(input, limits);
   if (input.shiftHours * input.shiftsYear > 8784) {
@@ -175,7 +200,7 @@ export function simulate(inputs = defaults, profile = profiles[0], size = 1) {
   else if (cycle > p.runtimeHours * 3600) reason = 'One cycle exceeds battery runtime';
   const result = reason
     ? { completed: 0, waitSec: 0, chargeSec: 0, downtimeSec: 0, events: [] }
-    : runShift(input, p, size, outboundSec, returnSec, cycle);
+    : runShift(input, p, size, outboundSec, returnSec, cycle, incident, trace);
 
   // Each unmet pallet still costs its full manual cycle. Oversight is the share
   // of automated work's labor cost retained. All yearly amounts are USD, pre-tax.
@@ -204,9 +229,9 @@ export function simulate(inputs = defaults, profile = profiles[0], size = 1) {
 
 // Rank by feasibility, demand coverage and then three-year net benefit. The
 // caller must still check net benefit against leaving the operation manual.
-export function compare(inputs = defaults, fleet = profiles, maxSize = 4) {
+export function compare(inputs = defaults, fleet = profiles, maxSize = 4, options) {
   validate({ size: maxSize }, { size: [1, 4] });
-  const rows = fleet.flatMap(p => Array.from({ length: maxSize }, (_, i) => simulate(inputs, p, i + 1)));
+  const rows = fleet.flatMap(p => Array.from({ length: maxSize }, (_, i) => simulate(inputs, p, i + 1, options)));
   return rows.sort((a, b) => Number(b.eligible) - Number(a.eligible) || a.unmet - b.unmet ||
     b.net3yrUsd - a.net3yrUsd || a.size - b.size);
 }
