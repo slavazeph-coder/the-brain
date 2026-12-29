@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {adjust,learn,cycleEstimate,observation,cohort} from '../../public/pallet-study/learning.mjs';
 import {clipKey,checkActions,importSemantic} from '../../public/pallet-study/labels.mjs';
-import {pack,plan,reopen} from '../../public/pallet-study/study.mjs';
+import {askGrace,pack,plan,reopen} from '../../public/pallet-study/study.mjs';
 import {defaults} from '../../public/pallet-study/engine.mjs';
 
+test('Grace accepts a fleet comparison in pallet moves',()=>{
+  const result=askGrace(plan(defaults),'Compare 260 pallet moves in 8 hours with 2 Seegrid forklifts.');
+  assert.equal(result.inputs.moves,260);
+  assert.equal(result.inputs.shiftHours,8);
+  assert.equal(result.current.size,2);
+  assert.equal(result.current.profile.id,'seegrid');
+});
 const actions=(drop=9)=>['pickup','loaded','wait','loaded','drop','return'].map((label,i)=>{
   const points=[0,2,4,5,7,drop,12];
   return {label,startSec:points[i],endSec:points[i+1],confidence:.7};

@@ -36,9 +36,11 @@ async function digest(buffer) {
   return Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,'0')).join('');
 }
 // Content identity for local deduplication, independent of filename and bounded in memory.
-export async function clipKey(file,signal) {
+export async function clipKey(file,signal,onSource) {
   const marker='freebrainsnn.pallet.synthetic.v1';
-  if(file.size>=marker.length && await file.slice(-marker.length).text()===marker)return 'synthetic';
+  const synthetic=file.size>=marker.length && await file.slice(-marker.length).text()===marker;
+  onSource?.(synthetic);
+  if(synthetic)return 'synthetic';
   const parts=[];
   for (let i=0;i<file.size;i+=8*1024*1024) {
     if(signal?.aborted)return null;

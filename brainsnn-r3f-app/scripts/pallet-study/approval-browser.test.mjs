@@ -107,6 +107,21 @@ test('Grace labels a moving clip, requires separate consent, keeps learning loca
     assert.equal(await page.innerText('#run-count'),'0 approved');
     await page.fill('#trial-seed','7');
     assert.equal(await page.isHidden('#results'),true);
+    await page.click('#record');
+    const trailer=Buffer.from('freebrainsnn.pallet.synthetic.v1');
+    const length=Buffer.alloc(4);
+    length.writeUInt32BE(trailer.length+4);
+    await page.setInputFiles('#capture [capture]',{name:apple?'renamed.mov':'renamed.webm',
+      mimeType:apple?'video/quicktime':'video/webm',buffer:Buffer.concat([bytes,length,trailer])});
+    await text('[data-source-warning]','Synthetic replay');
+    await page.waitForSelector('.action-entry');
+    await page.fill('[name=dropSec]','9.5');
+    assert.ok(await page.isDisabled('#capture input[type=checkbox]'));
+    assert.ok(await page.isDisabled('[data-apply]'));
+    await page.click('[data-clear]');
+    await page.setInputFiles('#capture [capture]',path);
+    await page.waitForSelector('#capture input[type=checkbox]:enabled');
+    assert.ok(await page.isHidden('[data-source-warning]'));
     await narrow();
     assert.deepEqual(errors,[]);
   });

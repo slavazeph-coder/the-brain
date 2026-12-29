@@ -85,7 +85,7 @@ export function benchmark(data) {
 export function askGrace(state, message) {
   const phrase = message.toLowerCase().trim().replace(/^(?:grace[, ]+)?(?:try|show|compare|simulate|replay|test)\s+/, '').replace(/[.?!]$/,'');
   if (/^(?:best|best fleet|your choice|recommend)$/.test(phrase)) return {...state,current:state.best};
-  const match = /^(?:(\d{1,4}) (?:moves|pallets)(?: in (\d{1,2}) (?:hours|h))?)?(?: with )?(?:([1-4]) (agilox|seegrid|visionnav)(?: trucks?| forklifts?)?)?$/.exec(phrase);
+  const match = /^(?:(\d{1,4}) (?:(?:pallet )?moves|pallets)(?: in (\d{1,2}) (?:hours|h))?)?(?: with )?(?:([1-4]) (agilox|seegrid|visionnav)(?: trucks?| forklifts?)?)?$/.exec(phrase);
   if (!match || (!match[1]&&!match[3])) throw new Error('Try “260 moves in 8 hours”, “2 Seegrid” or “best fleet”. I only compare simulations.');
   const inputs = {...state.inputs};
   if (match[1]) inputs.moves = Number(match[1]);

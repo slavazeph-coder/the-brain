@@ -14,7 +14,11 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
   const start=bar.querySelector('[data-label]'), open=bar.querySelector('[data-import-labels]');
   const editor=document.createElement('div');
   editor.className='label-editor';
-  group.before(bar,editor);
+  const warning=document.createElement('p');
+  warning.dataset.sourceWarning='';
+  warning.setAttribute('role','status');
+  warning.hidden=true;
+  group.before(warning,bar,editor);
   const overlay=document.createElement('canvas');
   overlay.className='track-overlay';
   overlay.setAttribute('aria-hidden','true');
@@ -45,6 +49,8 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
     video?.removeEventListener('timeupdate',paint);
     video?.removeEventListener('play',stopAuto);
     video=clip=key=null;
+    warning.hidden=true;
+    review.disabled=false;
     json.value='';
     resize.disconnect();
   }
@@ -145,6 +151,7 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
     } else if(field==='startSec'||field==='endSec') erase();
   }
   function reviewed(){
+    if(!warning.hidden)throw new Error(warning.textContent);
     if(task)throw new Error('Wait for labeling or cancel it.');
     if(!draft)return null;
     const {startSec,endSec,dropSec}=values();
@@ -196,7 +203,21 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
   function ready(current,file,duration){
     clip=file;video=current;
     hashing=new AbortController();
-    key=clipKey(file,hashing.signal).catch(()=>null);
+    // Gate manual marks as well as auto-labels before applying a baseline.
+    // Checking the container trailer need not wait for hashing the whole clip.
+    function source(message){
+      if(video!==current)return;
+      warning.hidden=!message;
+      warning.textContent=message;
+      review.disabled=Boolean(message);
+      update();
+    }
+    source('Checking the video source…');
+    key=clipKey(file,hashing.signal,synthetic=>source(synthetic?
+      'Synthetic replay. Inspect labels here. Use a real-time recording for savings and learning.':'')).catch(()=>{
+      if(video===current && !warning.hidden)source('Could not check this clip. Please open it again.');
+      return null;
+    });
     video.addEventListener('timeupdate',paint);
     video.addEventListener('play',stopAuto);
     if(duration>=3 && duration<=3600)auto=setTimeout(()=>analyze(),550);
