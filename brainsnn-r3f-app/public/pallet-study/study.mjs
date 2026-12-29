@@ -1,4 +1,5 @@
 import {defaults, profiles, profileLimits, compare} from './engine.mjs';
+import {readTimeline} from './labels.mjs';
 import {reviewMove} from './capture.mjs';
 
 const keys = Object.keys(profileLimits);
@@ -26,8 +27,10 @@ export function plan(inputs = defaults, fleet = profiles, evidence = null, selec
   });
   if (evidence !== null) {
     const reviewed = reviewMove({...evidence, distanceM:inputs.distanceM,loadKg:inputs.loadKg});
-    exact(evidence, Object.keys(reviewed.evidence));
-    check(Object.keys(evidence).every(k=>evidence[k]===reviewed.evidence[k]) && inputs.manualSec === reviewed.manualSec);
+    const annotated=Object.hasOwn(evidence,'annotation');
+    exact(evidence, [...Object.keys(reviewed.evidence),...(annotated?['annotation']:[])]);
+    check(Object.keys(reviewed.evidence).every(k=>evidence[k]===reviewed.evidence[k]) && inputs.manualSec === reviewed.manualSec);
+    if(annotated) reviewed.evidence.annotation=readTimeline(evidence.annotation,reviewed.evidence);
     evidence = reviewed.evidence;
   }
   const rows = compare(inputs, clean);
@@ -55,13 +58,13 @@ export function advise({best:r, current, rows, inputs}) {
 // Carry fixed model IDs and editable numbers only. No filename, raw clip, links,
 // free text, executable actions or client-provided financial totals.
 export function pack(state) {
-  return {schema, principal:'Grace', simulationOnly:true, inputs:state.inputs,
+  return {schema:state.evidence?.annotation?'brainsnn.grace.pallet.v2':schema, principal:'Grace', simulationOnly:true, inputs:state.inputs,
     fleet:state.fleet.map(p=>pick(p,['id',...keys])), evidence:state.evidence, selected:option(state.current)};
 }
 
 export function reopen(data) {
   exact(data,['schema','principal','simulationOnly','inputs','fleet','evidence','selected']);
-  check(data.schema === schema && data.principal === 'Grace' && data.simulationOnly === true &&
+  check(data.schema === (data.evidence?.annotation?'brainsnn.grace.pallet.v2':schema) && data.principal === 'Grace' && data.simulationOnly === true &&
     Array.isArray(data.fleet) && data.fleet.length === profiles.length && typeof data.selected==='string');
   data.fleet.forEach(p=>exact(p,['id',...keys]));
   return plan(data.inputs,data.fleet,data.evidence,data.selected);
@@ -82,7 +85,7 @@ export function benchmark(data) {
 export function askGrace(state, message) {
   const phrase = message.toLowerCase().trim().replace(/^(?:grace[, ]+)?(?:try|show|compare|simulate|replay|test)\s+/, '').replace(/[.?!]$/,'');
   if (/^(?:best|best fleet|your choice|recommend)$/.test(phrase)) return {...state,current:state.best};
-  const match = /^(?:(\d{1,4}) (?:moves|pallets)(?: in (\d{1,2}) (?:hours|h))?)?(?: with )?(?:([1-4]) (agilox|seegrid|visionnav)(?: trucks?| forklifts?)?)?$/.exec(phrase);
+  const match = /^(?:(\d{1,4}) (?:(?:pallet )?moves|pallets)(?: in (\d{1,2}) (?:hours|h))?)?(?: with )?(?:([1-4]) (agilox|seegrid|visionnav)(?: trucks?| forklifts?)?)?$/.exec(phrase);
   if (!match || (!match[1]&&!match[3])) throw new Error('Try “260 moves in 8 hours”, “2 Seegrid” or “best fleet”. I only compare simulations.');
   const inputs = {...state.inputs};
   if (match[1]) inputs.moves = Number(match[1]);

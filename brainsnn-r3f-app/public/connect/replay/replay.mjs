@@ -239,7 +239,7 @@ function apply(patch, target='notice') {
 }
 $('ask').onsubmit=e=>{
   e.preventDefault();
-  if (!source && /\b(?:forklifts?|pallet (?:moves?|runs?|trips?|shuttle))\b/i.test($('goal').value)) {
+  if (!source && /\b(?:forklifts?|pallet (?:moves?|runs?|trips?|shuttle|video|scenarios?|labels?))\b/i.test($('goal').value)) {
     location.assign('/pallet-study.html');
     return;
   }

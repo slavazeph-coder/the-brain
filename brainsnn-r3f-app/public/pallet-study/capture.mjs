@@ -80,7 +80,7 @@ async function suggestPause(video, start, end, signal, progress) {
 const marks = [['startSec','Pickup starts'], ['dropSec','Drop complete'], ['endSec','Back at start']];
 const icon = paths => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
 
-export function mountCapture(root, onApply, initial = {}) {
+export function mountCapture(root, onApply, initial = {}, enhance) {
   root.innerHTML = `
   <div class="pm-capture">
     <p>Film one complete move from a fixed spot outside the route. Include pickup, drop and the empty return. Use normal speed.</p>
@@ -88,7 +88,7 @@ export function mountCapture(root, onApply, initial = {}) {
       <label>${icon('<rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4Z"/>')} Record video<input type="file" accept="video/*" capture="environment"></label>
       <label>${icon('<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>')} Choose video<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm"></label>
     </div>
-    <small>Video stays on this device. Only the confirmed measurements and timestamps are used.</small>
+    <small>Video stays on this device. Grace suggests actions from visible motion. Check every label before use.</small>
     <div data-screen></div>
     <div data-note role="status"></div>
     <section hidden>
@@ -116,8 +116,10 @@ export function mountCapture(root, onApply, initial = {}) {
   const fields = Object.fromEntries([...root.querySelectorAll('input[type=number]')].map(field => [field.name, field]));
   const summary = query('[data-summary]'), clock = query('[data-clock]'), group = query('fieldset');
   let video, url, scan, dropMethod, durationSec;
+  const labeler = enhance?.({root,screen,note,fields,values,update,review,suggest,group});
 
   function clear(message = '') {
+    labeler?.clear();
     scan?.abort();
     scan = null;
     panel.hidden = true;
@@ -147,6 +149,8 @@ export function mountCapture(root, onApply, initial = {}) {
     apply.disabled = true;
     try {
       const move = reviewMove(values());
+      const annotation=labeler?.reviewed();
+      if (annotation) move.evidence.annotation=annotation;
       if (Object.values(fields).some(f => !f.validity.valid)) throw new Error('Use tenths of seconds and metres, and whole kilograms.');
       summary.textContent = move.manualSec.toFixed(1) + ' s per move including return';
       apply.disabled = !review.checked || Boolean(scan) || panel.hidden;
@@ -188,6 +192,7 @@ export function mountCapture(root, onApply, initial = {}) {
       fields.loadKg.value = initial.loadKg ?? '';
       for (const [key] of marks) fields[key].max = durationSec;
       note.textContent = '';
+      labeler?.ready(current,file,durationSec);
       current.ontimeupdate();
       update();
     };
@@ -199,7 +204,7 @@ export function mountCapture(root, onApply, initial = {}) {
     current.src = url;
   }
 
-  for (const picker of root.querySelectorAll('input[type=file]')) picker.onchange = () => {
+  for (const picker of root.querySelectorAll('.pm-pickers input[type=file]')) picker.onchange = () => {
     const file = picker.files[0];
     picker.value = '';
     load(file);
@@ -208,11 +213,13 @@ export function mountCapture(root, onApply, initial = {}) {
     video.pause();
     const key = button.dataset.set;
     fields[key].value = Math.min(durationSec, tenths(video.currentTime));
+    labeler?.change(key);
     if (key === 'dropSec') dropMethod = 'manual';
     note.textContent = '';
     update();
   };
   for (const field of Object.values(fields)) field.oninput = () => {
+    labeler?.change(field.name);
     if (field === fields.dropSec) dropMethod = 'manual';
     note.textContent = '';
     update();
@@ -221,10 +228,11 @@ export function mountCapture(root, onApply, initial = {}) {
   query('[data-clear]').onclick = () => clear();
   apply.onclick = () => {
     const move = update(false);
-    if (move && !apply.disabled) onApply(move);
+    if (move && !apply.disabled) onApply(move,labeler?.ticket());
   };
   suggest.onclick = async () => {
     if (scan) return scan.abort();
+    labeler?.change('startSec');
     const {startSec, endSec} = values();
     if (!(startSec >= 0 && endSec <= durationSec && endSec - startSec >= 1 && endSec - startSec <= 3600)) {
       note.textContent = 'Set pickup and return between 1 second and 1 hour apart.';
@@ -233,6 +241,7 @@ export function mountCapture(root, onApply, initial = {}) {
     video.pause();
     video.controls = false;
     group.disabled = true;
+    labeler?.busy(true);
     suggest.textContent = 'Cancel scan';
     const job = scan = new AbortController();
     try {
@@ -257,6 +266,7 @@ export function mountCapture(root, onApply, initial = {}) {
         video.controls = true;
         suggest.textContent = 'Find a pause';
         group.disabled = false;
+        labeler?.busy(false);
         update();
       }
     }

@@ -11,6 +11,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./pallet-study/style.css">
   <link rel="stylesheet" href="./pallet-study/capture.css">
+  <link rel="stylesheet" href="./pallet-study/lab.css">
   <link rel="stylesheet" href="/brand/brand.css">
   <script type="module" src="./pallet-study/app.mjs"></script>
 </head>
@@ -30,8 +31,20 @@
   <div role="status" id="message"></div>
   <noscript>Enable JavaScript to run the local simulation.</noscript>
   <div class="summary"><b id="origin">Example shift</b><span id="parameters"></span><button class="text" id="reset" hidden>Reset example</button></div>
+  <div class="jump-links"><a href="#lab">Stress-test fleets</a><button class="text" id="open-history">Learning history</button></div>
   <div id="evidence"></div>
-  <div class="grid">
+  <section id="review-run" class="card" hidden aria-labelledby="review-title">
+    <div class="spread"><h2 id="review-title">Reviewed move</h2><span class="tag" id="review-source"></span></div>
+    <div id="phases"></div>
+    <div id="permission" hidden>
+      <p class="note">Approval saves timing, distance, load and a clip fingerprint in this browser. Grace uses that history to estimate a typical cycle and improve timing suggestions for the same distance and load.</p>
+      <div class="confirm-row">
+        <label><input id="consent" type="checkbox"> I verified this real, normal-speed run and approve it for local learning.</label>
+        <button class="btn primary" id="approve" disabled>Approve run</button>
+      </div>
+    </div>
+    <p id="learn-note" role="status"></p>
+  </section>  <div class="grid">
     <section class="card stage" aria-label="Three-dimensional simulation">
       <div class="stagebar"><h2 id="model"></h2><div class="switch" aria-label="Camera"><button data-view="iso" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Plan</button><button data-view="side" aria-pressed="false">Side</button></div></div>
       <div class="viewport"><canvas id="view" aria-label="Illustrative warehouse with pickup A, shared aisle and drop B. Drag to orbit, pinch to zoom."></canvas><div id="blocked" hidden></div></div>
@@ -57,7 +70,35 @@
     <button class="btn" type="submit">Simulate</button>
     <p id="reply" role="status"></p>
   </form>
-  <section class="card compare" aria-labelledby="compare">
+  <section class="card" id="lab" aria-labelledby="lab-title">
+    <div class="spread"><h2 id="lab-title">Stress-test the fleet</h2><span class="tag">Synthetic shifts</span></div>
+    <p class="note">Grace compares all 12 fleets under the same disruptions. Test aisle closures, pickup retries, drop recovery, charging delays, heavier loads, detours, slow traffic and demand peaks.</p>
+    <form id="run-tests" class="trial-controls">
+      <label>Shifts <select id="trial-count"><option>8</option><option selected>100</option><option>500</option><option>1000</option></select></label>
+      <label>Random seed <input id="trial-seed" type="number" inputmode="numeric" min="0" max="4294967295" required step="1" value="42"></label>
+      <button id="generate" type="submit" class="btn primary">Run scenarios</button>
+    </form>
+    <progress id="progress" hidden></progress>
+    <p id="lab-message" role="status"></p>
+    <div id="results" hidden>
+      <div id="summary-table"></div>
+      <div class="spread"><button id="all-fleets" class="text"></button><button class="btn" id="browse">Explore shifts in 3D</button></div>
+      <p class="note">Coverage counts shifts where every pallet was delivered. The averages weight each test equally. They illustrate sensitivity to these scenarios, and do not predict how often a disruption will happen.</p>
+    </div>
+  </section>
+  <details class="card" id="history">
+    <summary>Grace’s learning history <span id="run-count" class="tag">Local</span></summary>
+    <p id="typical"></p>
+    <p id="validation"></p>
+    <button class="btn" id="use-history" hidden>Use learned cycle</button>
+    <p>Only approved field observations count. Saved studies and synthetic shifts cannot add entries. Video stays out of storage. History belongs to this site and browser. Removing a run recalculates future suggestions. Saved studies keep their original numbers.</p>
+    <div id="runs"></div>
+    <div class="spread">
+      <button class="btn" id="export-runs" hidden>Export approved timings</button>
+      <button class="text" id="forget" hidden>Clear local history</button>
+    </div>
+    <p id="history-note" role="status"></p>
+  </details>  <section class="card compare" aria-labelledby="compare">
     <div class="spread"><h2 id="compare">Compare fleets</h2><select id="metric" aria-label="Compare by">
       <option value="net3yrUsd">3-year net · USD</option><option value="savingsUsd">Annual savings · USD</option>
       <option value="completed">Pallets per shift</option><option value="perHour">Pallets per hour</option><option value="waitSec">Fleet queue · min</option>
@@ -93,4 +134,24 @@
     <div class="actions"><button type="button" class="btn close-form">Cancel</button><button class="btn primary">Compare all fleets</button></div>
   </form>
 </dialog>
-</body></html>
+<dialog id="trial" aria-labelledby="trial-title">
+  <div class="spread"><div><span class="eyebrow">Synthetic shift</span><h2 id="trial-title">Explore scenarios</h2></div><button class="close" aria-label="Close synthetic replay">×</button></div>
+  <div class="trial-controls">
+    <label>Case <select id="case"></select></label>
+    <label>Fleet <select id="case-fleet"></select></label>
+  </div>
+  <p class="note" id="case-info"></p>
+  <div class="viewport">
+    <canvas id="test-view" aria-label="Synthetic forklift replay. Drag to orbit."></canvas>
+    <div id="test-hold" hidden></div>
+  </div>
+  <div class="player">
+    <button class="play" id="test-play" aria-label="Play"></button>
+    <output id="test-clock"></output>
+    <input type="range" min="0" max="1" value="0" step=".1" id="test-seek" aria-label="Synthetic replay time">
+    <select id="test-speed" aria-label="Synthetic speed"><option value="1">1×</option><option value="8">8×</option><option value="60" selected>60×</option><option value="600">600×</option><option value="1800">1,800×</option></select>
+  </div>
+  <p id="case-action"></p>
+  <div class="spread"><button class="text" id="jump">Jump to disruption</button><button class="btn" id="truth">Save Blender input</button></div>
+  <p class="note" id="truth-note"></p>
+</dialog></body></html>
