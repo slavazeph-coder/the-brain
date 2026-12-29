@@ -170,7 +170,7 @@ function guard(signal) {
   if (signal?.aborted) throw new DOMException('Scan cancelled.','AbortError');
 }
 
-function seek(video,time,signal) {
+export function seek(video,time,signal) {
   guard(signal);
   if (!video.seeking && video.readyState>=2 && Math.abs(video.currentTime-time)<.001) return;
   return new Promise((resolve,reject) => {

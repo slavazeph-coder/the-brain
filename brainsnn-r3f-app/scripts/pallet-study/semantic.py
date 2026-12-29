@@ -60,7 +60,7 @@ def checked_actions(reply, duration):
         require(round(b, 1) == b and 0 <= p <= 1 and name in ORDER + ["wait"])
         cursor = b
     sequence = " ".join(row["label"] for row in rows)
-    require(cursor == duration and re.fullmatch(r"pickup loaded(?: wait loaded)* drop return(?: wait return)*", sequence))
+    require(cursor == duration and re.fullmatch(r"pickup loaded(?: wait loaded)*(?: wait)? drop return(?: wait return)*", sequence))
     return rows
 
 
@@ -190,7 +190,7 @@ def suggest(key, times, frames, reduced, duration):
         "visible in the frames. Output actions only. Return an empty actions array on ambiguity, "
         "multiple cycles or missing steps. Use pickup for engagement and lift, loaded for travel "
         "with the pallet, drop for setting down and releasing, return for the empty trip back. "
-        "In that order. A wait may interrupt loaded or return only and must resume the same travel. "
+        "In that order. A wait may interrupt travel and resume the same travel. Separate visible waiting immediately before lowering as a wait before drop. "
         "Cover the entire interval "
         "with contiguous nonoverlapping actions, times in seconds to one decimal, confidence 0–1. "
         "Max 32 actions. Use the ordered timestamp of each image. SAM pallet boxes, normalized "

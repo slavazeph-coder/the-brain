@@ -6,13 +6,15 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#06060a">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; connect-src 'none'; media-src blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; connect-src https://www.xioai.co/api/pallet-study; media-src blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Pallet moves with Grace · BrainSNN &amp; XIO Connect</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./pallet-study/style.css">
   <link rel="stylesheet" href="./pallet-study/capture.css">
   <link rel="stylesheet" href="./pallet-study/lab.css">
   <link rel="stylesheet" href="/brand/brand.css">
+  <link rel="stylesheet" href="./pallet-study/workspace.css">
+  <link rel="stylesheet" href="./pallet-study/recognition.css">
   <script type="module" src="./pallet-study/app.mjs"></script>
 </head>
 <body>
@@ -32,14 +34,52 @@
   <noscript>Enable JavaScript to run the local simulation.</noscript>
   <div class="summary"><b id="origin">Example shift</b><span id="parameters"></span><button class="text" id="reset" hidden>Reset example</button></div>
   <div class="jump-links"><a href="#lab">Stress-test fleets</a><button class="text" id="open-history">Learning history</button></div>
+  <details id="workspace" class="card">
+    <summary><span id="workspace-summary">Connect learning</span> <span id="workspace-name" class="tag">This browser</span></summary>
+    <p id="share-info"></p>
+    <div id="site-login" hidden>
+      <div class="ws-actions">
+        <label>Site code <input type="text" id="site-code" value="warehouse" maxlength="40" autocapitalize="none" spellcheck="false"></label>
+        <button class="btn primary" id="connect-site">Connect site</button>
+        <a href="/login?returnTo=pallet-study" id="sign-in">Sign in to XIO</a>
+      </div>
+      <p>Connect creates a private site if the code is new. Use the same account and code on your other XIO devices.</p>
+    </div>
+    <div id="site-pair" hidden>
+      <p>Open <a href="https://www.xioai.co/pallet-study.html#workspace" target="_blank" rel="noopener noreferrer">XIO Connect</a>, sign in and connect a site. Select <strong>Link BrainSNN</strong> there and paste the one-time code here.</p>
+      <div class="ws-actions">
+        <label>One-time code <input id="link-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40"></label>
+        <button class="btn primary" id="link-site">Connect site</button>
+      </div>
+    </div>
+    <div id="workspace-controls" hidden>
+      <div id="owner-tools">
+        <div class="ws-actions">
+          <button class="btn primary" id="issue-code">Link BrainSNN</button>
+          <button class="text" id="unlink-site">Revoke all BrainSNN links</button>
+        </div>
+        <div id="issued" hidden>
+          <p>This private code grants access to review, approve and remove this site’s timings and request model analysis for eight hours. Only paste it into BrainSNN.</p>
+          <div class="ws-actions"><label>One-time code <input id="pair-code" readonly autocomplete="off"></label><button class="btn" id="copy-code">Copy code</button>
+          <a href="https://www.brainsnn.com/pallet-study.html#workspace" target="_blank" rel="noopener noreferrer">Open BrainSNN</a></div>
+        </div>
+      </div>
+      <div class="ws-actions">
+        <button class="btn" id="sync-site">Refresh history</button>
+        <button class="btn" id="share-local">Share earlier local approvals</button>
+        <button class="text" id="leave-site">Disconnect</button>
+      </div>
+    </div>
+    <p id="workspace-status" role="status"></p>
+  </details>
   <div id="evidence"></div>
   <section id="review-run" class="card" hidden aria-labelledby="review-title">
     <div class="spread"><h2 id="review-title">Reviewed move</h2><span class="tag" id="review-source"></span></div>
     <div id="phases"></div>
     <div id="permission" hidden>
-      <p class="note">Approval saves timing, distance, load and a clip fingerprint in this browser. Grace uses that history to estimate a typical cycle and improve timing suggestions for the same distance and load.</p>
+      <p class="note" id="approval-info">Approval saves timing, distance, load and a clip fingerprint in this browser. Grace uses that history to estimate a typical cycle and improve timing suggestions for the same distance and load.</p>
       <div class="confirm-row">
-        <label><input id="consent" type="checkbox"> I verified this real, normal-speed run and approve it for local learning.</label>
+        <label><input id="consent" type="checkbox"> I verified this real, normal-speed run and approve it for <span id="learn-destination">local learning</span>.</label>
         <button class="btn primary" id="approve" disabled>Approve run</button>
       </div>
     </div>
@@ -91,7 +131,7 @@
     <p id="typical"></p>
     <p id="validation"></p>
     <button class="btn" id="use-history" hidden>Use learned cycle</button>
-    <p>Only approved field observations count. Saved studies and synthetic shifts cannot add entries. Video stays out of storage. History belongs to this site and browser. Removing a run recalculates future suggestions. Saved studies keep their original numbers.</p>
+    <p>Only approved field observations count. Saved studies and synthetic shifts cannot add entries. Video stays out of storage. Connected history belongs to your XIO site. Local history stays in this browser. Removing a run recalculates future suggestions. Saved studies keep their original numbers.</p>
     <div id="runs"></div>
     <div class="spread">
       <button class="btn" id="export-runs" hidden>Export approved timings</button>
@@ -122,7 +162,7 @@
     <p>Compare the separate <a href="https://web.realvirtual.io/demo/?doc=doc_palletyard_hzmdb6&amp;mode=des" target="_blank" rel="noopener noreferrer">PalletYard demo</a> using its prepared two-, three- and four-truck experiments. Open a local Grace benchmark export to view average pallets per hour and 95% intervals. Use the read-only realvirtual reader in the project’s scripts/pallet-study folder. This external example never changes your study or costs.</p>
     <button class="btn" id="external">Open benchmark JSON</button><input id="external-file" type="file" accept="application/json,.json" hidden><p id="benchmark" role="status"></p>
   </details>
-  <footer><strong>BrainSNN &amp; XIO Connect</strong> · Simulation only. Save a study and open it in <a id="other" rel="noreferrer noopener" target="_blank"></a> to recalculate it there. Video stays on this device.</footer>
+  <footer><strong>BrainSNN &amp; XIO Connect</strong> · Simulation only. Save a study and open it in <a id="other" rel="noreferrer noopener" target="_blank"></a> to recalculate it there. Frames leave your device only if you approve a model request.</footer>
 </main>
 <dialog id="capture" aria-labelledby="capture-title"><div class="spread"><h2 id="capture-title">Show Grace one move</h2><button class="close" aria-label="Close recording">×</button></div><div id="camera"></div></dialog>
 <dialog id="settings" aria-labelledby="settings-title">

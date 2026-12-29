@@ -88,7 +88,7 @@ export function mountCapture(root, onApply, initial = {}, enhance) {
       <label>${icon('<rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4Z"/>')} Record video<input type="file" accept="video/*" capture="environment"></label>
       <label>${icon('<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>')} Choose video<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm"></label>
     </div>
-    <small>Video stays on this device. Grace suggests actions from visible motion. Check every label before use.</small>
+    <small>Grace checks motion on this device. Only a separate SAM + Qwen request shares sampled frames. Check every label before use.</small>
     <div data-screen></div>
     <div data-note role="status"></div>
     <section hidden>

@@ -1,4 +1,5 @@
-import {cohort,learn,cycleEstimate,readApprovals,approve,revoke,forgetAll} from './learning.mjs';
+import {cohort,learn,cycleEstimate,readLocal,readApprovals,approve,revoke,forgetAll} from './learning.mjs';
+import {mountWorkspace,shared} from './workspace.mjs';
 import {names,tenth} from './labels.mjs';
 
 const el=id=>document.getElementById(id);
@@ -29,26 +30,32 @@ function timeline(e){
   }
 }
 export function mountCoach(useCycle){
-  let candidate=null,records=[],settings={},epoch=0,saving=false;
+  let candidate=null,records=[],settings={},epoch=0,saving=false,revision=0;
   const consent=el('consent');
+  mountWorkspace(readLocal);
+  if(location.hash==='#workspace')el('workspace').open=true;
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('grace-pallet-refresh'):null;
   const today=new Intl.DateTimeFormat(undefined,{dateStyle:'short',timeStyle:'short'});
   const confirmIf=async (prompt,fn)=>{
     if(!confirm(prompt))return;
     try {await fn();channel?.postMessage('refresh');await refresh();say('history-note','History updated. Future estimates use the remaining observations.');}
-    catch {say('history-note',failure);}
+    catch(e) {await refresh();say('history-note',e instanceof DOMException?failure:e.message);}
   };
   function permission(){
     const known=candidate && records.some(r=>r.id===candidate.id);
     el('permission').hidden=!candidate||known;
     consent.checked=false;
     el('approve').disabled=true;
-    say('learn-note',known?'Approved for learning on this device.':candidate?'':'This study cannot add to learning history.');
+    const target=shared()?'this XIO site':'this browser';
+    say('approval-info','Approval saves timing, distance, load and a clip fingerprint in '+target+'. Grace uses runs with matching distance and load to improve suggestions.');
+    say('learn-destination',shared()?'shared learning on this site':'local learning');
+    say('learn-note',known?'Approved for learning in '+target+'.':candidate?'':'This study cannot add to learning history.');
   }
   function history(){
     const cases=cohort(records,settings);
     const cycle=cycleEstimate(cases);
     say('run-count',records.length+' approved');
+    say('forget',shared()?'Clear shared history':'Clear local history');
     say('typical',cycle?
       cases.length+' matching runs · median '+cycle.seconds+' s · median absolute deviation '+cycle.deviation+' s.':
       'No approved runs match '+settings.distanceM+' m and '+settings.loadKg+' kg. Record and review a real move to get started.');
@@ -73,35 +80,50 @@ export function mountCoach(useCycle){
       row.append(label,remove);list.append(row);
     }
   }
+  function offline(){
+    ++epoch;
+    records=[];history();el('permission').hidden=true;
+    const reason=shared()?'XIO history unavailable. Reconnect or refresh before approving.':failure;
+    say('history-note',reason);
+    say('learn-note',reason);
+  }
+  window.addEventListener('pallet-workspace',()=>{
+    revision++;candidate=null;
+    records=[];history();permission();
+    refresh();
+  });
+  window.addEventListener('pallet-snapshot',()=>refresh());
+  window.addEventListener('pallet-offline',offline);
   async function refresh(){
     const current=++epoch;
     try {
       const next=await readApprovals();
       if(current!==epoch)return;
       records=next;
-      history();permission();
+      say('history-note','');history();permission();
     } catch {
       if(current!==epoch)return;
-      records=[];history();el('permission').hidden=true;el('forget').hidden=false;
-      say('history-note',failure);
-      say('learn-note',failure);
+      offline();
     }
   }
   if(channel)channel.onmessage=()=>refresh();
-  consent.onchange=()=>{el('approve').disabled=!candidate||!consent.checked||saving;};
+  consent.onchange=()=>{el('approve').disabled=!candidate||!consent.checked||saving||el('permission').hidden;};
   el('approve').onclick=async()=>{
     const pending=candidate;
-    if(!pending||!consent.checked||saving)return;
+    if(!pending||!consent.checked||saving||el('permission').hidden)return;
     saving=true;el('approve').disabled=true;
     try{
       await approve(pending,consent.checked);
       channel?.postMessage('refresh');
       await refresh();
     }catch(e){
+      await refresh();
       if(candidate===pending) say('learn-note',e instanceof DOMException?failure:e.message);
     }finally{saving=false;consent.onchange();}
   };
-  el('forget').onclick=()=>confirmIf('Remove all approved pallet runs and reset future timing corrections on this site?',forgetAll);
+  el('forget').onclick=()=>confirmIf(shared()?
+    'Remove all approvals from this XIO site for every linked browser?':
+    'Remove all local approvals from this browser?',forgetAll);
   el('open-history').onclick=()=>{
     el('history').open=true;
     el('history').scrollIntoView({block:'start'});
@@ -110,7 +132,6 @@ export function mountCoach(useCycle){
     schema:'brainsnn.pallet.training.v1',source:'operator-reviewed',principal:'Grace',
     runs:records.map(({id,approvedAt,...run})=>run)
   },'Grace-Approved-Timings.json');
-  let revision=0;
   return async function render(state,ticket){
     const pending=++revision;
     settings=state.inputs;candidate=null;

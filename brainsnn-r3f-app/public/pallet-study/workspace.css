@@ -1,0 +1,17 @@
+#workspace{padding:14px 18px;margin-top:12px}
+#workspace summary{font-size:15px}
+#workspace .tag{display:inline-block;margin-left:5px;overflow-wrap:anywhere;max-width:100%}
+#workspace p{margin:10px 0 0;max-width:80ch}
+#workspace-status:empty{display:none}
+#workspace-status{color:var(--teal);font-weight:600}
+.ws-actions{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:14px}
+.ws-actions .text,.ws-actions a{align-self:center;font-size:14px}
+.ws-actions label{font-size:13px;display:grid;gap:4px;min-width:0;font-weight:600}
+.ws-actions input{font-size:16px;width:100%;max-width:22rem;min-width:0;padding:8px 12px;border-radius:8px;border:1px solid #bdcfd5;min-height:42px}
+#issued{padding:8px 16px 15px;background:#eff9f7;border-radius:10px;margin-top:12px}
+#issued input{font-family:monospace}
+@media(max-width:540px){
+ .ws-actions{gap:10px}
+ .ws-actions label,.ws-actions input{width:100%;max-width:none}
+ #workspace .btn{font-size:14px}
+}

@@ -239,8 +239,9 @@ function apply(patch, target='notice') {
 }
 $('ask').onsubmit=e=>{
   e.preventDefault();
-  if (!source && /\b(?:forklifts?|pallet (?:moves?|runs?|trips?|shuttle|video|scenarios?|labels?))\b/i.test($('goal').value)) {
-    location.assign('/pallet-study.html');
+  if (!source && /\b(?:forklifts?|pallet (?:moves?|runs?|trips?|shuttle|video|scenarios?|labels?|learning|recognition))\b/i.test($('goal').value)) {
+    const sync=/\b(?:sync|connect|link|learning|recognition)\b/i.test($('goal').value);
+    location.assign('/pallet-study.html'+(sync?'#workspace':''));
     return;
   }
   if (!source && /humanoid|housekeep|clean (?:the |a )?room|room 101/i.test($('goal').value)) {
