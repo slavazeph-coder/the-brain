@@ -1,25 +1,12 @@
-import {checkActions,exactKeys,tenth} from './labels.mjs';
+import {checkActions,tenth} from './labels.mjs';
 
-// No footage, filenames, free text, user identities, prices or truck commands.
-const recordKeys=['id','approvedAt','version','source','distanceM','loadKg','seconds','dropSec','method','observed','suggested'];
+import {verify} from './record.mjs';
+import {shared,readShared,writeShared} from './workspace.mjs';
 const dbName='grace-pallet-learning-v1';
-const between=(v,min,max)=>Number.isFinite(v) && v>=min && v<=max;
 const median=values=>{
   const a=[...values].sort((x,y)=>x-y);
   return a.length ? (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2 : null;
 };
-function verify(run) {
-  if (!exactKeys(run,recordKeys) || run.version!==1 || run.source!=='operator-confirmed-video' ||
-      typeof run.id!=='string'|| !/^[a-f0-9]{64}$/.test(run.id) || !Number.isSafeInteger(run.approvedAt) ||
-      !between(run.approvedAt,1,8640000000000000) || !between(run.distanceM,1,1000) ||
-      !Number.isInteger(run.loadKg) || !between(run.loadKg,1,10000) ||
-      !between(run.seconds,1,3600) || !between(run.dropSec,0.1,run.seconds-0.0999)) throw new Error('Invalid observation');
-  if(run.method==='manual' && run.observed===null && run.suggested===null) return run;
-  if(!['motion','sam-qwen'].includes(run.method)) throw new Error('Unknown labeling method');
-  checkActions(run.observed,0,run.seconds,run.dropSec);
-  checkActions(run.suggested,0,run.seconds);
-  return run;
-}
 function relative(actions,offset) {
   return actions.map(a=>({...a,startSec:tenth(a.startSec-offset),endSec:tenth(a.endSec-offset)}));
 }
@@ -118,6 +105,9 @@ async function transact(mode,operation) {
   } finally {db.close();}
 }
 export async function readApprovals() {
+  return shared()?readShared():readLocal();
+}
+export async function readLocal() {
   const records=await transact('readonly',(store,done)=>{
     const request=store.getAll();
     request.onsuccess=()=>done(request.result);
@@ -126,6 +116,7 @@ export async function readApprovals() {
 }
 export async function approve(ticket,confirmed) {
   const run=observation(ticket,confirmed);
+  if(shared())return writeShared('approve',{confirmed:true,runs:[run]});
   const outcome=await transact('readwrite',(store,done)=>{
     const existing=store.getKey(run.id);
     existing.onsuccess=()=>{
@@ -143,8 +134,10 @@ export async function approve(ticket,confirmed) {
 }
 export async function revoke(id) {
   if(typeof id!=='string' || !/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid run');
+  if(shared())return writeShared('revoke',{id});
   await transact('readwrite',s=>s.delete(id));
 }
 export async function forgetAll(){
+  if(shared())return writeShared('clear',{});
   await transact('readwrite',s=>s.clear());
 }

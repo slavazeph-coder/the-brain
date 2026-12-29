@@ -20,8 +20,8 @@ export function checkActions(actions,start,end,drop) {
     cursor=a.endSec;
   }
   const sequence=actions.map(a=>a.label).join(' ');
-  requireValid(cursor===end && /^pickup loaded(?: wait loaded)* drop return(?: wait return)*$/.test(sequence),
-    'Include pickup, loaded travel, drop and return. Place waits within travel.');
+  requireValid(cursor===end && /^pickup loaded(?: wait loaded)*(?: wait)? drop return(?: wait return)*$/.test(sequence),
+    'Include pickup, loaded travel, drop and return. Place waits within travel or immediately before set-down.');
   if(drop!==undefined) requireValid(actions.find(a=>a.label==='drop').endSec===drop,'Check the drop time.');
   return actions.map(a=>({...a}));
 }

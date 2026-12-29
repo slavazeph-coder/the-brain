@@ -44,6 +44,7 @@ const coach=mountCoach(seconds=>{
   $('selection').scrollIntoView({block:'center'});
 });
 let ticket=null;
+window.addEventListener('pallet-workspace',()=>{ticket=null;});
 
 function matrix(){
   const metric = $('metric').value;

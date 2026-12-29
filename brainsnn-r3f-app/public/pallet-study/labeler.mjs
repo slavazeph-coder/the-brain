@@ -1,4 +1,6 @@
 import {clipKey,checkActions,names,tenth,importSemantic} from './labels.mjs';
+import {mountRecognition} from './recognition.mjs';
+import {recognitionAccess} from './workspace.mjs';
 import {labelVideo} from './motion.mjs';
 import {learn,adjust,readApprovals,cohort} from './learning.mjs';
 
@@ -19,14 +21,16 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
   warning.setAttribute('role','status');
   warning.hidden=true;
   group.before(warning,bar,editor);
+  const recognition=mountRecognition(editor,mode=>analyze(null,mode));
   const overlay=document.createElement('canvas');
   overlay.className='track-overlay';
   overlay.setAttribute('aria-hidden','true');
   let clip,video,task,auto,draft,raw,key,tracks=[],method,hashing,calibrated=false;
-  function busy(active) {start.disabled=open.disabled=active;}
+  function busy(active) {start.disabled=open.disabled=active;recognition.busy(active);}
   function lock(active) {
     group.disabled=suggest.disabled=open.disabled=active;
     editor.inert=active;
+    recognition.busy(active);
     start.textContent=active?'Cancel labeling':'Auto-label move';
     if(video) video.controls=!active;
   }
@@ -38,13 +42,15 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
     }
   }
   function erase(){
-    draft=raw=method=null; tracks=[];
+    draft=raw=method=null; tracks=[];calibrated=false;
     editor.replaceChildren();
     overlay.remove();
     review.parentElement.lastChild.textContent=' I checked all three times, the measured route and the load.';
   }
   function clear(){
+    window.removeEventListener('pallet-workspace',workspaceChanged);
     hashing?.abort();
+    recognition.clear();
     stop();erase();busy(false);
     video?.removeEventListener('timeupdate',paint);
     video?.removeEventListener('play',stopAuto);
@@ -113,8 +119,9 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
       if(a.label==='wait'){
         action.textContent='Remove wait';
         action.onclick=()=>{
-          draft[i-1].endSec=draft[i+1].endSec;
-          draft.splice(i,2);
+          const beforeDrop=draft[i+1].label==='drop';
+          draft[i-1].endSec=beforeDrop?a.endSec:draft[i+1].endSec;
+          draft.splice(i,beforeDrop?1:2);
           render();update();
         };
       }else if((a.label==='loaded'||a.label==='return') && a.endSec-a.startSec>=.6 && draft.length<=30){
@@ -130,18 +137,46 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
           action.onclick=()=>{video.pause();setTime(i,tenth(video.currentTime));end.value=a.endSec;};
         } else action.hidden=true;
       }
-      row.append(action);editor.append(row);
+      row.append(action);
+      if(a.label==='drop' && draft[i-1].label==='loaded' && a.endSec-a.startSec>=.6 && draft.length<32){
+        const split=document.createElement('button');
+        split.type='button';split.className='wait-edit split-wait';
+        split.textContent='Split off wait before set-down';
+        split.onclick=()=>{
+          const endSec=tenth(a.startSec+(a.endSec-a.startSec)/3);
+          draft.splice(i,0,{label:'wait',startSec:a.startSec,endSec,confidence:0});
+          a.startSec=endSec;
+          render();update();
+        };
+        row.append(split);
+      }
+      editor.append(row);
     });
     paint();
   }
+  function restore(){
+    draft=raw.map(a=>({...a}));
+    calibrated=false;
+    fields.dropSec.value=draft.find(a=>a.label==='drop').endSec;
+    render();
+  }
+  let epoch;
+  function workspaceChanged(){
+    const next=recognitionAccess().epoch;
+    if(next===epoch)return;
+    epoch=next;
+    stop();
+    recognition.refresh(warning.hidden?'':warning.textContent);
+    if(calibrated && draft)restore();
+    note.textContent='Workspace changed. Check labels and request a new preview before sending any frames.';
+    update();
+  }
   function change(field) {
     stop();
+    if(field==='startSec'||field==='endSec')recognition.reset();
     if(!draft)return;
     if(calibrated && (field==='distanceM'||field==='loadKg')){
-      draft=raw.map(a=>({...a}));
-      calibrated=false;
-      fields.dropSec.value=draft.find(a=>a.label==='drop').endSec;
-      render();
+      restore();
       return;
     }
     if(field==='dropSec') {
@@ -158,17 +193,31 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
     return {method,actions:checkActions(draft,startSec,endSec,dropSec)};
   }
   function stopAuto(){clearTimeout(auto);}
-  async function analyze(external){
+  async function analyze(external,mode='local'){
     stopAuto();
     if(!video)return;
     if(task){stop();note.textContent='Labeling cancelled.';update();return;}
     const job=task=new AbortController();
+    if(mode!=='send')recognition.reset();
     const {startSec,endSec,durationSec}=values();
     video.pause();lock(true);review.checked=false;
     note.textContent=external?'Matching labels to this clip…':'Grace is checking movement on this device…';
     try{
       let result;
-      if(external) {
+      if(mode!=='local'){
+        if(startSec!==0||endSec!==durationSec)throw new Error('Use the complete clip for model recognition.');
+        const identity=await key;
+        if(task!==job)return;
+        if(!warning.hidden || !identity || identity==='synthetic')throw new Error('Use a verified source clip for recognition.');
+        note.textContent=mode==='preview'?'Preparing a local preview…':'Grace is requesting SAM + Qwen labels. Cancellation may still incur charges.';
+        result=await recognition.process(mode,video,clip,durationSec,job.signal,
+          (n,total)=>{if(task===job)note.textContent='Preparing local frame '+n+' of '+total+'.';});
+        if(task!==job)return;
+        if(mode==='preview'){
+          note.textContent='Preview ready. No frames sent. Check each image before continuing.';
+          return;
+        }
+      } else if(external) {
         if(!external.size||external.size>65536)throw new Error('Choose a label JSON file up to 64 KB.');
         if(startSec!==0||endSec!==durationSec)throw new Error('Use the full clip when opening SAM + Qwen labels.');
         const file=clip;
@@ -188,10 +237,11 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
       review.parentElement.lastChild.textContent=' I checked the action labels, times, measured route and load against this video.';
       render();
       calibrated=model.bias.some(n=>n!==0);
-      note.textContent=(external?'Matched file · unverified SAM + Qwen proposals.':'Motion estimates only. The box follows movement and cannot confirm a lift.')+
+      note.textContent=(mode==='send'?'SAM 3.1 + Qwen 4 proposals ready.':external?'Matched file · unverified SAM + Qwen proposals.':'Motion estimates only. The box follows movement and cannot confirm a lift.')+
         (calibrated?' Applied timing corrections from '+model.count+' similar approved runs.':'')+' Check every phase.';
     } catch(e) {
       if(task!==job)return;
+      if(mode!=='local')recognition.reset();
       note.textContent=(e instanceof SyntaxError?'Invalid label JSON.':e.message)+(draft?' Previous labels kept.':'');
     } finally {
       if(task===job){task=null;lock(false);update();}
@@ -202,6 +252,8 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
   json.onchange=()=>{const f=json.files[0];json.value='';if(f)analyze(f);};
   function ready(current,file,duration){
     clip=file;video=current;
+    epoch=recognitionAccess().epoch;
+    window.addEventListener('pallet-workspace',workspaceChanged);
     hashing=new AbortController();
     // Gate manual marks as well as auto-labels before applying a baseline.
     // Checking the container trailer need not wait for hashing the whole clip.
@@ -210,6 +262,7 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
       warning.hidden=!message;
       warning.textContent=message;
       review.disabled=Boolean(message);
+      recognition.refresh(message);
       update();
     }
     source('Checking the video source…');
