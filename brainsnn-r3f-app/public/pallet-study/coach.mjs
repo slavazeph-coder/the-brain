@@ -29,7 +29,7 @@ function timeline(e){
     entries.append(span);
   }
 }
-export function mountCoach(useCycle){
+export function mountCoach(useCycle,onHistory=()=>{}){
   let candidate=null,records=[],settings={},epoch=0,saving=false,revision=0;
   const consent=el('consent');
   mountWorkspace(readLocal);
@@ -52,6 +52,7 @@ export function mountCoach(useCycle){
     say('learn-note',known?'Approved for learning in '+target+'.':candidate?'':'This study cannot add to learning history.');
   }
   function history(){
+    onHistory(records);
     const cases=cohort(records,settings);
     const cycle=cycleEstimate(cases);
     say('run-count',records.length+' approved');

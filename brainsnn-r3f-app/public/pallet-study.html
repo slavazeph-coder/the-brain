@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./pallet-study/lab.css">
   <link rel="stylesheet" href="./pallet-study/workspace.css">
   <link rel="stylesheet" href="./pallet-study/recognition.css">
+  <link rel="stylesheet" href="./pallet-study/studio.css">
   <link rel="stylesheet" href="/brand/brand.css">
   <script type="module" src="./pallet-study/app.mjs"></script>
 </head>
@@ -33,7 +34,7 @@
   <div role="status" id="message"></div>
   <noscript>Enable JavaScript to run the local simulation.</noscript>
   <div class="summary"><b id="origin">Example shift</b><span id="parameters"></span><button class="text" id="reset" hidden>Reset example</button></div>
-  <div class="jump-links"><a href="#lab">Stress-test fleets</a><button class="text" id="open-history">Learning history</button></div>
+  <div class="jump-links"><a href="#studio">Edit a 3D scene</a><a href="#lab">Stress-test fleets</a><button class="text" id="open-history">Learning history</button></div>
   <details id="workspace" class="card">
     <summary><span id="workspace-summary">Connect learning</span> <span id="workspace-name" class="tag">This browser</span></summary>
     <p id="share-info"></p>
@@ -75,7 +76,7 @@
   <div id="evidence"></div>
   <section id="review-run" class="card" hidden aria-labelledby="review-title">
     <div class="spread"><h2 id="review-title">Reviewed move</h2><span class="tag" id="review-source"></span></div>
-    <div id="phases"></div>
+    <div id="phases"></div><a href="#studio">Review the 3D scene and check this route ↓</a>
     <div id="permission" hidden>
       <p class="note" id="approval-info">Approval saves timing, distance, load and a clip fingerprint in this browser. Grace uses that history to estimate a typical cycle and improve timing suggestions for the same distance and load.</p>
       <div class="confirm-row">
@@ -88,7 +89,7 @@
     <section class="card stage" aria-label="Three-dimensional simulation">
       <div class="stagebar"><h2 id="model"></h2><div class="switch" aria-label="Camera"><button data-view="iso" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Plan</button><button data-view="side" aria-pressed="false">Side</button></div></div>
       <div class="viewport"><canvas id="view" aria-label="Illustrative warehouse with pickup A, shared aisle and drop B. Drag to orbit, pinch to zoom."></canvas><div id="blocked" hidden></div></div>
-      <div class="tracking"><span id="live"></span><span>Illustrative layout</span></div>
+      <div class="tracking"><span id="live"></span><span>Baseline · illustrative layout</span></div>
       <div class="player">
         <button class="play" id="play" aria-label="Play"></button>
         <output id="clock"></output>
@@ -96,7 +97,7 @@
         <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="8" selected>8×</option><option value="60">60×</option><option value="600">600×</option><option value="1800">1,800×</option></select>
       </div>
     </section>
-    <aside class="card decision" aria-label="Grace’s comparison">
+    <aside class="card decision" aria-label="Grace’s baseline comparison">
       <div class="title"><span class="spark" aria-hidden="true">✦</span> Grace <span>Principal agent</span></div>
       <div aria-live="polite"><h2 id="advice"></h2><p id="reason"></p></div>
       <button id="best" class="text" hidden>Show Grace’s choice →</button>
@@ -110,6 +111,7 @@
     <button class="btn" type="submit">Simulate</button>
     <p id="reply" role="status"></p>
   </form>
+  <section class="card" id="studio" aria-label="Grace scene studio"></section>
   <section class="card" id="lab" aria-labelledby="lab-title">
     <div class="spread"><h2 id="lab-title">Stress-test the fleet</h2><span class="tag">Synthetic shifts</span></div>
     <p class="note">Grace compares all 12 fleets under the same disruptions. Test aisle closures, pickup retries, drop recovery, charging delays, heavier loads, detours, slow traffic and demand peaks.</p>
@@ -139,7 +141,7 @@
     </div>
     <p id="history-note" role="status"></p>
   </details>  <section class="card compare" aria-labelledby="compare">
-    <div class="spread"><h2 id="compare">Compare fleets</h2><select id="metric" aria-label="Compare by">
+    <div class="spread"><h2 id="compare">Compare baseline fleets</h2><select id="metric" aria-label="Compare by">
       <option value="net3yrUsd">3-year net · USD</option><option value="savingsUsd">Annual savings · USD</option>
       <option value="completed">Pallets per shift</option><option value="perHour">Pallets per hour</option><option value="waitSec">Fleet queue · min</option>
     </select></div>
@@ -155,7 +157,7 @@
   <details class="card"><summary>How Grace compares the fleets</summary>
     <p>Grace runs the same backlog through 12 local simulations. Each forklift picks up one pallet, crosses a shared aisle, drops the load and comes back empty. The pickup bay, central 30% of the route, drop bay and charger each serve one truck at a time. Empty travel is up to 15% faster, capped at the listed speed. Trucks start charged. Downtime pauses the site mid-shift.</p>
     <p>Manual time is the full pickup-to-return cycle. Only completed drops count. Grace ranks feasible options by coverage, then by three-year net savings. Ties favor fewer trucks. The calculation assumes repeated identical shifts and excludes financing, tax, resale and unentered site costs.</p>
-    <p>Only nominal load limits and speed caps come from the linked specifications. Confirm the truck configuration, load center, route, lift height, clearances and safety with a qualified integrator before a trial. The scene illustrates timing on a fixed layout. It does not reconstruct a warehouse, certify a route or control equipment.</p>
+    <p>Only nominal load limits and speed caps come from the linked specifications. Confirm the truck configuration, load center, route, lift height, clearances and safety with a qualified integrator before a trial. The baseline replay uses a fixed layout. Scene studio screens editable geometry separately. Neither can certify a route or control equipment.</p>
     <div id="sources"></div>
   </details>
   <details class="card"><summary>Check a realvirtual benchmark</summary>

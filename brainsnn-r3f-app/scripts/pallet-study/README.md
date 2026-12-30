@@ -41,3 +41,41 @@ Run 8, 100, 500 or 1,000 shifts per fleet or ask Grace “Run 100 synthetic shif
 ## Additional checks
 
 Run `python3 -B scripts/pallet-study/test_semantic.py -v` for the offline gateway contract. Set BLENDER_DATASET=1 for the actual Blender render, and run the motion and approval browser tests with MOTION_WEBKIT=1 for a WebKit pass. The suite uses generated fixtures in isolated browser contexts. Before making field claims, compare suggestions with independently marked real videos, including occlusions, loading failures and queues.
+
+## Scene studio
+
+Open `/pallet-study.html#studio` on either product. For the full flow use **Record a move**, review the marks and choose **Use this move**. Grace builds an editable scene in parallel with the separate learning review. A SAM + Qwen track can guide the load outline if the sampled region agrees with moving pixels. **Build from video** and **Use camera** in the studio are geometry-only shortcuts. Set the one-way route first. They leave shift costs, timing and learning unchanged. Use **Edit shift & costs** for actual mass, staffing, wage, cycle and quotes.
+
+The browser samples 25 frames at up to 320 pixels on the long edge. Use a steady side view and one vehicle going out and back. Grace isolates movement against a temporal background and looks for the part of the load still visible at drop. The proposal uses silhouette extrusion and measured route scale. Only visible contours and colour are image evidence. Perspective, depth, hidden faces, object roles, lift height, vehicle spacing and motion between samples are hypotheses. Uniform patches may be clutter. With ambiguous motion use **Trace object** twice on the frame to bound an object, then set the role and size. Use **Mark floor** before editing. Enter the measured aisle width and tap the near pickup, near drop, far drop and far pickup corners of a rectangular floor area. The correction applies to floor positions. A single view cannot establish true 3D dimensions.
+
+Select a mesh in 3D or from the list. Drag to orbit, pinch to zoom, or use arrows, +, −, F and Home. Change the camera, light, position, dimensions, role or colour. If two surfaces blend into one outline, select **Inferred template** and enter measured dimensions. Switch back to **Video outline** to inspect the captured contour. Both choices preserve the original profile in the scene file. **Update object** translates its whole track. Converting to a rack or obstacle fixes it at the entered location. Edits are reversible for 20 steps. Example replay time is illustrative. **Save scene** transfers the labeled geometry, poses, lighting, screening settings and baseline study to **Open scene** on either site. Treat these files as private. Labels may reveal site details. The reference frame, raw clip, site credentials, training history and imported solver output are excluded. **Reset scene** releases the frame and clears edits. **Save study** remains the original baseline format.
+
+**Export to Blender** creates a Python script. Review it in Blender 4.3+ under Scripting, then run it to create a new scene with individual meshes, provenance, materials, lights, three cameras and motion keyframes. Save as a new .blend. Only run scripts you trust.
+
+### Reading the screen
+
+The original shift comparison stays available as a baseline. The studio re-runs the 12 fleets with the scene route length, shared cost inputs and physical assumptions. It uses a centred route, a common illustrative vehicle envelope and fixed racks and obstacles at all heights. Classify background patches to make them affect clearance. Eight screening calculations cover nominal kg, load moment, insertion alignment and support, straight braking, turn traction, lateral load stability and sweep. The eight stress cases vary assumptions individually from the current screen. Use **Undo** to go back. A hold removes all automated deliveries from the affected comparison.
+
+Grace includes waits only after three matching, approved action timelines from the active history. It clips each wait total to 120 seconds and divides the sum by the number of timelines plus two. The resulting extra pickup delay estimates sensitivity to observed waiting. The cause of a wait remains unknown. Removing an approval recomputes the estimate. Neither visual edits nor synthetic trials can approve a run. No hardware, safety or procurement decision follows from a screen.
+
+### Offline fork contact
+
+**Replay fork contact with LitchiSim** includes three saved CPU experiments. For another case select one loaded pallet, check the settings and fork friction, and use **Save test input**. The browser screen and offline simulation have separate scopes. The local runner uses LitchiCore's actual LitchiSim NewtonRigidSolver with XPBD, two kinematic 10 cm tines and one free uniform block. The 0.70 m outside support width, flat underside, assumed centre and 1.5 m/s² braking pulse in the truck frame are illustrative. A run ends early after a 25 cm fall. There are no pockets, restraints, steering, operator controls or vehicle dynamics in this test. The load-to-fork coefficient is distinct from floor friction.
+
+From the app root on Linux with Python 3.12 and Git, use an isolated environment. The first run compiles Warp kernels. Use a new output filename for each run.
+
+```sh
+git clone --filter=blob:none --sparse https://github.com/Litchi-AI/LitchiCore.git
+git -C LitchiCore sparse-checkout set LitchiSim/src
+git -C LitchiCore checkout edfae2ceba0ac092fd81e6f2723383331cd1badc
+python3 -m venv .venv-contact
+.venv-contact/bin/python -m pip install newton==1.9.0 warp-lang==1.20.1 trimesh==5.2.6 numpy==2.6.0 scipy==1.18.1
+export PYTHONPATH="$PWD/LitchiCore/LitchiSim/src"
+export LITCHI_PYTHON="$PWD/.venv-contact/bin/python"
+"$LITCHI_PYTHON" scripts/pallet-study/litchi_pallet.py Grace-Fork-Test.json result.json
+node --test scripts/pallet-study/twin.test.mjs
+```
+
+Use **Read result** with the same test settings. Reports contain displacement and tilt samples at 120 Hz. The three included examples show every sixth sample and the last tick. Peak values use the full replay. A matching parameter set does not authenticate an imported report. All results remain unverified and excluded from learning and ranking. The CPU path was tested. The optional CUDA path requires compatible hardware.
+
+Use `BLENDER_MESH=1` for headless scene creation and `CAPTURE_BROWSER=1` for the mobile reconstruction and mesh tests. With both products running, set PALLET_URL and PALLET_PEER and run studio-browser.test.mjs to verify the video-to-scene handoff. See also the [SceneAnything research](https://research.nvidia.com/labs/rtr/project/sceneanything/) and [LitchiCore source](https://github.com/Litchi-AI/LitchiCore). The local browser implementation is independently written for pallet moves. It does not invoke NVIDIA models or reconstruct arbitrary multiview environments.
