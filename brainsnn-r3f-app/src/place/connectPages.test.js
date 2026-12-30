@@ -46,6 +46,14 @@ describe('XIO Connect pages', () => {
     expect(pages[0].html).toContain('<a href="https://www.xioai.co/">Try Grace at www.xioai.co</a>');
   });
 
+  it('open the landing page with what XIO Connect is, before what to try', () => {
+    const sentence = '<p class="lede">XIO Connect is the company OS for contractors and other teams who work on site, and Grace is its principal AI.</p>';
+    const home = pages.find((page) => page.path === '/connect/')?.html || '';
+    expect(home.split(sentence).length - 1).toBe(1);
+    const at = ['<h1>', sentence, 'class="hero-actions"'].map((part) => home.indexOf(part));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
   it('offer the demo packet and a blank one that both pass the full check', () => {
     const [demo, blank] = renderConnectDownloads().map((download) => JSON.parse(download.text));
     expect(demo).toEqual(JSON.parse(JSON.stringify(DEMO_PACKET)));

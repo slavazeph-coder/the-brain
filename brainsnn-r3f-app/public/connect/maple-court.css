@@ -3,6 +3,8 @@
 .topbar { border-bottom: 1px solid var(--c-line); padding-block: 20px; }
 .maple-hero { padding: clamp(24px, 4vw, 48px) 0 32px; }
 .maple-hero h1 { font-size: clamp(2.55rem, 7vw, 5.45rem); line-height: 1; margin: 12px 0; }
+/* What XIO Connect is, above what to try: the same size and width as the text under it, in the full text colour. */
+.maple-hero > .lede { max-width: 620px; font-size: clamp(1rem, 1.7vw, 1.12rem); color: var(--c-ink); margin: 0 0 14px; }
 .hero-actions { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .hero-actions .lede { flex: 1 1 460px; max-width: 620px; font-size: clamp(1rem, 1.7vw, 1.12rem); margin: 0; }
 #demo { border-radius: 18px; border: 1px solid #2e4351; background: var(--c-sunk); overflow: hidden; }
