@@ -356,20 +356,31 @@ export async function reconstructVideo(video,{startSec=0,endSec=video.duration,s
     const n=25;
     for(let i=0;i<n;i++){
       const time=startSec+(endSec-startSec)*i/(n-1);
-      await seek(video,Math.min(time,video.duration-.04),signal);
-      await new Promise(resolve=>{
-        const timer=setTimeout(resolve,75);
-        requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
-      });
-      guard();
-      ctx.drawImage(video,0,0,width,height);
-      frames.push(ctx.getImageData(0,0,width,height).data);
+      const target=Math.min(time,video.duration-.04);
+      // A seek can finish before the first frame reaches the compositor.
+      // Re-prime the decoder on a neighbouring frame and return to the
+      // requested time. Never interpret transparent pixels as stillness.
+      let frame;
+      for(let attempt=0;attempt<3;attempt++){
+        if(attempt)await seek(video,target<.15?target+.1:target-.1,signal);
+        await seek(video,target,signal);
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,75);
+          requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+        });
+        guard();
+        ctx.clearRect(0,0,width,height);
+        ctx.drawImage(video,0,0,width,height);
+        frame=ctx.getImageData(0,0,width,height).data;
+        if(frame.some((v,k)=>k%4===3&&v>0))break;
+        frame=null;
+      }
+      check(frame,'No decoded pixels in a sampled frame. Try another video or export it as H.264.');
+      frames.push(frame);
       times.push(time);
       onProgress?.(i+1,n);
       guard();
     }
-    check(frames.every(frame=>frame.some((v,i)=>i%4===3&&v>0)),
-      'No decoded pixels in a sampled frame. Try another video or export it as H.264.');
     const scene=extractScene({...options,frames,times,width,height});
     ctx.putImageData(new ImageData(evidence.get(scene).frame,width,height),0,0);
     scene.preview=canvas.toDataURL('image/jpeg',.85);
