@@ -65,7 +65,7 @@ function geometry(o) {
     prism([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],z,z+d,col);
   }
   let silhouette=false;
-  if (Array.isArray(o.profile) && o.profile.length>=3 && o.profile.length<=128 &&
+  if (!o.template && Array.isArray(o.profile) && o.profile.length>=3 && o.profile.length<=128 &&
       o.profile.every(p=>Array.isArray(p) && p.length===2 &&
         p.every(v=>Number.isFinite(v) && v>=0 && v<=1))) {
     const profile=o.profile.slice();

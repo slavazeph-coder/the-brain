@@ -160,11 +160,21 @@ function movingParts(items,frames,run,w,h,method,warnings){
     const color=sample(frames.at(-1),residual.pixels);
     load=pixels.filter(p=>gap(frame,p,color)<34);
   }
+  // A rack or a shadow may have the same colour as the delivered carton.
+  // Never bridge disjoint patches into a single payload contour.
   if(supported()){
+    const mask=new Uint8Array(w*h);
+    for(const p of load)mask[p]=1;
+    const [patch]=components(mask,w,h);
     const loadMask=new Set(load);
-    const body=silhouette(frame,pixels.filter(p=>!loadMask.has(p)),w,h);
-    const payload=silhouette(frame,load,w,h);
-    return [body,{...payload,source:sam?'video-sam':'video-motion'}];
+    load=patch??[];
+    if(supported()){
+      const body=silhouette(frame,pixels.filter(p=>!loadMask.has(p)),w,h);
+      const payload=silhouette(frame,load,w,h);
+      if(patch.length<loadMask.size*.65 || patch.length<payload.rect.w*payload.rect.h*w*h*.45)
+        warnings.push('Fragmented load outline. Check the frame or switch to a template and enter measured dimensions.');
+      return [body,{...payload,source:sam?'video-sam':'video-motion'}];
+    }
   }
   warnings.push('No separate load contour. The pallet is an inferred placeholder.');
   return [silhouette(frame,pixels,w,h),{source:'inferred',color:'#d8994b'}];

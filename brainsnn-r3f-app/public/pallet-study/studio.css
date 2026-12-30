@@ -9,6 +9,8 @@
 #studio-status:not(:empty){padding:9px 12px;background:#edf5f5;border-radius:8px;margin-bottom:12px;color:#155563}
 .workbench{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(308px,1fr);gap:20px}
 .work-view,.inspector{min-width:0}
+#studio-mode{display:flex;align-items:center;gap:9px;margin-top:10px}
+#studio-mode select{flex:1}
 #studio .stagebar{border-radius:14px 14px 0 0;padding:10px 14px}
 #studio .viewport{min-height:clamp(290px,31vw,410px)}
 #studio .player{background:#edf3f6;border-radius:0 0 14px 14px}

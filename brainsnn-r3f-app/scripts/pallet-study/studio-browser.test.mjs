@@ -56,6 +56,7 @@ test('Grace builds a private editable scene, screens an obstruction and reopens 
     await phone.selectOption('#studio-object',{index:truck});
     const label='Dock 8 truck';
     await phone.fill('#studio-name',label);
+    await phone.selectOption('#studio-shape','template');
     await phone.click('#studio-update');
     assert.ok((await phone.textContent('#studio-object option:checked')).includes(label));
     const verdict=phone.locator('#studio-verdict');
@@ -76,6 +77,7 @@ test('Grace builds a private editable scene, screens an obstruction and reopens 
     assert.equal(packet.light,'night');
     const vehicle=packet.scene.objects.find(o=>o.kind==='forklift');
     assert.equal(vehicle.label,label);
+    assert.equal(vehicle.template,true);
     assert.equal(vehicle.source,'video-motion');
     assert.ok(vehicle.profile.length>=3 && vehicle.track.length>=3);
     assert.ok(packet.scene.objects.some(o=>o.kind==='pallet' && o.track.length>=3));
@@ -88,6 +90,7 @@ test('Grace builds a private editable scene, screens an obstruction and reopens 
     await peer.setInputFiles('#studio-file',{name:'dock.json',mimeType:'application/json',buffer:Buffer.from(raw)});
     await peer.locator('#studio-object option').filter({hasText:label}).waitFor({state:'attached'});
     assert.equal(await peer.inputValue('#studio-light'),'night');
+    assert.equal(await peer.inputValue('#studio-shape'),'template');
     assert.equal(Number(await peer.inputValue('#studio-distance')),8);
     assert.ok(await peer.isHidden('#studio-frame'));
     assert.doesNotMatch(await peer.innerText('#studio-verdict'),/hold/i);

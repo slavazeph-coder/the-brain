@@ -46,6 +46,7 @@ export const controls=`
     <form id="studio-edit">
       <div class="pair"><label>Label<input id="studio-name" required maxlength="100"></label>
         <label>Role<select id="studio-kind"></select></label></div>
+      <label id="studio-mode" hidden>Geometry <select id="studio-shape"><option value="trace">Video outline</option><option value="template">Inferred template</option></select></label>
       <div id="studio-dims" class="fields"></div>
       <div class="toolrow"><button class="btn" id="studio-update">Update object</button>
         <button type="button" class="text" id="studio-remove">Remove</button>

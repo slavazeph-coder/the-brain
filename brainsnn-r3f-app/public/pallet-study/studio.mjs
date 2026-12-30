@@ -171,6 +171,8 @@ export function mountStudio(root,initial,restoreStudy){
     el('object').value=selected??'';
     el('object').disabled=!o;
     for(const input of el('edit').elements)input.disabled=!o;
+    el('mode').hidden=!o?.profile;
+    el('shape').value=o?.template?'template':'trace';
     el('undo').disabled=!undo.length;
     el('add').disabled=scene.objects.length>=64;
     if(o){
@@ -191,7 +193,8 @@ export function mountStudio(root,initial,restoreStudy){
   }
   el('edit').onsubmit=e=>{
     e.preventDefault();
-    const edits={label:el('name').value,kind:el('kind').value,color:el('color').value};
+    const edits={label:el('name').value,kind:el('kind').value,color:el('color').value,
+      template:el('shape').value==='template'};
     for(const key in dimensions)edits[key]=el(key).valueAsNumber;
     try{
       const updated=editObject(current(),edits);
@@ -216,9 +219,6 @@ export function mountStudio(root,initial,restoreStudy){
   };
   function changeSettings(next,keep=true){
     if(keep)remember();
-    if(keep && next.aisleM!==scene.aisleM && scene.preview && next.aisleM<.5){
-      next={...next,aisleM:.5};note('Video calibration requires at least 0.5 m of width.');
-    }
     if(next.aisleM!==scene.aisleM && scene.calibrated){
       scene.calibrated=false;
       note('Width changed. Review the existing positions and mark the floor again if needed.');

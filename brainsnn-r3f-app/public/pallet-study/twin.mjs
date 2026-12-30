@@ -19,6 +19,7 @@ function cleanObject(o){
   for(const [k,[,lo,hi]] of Object.entries(dimensions))out[k]=number(o[k],lo,hi);
   if(o.profile){
     check(Array.isArray(o.profile) && o.profile.length>=3 && o.profile.length<=128);
+    if(o.template===true)out.template=true;
     out.profile=o.profile.map(([a,b])=>[number(a,0,1),number(b,0,1)]);
   }
   if(o.track){
