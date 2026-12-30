@@ -26,6 +26,8 @@ import { WALKTHROUGH, previewFacts } from '../../public/connect/maple-court.mjs'
 export const SITE = 'https://www.brainsnn.com';
 /** The company's site for teams on site. It uses the name XIO Connect too, so the landing page says once, plainly, what is there. */
 const GRACE_SITE = 'https://www.xioai.co/';
+/** What XIO Connect is, approved by the owner on December 30. The home page of www.xioai.ca has this sentence too, so change both together. */
+const XIO_CONNECT_IS = 'XIO Connect is the company OS for contractors and other teams who work on site, and Grace is its principal AI.';
 
 /** A link to a licence by its short name. @param {keyof typeof LICENCES} id */
 const licenceLink = (id) => `<a href="${LICENCES[id].url}" rel="license noopener" target="_blank">${LICENCES[id].short}</a>`;
@@ -362,6 +364,7 @@ function home() {
     body: `<div class="hero maple-hero">
 <p class="eyebrow">XIO Connect by BrainSNN</p>
 <h1>Ask your building.</h1>
+<p class="lede">${XIO_CONNECT_IS}</p>
 <div class="hero-actions">
 <p class="lede">Find the last repair with ChatGPT or Claude. Or try BrainSNN Replay. Can a hotel robot make 24 linen deliveries in 35 minutes without staff moving a cart?</p>
 <div class="row"><a class="btn primary" href="${REPLAY_PATH}">Try the hotel with Grace</a><a class="btn" href="${REPLAY_PATH}#room-101">Teach a humanoid to clean a room</a><a class="btn" href="/pallet-study.html">Simulate a pallet move</a><a class="btn" href="#join">Pilot a building</a><a class="btn" href="#try">Connect your AI</a></div>
