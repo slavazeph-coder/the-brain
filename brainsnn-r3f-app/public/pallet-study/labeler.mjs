@@ -279,7 +279,7 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
     // Let the identity check finish if the operator chose to use this move.
     // Dismissing or replacing an unaccepted clip still cancels in-flight reads.
     hashing=null;
-    return {identity:key,suggested:raw};
+    return {identity:key,suggested:raw,file:clip,tracks,method};
   }
   return {ready,clear,change,busy,reviewed,ticket};
 }

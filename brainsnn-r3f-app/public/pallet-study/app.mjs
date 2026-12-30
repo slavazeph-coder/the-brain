@@ -1,3 +1,4 @@
+import {mountStudio} from './studio.mjs';
 import {mountLabeler} from './labeler.mjs';
 import {mountLab} from './lab.mjs';
 import {mountCoach,saveJSON} from './coach.mjs';
@@ -39,10 +40,12 @@ for (const button of document.querySelectorAll('[data-view]')) button.onclick=()
 document.addEventListener('visibilitychange',()=>{if (document.hidden) scene.pause();});
 
 const lab=mountLab(()=>scene.pause());
+const studio=mountStudio($('studio'),state,next=>apply(next,'Imported · unverified'));
+if(location.hash==='#studio')requestAnimationFrame(()=>studio.focus());
 const coach=mountCoach(seconds=>{
   apply(plan({...state.inputs,manualSec:seconds},state.fleet),'Approved median · snapshot');
   $('selection').scrollIntoView({block:'center'});
-});
+},studio.history);
 let ticket=null;
 window.addEventListener('pallet-workspace',()=>{ticket=null;});
 
@@ -116,6 +119,7 @@ function renderSelection(){
   const buttons=$('matrix').querySelectorAll('button');
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.row===option(r)));
   scene.setScenario(r);
+  studio.setStudy(state);
   if (!r.eligible) scene.pause();
 }
 function render(){
@@ -137,10 +141,13 @@ function apply(next,label,nextTicket=null){
   put('reply','');
   render();
 }
-$('reset').onclick=()=>apply(plan(),'Example shift');
+$('reset').onclick=()=>{apply(plan(),'Example shift');studio.reset();};
 
 $('ask').onsubmit=e=>{
   e.preventDefault();
+  if(/^(?:grace[, ]+)?(?:edit scene|open studio|check (?:route|physics)|show scene)[.!]?$/i.test($('request').value.trim())){
+    scene.pause();studio.focus();$('request').value='';put('reply','');return;
+  }
   const stress=/^(?:grace[, ]+)?(?:run|generate|simulate|test) (8|100|500|1000) (?:synthetic )?(?:shifts|scenarios)[.!]?$/i.exec($('request').value.trim());
   if(stress){
     $('trial-count').value=stress[1];
@@ -165,7 +172,9 @@ $('record').onclick=()=>{
   dispose=mountCapture($('camera'),({evidence,...values},capture)=>{
     const next=plan({...state.inputs,...values},state.fleet,evidence);
     $('capture').close();
-    apply(next,'Reviewed video',capture);
+    const {file,tracks,method,...timing}=capture;
+    apply(next,'Reviewed video',timing);
+    studio.accepted(file,tracks,method,evidence);
   },state.inputs,mountLabeler);
   $('capture').showModal();
 };
@@ -227,7 +236,7 @@ function reader(button,input,run,onError) {
     } catch {if(id===readId)onError();}
   };
 }
-reader('open','study-file',data=>apply(reopen(data),'Imported · unverified'),
+reader('open','study-file',data=>{apply(reopen(data),'Imported · unverified');studio.reset();},
   ()=>put('message','Could not open that study. Choose a Grace pallet study under 32 KB. Your current plan is unchanged.'));
 reader('external','external-file',data=>{
   const rows=benchmark(data);
