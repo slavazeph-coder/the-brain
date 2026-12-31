@@ -52,7 +52,7 @@ const WORLD_QUERY_KEYS = ['sandbox', 'scene', 'tool', 'install'];
 
 /**
  * Which top-level surface serves this address:
- * - 'home': the three-door front page at `/`
+ * - 'home': the interactive hotel demo at `/`
  * - 'world': World Builder (`/world`, plus old World Builder links to `/`)
  * - 'shell': every other React route, including the classic lobby `/?classic=1`
  */

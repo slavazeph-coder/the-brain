@@ -1,8 +1,18 @@
-# Front door (Nov 23, 2026)
+# The one-page hotel demo
 
-> Since 22 December 2026 the homepage opens with the [north star](north-star.md) and three questions. See the last section.
+The homepage opens with **From physical to digital.** A visitor can compare two views of a hotel hallway, run the route with the cart in place, then move it and compare the distances. **Start over** restores the split view for the next demo. The menu holds the full hotel exercise, other examples, workspace and developer links.
 
-brainsnn.com leads with three products. Nothing was removed; everything else is one click away.
+The two WebP images are AI-generated illustrations. The floor plan and results come from the existing authored hotel in `public/connect/replay/grace.mjs`. `HotelRoute.jsx` draws the planner’s exact route vertices and uses the shared playback clock. The animation runs faster than real time and the cutaway shortens walls for visibility. Distances come from the model. Nothing sends a command to hardware.
+
+**Use my space** opens a separate preview for one short video or up to eight photos. **Open in workspace** uses the existing local transfer with a 128 MiB combined limit. World Builder consumes the transfer and asks the user to check the scale. The hotel never reads a visitor’s project. The downloaded demo links to the online capture tool because a local file cannot share storage with the website.
+
+The title and menu keep the [north star](north-star.md) line. The automated homepage checks cover small screens, the slider, replay and reset, reduced motion, keyboard navigation, accessibility and the photo transfer. See `tests/e2e/front-door.spec.ts` inside the app and the route checks in `tests/world/browser_smoke.py`.
+
+## Previous versions
+
+### Front door (Nov 23, 2026)
+
+This version led with three products.
 
 ## Routes
 

@@ -89,9 +89,9 @@ const HOME = {
   positioning: NORTH_STAR.positioning,
   title: `BrainSNN | ${NORTH_STAR.line}`,
   description: NORTH_STAR.description,
-  heading: NORTH_STAR.line,
+  heading: NORTH_STAR.headline,
   body: [
-    `${NORTH_STAR.promise} Three questions to start with: can the robot get through, what is this claim still missing, and when was the boiler last serviced.`,
+    `${NORTH_STAR.promise} Compare an illustrated hotel corridor with its digital view. Move the cart in the simulation to see how the robot’s path changes.`,
     'In BrainSNN Replay, Grace is the principal agent. Test a hotel robot on 24 linen deliveries in 35 minutes. Compare waiting for staff to move a cart with taking a detour in a simulation.',
     'XIO Connect by BrainSNN helps property managers ask ChatGPT or Claude about equipment and service history. Try Maple Court, a fictional building with observed, estimated and unknown details.',
     'Water-damage packets, for restoration companies: a packet lists the photos, readings and sign-offs behind an estimate and what is still missing. The sample job is made up, and a packet is evidence, not a coverage decision.',
