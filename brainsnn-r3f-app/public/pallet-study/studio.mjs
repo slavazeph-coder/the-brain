@@ -1,3 +1,5 @@
+import {checkGpu,gpuRun} from './workspace.mjs';
+import {capacityTrials} from './flow.mjs';
 import {contactView} from './contact-view.mjs';
 import {controls} from './studio-panel.mjs';
 import {createMeshView,blenderScript} from './mesh.mjs';
@@ -62,6 +64,7 @@ export function mountStudio(root,initial,restoreStudy){
   root.innerHTML=controls;
   const showTrial=contactView(el('contact'));
   let state=initial,settings={...physicsDefaults},runs=[],scene,selected,source;
+  let live=null;
   let job=null,revision=0,undo=[],image,mark='',points=[],frame=0,progress=0,reportId=0;
   const mesh=createMeshView(el('canvas'),id=>select(id));
   const current=()=>scene.objects.find(o=>o.id===selected);
@@ -232,7 +235,33 @@ export function mountStudio(root,initial,restoreStudy){
   function metric(title,value){
     const d=node('div',title);d.append(node('b',value));return d;
   }
+  function showCapacity(){
+    if(!el('flow').open)return;
+    const grid=el('stations');
+    grid.replaceChildren();
+    if(!el('outage').checkValidity())return put('bottleneck','Enter a delay from 1 to 60 whole minutes.');
+    const row=state.rows.find(r=>option(r)===el('fleet').value);
+    if(!row||!scene)return;
+    const inputs=values();
+    const p=comparePhysics(inputs,state.fleet,settings,runs,scene.objects).find(r=>option(r)===option(row));
+    if(!p.eligible || !scene.objects.some(o=>o.kind==='forklift') || !scene.objects.some(o=>['pallet','load'].includes(o.kind)))
+      return put('bottleneck','Hold · Review this fleet and scene before adding capacity.');
+    const trial=capacityTrials(inputs,p,el('failure').value,el('outage').valueAsNumber);
+    for(const item of trial.stations){
+      const card=metric(item.name,fmt(item.waitSec/60)+' min queued');
+      if(trial.best===item)card.classList.add('hold');
+      card.append(node('span','With two · '+item.completed+' moves '+(item.extra>0?'(+'+item.extra+')':item.extra<0?'('+item.extra+')':'')));
+      grid.append(card);
+    }
+    put('bottleneck','Current layout · '+trial.completed+' of '+inputs.moves+' moves. '+
+      (trial.best?'Largest delivery gain · '+trial.best.name+' adds '+trial.best.extra+' moves.':
+        'No second station increases deliveries under these assumptions.'));
+  }
+  el('flow').ontoggle=showCapacity;
+  el('failure').onchange=showCapacity;
+  el('outage').oninput=showCapacity;
   function compare(){
+    showCapacity();
     const input=values();
     const results=comparePhysics(input,state.fleet,settings,runs,scene.objects);
     const row=results.find(r=>option(r)===el('fleet').value)??results[0];
@@ -283,7 +312,7 @@ export function mountStudio(root,initial,restoreStudy){
       b.onclick=()=>{changeSettings(test.settings);el('verdict').scrollIntoView({block:'center'});};
       return b;
     }));
-    reportId++;showTrial(null);put('response','');
+    clearTrial();
   }
   function setStudy(next){
     state=next;
@@ -390,7 +419,33 @@ export function mountStudio(root,initial,restoreStudy){
     const r=state.rows.find(r=>option(r)===el('fleet').value);
     return forkTest(scene,settings,state.inputs.loadKg,r.profile.speedMps,el('mu').valueAsNumber);
   };
-  el('mu').oninput=()=>{reportId++;showTrial(null);put('response','');};
+  el('mu').oninput=()=>{clearTrial();};
+  function clearTrial(){
+    live?.abort();reportId++;showTrial(null);put('response','');
+  }
+  window.addEventListener('pallet-workspace',clearTrial);
+  el('live').onclick=async()=>{
+    if(live){clearTrial();put('response','Cancelled. A running solver may finish on the worker.');return;}
+    if(!el('mu').reportValidity())return;
+    clearTrial();
+    const id=reportId,controller=live=new AbortController();
+    put('live','Cancel GPU run');
+    try{
+      const input=request();
+      put('response','Checking the paired 4090…');
+      const connection=await checkGpu(controller.signal);
+      if(id!==reportId)return;
+      put('response','LitchiSim is testing fork contact on the paired worker…');
+      const data=await gpuRun('contact',input,connection,controller.signal);
+      if(id!==reportId)return;
+      if(data?.device!=='cuda:0')throw Error('Missing GPU result.');
+      const info=summarizeTrial(data,request());
+      showTrial(data,true);
+      put('response','4090 simulation · peak shift '+fmt(info.shift*1000)+' mm · peak tilt '+
+        fmt(info.tilt)+'°. '+(info.dropped?'Load fell more than 25 cm. ':'')+'Excluded from approvals and fleet ranking.');
+    }catch(e){if(id===reportId)put('response',e.message);}
+    finally{live=null;put('live','Run on site 4090');}
+  };
   el('run').onclick=()=>{
     try{
       if(!el('mu').reportValidity())return;
@@ -399,6 +454,7 @@ export function mountStudio(root,initial,restoreStudy){
     }catch(error){put('response',error.message);}
   };
   read('result',async file=>{
+    live?.abort();
     const id=++reportId;
     try{
       if(file.size>32768)throw Error('Choose a fork test report under 32 KB.');

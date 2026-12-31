@@ -40,7 +40,7 @@
 #studio-rows button[aria-pressed=true]{background:#e1f4ef;color:var(--teal)}
 @media(max-width:880px){.workbench{grid-template-columns:1fr}.trials,#studio-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#studio-dims{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:610px){#studio .btn,#studio .text,#studio-rows button{font-size:13px}#studio .btn{padding:7px 10px}#studio .stagebar{padding:8px}#studio .viewport{min-height:255px}#studio .player{padding:9px}#studio-dims{grid-template-columns:repeat(2,minmax(0,1fr))}#studio-metrics b{font-size:17px}#studio-metrics div,.trials>*{font-size:12px;padding:10px}#studio .toolrow{gap:7px}#studio-rows button{grid-template-columns:1.5fr 1fr 1fr}}
-#studio .studio-decoder{position:absolute;pointer-events:none;width:2px;height:2px}
+#studio .studio-decoder{position:fixed;left:0;top:0;pointer-events:none;width:2px;height:2px}
 #studio-contact{max-width:700px;margin:14px 0}
 #studio .contact-plot canvas{position:static;display:block;width:100%;height:auto;cursor:default;border-radius:12px;margin-top:12px}
 #studio-contact input{display:block;width:100%;accent-color:var(--teal);cursor:pointer}

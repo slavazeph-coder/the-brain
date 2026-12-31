@@ -6,6 +6,8 @@
   background:#f3f8fa;
   font-size:13px;
 }
+.pm-models [data-compute]{margin-top:10px;font-weight:600}
+.pm-models [data-compute] select{display:block;width:100%;margin-top:5px;padding:8px;font-size:16px;border:1px solid var(--pm-line);border-radius:8px;background:white;color:#123453}
 .pm-models summary{color:var(--pm-teal);line-height:1.5}
 .pm-models [data-preview],.pm-models [data-send]{margin-top:12px;width:100%}
 .pm-capture .pm-models [data-send]{color:white;background:var(--pm-teal)}
@@ -20,3 +22,4 @@
 .pm-models [data-key]{margin-top:4px;width:100%;padding:8px;font-size:16px;border:1px solid var(--pm-line);border-radius:7px}
 .pm-models .pm-opt-in{margin-top:14px;display:flex;gap:9px;align-items:flex-start}
 .pm-capture .split-wait{grid-column:1/-1;justify-content:flex-start}
+.pm-decoder{position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none}

@@ -56,12 +56,15 @@ function validate(values, bounds) {
 // The next request is always the earliest free truck, with truck ID as tie-break.
 // Each vehicle has its own approach lanes outside the central 30% of the route.
 // Times here exclude a synchronized site stop. Only active work drains battery.
-function runShift(input, p, size, outbound, back, cycle, incident, trace) {
+function runShift(input, p, size, outbound, back, cycle, incident, trace, parallel) {
   const horizon = input.shiftHours * 3600;
   const pause = horizon * input.downtimePct / 100;
   const available = horizon - pause;
   const middle = available / 2;
   const events = [];
+  // In an isolated what-if, a second independent station serves the next
+  // arrival. The truck stays occupied through any queue and recovery.
+  let secondFree=0;
   const free = { pickup: 0, drop: 0, zone: 0, charger: 0 };
   const trucks = Array.from({ length: size }, (_, truck) => ({
     truck, time: 0, battery: p.runtimeHours * 3600, stage: 0, move: 0, paused: false,
@@ -141,6 +144,9 @@ function runShift(input, p, size, outbound, back, cycle, incident, trace) {
     const [phase, from, to, seconds, resource] = charging
       ? ['charge', 0, 0, p.chargeMin * 60, 'charger'] : phases[t.stage];
     const loaded = phase === 'loaded' || phase === 'drop';
+    if(resource && resource===parallel && secondFree<free[resource]){
+      [free[resource],secondFree]=[secondFree,free[resource]];
+    }
     if (resource && t.time < free[resource]) {
       record(t, 'wait', from, from, free[resource] - t.time, resource, loaded);
     }
@@ -172,7 +178,9 @@ const disruptions = {
 };
 
 export function simulate(inputs = defaults, profile = profiles[0], size = 1,
-  {incident = null, trace = true} = {}) {
+  {incident = null, trace = true, parallel = null} = {}) {
+  if(parallel!==null && !['pickup','drop','zone','charger'].includes(parallel))
+    throw new RangeError('Unknown parallel resource');
   if (incident !== null && (!Object.hasOwn(disruptions, incident.resource) ||
       disruptions[incident.resource] !== incident.cause ||
       !Number.isInteger(incident.atRequest) || incident.atRequest < 1 || incident.atRequest > 4000 ||
@@ -200,7 +208,7 @@ export function simulate(inputs = defaults, profile = profiles[0], size = 1,
   else if (cycle > p.runtimeHours * 3600) reason = 'One cycle exceeds battery runtime';
   const result = reason
     ? { completed: 0, waitSec: 0, chargeSec: 0, downtimeSec: 0, events: [] }
-    : runShift(input, p, size, outboundSec, returnSec, cycle, incident, trace);
+    : runShift(input, p, size, outboundSec, returnSec, cycle, incident, trace, parallel);
 
   // Each unmet pallet still costs its full manual cycle. Oversight is the share
   // of automated work's labor cost retained. All yearly amounts are USD, pre-tax.

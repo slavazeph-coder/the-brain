@@ -8,7 +8,7 @@ const endpoint=()=>xio()?'/api/pallet-study':'https://www.xioai.co/api/pallet-st
 const notify=name=>window.dispatchEvent(new Event(name));
 const el=id=>document.getElementById(id);
 export const shared=()=>Boolean(active);
-export const recognitionAccess=()=>({connected:shared(),managed:Boolean(active?.managed),epoch});
+export const recognitionAccess=()=>({connected:shared(),managed:Boolean(active?.managed),epoch,checkGpu});
 const changed=()=>{epoch++;notify('pallet-workspace');};
 function drop(){
   active=null;
@@ -83,8 +83,42 @@ export async function writeShared(op,values){
     throw e;
   }
 }
-export async function recognizePallet(input,key,signal){
+export async function checkGpu(signal){
+  if(!active)throw Error('Connect learning first, then pair this site’s 4090 in XIO Connect.');
+  const status=await request({op:'gpu-status'},active,'',signal);
+  if(status.busy)throw Error('The site worker has a run in progress. Try again shortly.');
+  if(!status.online||!status.connection)throw Error('No 4090 responding. Check the worker in XIO Connect. No images sent.');
+  return status.connection;
+}
+
+export async function gpuRun(kind,input,connection,signal){
+  const session=active;
+  if(!session||!connection||signal?.aborted)throw Error('Connect the site’s 4090 and try again.');
+  const job=await request({op:'gpu-submit',kind,consent:true,input,connection},session,'',signal);
+  if(!job.id)throw Error('Unable to start the run.');
+  let finished=false;
+  try{
+    const until=Date.now()+600000;
+    while(Date.now()<until){
+      if(signal?.aborted||session!==active)throw Error('GPU request cancelled.');
+      const reply=await request({op:'gpu-read',id:job.id},session,'',signal);
+      if(reply.pending===false){
+        finished=true;
+        return reply.result;
+      }
+      await new Promise(r=>setTimeout(r,2500));
+    }
+    throw Error('The GPU timed out. Review the worker before retrying.');
+  }finally{
+    if(!finished && session===active)request({op:'gpu-cancel',id:job.id},session).catch(()=>{});
+  }
+}
+export async function recognizePallet(input,key,signal,connection){
   if(!active || input?.consent!==true)throw new Error('Connect a workspace and confirm frame sharing.');
+  if(connection){
+    if(key)throw Error('A paired worker does not use a provider key.');
+    return gpuRun('labels',input,connection,signal);
+  }
   return request({op:'recognize',input},active,key,signal);
 }
 
@@ -93,13 +127,54 @@ export function mountWorkspace(readLocal){
   const note=message=>{status.textContent=message;};
   const pairing=el('pair-code');
   const connect=el('connect-site');
-  let timer,expiry,checking=false;
+  const tools=document.createElement('details');
+  tools.id='gpu-tools';
+  tools.innerHTML=`
+    <summary>Site GPU · RTX 4090</summary>
+    <p>Grace can send a reviewed set of frames or a numeric fork test to your paired worker. Each run is separate. Approval stays with you.</p>
+    <p id="gpu-health" role="status">Check the connection before recording.</p>
+    <div class="ws-actions"><button class="btn" id="gpu-check">Check 4090</button>
+      <button class="btn" id="gpu-pair">Pair 4090</button>
+      <button class="text" id="gpu-remove">Unpair worker</button></div>
+    <div id="gpu-code-wrap" hidden>
+      <p>Enter this one-use code only at the private Grace worker prompt on your 4090. It expires in five minutes. Pairing lasts up to eight hours and lets that computer receive this site’s GPU jobs.</p>
+      <div class="ws-actions"><label>Worker code <input id="gpu-code" readonly autocomplete="off"></label></div>
+    </div>`;
+  el('workspace-controls').append(tools);
+  const health=el('gpu-health'),gpuCode=el('gpu-code');
+  let timer,expiry,gpuTimer,checking=false;
+  function clearGpu(){
+    clearTimeout(gpuTimer);gpuCode.value='';el('gpu-code-wrap').hidden=true;
+  }
+  el('gpu-pair').hidden=el('gpu-remove').hidden=!xio();
+  el('gpu-check').onclick=e=>task(e.currentTarget,async()=>{
+    const s=await request({op:'gpu-status'});
+    if(s.paired)clearGpu();
+    health.textContent=s.busy?'Run in progress.':s.online?'Worker connected · SAM 3.1, Qwen 4 and LitchiSim.':
+      s.paired?'Waiting for a worker heartbeat.':'No worker paired. Start grace_worker.py on the 4090 and pair in XIO Connect.';
+  });
+  el('gpu-pair').onclick=e=>task(e.currentTarget,async()=>{
+    clearGpu();
+    const data=await request({op:'gpu-issue'});
+    el('gpu-code-wrap').hidden=false;gpuCode.value=data.code;
+    gpuTimer=setTimeout(clearGpu,Math.max(0,Date.parse(data.expiresAt)-Date.now()));
+    health.textContent='After pairing, choose Check 4090 to confirm the worker is ready.';
+  });
+  el('gpu-remove').onclick=e=>task(e.currentTarget,async()=>{
+    if(!confirm('Disconnect the 4090 and discard pending results for this site?'))return;
+    await request({op:'gpu-revoke'});
+    clearGpu();health.textContent='Worker disconnected.';
+  });
+  tools.ontoggle=()=>{if(!tools.open)clearGpu();};
+  window.addEventListener('pagehide',clearGpu);
   function clearCode(){
     clearTimeout(timer);
     pairing.value='';
     el('issued').hidden=true;
   }
   function render(){
+    clearGpu();tools.open=false;
+    health.textContent='Check the connection before recording.';
     clearCode();
     clearTimeout(expiry);
     el('site-login').hidden=shared()||!xio();

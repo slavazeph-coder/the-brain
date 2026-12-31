@@ -3,13 +3,13 @@ import {samples} from './fork-samples.mjs';
 // Display the measured solver trajectory. Keep synthetic examples independent
 // of the current scene, including when an operator imports their own result.
 export function contactView(root){
-  root.innerHTML=`<div class="spread"><label>Saved CPU experiment <select aria-label="LitchiSim experiment"></select></label>
+  root.innerHTML=`<div class="spread"><label>Contact experiment <select aria-label="LitchiSim experiment"></select></label>
     <span class="tag">LitchiSim · Synthetic</span></div>
     <p></p><div class="contact-plot"><canvas width="960" height="290" aria-label="Time history of horizontal displacement in millimetres"></canvas></div>
     <input type="range" min="0" step="1" aria-label="Solver sample"><output></output>`;
   const pick=root.querySelector('select'),scrub=root.querySelector('input');
   const ctx=root.querySelector('canvas').getContext('2d');
-  let local;
+  let local,live=false;
   for(const sample of samples)pick.add(new Option(sample.title,pick.length));
   function plot(){
     const run=samples[pick.selectedIndex]??local;
@@ -38,7 +38,7 @@ export function contactView(root){
   function choose(){
     const s=samples[pick.selectedIndex]??local;
     const p=s.parameters;
-    root.querySelector('.tag').textContent=s===local?'Imported · Unverified':'LitchiSim · Synthetic';
+    root.querySelector('.tag').textContent=s===local?(live?'Paired 4090 · Simulation':'Imported · Unverified'):'LitchiSim · Synthetic';
     root.querySelector('p').textContent=p.loadKg+' kg at '+p.speedMps+' m/s · '+p.depthM+' m insertion · fork friction '+p.forkFriction+
       '. Peak shift '+s.peakShiftMm.toFixed(2)+' mm. '+(s.fell?'The simulated load fell over 25 cm.':'The load stayed supported in this simulation.');
     scrub.max=s.trace.length-1;scrub.value=scrub.max;
@@ -46,7 +46,8 @@ export function contactView(root){
   }
   pick.onchange=choose;scrub.oninput=plot;
   choose();
-  return report=>{
+  return (report,paired=false)=>{
+    live=paired;
     if(!report){
       local=null;
       if(pick.length>samples.length){pick.remove(samples.length);pick.selectedIndex=0;choose();}
@@ -56,6 +57,7 @@ export function contactView(root){
       fell:report.samples.at(-1)[3]<-.25};
     local.peakShiftMm=Math.max(...local.trace.map(v=>v[1]));
     if(pick.length===samples.length)pick.add(new Option('Imported replay','local'));
+    pick.options[samples.length].text=live?'Paired 4090':'Imported replay';
     pick.value='local';choose();
   };
 }
