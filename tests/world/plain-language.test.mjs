@@ -27,16 +27,16 @@ const strip = html => html.replace(/ on[A-Z]\w*=\{\(\) => .*?\)\}(?=[\s>])/g, ''
 
 async function blocks() {
   const door = await readFile(new URL('src/app/FrontDoor.jsx', app), 'utf8');
-  const replay = door.match(/<section className="fd-replay"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
-  const asks = door.match(/<section className="fd-asks"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
-  const hero = door.match(/<section className="fd-hero"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  const introBlock = door.match(/<section className="fd-intro"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  const prompt = door.match(/<h2>Can the robot[\s\S]*?<\/p>/)?.[0] ?? '';
+  const capture = door.match(/<p>Film a slow walk[\s\S]*?<\/p>/)?.[0] ?? '';
   const world = await readFile(new URL('public/world/index.html', app), 'utf8');
   const intro = world.match(/<p class="intro">([\s\S]*?)<\/p>/)[1];
   const steps = world.match(/<ol class="workspace-steps"[^>]*>([\s\S]*?)<\/ol>/)[1];
   return [
-    ['homepage first screen', strip(replay)],
-    ['homepage questions', strip(asks)],
-    ['robot game', strip(hero).replace(/\bPlay\b|For companies/g, '')],
+    ['homepage first screen', strip(introBlock)],
+    ['hotel demo', strip(prompt)],
+    ['capture directions', strip(capture)],
     ['Workspace intro', strip(intro)],
     ['Workspace steps', strip(steps).replace(/\s*(?=\b(?:Film|See it|Use it)\b)/g, ' ')],
     ...TOUR_STEPS.map(step => [`tour: ${step.title}`, `${step.title}. ${step.say}`]),

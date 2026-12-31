@@ -1,7 +1,7 @@
 # The Brain — AI Memory
 
 > Shared by Claude Code and Codex. Keep under 200 lines.
-> Last updated: 2026-12-22
+> Last updated: 2026-12-30
 
 ## Purpose
 
@@ -24,7 +24,7 @@ Central AI workspace — OpenClaw hub, agent library, and UI. Claude + Codex col
 
 ## Current BrainSNN direction
 
-→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The front page, link picture, footer, README and llms.txt open with the same line, and tests fail if one drifts. The production image holds only `brainsnn-r3f-app` and runs its `npm test`, so a test in there must not read the README, docs or workflows: put those checks in `tests/world`. New tools and demos go below the three questions.
+→ [North star](../docs/north-star.md) — Dec 22: one checked record of a building; the number is records relied on by a paying customer. The homepage now opens with the [one-page hotel demo](../docs/front-door.md). Keep the illustration separate from Grace’s simulated routes and a visitor’s own captures. The title and menu retain the north star line. The production image holds only `brainsnn-r3f-app` and runs its `npm test`, so a test in there must not read the README, docs or workflows: put those checks in `tests/world`. Put additional tools in the menu.
 
 - [Scene studio](../brainsnn-r3f-app/scripts/pallet-study/README.md#scene-studio) shares private, tab-local video silhouettes and editable meshes across both pallet study implementations. Transfer via a scene file without frames. Keep physical screening, precomputed and imported LitchiSim experiments, and baseline financial plans distinct. Only existing approved timelines contribute to the wait sensitivity.
 - [Grace pallet moves](../brainsnn-r3f-app/scripts/pallet-study/README.md) use the same public/pallet-study modules in XIO Connect. Recordings stay in the tab. Public MCP compare_pallet_fleets accepts demo numbers only. Keep the external PalletYard benchmark independent of recommendations. Stress trials and Blender exports are synthetic. Grace calibrates timings from operator-approved captures. Optional named site histories use XIO PostgreSQL and a single-use BrainSNN link. Browser SAM 3.1 + Qwen 4 and the CLI require separate per-request frame sharing consent.

@@ -40,7 +40,7 @@ It is not one file yet. Robot routes are planned on a World map, while equipment
 ## How to use it
 
 - **Choosing work:** do the work that gets the next record relied on sooner.
-- **The front page:** the line above comes first, then the three questions. New tools, games and demos go below them.
+- **The front page:** show one example from start to finish. The [hotel demo](front-door.md) uses the robot question. Other examples live in the menu.
 - **Free things:** the game, the connector, the schemas and the prompts are free because they bring people to a record.
 - **Words:** say observed, estimated or unknown. Do not say verified until a record can meet the
   [XIO Verified criteria](xio-verified.md).
@@ -49,8 +49,8 @@ It is not one file yet. Robot routes are planned on a World map, while equipment
 
 | Place | File |
 | --- | --- |
-| Homepage first screen | `brainsnn-r3f-app/src/app/FrontDoor.jsx` |
-| Page title and search description | `brainsnn-r3f-app/index.html`, `HOME` in `src/lib/routeMeta.js` |
+| Homepage menu and tab title | `brainsnn-r3f-app/src/app/FrontDoor.jsx` |
+| Page title and search description for the hotel demo | `brainsnn-r3f-app/index.html`, `HOME` in `src/lib/routeMeta.js` |
 | Picture on a shared link | `brainsnn-r3f-app/public/og-image.png`, made by `scripts/build-og.mjs` |
 | Footer | `src/app/PublicNav.jsx` |
 | Installed-app card | `public/site.webmanifest`, `metadata.json` |

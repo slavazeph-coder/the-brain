@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('the first action on BrainSNN and XIO Connect opens the hotel with Grace', async ({ page }) => {
+test('BrainSNN and XIO Connect both link to the full hotel simulation', async ({ page }) => {
   for (const path of ['/', '/connect/']) {
     await page.goto(path);
+    if (path === '/') await page.getByRole('button', { name: 'Open menu' }).click();
     const start = page.getByRole('link', { name: 'Try the hotel with Grace' });
     await expect(start).toHaveAttribute('href', '/connect/replay/');
     await start.click();

@@ -6,7 +6,7 @@ import re
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[2]
 URL=os.environ.get('WORLD_URL','http://127.0.0.1:8765/world/index.html')
-# The site root is the three-door homepage; World Builder's framed entry is /world.
+# The site root is the one-page hotel demo; World Builder's framed entry is /world.
 WORLD_ENTRY=URL.rstrip('/')+'/world/' if re.match(r'^https?://[^/]+/?$',URL) else URL
 OUTPUT=ROOT/'output/playwright/world'
 OUTPUT.mkdir(parents=True,exist_ok=True)
@@ -156,26 +156,30 @@ def check(browser, mobile=False):
     ctx.close()
 
 def check_front_door(page, base):
-    """The root opens with the north star and three questions, then the robot game and three doors; links shared while World Builder was the homepage still open it."""
+    """The demo runs in place. Menu destinations and old World Builder links still work."""
     response=page.goto(base+'/',wait_until='domcontentloaded')
     assert response is not None and response.status==200
     page.locator('#fd-title').wait_for()
     assert page.locator('iframe').count()==0,'The homepage must not load World Builder'
-    doors=page.get_by_role('list',name='Choose where to start').locator('a.fd-door')
-    # Every door leads into the workspace and opens its tool there (docs/playground.md).
-    assert [doors.nth(i).get_attribute('href') for i in range(doors.count())]==['/world/?open=walk','/world/','/world/?open=developer-platform']
-    for i in range(3):assert doors.nth(i).locator('.fd-door-limit').inner_text().strip(),'Each door states its limitation'
-    nav=page.get_by_role('navigation',name='Main navigation',exact=True)
-    assert [a.inner_text() for a in nav.locator(':scope > a').all()]==['Workspace','Renovation','Robotics','For companies']
-    assert all(a.is_visible() for a in nav.locator(':scope > a').all()),'Every primary link stays visible on a phone'
-    assert page.locator('header .world-nav-cta').get_attribute('href')=='/world/game.html','Play is the main button (docs/robot-game.md)'
-    assert page.locator('main a.fd-pill-primary').first.get_attribute('href')=='/connect/replay/'
-    # The three questions people pay to have answered, in order (docs/north-star.md).
-    asks=page.locator('main a:has(.fd-ask-copy)')
-    assert [asks.nth(i).get_attribute('href') for i in range(asks.count())]==['/connect/replay/','/connect/restoration/','/connect/']
-    assert all(asks.nth(i).locator('h2').inner_text().endswith('?') for i in range(asks.count())),'Each one is a question'
-    assert page.locator('.fd-hero a.fd-pill-primary').get_attribute('href')=='/world/game.html'
+    assert page.locator('#fd-title').inner_text() == 'From physical to digital.'
+    slider=page.get_by_role('slider',name='Compare physical and digital views')
+    slider.press('Home')
+    assert slider.input_value() == '0'
+    page.get_by_role('button',name='Run demo').click()
+    page.get_by_text('Grace found a detour.').wait_for()
+    assert '29.0 m' in page.get_by_role('status').inner_text()
+    page.get_by_role('button',name='Move the cart').click()
+    page.get_by_text('The hall is clear.').wait_for()
+    assert '17.8 m' in page.get_by_role('status').inner_text()
+    page.get_by_role('button',name='Start over').click()
+    assert slider.input_value() == '50'
+    assert page.url.rstrip('/') == base.rstrip('/')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'The homepage must not scroll sideways'
+    page.get_by_role('button',name='Open menu').click()
+    nav=page.get_by_role('navigation',name='Main navigation',exact=True)
+    for href in ['/world/?open=walk','/world/','/world/?open=developer-platform','/world/?area=renovation',
+                 '/world/?area=robotics','/companies/','/connect/replay/','/connect/restoration/','/connect/','/world/game.html']:
+        assert nav.locator(f'a[href="{href}"]').is_visible(), href
     practice = page.get_by_role('link', name='Drop a box in the planner')
     assert practice.get_attribute('href') == '/world/game.html?practice=make-room'
     practice.click()
@@ -199,7 +203,8 @@ def check_front_door(page, base):
     capture.locator('#provenance:text-is("LOCAL SOURCE")').wait_for()
     assert capture.locator('#provenance').inner_text() == 'LOCAL SOURCE'
     page.goto(base+'/',wait_until='domcontentloaded')
-    doors.nth(1).click();page.wait_for_url(base+'/world/')
+    page.get_by_role('button',name='Open menu').click()
+    nav.get_by_role('link',name='Open workspace').click();page.wait_for_url(base+'/world/')
     assert open_world(page,base+'/world/',require_response=True) is not page
     for old,src in [('/?sandbox=street&scene=green-gardens','/world/index.html?sandbox=street&scene=green-gardens'),('/#showcase','/world/index.html#showcase')]:
         page.goto(base+old,wait_until='domcontentloaded')

@@ -58,7 +58,7 @@ describe('per-route social previews', () => {
   it('opens the root with the north star, then each door with its limitation', () => {
     const home = resolveRouteMeta('/');
     expect(home.title).toContain('BrainSNN');
-    expect(home.heading).toBe('Ask the building. Get an answer you can check.');
+    expect(home.heading).toBe('From physical to digital.');
     expect(home.positioning).toBe('building-record-v1');
     expect(home.body[0]).toContain('what is there, how we know, and what is still missing');
     expect(home.body.join(' ')).toContain('evidence, not a coverage decision');
@@ -198,8 +198,8 @@ describe('per-route social previews', () => {
     for (const attribute of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
       expect(tagContent(html, `${attribute} content="([^"]*)"`)).toBe(description);
     }
-    expect(description).toContain('practice room');
-    expect(description).toContain('check scale');
+    expect(description).toContain('hotel');
+    expect(description).toContain('phone video into a 3D model');
     expect(tagContent(html, 'property="og:title" content="([^"]*)"')).toBe(title);
     expect(tagContent(html, 'name="twitter:title" content="([^"]*)"')).toBe(title);
   });

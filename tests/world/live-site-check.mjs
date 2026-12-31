@@ -108,15 +108,21 @@ for (const path of ['/', '/platform/', '/world/api.html']) {
 
 // ---- homepage and API guide, desktop
 const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-await check('homepage: title, headline, doors, font, axe', async () => {
+await check('homepage: title, headline, route changes, menu, font, axe', async () => {
   const p = await desk.newPage(); watch(p, 'home');
   await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   assert.equal(await p.title(), 'BrainSNN | Ask the building. Get an answer you can check.');
-  assert.match(await p.locator('#fd-title').innerText(), /Ask the building\.\s+Get an answer you can check\./);
-  // Every door leads into the workspace, opening its tool there.
-  const doors = await p.getByRole('list', { name: 'Choose where to start' }).locator('a').evaluateAll(as => as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }));
-  assert.deepEqual(doors, ['/world/?open=walk', '/world/', '/world/?open=developer-platform']);
-  assert.ok(await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Newsreader') && f.status === 'loaded'); }), 'Newsreader loaded');
+  assert.equal(await p.locator('#fd-title').innerText(), 'From physical to digital.');
+  await p.getByRole('button', {name:'Run demo'}).click();
+  await p.getByRole('button', {name:'Move the cart'}).click();
+  assert.match(await p.getByRole('status').innerText(), /11.2 m/);
+  await p.getByRole('button', {name:'Start over'}).click();
+  await p.getByRole('button', {name:'Open menu'}).click();
+  for (const href of ['/world/?open=walk','/world/','/world/?open=developer-platform']) {
+    assert.ok(await p.locator('dialog nav a[href="' + href + '"]').isVisible(), href);
+  }
+  await p.keyboard.press('Escape');
+  assert.ok(await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.family.includes('Inter') && f.status === 'loaded'); }), 'Inter loaded');
   // Site links lead into the Workspace (/world/?open=<tool>, ?area=<area>), so check each link and, behind it, the
   // page the tool opens, the same lookup the Workspace does (public/world/playground-catalog.mjs).
   const links = await p.locator('a[href^="/"]').evaluateAll(as => [...new Set(as.map(a => { const u = new URL(a.href); return u.pathname + u.search; }))]);

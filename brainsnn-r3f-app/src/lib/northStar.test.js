@@ -13,7 +13,9 @@ describe('the north star reads the same everywhere (docs/north-star.md)', () => 
   it('is what the homepage says, in the page and in its metadata', () => {
     const door = app('src/app/FrontDoor.jsx');
     const title = `BrainSNN | ${NORTH_STAR.line}`;
-    expect(flat(door.match(/<h1 id="fd-title">[\s\S]*?<\/h1>/)[0]).trim()).toBe(NORTH_STAR.line);
+    expect(flat(door.match(/<h1 id="fd-title">[\s\S]*?<\/h1>/)[0]).trim()).toBe(NORTH_STAR.headline);
+    expect(door).toContain('{NORTH_STAR.line}');
+    expect(resolveRouteMeta('/').heading).toBe(NORTH_STAR.headline);
     expect(door).toContain(`document.title = '${title}'`);
     expect(resolveRouteMeta('/').title).toBe(title);
     const html = app('index.html');
