@@ -601,6 +601,21 @@ the-brain/
 - **Tests:** `tinyVitest` (custom node runner) + Playwright; CI runs typecheck + tests + build + the
   MCP smoke on every PR (`.github/workflows/ci.yml`).
 
+## Offline Field Kits & Documentation Tools (Instant Download)
+
+Prefer a ready-to-use offline ZIP with browser tools, formula-driven Excel workbooks, SOPs, and printable checklists? All kits below run 100% locally with zero subscriptions or cloud data uploads:
+
+| Kit | Who It's For | Price (One-Time) | Instant Download |
+| --- | --- | --- | --- |
+| **Offline Water-Loss Documentation Check** | Restoration contractors & estimators checking job files before estimating (`xio.packet.v0` + CSV import) | US$29 (single) / US$149 (team) | [Get on Whop](https://whop.com/room-to-scope/offline-water-loss-documentation-check/) |
+| **Complete Water-Loss Documentation Suite** | Restoration teams wanting the Offline Checker + full SOP, 5-tab GPP Excel workbook & 4 DOCX field forms | US$99 | [Get on Whop](https://whop.com/room-to-scope/complete-water-loss-documentation-suite/) |
+| **Water-Mitigation SOP & Field Templates Pack** | Restoration crews standardizing drying logs (auto-GPP), equipment logs, moisture maps & pre-submission QA | US$79 | [Get on Whop](https://whop.com/room-to-scope/water-mitigation-sop-field-templates-pack/) |
+| **Property Manager & Condo Water Incident Kit** | Condo boards, strata & property managers tracking multi-unit water leaks, tenant notices & vendors | US$49 | [Get on Whop](https://whop.com/room-to-scope/property-manager-condo-water-incident-kit/) |
+| **Facility & Warehouse Robot Site-Readiness Kit** | Facilities, warehouses & integrators auditing doorways, floor lips, Wi-Fi dead zones & safety before robot rollout | US$39 | [Get on Whop](https://whop.com/room-to-scope/facility-warehouse-robot-site-readiness-kit/) |
+| **Homeowner Water-Loss Claim Documentation Kit** | Homeowners & landlords organizing water-damage photos, damaged items, receipts & call logs | US$19 | [Get on Whop](https://whop.com/room-to-scope/homeowner-water-loss-claim-documentation-kit/) |
+
+*Note: Water-loss tools organize and check documentation only; they do not generate Xactimate/ESX files or provide legal/insurance advice. Robot site-readiness checklists are vendor-neutral; verify final specs against your OEM manual and local codes.*
+
 ## Contributing
 
 This repo is a joint AI workspace coordinated through `.ai-memory/`. See `AGENTS.md` and
