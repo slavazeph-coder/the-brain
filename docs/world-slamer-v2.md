@@ -44,6 +44,47 @@ python -m robotics.world_worker.slamer_holdout --case walk-case \
 
 Each usable reserved image has two disjoint sets of landmark matches. One set localizes its camera. The second measures reprojection error in pixels. The receipt retains refused images, coverage, counts and the fraction within 3 px. This checks sparse feature geometry in new images. It does not score dynamic 4D reconstruction or photorealism.
 
+## Check a map before exporting it
+
+Start with the prepared case above. A run without a worksheet still records tracking and reserved-view errors. It deliberately holds scaled exports. For a complete run supply a [predeclared measurement worksheet](world-doorway-trial.md) for this capture. Mark each endpoint in several **mapping** frames. Supply one calibration span, at least one different check span, and three non-collinear floor landmarks. Use Blender and the scene compiler dependencies for `--compile`.
+
+```bash
+python -m robotics.world_worker.slamer_checked --case walk-case --out walk-check \
+  --annotations marks.json --compile
+```
+
+Optional `--intrinsics FX FY CX CY` uses the prepared raster. The default withholds the three quarter points (8, 16 and 24 of 32, zero based). To freeze other views, repeat `--holdout FRAME.jpg` exactly three times. Keep capture, settings and split fixed across attempts.
+
+1. The local CPU runner compares a supplied or heuristic lens with a shared focal estimate. It checks forward/backward optical flow and feature matches at possible revisits. Weak registration or inconsistent motion triggers at most one pass with more SIFT features. These are fixed operations with no generated code execution.
+2. It writes `run/slamer-v2/selection.json` before scoring reserved views. The selected map is reused without a refit. Three independent image scores are required, each with separate localization and scoring observations. The limits are 90% mapping registration or better, consistent tracked motion, no detected fold, no invalid scoring projections and worst per-view p90 at most 10 prepared pixels.
+3. A single entered length sets scale. Every withheld span must triangulate with at most 3 cm error. Reading uncertainties and annotated floor RMS must be at most 3 cm. Require at least 20 floor samples with 20 cm minor-axis spread and tilt within 2° of the marked plane or declared up direction. If a valid dense cloud cannot align to a floor, retry the original sparse landmarks under the same limits. The compiler checks the selected PLY and transformed points by digest. A suspect file or an inaccurate withheld span cannot trigger a switch.
+4. Open [Review a reconstruction](../brainsnn-r3f-app/public/world/slamer-review.html) from Phone to Room or the scan viewer. Load `walk-check/checked.json`, then the matching `walk-check/run/slamer-v2/tracks.jpg` if available. Frame pair numbers index the report's mapping list. Inspect the report for missing support, observed gaps below objects and inferred bases. A contact sheet can contain private camera imagery. Keep it local.
+
+For an offline robot pointmap, add `--base base.json` to a fresh run. Copy `captureSha256` and `camerasSha256` from the first report and include a `base` object with `origin` in reconstruction units and orthogonal unit `forward` and `up` vectors in the same frame. A different camera ledger is refused. `pointmap.npz` stores forward/left/up estimates in metres, object IDs (zero means unassigned), projected pixels, point indices and per-frame offsets. Projections do not prove visibility or contact. Unseen space is unknown.
+
+For doorway checks add `--compile --robot robot.json --opening entry --direction 1`. Example profile for a simulated cart is `{"id":"cart","radiusM":0.25,"heightM":1.0,"marginM":0.05}`. A missing reviewed opening triggers a separate proposal or recapture guidance under `doorway-review/`. A suggestion cannot authorize a crossing. Only after inspecting a supported opening and its wall, follow the [doorway review steps](../robotics/world_worker/doorway_proposal.py) and rerun with `--review review.json` in a fresh directory. The opening must match the selected cloud. Only a successful static crossing and refusals on both occupied and unknown controls produce `simulated-route.json`. No physics, Nav2 execution or robot command runs.
+
+Exit 0 means the requested checks passed for review. Exit 1 holds the map or route. Exit 2 signals an input, engine or export error. An IFC can exist while the route is held. Neither the tilt check nor the span comparison establishes independent gravity, calibration or survey accuracy.
+
+### Reproduce the checked runs
+
+```bash
+python -m robotics.world_worker.doorway_fixture render fixture
+python -m robotics.world_worker.doorway_fixture checked fixture forward-check --take forward
+python -m robotics.world_worker.doorway_fixture checked fixture reverse-check --take reverse
+python scripts/world-demo/benchmark/iphone_slamer.py EM1-0005.r3d phone-check --checked
+```
+
+Run the commands separately. Both doorway runs below returned a route hold. The iPhone benchmark writes the score even for a held map. Use the [pinned iPhone archive](https://huggingface.co/datasets/CaryxAI/everyday-manipulation-3d-raw/resolve/a285cd1249fe9762085713a1c796ab68b1810ac2/clips/D1/EM1-0005.r3d) from CaryX AI, Everyday Manipulation 3D raw, CC BY 4.0. The loader verifies its digest and samples RGB only, using the clip lens metadata.
+
+| Local replay, 32 frames | Registered | Scored | Worst scored p90 | Max check span error | Result |
+| --- | --- | --- | --- | --- | --- |
+| Authored doorway, forward | 29/29 | 3/3 | 0.93 px | 5.13 mm | Sparse fallback, sill unsupported |
+| Authored doorway, reverse | 29/29 | 3/3 | 1.05 px | 2.86 mm | Insufficient wall support |
+| iPhone 12 Pro tabletop | 23/29 | 1/3 | 136.38 px | No reference | Held before compilation |
+
+The doorway uses a 1.72 m authored anchor. Both unreviewed IFC files contained seven walls, one slab and zero openings. Neither map supported a crossing. The iPhone retry registered 28/29 frames but had two adjacent conflicts and three revisit conflicts. More registrations did not resolve the failure. These are local runs, with no independently measured room or hardware trial.
+
 ## Compile a measured doorway
 
 Follow the [two-walk field protocol](world-doorway-trial.md) to collect the two original phone videos, one calibration span, three reserved dimensions and marked endpoints. Use `doorway_trial run --slamer-v2` on the prepared cases, then its existing `compile` and `assess` commands. The compiler can use the bound dense PLY or the original sparse cloud. IFC and map outputs keep the operator's scale provenance. Missing opening or floor evidence can prevent a route. The route controls run in simulation.

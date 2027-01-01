@@ -104,15 +104,11 @@ def evaluate(case, holdout, intrinsics):
     selected = set(holdout)
     if not selected or len(selected) != len(holdout) or not selected <= names or len(rows) - len(selected) < 3:
         raise ValueError('Choose unique held-out JPEG names from the case and retain at least three mapping frames.')
-    size = (rows[0]['width'], rows[0]['height'])
     params, basis = camera_parameters(rows, intrinsics)
     fx, fy, cx, cy = params
     k = np.array([[fx, 0., cx], [0., fy, cy], [0., 0., 1.]])
     train = [r for r in rows if r['image'] not in selected]
     held = [r for r in rows if r['image'] in selected]
-    def binding(row):
-        return {'image': row['image'], 'sha256': row['sha256']}
-
     train_hashes = {r['sha256'] for r in train}
     if train_hashes & {r['sha256'] for r in held} or len({r['sha256'] for r in held}) != len(held):
         raise ValueError('Duplicate prepared JPEG bytes in the held-out split.')
@@ -125,6 +121,18 @@ def evaluate(case, holdout, intrinsics):
             yield rgb
 
     model = reconstruct(mapping_rasters(), k)
+    return score_split(case, receipt, train, held, model, k, basis, decoded_hashes)
+
+
+def score_split(case, receipt, train, held, model, k, basis, decoded_hashes):
+    """Score a frozen training map. Disallow duplicate pixels within each evaluation."""
+    size = (train[0]['width'], train[0]['height'])
+    params = [float(k[i, j]) for i, j in ((0, 0), (1, 1), (0, 2), (1, 2))]
+    decoded_hashes = set(decoded_hashes)
+
+    def binding(row):
+        return {'image': row['image'], 'sha256': row['sha256']}
+
     ids, bank = _landmark_bank(model)
     frozen = hashlib.sha256(np.ascontiguousarray(model.points, dtype='<f8').tobytes()).hexdigest()
     views = []

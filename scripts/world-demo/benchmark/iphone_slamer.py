@@ -57,7 +57,7 @@ def compare_arkit(archive, selected, capture, run_dir, row):
             "maxCentreDifferenceMeters": float(max(errors)) if errors else None}
 
 
-def evaluate(archive, output):
+def evaluate(archive, output, *, checked=False):
     if comparison.sha(archive) != ARCHIVE_SHA:
         raise ValueError("Expected the pinned EM1-0005.r3d archive.")
     output.mkdir(parents=True, exist_ok=False)
@@ -84,6 +84,16 @@ def evaluate(archive, output):
         raise ValueError("Expected an unrotated, zero-skew prepared pinhole camera.")
     intrinsics = [float(k[0, 0]), float(k[1, 1]), float(k[0, 2]), float(k[1, 2])]
     withheld = [frames[i]["image"] for i in RESERVED]
+    if checked:
+        from robotics.world_worker import slamer_checked
+        report = slamer_checked.run_checked(case, output / "checked", holdout=withheld, intrinsics=intrinsics)
+        return {"schema": "brainsnn.slamer-checked-iphone-replay.v1", "source": SOURCE,
+                "attribution": "CaryX AI, Everyday Manipulation 3D raw, EM1-0005, CC BY 4.0",
+                "archiveSha256": ARCHIVE_SHA, "captureSha256": capture["captureSha256"],
+                "sampledSourceIndices": selected, "preparedFxFyCxCy": intrinsics,
+                "sourcePoseOrDepthUsedForMapping": False, "scaleBasis": "arbitrary-units",
+                "status": report["status"], "attempts": report["attempts"],
+                "checkedSha256": comparison.sha(output / "checked/checked.json")}
     held = slamer_holdout.evaluate(case, withheld, intrinsics)
     comparison.write_json(output / "held-out.json", held)
     run = comparison.execute(case=case, out=output / "full", engines=["slamer-v2"], slamer_intrinsics=intrinsics)
@@ -120,7 +130,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path, help="Pinned EM1-0005.r3d from the CaryX AI dataset")
     parser.add_argument("output", type=Path, help="Fresh directory for frozen cases, reports and output geometry")
+    parser.add_argument("--checked", action="store_true", help="Replay the selection and refusal checks on the same split")
     args = parser.parse_args()
-    result = evaluate(args.archive, args.output)
+    result = evaluate(args.archive, args.output, checked=args.checked)
     comparison.write_json(args.output / "iphone-score.json", result)
     print(json.dumps(result, indent=2, allow_nan=False))

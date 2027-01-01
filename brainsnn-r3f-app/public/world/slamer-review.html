@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Review a phone scan | BrainSNN</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./phone-room.css">
+  <link rel="stylesheet" href="./slamer-review.css">
+  <link rel="stylesheet" href="/brand/brand.css">
+  <script type="module" src="/world/space-bar.mjs" data-space="own"></script>
+</head>
+<body>
+<main>
+  <div class="row intro">
+    <div><small>SLAMer v2 &nbsp; / &nbsp; Local review</small><h1>Review a phone scan</h1></div>
+    <nav><a href="./phone-room.html">Phone to Room</a><a href="./splat.html">3D asset viewer</a></nav>
+  </div>
+  <p>Compare how each lens setting placed the cameras and predicted views left out of the reconstruction.</p>
+  <section id="drop" class="row strip">
+    <div>
+      <h2>Drop checked.json here</h2>
+      <p>Your report stays in this tab. No video is needed.</p>
+    </div>
+    <div class="tools">
+      <button id="clear" hidden>Clear report</button>
+      <label class="file primary">Open report<input id="file" type="file" accept=".json,application/json"></label>
+    </div>
+  </section>
+  <p id="note" role="status" aria-live="polite"></p>
+  <div id="report" hidden>
+    <section id="outcome" aria-labelledby="verdict">
+      <div class="row"><h2 id="verdict"></h2><span id="basis" class="tag"></span></div>
+      <ul id="reasons"></ul>
+      <p id="export" class="warn"></p>
+      <p id="route"></p>
+      <p>These results come from the file. This viewer cannot verify a site, authorize a route or send commands to a robot.</p>
+    </section>
+    <section class="strip">
+      <h2>Compare lens settings</h2>
+      <p>Look for complete coverage first. A low error can hide views that the mapper could not place.</p>
+      <div id="attempts"></div>
+      <p>Worst P90 is the largest 90th percentile reprojection error among scored views, in prepared image pixels. It measures image agreement only.</p>
+    </section>
+    <section class="strip">
+      <h2>Check the selected map</h2>
+      <dl id="metrics"></dl>
+      <p id="tracking"></p><p id="scale"></p><p id="support"></p>
+      <div id="overlay" hidden>
+        <label class="file">Open tracks.jpg<input id="tracks" type="file" accept=".jpg,image/jpeg"></label>
+        <p id="overlay-status" role="status"></p>
+        <canvas id="sheet" hidden aria-label="Tracked and projected landmarks on the source images"></canvas>
+      </div>
+      <details><summary>Capture identifier</summary><p>Match this case SHA-256 to the one in capture.json.</p><code id="digest"></code></details>
+    </section>
+  </div>
+  <details id="guide" open>
+    <summary>How to create a report</summary>
+    <p>From the repository root, use the <a href="https://github.com/slavazeph-coder/the-brain/blob/main/docs/world-slamer-v2.md" target="_blank" rel="noopener noreferrer">SLAMer setup guide ↗</a>. With the local Python dependencies installed, replace walk.mov with your video and use fresh output folders.</p>
+    <pre><code>python -m robotics.world_worker.reconstruction_comparison prepare --video walk.mov --frames 32 --out walk-case
+python -m robotics.world_worker.slamer_checked --case walk-case --out walk-check</code></pre>
+    <p>Open walk-check/checked.json above. Without independent reference measurements, expect the map to stay on hold.</p>
+  </details>
+</main>
+<script type="module" src="./slamer-review.mjs"></script>
+</body>
+</html>

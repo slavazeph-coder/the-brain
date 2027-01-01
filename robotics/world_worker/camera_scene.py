@@ -15,12 +15,12 @@ PLY_FILES = {'colmap': 'points.ply', 'vggt': 'vggt-depth-preview.ply', 'vggt-ba'
              'slamer-v2': 'points.ply'}
 
 
-def point_cloud_descriptor(engine, detail):
+def point_cloud_descriptor(engine, detail, *, prefer_sparse=False):
     """Select the supported geometry recorded by this arm at inference time."""
     name = PLY_FILES[engine]
     if engine in ('colmap', 'slamer-v2'):
         outputs = [detail.get('preview', {})]
-        if engine == 'slamer-v2' and detail['dense']['status'] == 'available':
+        if engine == 'slamer-v2' and not prefer_sparse and detail['dense']['status'] == 'available':
             name, outputs = 'dense.ply', [detail['dense'].get('cloud', {})]
     else:
         outputs = detail.get('artifacts', [])
@@ -31,7 +31,7 @@ def point_cloud_descriptor(engine, detail):
     return matches[0]
 
 
-def calibrated_cloud(case, run, engine):
+def calibrated_cloud(case, run, engine, *, prefer_sparse=False):
     """Bind a native PLY to the exact capture, cameras and worksheet before using its calibration span."""
     receipt = rc.validate_capture(case)
     record = rc.read_json(run / 'run.json')
@@ -45,7 +45,7 @@ def calibrated_cloud(case, run, engine):
     if len(arms) != 1 or arms[0].get('status') != 'completed':
         raise ValueError('Selected camera arm did not complete.')
     result, cameras = rc.completed_cameras(run, arms[0], receipt)
-    descriptor = point_cloud_descriptor(engine, result['detail'])
+    descriptor = point_cloud_descriptor(engine, result['detail'], prefer_sparse=prefer_sparse)
     name = descriptor['name']
     ply = rc.regular_source(run / engine / name, 64 * 1024**2)
     digest = rc.sha(ply)
@@ -83,14 +83,21 @@ def calibrated_cloud(case, run, engine):
     return cloud, identity
 
 
-def build(case, run, engine, out, review=None, *, blender='blender', floor_support=None):
+def build(case, run, engine, out, review=None, *, blender='blender', floor_support=None,
+          checked_geometry=None):
     out, case, run = Path(out).absolute(), Path(case), Path(run)
     if engine not in PLY_FILES:
         raise ValueError('Choose a supported native camera arm.')
     if out.exists():
         raise FileExistsError('Choose a fresh camera scene directory.')
     run_digest = rc.sha(run / 'run.json')
-    cloud, manifest = calibrated_cloud(case, run, engine)
+    if checked_geometry is None:
+        cloud, manifest = calibrated_cloud(case, run, engine)
+    else:
+        cloud, manifest = calibrated_cloud(case, run, engine,
+                                           prefer_sparse=checked_geometry['sourcePlyName'] == 'points.ply')
+        if any(manifest[k] != checked_geometry[k] for k in ('sourcePlyName', 'sourcePlySha256', 'pointsSha256')):
+            raise ValueError('Compiled model differs from the checked point cloud.')
     if review is not None:
         cloud['bimReview'] = bim_review.validate_review(rc.read_json(review, bim_review.MAX_BYTES), cloud)
     out.parent.mkdir(parents=True, exist_ok=True)

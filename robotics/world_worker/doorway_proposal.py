@@ -171,7 +171,8 @@ def propose(case, run, build, opening='entry'):
     engine = manifest.get('engine')
     if engine not in camera_scene.PLY_FILES or manifest.get('reviewSupplied') is not False:
         raise ValueError('Use an original unreviewed camera-scene build.')
-    cloud, identity = camera_scene.calibrated_cloud(case, run, engine)
+    sparse = engine == 'slamer-v2' and manifest.get('sourcePlyName') == 'points.ply'
+    cloud, identity = camera_scene.calibrated_cloud(case, run, engine, prefer_sparse=sparse)
     checks = {**identity, 'runSha256': rc.sha(run / 'run.json'),
               'sceneSha256': rc.sha(build / 'scene/scene.json'), 'cloudSha256': rc.sha(build / 'arena-cloud.json')}
     if any(manifest.get(k) != v for k, v in checks.items()):

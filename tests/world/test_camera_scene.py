@@ -69,6 +69,8 @@ def test_slamer_compiler_uses_the_registered_cloud_and_matching_camera_ledger(ar
         dense_detail = {'status': 'available', 'cloud': {**preview, 'name': cloud_name}}
     camera_path, engine_path = folder / 'cameras.json', folder / 'engine-result.json'
     cameras, engine = rc.read_json(camera_path), rc.read_json(engine_path)
+    if dense:
+        cameras['pointCloudSha256'] = rc.sha(folder / 'points.ply')
     key = 'densePointCloudSha256' if dense else 'pointCloudSha256'
     record = rc.read_json(run / 'run.json')
     record['runs'][0]['engine'] = engine['engine'] = 'slamer-v2'
@@ -84,6 +86,13 @@ def test_slamer_compiler_uses_the_registered_cloud_and_matching_camera_ledger(ar
     cloud, info = layer.calibrated_cloud(case, run, 'slamer-v2')
     assert info['sourcePlyName'] == cloud_name and info['sourceUnits'] == 'arbitrary'
     assert cloud['scale']['source'] == 'synthetic-fixture' and not info['metricVerified']
+    if dense:
+        _, sparse = layer.calibrated_cloud(case, run, 'slamer-v2', prefer_sparse=True)
+        assert sparse['sourcePlyName'] == 'points.ply'
+        with pytest.raises(ValueError, match='checked point cloud'):
+            layer.build(case, run, 'slamer-v2', tmp_path / 'wrong',
+                        checked_geometry={**sparse, 'pointsSha256': '0' * 64})
+        assert not (tmp_path / 'wrong').exists()
     if dense and shutil.which('blender'):
         out = tmp_path / 'slamer-scene'
         compiled = layer.build(case, run, 'slamer-v2', out)
