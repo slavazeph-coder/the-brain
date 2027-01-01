@@ -541,7 +541,8 @@ current acceptance checklist above before using them as a launch-completion clai
     out, looking 50° in, and scores 1.1 cm on the same room.
   - **Causes ruled out:** frame spacing (0.23 m and 0.5 m both fail), render quality, the long-video pairing (matching
     every pair is no better), and the lens. One shared camera fits the true focal length exactly, and the path gets
-    worse.
+    worse. That is this repeated-pattern room only: on a real office walk one lens halves the path error (Measured facts),
+    so every video is now solved with one lens.
   - **Cause, confirmed on the first lap:** `build_office.py`'s materials take their texture coordinates in object
     space. Every wall that shares a material therefore carries the identical pattern, and opposite walls are matched to
     each other, folding the loop. The same walk rendered with world-space texture coordinates (each wall's pattern
@@ -596,6 +597,8 @@ refinement and a newer compilation. Regeneration and asset inventory: [demo repl
 | Robot vacuum route, scene map | 110.2 m, 5.52 m² reachable |
 | ETH3D office (12 photos), median error / within 5 cm | Sparse: 1.5 cm / 87%. Dense CPU: 3.1 cm / 59% |
 | Claude naming (earlier dense run) | 10 objects, 19 crops, 11 s, about $0.03 |
+| Real office walk with motion capture (TUM RGB-D `freiburg3_long_office_household`: 87 s, 22.2 m, 290 frames, 640 × 480), `colmap-sparse` | 290 of 290 frames posed either way. A lens per frame: 2.2 cm RMS path error, focal lengths from 509 to 554 px. One lens: 1.0 cm RMS, 535 px (calibrated: 535.4) |
+| Faster office walk with motion capture (TUM RGB-D `freiburg1_room`: 45 s, 17.5 m, 290 frames), `colmap-sparse` | A lens per frame: 174 frames posed, 4.9 cm RMS. One lens: 165 posed, 4.6 cm RMS. No real gain: a walk this fast needs a slower capture |
 | Synthetic meeting room (60 frames, 960 × 540), `colmap-sparse` | 60 of 60 frames posed; 20,844 points; camera alignment 7.5 mm RMS; about 2.5 min |
 | Same room, after the fixes (scale from a 2.4 m span) | Level 0.3°, floor +4.0 cm; walls 4 of 4, width −1.7 cm, depth −1.5 cm, faces 0.7 cm median; furniture 5 of 10; withheld spans 7 of 7, worst 1.9 cm |
 | Same room, before the fixes | Level 9.4°, floor +58 cm; walls 2 of 4; furniture 2 of 10; withheld spans 5 of 7 usable, worst 4.1 cm |

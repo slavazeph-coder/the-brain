@@ -535,7 +535,10 @@ def run(request: dict, densify_model: Path | None = None, scale_model: Path | No
     database = workspace / 'database.db'
     extraction = pycolmap.FeatureExtractionOptions({'num_threads': THREADS, 'max_image_size': MAX_IMAGE_EDGE,
                                                     'sift': {'max_num_features': 4096}})
-    pycolmap.extract_features(database, images, camera_mode=pycolmap.CameraMode.PER_IMAGE if native else pycolmap.CameraMode.AUTO,
+    # One phone films the whole walk, so its frames share one lens. AUTO solves a focal length and distortion for every frame:
+    # the path is less accurate, and one wild value can stop the job.
+    lens = pycolmap.CameraMode.PER_IMAGE if native else pycolmap.CameraMode.SINGLE if video else pycolmap.CameraMode.AUTO
+    pycolmap.extract_features(database, images, camera_mode=lens,
                               reader_options={'camera_model': 'PINHOLE' if native else 'SIMPLE_RADIAL'},
                               extraction_options=extraction, device=pycolmap.Device.cpu)
     if native:
