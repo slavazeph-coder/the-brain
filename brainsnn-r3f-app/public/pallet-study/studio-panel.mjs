@@ -74,11 +74,24 @@ export const controls=`
   <p>Each trial changes one physical assumption. Choose one to inspect it. These simulations stay out of Grace’s learning history.</p>
   <div class="trials" id="studio-trials"></div>
 </details>
+<details id="studio-flow">
+  <summary>Find the bottleneck</summary>
+  <p>Grace tests a second station at each step of this fleet’s shift. Each truck queues with its load until the next station is free.</p>
+  <div class="toolrow"><label>Interruption <select id="studio-failure">
+    <option value="">None</option><option value="pickup">Pickup retry</option><option value="zone">Aisle closure</option>
+    <option value="drop">Drop recovery</option><option value="charger">Charger delay</option>
+  </select></label>
+  <label>Minutes <input id="studio-outage" type="number" min="1" max="60" step="1" value="10"></label></div>
+  <div class="trials" id="studio-stations"></div>
+  <p role="status" id="studio-bottleneck"></p>
+  <p class="note">The delay starts at the first request for that station. An extra aisle means a separate route. Results assume the same fleet, shift and demand. Extra construction and equipment costs are excluded. This trial never changes the savings estimate or learning history.</p>
+</details>
 <details id="studio-litchi"><summary>Replay fork contact with LitchiSim</summary>
   <div id="studio-contact"></div>
-  <p>Offline experiment with a rigid load on two forks during braking. Enter the load-to-fork friction separately. Export the numeric input and use the <a href="https://github.com/slavazeph-coder/the-brain/tree/main/brainsnn-r3f-app/scripts/pallet-study#offline-fork-contact" rel="noreferrer" target="_blank">local runner</a>. Load its report here to compare displacement and tilt.</p>
+  <p>Test braking with a rigid load on two forks. A paired 4090 receives only the numeric settings through XIO. For offline replay, save the test input and use the <a href="https://github.com/slavazeph-coder/the-brain/tree/main/brainsnn-r3f-app/scripts/pallet-study#offline-fork-contact" rel="noreferrer" target="_blank">local runner</a>. Load its report here to compare displacement and tilt.</p>
   <div class="toolrow">
     <label>Fork friction (μ) <input type="number" id="studio-mu" value="0.4" min=".01" max="1.5" step="any" inputmode="decimal"></label>
+    <button class="btn primary" id="studio-live">Run on site 4090</button>
     <button class="btn" id="studio-run">Save test input</button>
     <button class="btn" id="studio-receive">Read result</button><input hidden type="file" id="studio-result" accept=".json">
   </div>

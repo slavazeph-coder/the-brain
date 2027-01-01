@@ -14,7 +14,7 @@ From the app root with Node 22+, run `node --test scripts/pallet-study/*.test.mj
 
 Use a fixed side view of one dominant moving vehicle and include both stationary handling periods. For clips from three seconds to one hour, Grace samples up to 121 low-resolution frames. It estimates the foreground over time, tracks a moving region and proposes pickup, loaded travel, intermediate waits, drop and empty return from displacement and dwell. These scores describe the signal. They cannot verify an object class, contact, weight or physical safety. A short stop can disappear at low sample rates. Multiple vehicles, camera motion or an ambiguous turnaround may require manual marks.
 
-Check the suggested times against the clip, add or remove waits, and confirm the distance and loaded mass. Use manual marks to discard the proposal. For recognition using [SAM 3.1 and Qwen 4](semantic.md), connect the site first, open the model panel and preview frames. Either this workflow or the separate CLI can send reduced images to VLM Run after explicit opt-in. A matching digest establishes which video the imported proposals refer to. It does not authenticate the labeler's claims.
+Check the suggested times against the clip, add or remove waits, and confirm the distance and loaded mass. Use manual marks to discard the proposal. For recognition using [SAM 3.1 and Qwen 4](semantic.md), connect the site first, open the model panel and preview frames. Choose the paired [site 4090](#pair-the-warehouse-rtx-4090) or explicitly opt into VLM Run. A matching digest establishes which video the imported proposals refer to. It does not authenticate the labeler's claims.
 
 ## Connect learning across devices
 
@@ -58,6 +58,10 @@ The original shift comparison stays available as a baseline. The studio re-runs 
 
 Grace includes waits only after three matching, approved action timelines from the active history. It clips each wait total to 120 seconds and divides the sum by the number of timelines plus two. The resulting extra pickup delay estimates sensitivity to observed waiting. The cause of a wait remains unknown. Removing an approval recomputes the estimate. Neither visual edits nor synthetic trials can approve a run. No hardware, safety or procurement decision follows from a screen.
 
+### Find the bottleneck
+
+Open **Find the bottleneck** in the scene studio to see the selected fleet's pickup, shared aisle, drop and charging queues. Choose an optional delay at the first request. Grace reruns that same shift four times, adding a second independent station at one step per trial. A truck waits in place until the next resource is available. The queue total is in truck-minutes. The largest positive increase in completed deliveries is highlighted, with no increase reported when demand is already covered. Additional routes require their own physical review. These illustrative trials cannot change the reviewed layout, approve a run or change the financial baseline.
+
 ### Offline fork contact
 
 **Replay fork contact with LitchiSim** includes three saved CPU experiments. For another case select one loaded pallet, check the settings and fork friction, and use **Save test input**. The browser screen and offline simulation have separate scopes. The local runner uses LitchiCore's actual LitchiSim NewtonRigidSolver with XPBD, two kinematic 10 cm tines and one free uniform block. The 0.70 m outside support width, flat underside, assumed centre and 1.5 m/s² braking pulse in the truck frame are illustrative. A run ends early after a 25 cm fall. There are no pockets, restraints, steering, operator controls or vehicle dynamics in this test. The load-to-fork coefficient is distinct from floor friction.
@@ -79,3 +83,39 @@ node --test scripts/pallet-study/twin.test.mjs
 Use **Read result** with the same test settings. Reports contain displacement and tilt samples at 120 Hz. The three included examples show every sixth sample and the last tick. Peak values use the full replay. A matching parameter set does not authenticate an imported report. All results remain unverified and excluded from learning and ranking. The CPU path was tested. The optional CUDA path requires compatible hardware.
 
 Use `BLENDER_MESH=1` for headless scene creation and `CAPTURE_BROWSER=1` for the mobile reconstruction and mesh tests. With both products running, set PALLET_URL and PALLET_PEER and run studio-browser.test.mjs to verify the video-to-scene handoff. See also the [SceneAnything research](https://research.nvidia.com/labs/rtr/project/sceneanything/) and [LitchiCore source](https://github.com/Litchi-AI/LitchiCore). The local browser implementation is independently written for pallet moves. It does not invoke NVIDIA models or reconstruct arbitrary multiview environments.
+
+## Pair the warehouse RTX 4090
+
+Both apps use the same XIO workspace. In [XIO Connect](https://www.xioai.co/pallet-study.html#workspace), sign in and connect the site. Pairing requires the XIO owner. A browser linked to that site in BrainSNN can submit jobs but cannot assign a different computer. Treat the worker code like a password. Use only a machine you manage.
+
+1. On an idle Linux RTX 4090, follow [Local vision](models-4090.md) to prepare SAM 3.1 and Qwen 4. Stay in the activated vision environment in `scripts/pallet-study`. Use the same `GRACE_HOME`, `GRACE_MODEL_DIR`, `PATH` and `CUDA_VISIBLE_DEVICES` for each run.
+2. Prepare the isolated Newton environment and run the hardware checks below.
+3. Run `python grace_worker.py`. Wait for both vision warmups and the contact trial to succeed. Then open **Site GPU** in XIO and choose **Pair 4090**. Paste the five-minute worker code only into the private worker terminal. Select **Check 4090**. A heartbeat reports what the paired process declared. It is not independent hardware attestation.
+4. To link BrainSNN, use **Link BrainSNN** and its separate one-time code. Neither code goes into an uploaded file or a URL. **Unpair worker** discards queued jobs. **Revoke all BrainSNN links** removes browser grants. Closing the XIO tab by itself leaves the worker running until stopped or expired.
+5. In either app choose **Record a move**. Use a single stationary side view, normal speed, 4–300 seconds, at most 250 MiB. Enter the measured one-way distance and loaded mass. In **SAM 3.1 + Qwen 4** choose **Site RTX 4090**, preview each image, confirm sharing and request labels. Up to 60 downscaled JPEGs and their sample times go to the paired computer through XIO. XIO binds the result to the clip hash. The original clip, audio and filename stay on the phone. Use only authorized footage, with private content removed. The paid VLM Run option is separate and never a fallback for a failed GPU request.
+6. Check the boxes and times, correct any errors, then choose **Use this move**. Inspect the estimated pallet dimensions and floor before comparing 12 fleets. In **Replay fork contact with LitchiSim**, check the numeric inputs and select **Run on site 4090**. This is an idealized braking simulation. Verify its assumptions, especially the load centre, fork insertion, friction and selected speed. A result cannot clear a route hold, approve a run or operate a truck.
+7. Only after a human checks a real observation should they separately consent and choose **Approve run**. Refresh the linked browser and check its history. Removal propagates the same way. Approval changes site timing calibration only. No model weights are trained.
+
+### Prepare and check contact simulation
+
+Run once from the vision environment with Python 3.12 installed.
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/Litchi-AI/LitchiCore.git "$GRACE_HOME/LitchiCore"
+git -C "$GRACE_HOME/LitchiCore" sparse-checkout set LitchiSim/src
+git -C "$GRACE_HOME/LitchiCore" checkout --detach edfae2ceba0ac092fd81e6f2723383331cd1badc
+python3.12 -m venv "$GRACE_HOME/contact"
+export LITCHI_PYTHON="$GRACE_HOME/contact/bin/python"
+export LITCHI_SRC="$GRACE_HOME/LitchiCore/LitchiSim/src"
+"$LITCHI_PYTHON" -m pip install -r requirements-litchi.txt
+PYTHONPATH="$LITCHI_SRC" LITCHI_CUDA_TEST=1 "$LITCHI_PYTHON" -m unittest -v test_litchi_live
+python grace_worker.py --check
+```
+
+The worker uses one outbound HTTPS route at `www.xioai.co/api/pallet-study`. It accepts no shell commands, executable paths or URLs from a job. CUDA and the approved local weights are required. If a run fails, the operator can inspect local labels or run the offline CPU experiment explicitly. Do not mark those results as GPU work.
+
+### Operation and field verification
+
+Use one XIO Node process with this in-memory relay. All requests must reach that process. Horizontal replicas need a shared secure relay before enabling this workflow. A restart forgets pairings and transient jobs. The pairing lasts up to eight hours, with one outstanding job at a time and 30 valid submissions per pairing per hour. Online status requires a pull in the last 30 seconds. During a run the worker is busy. Pending jobs expire after ten minutes. XIO drops its frame payload on pickup, keeps a completed result for at most 90 seconds, and discards it on read. Cancellation cannot recall frames already received. The worker uses temporary files during processing. Avoid request and response body logging at every proxy. Use an encrypted local temporary volume appropriate to the footage.
+
+Run `python -m unittest discover -v` for the Python contracts. In the XIO checkout use the normal disposable PostgreSQL CI environment for the database tests. To include the two-browser integration, provide Playwright and FFmpeg, set `PALLET_BROWSER_PEER` to the absolute path of BrainSNN's matching public directory and run the pallet Vitest suites. Repeat with `MOTION_WEBKIT=1`. The integration tests use generated video and simulated worker replies. Do not enter those runs in production. A field qualification separately requires an authorized real recording, a physically verified GPU, correct on-screen timing and track comparisons, matching contact inputs, and a second-device history check under the intended site.

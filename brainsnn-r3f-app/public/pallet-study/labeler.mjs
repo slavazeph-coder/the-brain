@@ -209,7 +209,7 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
         const identity=await key;
         if(task!==job)return;
         if(!warning.hidden || !identity || identity==='synthetic')throw new Error('Use a verified source clip for recognition.');
-        note.textContent=mode==='preview'?'Preparing a local preview…':'Grace is requesting SAM + Qwen labels. Cancellation may still incur charges.';
+        note.textContent=mode==='preview'?'Preparing a local preview…':'Grace is requesting SAM + Qwen labels. Keep this tab open. Cancelling may leave an active run on the selected processor.';
         result=await recognition.process(mode,video,clip,durationSec,job.signal,
           (n,total)=>{if(task===job)note.textContent='Preparing local frame '+n+' of '+total+'.';});
         if(task!==job)return;
@@ -237,7 +237,7 @@ export function mountLabeler({root,screen,note,fields,values,update,review,sugge
       review.parentElement.lastChild.textContent=' I checked the action labels, times, measured route and load against this video.';
       render();
       calibrated=model.bias.some(n=>n!==0);
-      note.textContent=(mode==='send'?'SAM 3.1 + Qwen 4 proposals ready.':external?'Matched file · unverified SAM + Qwen proposals.':'Motion estimates only. The box follows movement and cannot confirm a lift.')+
+      note.textContent=(mode==='send'?'SAM 3.1 + Qwen 4 proposals ready. '+result.processor+'.':external?'Matched file · unverified SAM + Qwen proposals.':'Motion estimates only. The box follows movement and cannot confirm a lift.')+
         (calibrated?' Applied timing corrections from '+model.count+' similar approved runs.':'')+' Check every phase.';
     } catch(e) {
       if(task!==job)return;

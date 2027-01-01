@@ -1,5 +1,7 @@
 # Optional SAM 3.1 and Qwen 4 labels
 
+The paired **Site RTX 4090** path is described in the [worker runbook](README.md#pair-the-warehouse-rtx-4090). The instructions below are for the separate paid VLM Run selection.
+
 Grace automatically proposes motion labels locally. Model requests are separate and may incur provider charges. Use only recordings you are authorized to share with XIO and [VLM Run](https://docs.vlm.run/gateway/openai-compatibility).
 
 ## In the browser
