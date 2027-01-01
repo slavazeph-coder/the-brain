@@ -479,7 +479,8 @@ def engine_main(args):
     elif args.engine == 'slamer-v2':
         from . import comparison_slamer
         detail = comparison_slamer.run(args.case, out, receipt, intrinsics=args.slamer_intrinsics,
-                                       estimate_focal=args.slamer_estimate_focal)
+                                       estimate_focal=args.slamer_estimate_focal,
+                                       holdout=getattr(args, 'checked_view', None))
     elif args.engine == 'metrictrail':
         from . import comparison_metrictrail
         detail = comparison_metrictrail.run(Path(args.case).resolve(), out, receipt,
@@ -557,11 +558,16 @@ def bounded_process(command, log_path, *, timeout, env=None):
 def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=None, timeout=1800,
             python=sys.executable, annotations=None, metrictrail_install=None, evaluation_only=False,
             da3_source=None, da3_model_dir=None, da3_model='small', da3_device='cpu', da3_process_res=252,
-            slamer_intrinsics=None, slamer_estimate_focal=False):
+            slamer_intrinsics=None, slamer_estimate_focal=False, checked_views=None):
     from . import comparison_measurements as measurements
     case = Path(case).resolve(); out = Path(out)
     receipt = validate_capture(case)
     engines = list(engines)
+    if checked_views is not None and (engines != ['slamer-v2'] or slamer_estimate_focal
+                                      or not isinstance(checked_views, list) or len(checked_views) != 3
+                                      or len(set(checked_views)) != 3
+                                      or not set(checked_views) <= {r['image'] for r in receipt['frames']}):
+        raise ValueError('A checked run requires SLAMer alone and three distinct reserved frames.')
     if not engines or len(set(engines)) != len(engines) or any(e not in SUPPORTED_ENGINES for e in engines):
         raise ValueError('Choose unique engine names from ' + ', '.join(SUPPORTED_ENGINES) + '.')
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 7200:
@@ -600,9 +606,12 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
     if 'slamer-v2' in engines:
         report.setdefault('engineSettings', {})['slamer-v2'] = {
             'preparedPixelIntrinsics': slamer_intrinsics,
-            'intrinsicsBasis': ('multi-view-estimated' if slamer_estimate_focal else
+            'intrinsicsBasis': ('checked-training-split' if checked_views else
+                                'multi-view-estimated' if slamer_estimate_focal else
                                 'heuristic-long-side' if slamer_intrinsics is None else 'operator-supplied'),
             'scaleBasis': 'arbitrary-units', 'referenceCamerasUsed': False, 'heldOutReferencesUsedForInference': False}
+        if checked_views:
+            report['engineSettings']['slamer-v2']['reservedImages'] = checked_views
     write_json(out / 'run.json', report)
     env = {**os.environ, 'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1',
            'HF_DATASETS_OFFLINE': '1', 'PYTHONHASHSEED': '0', 'PYTHONUNBUFFERED': '1',
@@ -624,6 +633,8 @@ def execute(*, case, out, engines=ENGINES, vggt_source=None, vggt_checkpoint=Non
             command += ['--slamer-intrinsics', *(str(value) for value in slamer_intrinsics)]
         if engine == 'slamer-v2' and slamer_estimate_focal:
             command.append('--slamer-estimate-focal')
+        for image in checked_views or []:
+            command += ['--checked-view', image]
         if engine == 'depth-anything-3':
             if da3_source is not None:
                 command += ['--da3-source', str(Path(da3_source).resolve())]
@@ -903,6 +914,7 @@ def main(argv=None):
     worker = sub.add_parser('_engine', help=argparse.SUPPRESS)
     worker.add_argument('--case', required=True, type=Path); worker.add_argument('--out', required=True, type=Path)
     worker.add_argument('--engine', required=True, choices=SUPPORTED_ENGINES)
+    worker.add_argument('--checked-view', action='append', help=argparse.SUPPRESS)
     worker.add_argument('--vggt-source', type=Path); worker.add_argument('--vggt-checkpoint', type=Path)
     for command in (run, worker):
         focal = command.add_mutually_exclusive_group()

@@ -266,7 +266,7 @@ def _uncovered_first(count, covered):
     return missing + sorted(covered)
 
 
-def reconstruct(images, intrinsics, *, max_points=50_000):
+def reconstruct(images, intrinsics, *, max_points=50_000, recover_tracks=False):
     """Recover one connected map. Failed frames receive no extrapolated pose."""
     from .slamer_refine import refine
 
@@ -276,7 +276,10 @@ def reconstruct(images, intrinsics, *, max_points=50_000):
         raise ValueError('Expected finite zero-skew pinhole intrinsics in input pixel coordinates.')
     if type(max_points) is not int or not 1 <= max_points <= 50_000:
         raise ValueError('Point budget must be an integer between 1 and 50000.')
-    detector = cv2.SIFT_create(nfeatures=1700, contrastThreshold=.025)
+    # The checked workflow can make one extra pass with more features on
+    # low-contrast surfaces. Preserve the usual seed and inlier requirements.
+    detector = (cv2.SIFT_create(nfeatures=2800, contrastThreshold=.015) if recover_tracks
+                else cv2.SIFT_create(nfeatures=1700, contrastThreshold=.025))
     frames = []
     for image in images:
         if len(frames) == 128:

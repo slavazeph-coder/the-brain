@@ -45,7 +45,7 @@ def _write_cloud(path, points, colors):
     return {**artifact, 'sha256': comparison.sha(path)}
 
 
-def run(case, out, capture, *, intrinsics=None, estimate_focal=False):
+def run(case, out, capture, *, intrinsics=None, estimate_focal=False, holdout=None):
     import cv2
     import numpy as np
     from . import phone_vo, slamer_appearance, slamer_dense, slamer_focal, slamer_geometry, slamer_refine
@@ -60,7 +60,17 @@ def run(case, out, capture, *, intrinsics=None, estimate_focal=False):
     params, basis = camera_parameters(frames, intrinsics)
     if estimate_focal and intrinsics is not None:
         raise ValueError('Choose estimated or operator-supplied focal length.')
-    images = [_load_rgb(case / 'frames' / row['image'], row) for row in frames]
+    selected = None
+    if holdout is not None:
+        from . import slamer_program
+        if estimate_focal:
+            raise ValueError('The checked program estimates the shared lens on training views only.')
+        selected = slamer_program.solve(case, receipt, out, holdout, intrinsics)
+        if selected is None:
+            raise ValueError('No checked candidate initialized a sparse map. See attempts.json.')
+        frames, images, result, params, basis = selected
+    else:
+        images = [_load_rgb(case / 'frames' / row['image'], row) for row in frames]
     tracking_path = out / 'tracking.json'
     focal = slamer_focal.estimate(images) if estimate_focal else None
     if focal is not None:
@@ -90,7 +100,12 @@ def run(case, out, capture, *, intrinsics=None, estimate_focal=False):
             raise ValueError('Insufficient multi-view evidence to estimate shared focal length. See tracking.json.')
     fx, fy, cx, cy = params
     K = np.array([[fx, 0., cx], [0., fy, cy], [0., 0., 1.]])
-    result = slamer_geometry.reconstruct(images, K, max_points=ARENA_CLOUD_MAX_POINTS)
+    if selected is None:
+        result = slamer_geometry.reconstruct(images, K, max_points=ARENA_CLOUD_MAX_POINTS)
+    else:
+        tracking['reservedImages'] = holdout
+        tracking['implementation']['programSha256'] = comparison.sha(slamer_program.__file__)
+        tracking['attemptsSha256'] = comparison.sha(out / 'attempts.json')
     tracking['tracking'] = result.diagnostics
     for i in result.poses:
         tracking['inputs'][i]['registered'] = True
@@ -135,6 +150,7 @@ def run(case, out, capture, *, intrinsics=None, estimate_focal=False):
         'implementation': tracking['implementation'],
         'dependencies': {'opencv': cv2.__version__, 'numpy': np.__version__, 'scipy': scipy_version},
         'scaleBasis': tracking['scaleBasis'], 'intrinsics': tracking['intrinsics'],
+        **({'attemptsSha256': tracking['attemptsSha256']} if selected is not None else {}),
         'tracking': {'name': tracking_path.name, 'sha256': comparison.sha(tracking_path)},
         'registeredFrames': len(rows), 'inputFrames': len(frames),
         'registrationFraction': len(rows) / len(frames),

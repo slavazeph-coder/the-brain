@@ -155,6 +155,22 @@ def annotations(capture, take, truth):
             'captureSha256':capture['captureSha256'],'spans':spans,'landmarks':records,'floorLandmarks':[]}
 
 
+def checked_replay(source, out, take):
+    """Exercise the same checked runner as a real capture, using authored references."""
+    from . import slamer_checked
+    out.mkdir(parents=True, exist_ok=False)
+    case = out / 'case'
+    capture = rc.prepare(video=source / f'{take}.mp4', frames=FRAMES, out=case)
+    truth = rc.read_json(source / 'fixture.json')
+    marks = annotations(capture, take, truth['takes'][take])
+    marks['floorLandmarks'] = ['bottom', 'floor_left', 'floor_right']
+    rc.write_json(out / 'marks.json', marks)
+    return slamer_checked.run_checked(
+        case, out / 'checked', annotations=out / 'marks.json', compile_scene=True,
+        intrinsics=[FOCAL, FOCAL, *CENTRE.tolist()], direction=1 if take == 'forward' else -1,
+        robot={'id': 'cart', 'radiusM': .25, 'heightM': 1., 'marginM': .05})
+
+
 def run(source, out, take, *, engine='colmap', slamer_intrinsics=None, slamer_estimate_focal=False):
     import ifcopenshell
     from . import camera_scene, route_memory
@@ -205,6 +221,10 @@ def main():
     commands = parser.add_subparsers(dest='cmd',required=True)
     render = commands.add_parser('render')
     render.add_argument('out',type=Path)
+    checked = commands.add_parser('checked', help='Run the reserved-view SLAMer audit and scene checks')
+    checked.add_argument('source', type=Path)
+    checked.add_argument('out', type=Path)
+    checked.add_argument('--take', required=True, choices=TAKES)
     start = commands.add_parser('run')
     start.add_argument('source',type=Path)
     start.add_argument('out',type=Path)
@@ -216,6 +236,13 @@ def main():
     args = parser.parse_args()
     if args.cmd=='render':
         render_inputs(args.out)
+    elif args.cmd == 'checked':
+        report = checked_replay(args.source, args.out, args.take)
+        print(report['status'], args.out / 'checked/checked.json')
+        if 'exportError' in report:
+            parser.exit(2, report['exportError'] + '\n')
+        if report['route']['status'] == 'held':
+            parser.exit(1, 'Route held. Inspect checked.json for the map and doorway evidence.\n')
     else:
         run(args.source, args.out, args.take, engine=args.engine, slamer_intrinsics=args.slamer_intrinsics,
             slamer_estimate_focal=args.slamer_estimate_focal)
