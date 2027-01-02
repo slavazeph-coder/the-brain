@@ -124,8 +124,11 @@ npm run example:mcp
 The `@brainsnn/sdk` core — including the `xio.packet.v0` engine, ingest pipeline, report generator, and MCP client — is **MIT-licensed** (Copyright 2026 XIO AI Solutions). Core MIT code is never gated behind payment.
 
 For teams deploying BrainSNN in commercial restoration, property-management, or vendor-reviewed environments, **BrainSNN SDK Pro** adds:
-- Priority email engineering support
-- A signed commercial-use assurance & MIT provenance letter for vendor/security review
-- Early access to hosted BrainSNN API and private MCP connector features
+- The packaged @brainsnn/sdk tarball, with TypeScript types, a quickstart lesson and runnable examples
+- Email setup help from the XIO / BrainSNN team, with replies within 2 business days
+- MIT license and provenance note (PDF)
+- Priority onboarding if and when hosted tiers open
+
+[Buy BrainSNN SDK Pro on Whop](https://whop.com/checkout/plan_h98zMAFejoziE)
 
 See [brainsnn.com/sdk](https://www.brainsnn.com/sdk/) for details.
