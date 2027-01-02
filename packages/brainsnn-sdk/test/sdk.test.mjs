@@ -17,6 +17,7 @@ import {
   BrainSnnMcpError,
 } from '../src/index.mjs';
 import { ingestDirectory } from '../src/node.mjs';
+import { openItems } from '../engine/packet-record.mjs';
 
 describe('xio.packet.v0 packet creation and validation', () => {
   it('creates a valid blank packet with unknown defaults', () => {
@@ -92,6 +93,41 @@ describe('documentation gaps and 48h moisture-reading gap detection', () => {
     const gaps24 = findMoistureReadingGaps(packet, { maxGapHours: 24 });
     assert.equal(gaps24.length, 2);
   });
+  it('flags a 48h20m gap using exact elapsed time with maxGapHours 48', () => {
+    const packetFor = (end) => createPacket({
+      id: 'loss-exact-gap',
+      placeId: 'bldg-1',
+      title: 'Basement leak',
+      units: ['1A'],
+      rooms: [{ id: 'kitchen', unit: '1A', name: 'Kitchen' }],
+      readings: [
+        { id: 'r1', roomId: 'kitchen', spot: 'North wall', at: '2027-01-01T08:00Z', value: 26 },
+        { id: 'r2', roomId: 'kitchen', spot: 'North wall', at: end, value: 24 },
+      ],
+    });
+
+    const over = packetFor('2027-01-03T08:20Z');
+    const gaps = findMoistureReadingGaps(over, { maxGapHours: 48 });
+    assert.equal(gaps.length, 1);
+    assert.equal(gaps[0].id, 'r2.gap');
+    assert.equal(gaps[0].from, '2027-01-01T08:00Z');
+    assert.equal(gaps[0].to, '2027-01-03T08:20Z');
+    assert.equal(gaps[0].thresholdHours, 48);
+    assert.equal(findMoistureReadingGaps(over).length, 1);
+
+    const listed = listDocumentationGaps(over, { maxGapHours: 48 });
+    assert.equal(listed.moistureReadingGaps.length, 1);
+    assert.equal(listed.items.filter((item) => item.id === 'r2.gap').length, 1);
+    assert.equal(openItems(over).filter((item) => item.id === 'r2.gap').length, 1);
+    assert.equal(listDocumentationGaps(over, { maxGapHours: 47 }).moistureReadingGaps.length, 1);
+
+    for (const end of ['2027-01-03T08:00Z', '2027-01-03T07:59Z']) {
+      const within = packetFor(end);
+      assert.equal(findMoistureReadingGaps(within, { maxGapHours: 48 }).length, 0);
+      assert.equal(openItems(within).filter((item) => item.id === 'r2.gap').length, 0);
+    }
+  });
+
 });
 
 describe('loose-input ingestion and directory intake', () => {

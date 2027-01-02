@@ -78,7 +78,7 @@
     <div class="grid">
       <div class="card">
         <h3><span class="label observed">observed</span> <span class="label estimated">estimated</span> <span class="label unknown">unknown</span></h3>
-        <p>Preserves strict fact provenance. Missing facts stay <code>unknown</code> with a next step, photo estimates cannot be marked <code>observed</code>, and every statement carries who recorded it, when, and on what basis.</p>
+        <p>Preserves fact provenance. Missing facts stay unknown with a next step, photo estimates cannot be marked observed, and every observed or estimated fact carries who recorded it, when, and supporting evidence or a basis.</p>
       </div>
       <div class="card">
         <h3>48-hour moisture-gap detection</h3>
@@ -181,6 +181,7 @@ console.log(report.markdown);</code></pre>
   <section id="mcp" aria-labelledby="mcp-title">
     <h2 id="mcp-title">BrainSNN MCP HTTP Client</h2>
     <p>Connect directly to the live BrainSNN MCP endpoint at <code>https://www.brainsnn.com/mcp</code> (which serves the fictional Maple Court demo building) or pass a private building connector URL (<code>https://www.brainsnn.com/mcp/p/&lt;token&gt;</code>).</p>
+    <p>Access to the public MCP demo is included. The demo uses a fictional building. Access to a real building requires a separate private connector link, which this purchase does not include.</p>
     <pre class="sdk-pre"><code>import { createMcpClient } from '@brainsnn/sdk';
 
 const client = createMcpClient({
@@ -214,7 +215,7 @@ console.log(place.structuredContent?.place?.name, packet.structuredContent?.pack
             <li>Runnable examples and test suite</li>
           </ul>
         </div>
-        <a class="btn" href="https://github.com/slavazeph-coder/the-brain/tree/main/packages/brainsnn-sdk" rel="noopener">View source on GitHub</a>
+        <a class="btn" href="https://github.com/slavazeph-coder/the-brain/tree/feat/brainsnn-sdk/packages/brainsnn-sdk" rel="noopener">View source on GitHub</a>
       </div>
 
       <div class="card price-card">

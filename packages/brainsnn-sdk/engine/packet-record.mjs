@@ -363,7 +363,7 @@ export function openItems(packet) {
     list.sort((a, b) => a.t - b.t);
     for (let i = 1; i < list.length; i++) {
       const hours = Math.round((list[i].t - list[i - 1].t) / 3600000);
-      if (hours > 48) {
+      if (list[i].t - list[i - 1].t > 48 * 3600000) {
         const { reading } = list[i];
         items.push({ section: 'readings', id: `${reading.id}.gap`, text: `${roomName.get(reading.roomId)}, ${reading.spot}: ${hours} hours between readings (${whenText(list[i - 1].reading.at)} to ${whenText(reading.at)}). Adjusters expect readings about every 24 to 48 hours while drying.`, next: 'Add any readings taken in between, or note why monitoring paused.' });
       }

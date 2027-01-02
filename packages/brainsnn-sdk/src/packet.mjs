@@ -110,7 +110,7 @@ export function findMoistureReadingGaps(packet, { maxGapHours = 48 } = {}) {
     list.sort((a, b) => a.t - b.t);
     for (let i = 1; i < list.length; i++) {
       const hours = Math.round((list[i].t - list[i - 1].t) / 3600000);
-      if (hours > maxGapHours) {
+      if (list[i].t - list[i - 1].t > maxGapHours * 3600000) {
         const prev = list[i - 1].reading;
         const curr = list[i].reading;
         gaps.push({
