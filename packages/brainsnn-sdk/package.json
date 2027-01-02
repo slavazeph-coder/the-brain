@@ -1,0 +1,53 @@
+{
+  "name": "@brainsnn/sdk",
+  "version": "0.1.0",
+  "description": "JavaScript/TypeScript SDK for BrainSNN xio.packet.v0 water-loss evidence packets and the BrainSNN MCP HTTP endpoint.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.mjs"
+    },
+    "./node": {
+      "types": "./types/index.d.ts",
+      "import": "./src/node.mjs"
+    },
+    "./engine/packet-record": "./engine/packet-record.mjs",
+    "./engine/place-record": "./engine/place-record.mjs",
+    "./schema/xio.packet.v0.json": "./engine/xio.packet.v0.json"
+  },
+  "files": [
+    "engine/",
+    "src/",
+    "types/",
+    "examples/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "example:packet": "node examples/water-loss-packet.mjs",
+    "example:mcp": "node examples/mcp-client.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "brainsnn",
+    "xio",
+    "water-loss",
+    "restoration",
+    "evidence-packet",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/slavazeph-coder/the-brain.git",
+    "directory": "packages/brainsnn-sdk"
+  },
+  "homepage": "https://www.brainsnn.com/sdk/"
+}

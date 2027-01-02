@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BrainSNN SDK (@brainsnn/sdk) | Water-loss packets &amp; MCP client</title>
+<meta name="description" content="Zero-dependency JavaScript and TypeScript SDK for xio.packet.v0 water-loss evidence packets, 48-hour moisture-gap audits, and the BrainSNN MCP HTTP endpoint.">
+<meta name="theme-color" content="#06060a">
+<link rel="canonical" href="https://www.brainsnn.com/sdk/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BrainSNN SDK (@brainsnn/sdk) | Water-loss packets &amp; MCP client">
+<meta property="og:description" content="Create, validate, ingest, and audit xio.packet.v0 water-loss evidence packets, and call the BrainSNN MCP endpoint over HTTP.">
+<meta property="og:url" content="https://www.brainsnn.com/sdk/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/world/icons/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/connect/connect.css">
+<link rel="stylesheet" href="/brand/brand.css">
+<style>
+  .sdk-pre {
+    background: #0d0f17;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 12px 0 18px;
+  }
+  .sdk-pre code { font-family: var(--b-mono, ui-monospace, monospace); color: #e5e7eb; }
+  .sdk-table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 0.94rem; }
+  .sdk-table th, .sdk-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.1); vertical-align: top; }
+  .sdk-table th { color: var(--c-muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin: 18px 0; }
+  .price-card { display: flex; flex-direction: column; justify-content: space-between; }
+  .price-tag { font-size: 2rem; font-weight: 700; margin: 8px 0 4px; color: var(--c-ink); }
+  .price-sub { font-size: 0.88rem; color: var(--c-muted); margin: 0 0 14px; }
+  .check-list { padding-left: 18px; margin: 0 0 18px; }
+  .check-list li { margin: 6px 0; }
+  .disclaimer-box {
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-top: 28px;
+    font-size: 0.92rem;
+    color: var(--c-muted);
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/"><img src="/world/icons/mark.svg" alt="" width="26" height="26"> Brain<b>SNN</b></a>
+  <nav class="toplinks" aria-label="BrainSNN SDK">
+    <a href="#quickstart">Quickstart</a>
+    <a href="#api">API</a>
+    <a href="#mcp">MCP Client</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/connect/">XIO Connect</a>
+    <a href="/trust/">Trust</a>
+  </nav>
+</header>
+
+<main id="main" class="page">
+  <div class="hero">
+    <p class="eyebrow">BrainSNN Developer SDK · @brainsnn/sdk</p>
+    <h1>Water-loss evidence packets and MCP access in JavaScript &amp; TypeScript.</h1>
+    <p class="lede">Wrap the MIT-licensed <code>xio.packet.v0</code> engine in your own tools: validate field records, ingest loose job folders, flag moisture-reading gaps over 48 hours, generate audit reports, and call the BrainSNN MCP endpoint over HTTP — with zero runtime dependencies.</p>
+    <div class="row">
+      <a class="btn primary" href="#pricing">Get SDK Pro — US$199</a>
+      <a class="btn" href="#quickstart">Read the quickstart</a>
+      <a class="btn" href="#mcp">Try the live MCP demo</a>
+    </div>
+  </div>
+
+  <section aria-labelledby="what-title">
+    <h2 id="what-title">What @brainsnn/sdk does</h2>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="label observed">observed</span> <span class="label estimated">estimated</span> <span class="label unknown">unknown</span></h3>
+        <p>Preserves strict fact provenance. Missing facts stay <code>unknown</code> with a next step, photo estimates cannot be marked <code>observed</code>, and every statement carries who recorded it, when, and on what basis.</p>
+      </div>
+      <div class="card">
+        <h3>48-hour moisture-gap detection</h3>
+        <p>Flags consecutive moisture readings at the same room and spot separated by more than 48 hours (configurable), plus open equipment, approval, evidence, and estimator-review items.</p>
+      </div>
+      <div class="card">
+        <h3>Loose-input ingestion &amp; reports</h3>
+        <p>Turns plain <code>job.txt</code>, <code>rooms.csv</code>, <code>readings.csv</code>, and <code>equipment.csv</code> files into a validated <code>xio.packet.v0</code> packet, JSON summary, Markdown audit, and print-to-PDF HTML report.</p>
+      </div>
+      <div class="card">
+        <h3>Official MCP over HTTP</h3>
+        <p>Includes a lightweight Streamable HTTP (JSON-RPC 2.0) client for <code>https://www.brainsnn.com/mcp</code> and private <code>/mcp/p/&lt;token&gt;</code> building connector links.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart" aria-labelledby="quickstart-title">
+    <h2 id="quickstart-title">Install &amp; Quickstart</h2>
+    <p class="muted">Requires Node.js 20+ (native <code>fetch</code>, zero runtime dependencies) and ships with TypeScript declarations in <code>types/index.d.ts</code>.</p>
+    <pre class="sdk-pre"><code># Install from the packaged tarball or repo workspace
+npm install ./brainsnn-sdk-0.1.0.tgz</code></pre>
+
+    <pre class="sdk-pre"><code>import {
+  ingestLooseInputs,
+  listDocumentationGaps,
+  generateReport,
+} from '@brainsnn/sdk';
+
+const { packet, validation, issues } = ingestLooseInputs({
+  jobTxt: `
+    id: loss-2027-01
+    title: Unit 4B kitchen supply-line leak
+    placeId: building-4b
+    units: 4B
+    source: Split braided supply line under kitchen sink
+    source_status: observed
+    source_by: Tech A
+    source_at: 2027-01-01
+    source_evidence: photo-001.jpg
+  `,
+  roomsCsv: `id,unit,name,size,size_method,materials
+kitchen,4B,Kitchen,140 sq ft,tape,drywall;vinyl plank`,
+  readingsCsv: `roomId,spot,at,value,dryStandard,material,meter,scale,by,evidence,status
+kitchen,North baseboard,2027-01-01T09:00,28,12,drywall,Protimeter,%,Tech A,m-01.jpg,observed
+kitchen,North baseboard,2027-01-04T15:00,19,12,drywall,Protimeter,%,Tech A,m-02.jpg,observed`,
+});
+
+console.log('Valid:', validation.valid, 'Intake issues:', issues.length);
+
+const gaps = listDocumentationGaps(packet, { maxGapHours: 48 });
+console.log('Open items:', gaps.total);
+console.log('Moisture gaps (&gt;48h):', gaps.moistureReadingGaps);
+
+const report = generateReport(packet);
+console.log(report.markdown);</code></pre>
+  </section>
+
+  <section id="api" aria-labelledby="api-title">
+    <h2 id="api-title">API Reference</h2>
+    <table class="sdk-table">
+      <thead>
+        <tr>
+          <th>Export</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>createPacket(options?)</code></td>
+          <td>Create a fresh <code>xio.packet.v0</code> packet with required fields and <code>unknown</code> defaults.</td>
+        </tr>
+        <tr>
+          <td><code>validatePacketRecord(packet, place?)</code></td>
+          <td>Validate against <code>xio.packet.v0</code> rules; returns <code>{ valid, schema, errors }</code>.</td>
+        </tr>
+        <tr>
+          <td><code>ingestLooseInputs(inputs)</code></td>
+          <td>Pure-JS parser for <code>jobTxt</code>, <code>roomsCsv</code>, <code>readingsCsv</code>, <code>equipmentCsv</code> (or structured arrays).</td>
+        </tr>
+        <tr>
+          <td><code>ingestDirectory(dirPath)</code></td>
+          <td>Node helper (from <code>@brainsnn/sdk/node</code>) that reads a folder of loose job files from disk.</td>
+        </tr>
+        <tr>
+          <td><code>listDocumentationGaps(packet, { maxGapHours })</code></td>
+          <td>Returns <code>{ total, items, moistureReadingGaps, bySection }</code> (default threshold: 48h).</td>
+        </tr>
+        <tr>
+          <td><code>generateReport(packet, options?)</code></td>
+          <td>Fails closed on invalid packets; outputs <code>{ summary, markdown, html }</code> with disclaimers.</td>
+        </tr>
+        <tr>
+          <td><code>createMcpClient({ endpoint, headers, timeoutMs })</code></td>
+          <td>MCP Streamable HTTP client with <code>initialize()</code>, <code>listTools()</code>, <code>callTool(name, args)</code>, and typed shortcuts.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="mcp" aria-labelledby="mcp-title">
+    <h2 id="mcp-title">BrainSNN MCP HTTP Client</h2>
+    <p>Connect directly to the live BrainSNN MCP endpoint at <code>https://www.brainsnn.com/mcp</code> (which serves the fictional Maple Court demo building) or pass a private building connector URL (<code>https://www.brainsnn.com/mcp/p/&lt;token&gt;</code>).</p>
+    <pre class="sdk-pre"><code>import { createMcpClient } from '@brainsnn/sdk';
+
+const client = createMcpClient({
+  endpoint: 'https://www.brainsnn.com/mcp',
+});
+
+await client.initialize();
+const tools = await client.listTools();
+console.log(tools.map((t) =&gt; t.name));
+
+const place = await client.callTool('get_place', {});
+const packet = await client.callTool('get_claim_packet', {});
+console.log(place.structuredContent?.place?.name, packet.structuredContent?.packet?.title);</code></pre>
+    <p class="small muted">Note: use <code>https://www.brainsnn.com/mcp</code> (with <code>www.</code>). Public demo responses represent the fictional Maple Court building and are labelled <code>demo: true</code>.</p>
+  </section>
+
+  <section id="pricing" aria-labelledby="pricing-title">
+    <h2 id="pricing-title">Pricing &amp; Licensing</h2>
+    <p class="muted">The core SDK derives from the MIT-licensed <code>xio.packet.v0</code> engine and stays MIT forever — core code is never gated behind payment. All prices are in USD.</p>
+    <div class="pricing-grid">
+      <div class="card price-card">
+        <div>
+          <p class="eyebrow">Open Source</p>
+          <h3>Core SDK (MIT)</h3>
+          <p class="price-tag">US$0</p>
+          <p class="price-sub">MIT License · Copyright 2026 XIO AI Solutions</p>
+          <ul class="check-list">
+            <li>Full <code>@brainsnn/sdk</code> source code and TypeScript definitions</li>
+            <li><code>xio.packet.v0</code> validator, loose-input ingest, 48h gap check, and report generator</li>
+            <li>MCP Streamable HTTP client for public and private endpoints</li>
+            <li>Runnable examples and test suite</li>
+          </ul>
+        </div>
+        <a class="btn" href="https://github.com/slavazeph-coder/the-brain/tree/main/packages/brainsnn-sdk" rel="noopener">View source on GitHub</a>
+      </div>
+
+      <div class="card price-card">
+        <div>
+          <p class="eyebrow">Commercial / Pro</p>
+          <h3>BrainSNN SDK Pro</h3>
+          <p class="price-tag">US$199</p>
+          <p class="price-sub">One-time purchase (USD) · Delivered via Whop</p>
+          <ul class="check-list">
+            <li>Pre-packaged <code>@brainsnn/sdk</code> release tarball and integration quickstart</li>
+            <li>Priority email support from the XIO / BrainSNN team for SDK &amp; MCP integration</li>
+            <li>Signed commercial-use assurance &amp; MIT provenance letter for enterprise or vendor review</li>
+            <li>Early access to hosted BrainSNN API and private MCP connector features</li>
+          </ul>
+        </div>
+        <a class="btn primary" href="#whop-checkout">Buy SDK Pro — US$199</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="disclaimer-box" aria-labelledby="disclaimers-title">
+    <h3 id="disclaimers-title">Scope &amp; Disclaimers</h3>
+    <p><strong>Documentation aid only.</strong> Packets, gap lists, and reports generated by <code>@brainsnn/sdk</code> are documentation aids only — not estimates, quotes, appraisals, inspections, engineering assessments, or legal or insurance advice. Dimensions are as entered by you and are unverified unless checked against a known length.</p>
+    <p><strong>What this SDK does not do:</strong> It does not perform video-to-BIM conversion, does not export Xactimate/ESX files, does not price line items, and does not decide insurance coverage. Built by XIO AI Solutions.</p>
+  </section>
+</main>
+
+<footer class="footer page">
+  <p class="small muted">Built by XIO AI Solutions · <a href="/connect/">XIO Connect</a> · <a href="/trust/">Security &amp; trust</a> · <a href="/status/">Status</a> · All prices in USD.</p>
+</footer>
+</body>
+</html>

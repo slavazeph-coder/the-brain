@@ -1337,6 +1337,12 @@ export async function startServer() {
     
     // Vite's SPA fallback would serve the React homepage for /connect/ and /connect/replay/.
     app.use(connectPageRoutes(path.join(process.cwd(), 'public')));
+    app.get(['/sdk', '/sdk/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/sdk/') return res.redirect(301, `/sdk/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(process.cwd(), 'public', 'sdk', 'index.html'));
+    });
     // Bind Vite's middleware
     app.use(vite.middlewares);
     console.log("Mounted Vite development middleware");
@@ -1384,6 +1390,13 @@ export async function startServer() {
       if (pathname !== '/status/') return res.redirect(301, `/status/${search ? `?${search}` : ''}`);
       res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'status', 'index.html'));
+    });
+    // BrainSNN SDK docs and commercial/pro page.
+    app.get(['/sdk', '/sdk/'], (req, res) => {
+      const [pathname, search = ''] = req.originalUrl.split('?');
+      if (pathname !== '/sdk/') return res.redirect(301, `/sdk/${search ? `?${search}` : ''}`);
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'sdk', 'index.html'));
     });
     // For companies: the one page for the API, the pilot, the sandbox, security and status (docs/robot-game.md).
     app.get(['/companies', '/companies/', '/business', '/business/'], (req, res) => {
